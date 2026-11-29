@@ -165,7 +165,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     },
     async () => workConversation,
     navigationOptions.loadWorkModelPicker ?? (async () => null),
-    async () => ({ WorkspacePages: () => React.createElement('main', { 'data-template-page': true }) })
+    navigationOptions.loadWorkspacePages ?? (async () => ({ WorkspacePages: () => React.createElement('main', { 'data-template-page': true }) }))
   )
   const uiWorkspaceStart = navigationOptions.startSession ?? (() => {
     if (navigate('new')) return
@@ -542,6 +542,45 @@ it('routes the plugin entry to the existing plugins main panel', async () => {
   navigation.navigate('/')
   expect(navigation.snapshot().workspacePath).toBe('/chat')
   expect(navigation.snapshot().workspaceNative).toBe(false)
+})
+
+it('animates the settled workspace content per route without remounting the navigation', async () => {
+  const view = await mount(false, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true })
+  const panel = await view.registerPanelMenu('plugins')
+  await panel.enable()
+  const rail = container.querySelector('.dshWorkspaceRail')
+  const current = container.querySelector('#dsh-panel-work')
+  const marker = 'data-dsh-workspace-arriving'
+  expect(current.hasAttribute(marker)).toBe(false)
+  const plugins = rail.querySelector('[data-workspace-route="/plugins"]')
+  await act(async () => plugins.click())
+  expect(current.hasAttribute(marker)).toBe(true)
+  expect(rail.hasAttribute(marker)).toBe(false)
+  const finish = new Event('animationend')
+  Object.defineProperty(finish, 'animationName', { value: 'dsh-workspace-content-arrival' })
+  current.dispatchEvent(finish)
+  expect(current.hasAttribute(marker)).toBe(false)
+  await act(async () => plugins.click())
+  expect(current.hasAttribute(marker)).toBe(false)
+  await act(async () => rail.querySelector('[data-workspace-route="/chat"]').click())
+  expect(current.hasAttribute(marker)).toBe(true)
+  expect(container.querySelector('.dshWorkspaceRail')).toBe(rail)
+})
+
+it('keeps a lazy workspace loading state still and animates only the latest rendered page', async () => {
+  const pages = Promise.withResolvers()
+  const view = await mount(false, {}, false, undefined, false, {
+    workspaceRoutes: true, renderWorkspace: true, loadWorkspacePages: () => pages.promise
+  })
+  const marker = 'data-dsh-workspace-arriving'
+  await act(async () => view.controller.navigate('/templates'))
+  expect(container.querySelector('.dshWorkspacePages [role=status]')).not.toBeNull()
+  expect(container.querySelector('.dshWorkspacePages').hasAttribute(marker)).toBe(false)
+  await act(async () => view.controller.navigate('/templates/finance'))
+  await act(async () => pages.resolve({ WorkspacePages: ({ path }) => React.createElement('main', null, path) }))
+  const content = container.querySelector('.dshWorkspacePages')
+  expect(content.textContent).toBe('/templates/finance')
+  expect(content.hasAttribute(marker)).toBe(true)
 })
 
 it('keeps navigation mounted and operable across native plugins, enterprise apps and chat', async () => {
@@ -1502,7 +1541,7 @@ it('opens an enterprise module inside the workspace chrome without unmounting th
   expect(container.querySelector('#dsh-panel-work').hidden).toBe(true)
   expect(container.querySelector('#dsh-panel-chat').hidden).toBe(true)
   expect(container.querySelector('#dsh-panel-remote').dataset.dshRemoteModule).toBe('knowledge')
-  expect(window.dshEnterpriseChat.present).toHaveBeenLastCalledWith(expect.objectContaining({ visible: true }))
+  expect(window.dshEnterpriseChat.present).toHaveBeenLastCalledWith(expect.objectContaining({ visible: true, workspaceModule: 'knowledge' }))
 
   await act(async () => { ui.controller.navigate('/') })
   expect(ui.controller.snapshot().remotePageId).toBeUndefined()

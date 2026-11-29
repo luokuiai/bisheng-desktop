@@ -83,14 +83,17 @@ html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] {
 }
 html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-leftcol:is([data-left=open], [data-left=rail]) {
   bottom: 0;
+  animation-name: none;
   padding: 0 !important;
   border: 0;
   border-radius: 0;
   background: var(--dsh-workspace-sidebar-surface) !important;
   box-shadow: none;
 }
-body[data-dsh-workspace-native=agents] > .bt-leftcol:is([data-left=open], [data-left=rail]):not([data-leaving], [aria-hidden=true], [hidden]) {
-  anchor-name: --dsh-workspace-list;
+/* The portal paints its own title-bar extension in the same layer as its
+   slide. An outer shadow also follows the width while the portal clips its content. */
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents][data-dsh-workspace-nav-density] > .bt-leftcol:is([data-left=open], [data-left=rail]):not([aria-hidden=true], [hidden], [inert]) {
+  box-shadow: 0 calc(-1 * var(--dsh-workspace-bar)) var(--dsh-workspace-sidebar-surface);
 }
 html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-leftcol:is([data-left=open], [data-left=rail]) > .bt-side {
   min-width: 0;

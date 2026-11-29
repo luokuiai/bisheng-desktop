@@ -7,8 +7,8 @@ body[data-dsh-workspace-scene] {
   /* Wide enough for the destination labels and for the caption sidebar toggle,
      which sits at --dsh-toolbar-start and used to touch the 150px edge. */
   --dsh-workspace-sidebar-width: 200px;
-  --dsh-workspace-nav-top-inset: 12px;
-  --dsh-workspace-account-bottom-inset: 16px;
+  --dsh-workspace-nav-top-inset: 4px;
+  --dsh-workspace-account-bottom-inset: 8px;
   --dsh-workspace-divider-scale: 0.5;
   --dsh-workspace-divider-opacity: 0.6;
   --dsh-workspace-sidebar-surface: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-2));
@@ -26,8 +26,6 @@ body[data-dsh-workspace-scene=chat] {
 }
 body[data-dsh-workspace-nav-density=compact] {
   --dsh-workspace-nav-width: 60px;
-  --dsh-workspace-nav-top-inset: 10px;
-  --dsh-workspace-account-bottom-inset: 10px;
 }
 /* A 1x display cannot resolve half a pixel. Use half the ink across one pixel. */
 @media (max-resolution: 1dppx) {
@@ -37,13 +35,13 @@ body[data-dsh-workspace-nav-density=compact] {
   }
 }
 
-/* Paint the caption above the live list, including lists portalled to body.
+/* Match the caption to a docked list or the animated navigation track.
    The last body pseudo-element can resolve anchors mounted after the toolbar. */
 body[data-dsh-workspace-scene]::after {
   content: '';
   position: fixed;
   inset: 0 auto auto 0;
-  right: anchor(--dsh-workspace-list right, calc(100% - var(--dsh-workspace-nav-width)));
+  right: anchor(--dsh-workspace-list right, anchor(--dsh-workspace-navigation right, calc(100% - var(--dsh-workspace-nav-width))));
   height: var(--dsh-workspace-bar);
   z-index: 1;
   background: var(--dsh-workspace-sidebar-surface);
@@ -63,6 +61,17 @@ html body[data-dsh-workspace-scene][data-dsh-workspace-nav-density] .pI_x6G_fram
     [extension] var(--dsh-workspace-extension-width, 0px) [end] !important;
   transition: grid-template-columns var(--dsh-workspace-motion) !important;
   background: var(--dsh-workspace-main-surface);
+}
+/* The rail and directory slide independently. The animated grid track owns
+   the sidebar background between their moving edges. */
+body[data-dsh-workspace-scene][data-dsh-workspace-nav-density] .pI_x6G_frame:has(> [data-shell-overlay])::after {
+  content: '';
+  position: absolute;
+  grid-area: 1 / navigation / -1 / content-start;
+  inset: 0;
+  anchor-name: --dsh-workspace-navigation;
+  background: var(--dsh-workspace-sidebar-surface);
+  pointer-events: none;
 }
 body[data-dsh-workspace-scene=chat] .pI_x6G_frame:has(
   [data-workspace-native-dock]:not([data-workspace-narrow-dock]) [data-rightbar-col] [data-sidebar-right-session]:not([hidden], [data-sidebar-right-panel])
@@ -369,6 +378,10 @@ body[data-dsh-workspace-nav-density]:is(
   font-size: 14px; font-weight:500; line-height:20px; color:var(--dsw-alias-label-secondary);
   transition: background-color 150ms,color 150ms;
 }
+.dshWorkspaceDirectory .dshWorkspaceNavBrand {
+  min-height: 36px;
+  padding-block: 8px;
+}
 .dshWorkspaceDirectory .dshWorkspaceRoute > :is(span, strong):last-child {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -553,7 +566,7 @@ body[data-dsh-workspace-native=agents] > .bt-leftcol {
   padding-block-start:6px;
 }
 html body[data-dsh-workspace-native=agents] > .bt-leftcol[data-left] {
-  left:var(--dsh-workspace-nav-width) !important;
+  left:anchor(--dsh-workspace-navigation right, var(--dsh-workspace-nav-width)) !important;
 }
 html body[data-dsh-desktop-ui=dsh][data-dsh-workspace-native=agents] .dshModes {
   margin-inline-start:var(--dsh-plugin-rail-inset, 0px);

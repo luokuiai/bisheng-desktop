@@ -1,0 +1,11 @@
+@media (prefers-reduced-motion: no-preference) {
+  [data-dsh-workspace-arriving]:not(html),
+  html[data-dsh-workspace-arriving] > body {
+    animation: dsh-workspace-content-arrival 160ms ease-out;
+  }
+}
+
+@keyframes dsh-workspace-content-arrival {
+  from { opacity: .88; }
+  to { opacity: 1; }
+}
