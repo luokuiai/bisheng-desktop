@@ -931,7 +931,7 @@ export function ModelPicker({
                               </span>
                             )}
                           </span>
-                          <RadioDot size="sm" selected={checked} />
+                          <RadioDot className="dshModelPickerRadio" size="sm" selected={checked} />
                         </span>
                       </div>
                     );

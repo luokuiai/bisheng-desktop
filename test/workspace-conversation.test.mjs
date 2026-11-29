@@ -237,6 +237,7 @@ it('uses catalog routes and efforts, retains failed selections, and dismisses th
   expect(picker.textContent).not.toContain(props.label)
   expect(picker.querySelector('input')).toBeNull()
   expect(model('First provider First model').getAttribute('aria-checked')).toBe('true')
+  expect(model('First provider First model').parentElement.querySelector('.dshModelPickerRadio').getAttribute('aria-hidden')).toBe('true')
   expect(model('Second provider Second model')).toBeNull()
   await click(button('Search'))
   const search = picker.querySelector('input[aria-label="Search models"]')

@@ -6,6 +6,16 @@ body {
   corner-shape: round;
 }
 
+.dshModelPickerRadio,
+.dshModelPickerRadio > span {
+  corner-shape: round;
+}
+
+.dshModelPickerRadio > span:last-child {
+  top: calc(50% - 2.5px);
+  left: calc(50% - 2.5px);
+}
+
 .workspace-template {
   --template-preview-height: 100%;
 }

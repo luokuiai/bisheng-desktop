@@ -3,7 +3,7 @@ import * as defaultReactDOM from 'react-dom/client'
 import * as defaultJsx from 'react/jsx-runtime'
 
 // Host stores and search transport are fixtures; native checks supply shipped shared modules.
-export function createSessionSearchFixture(workspaceSource, desktopSource, { groupBy = 'flat', shared = true, archivedOnly = false, locale, runtime = {}, workspaceItems = [], groupExpansion = {}, botNavigation, searchSessions = async () => ({ items: [], hasMore: false }) } = {}) {
+export function createSessionSearchFixture(workspaceSource, desktopSource, { groupBy = 'flat', shared = true, archivedOnly = false, locale, runtime = {}, desktopControls, workspaceItems = [], groupExpansion = {}, botNavigation, searchSessions = async () => ({ items: [], hasMore: false }) } = {}) {
   const React = runtime.react || defaultReact
   const { createRoot } = runtime['react-dom/client'] || defaultReactDOM
   const jsx = runtime['react/jsx-runtime'] || defaultJsx
@@ -43,6 +43,7 @@ export function createSessionSearchFixture(workspaceSource, desktopSource, { gro
   const actions = Object.fromEntries(['retainAccountKeys', 'syncSessionOrders', 'setGroupExpanded', 'setSessionOrder'].map(name => [name, () => {}]))
   const props = {
     wide: true,
+    desktopSearch: Boolean(desktopControls),
     usePanelInfo: selector => selector({ activePanelId: null }),
     useSessions: selector => selector(catalog),
     useSessionStatus: selector => selector(new Map()),
@@ -62,19 +63,35 @@ export function createSessionSearchFixture(workspaceSource, desktopSource, { gro
     searchResultLimit: 20,
     open: id => opened.push(`work:${id}`),
     actions,
-    renderSlot: (name, props, options) => shared && name === 'sidebar.workspaces.collection'
-      ? React.createElement(SharedCollection, { ...props, navigation, botNavigation, t: desktopT, deleteText: key => CLOUD_DELETE_COPY[locale || 'en'][key] })
-      : options?.fallback,
+    renderSlot: (name, props, options) => {
+      if (desktopControls && name === 'sidebar.workspaces.search') {
+        return React.createElement(desktopControls.ChatSearch, { ...props, caption: desktopT('quickSearch') })
+      }
+      if (shared && name === 'sidebar.workspaces.collection') {
+        return React.createElement(SharedCollection, { ...props, navigation, botNavigation, t: desktopT, deleteText: key => CLOUD_DELETE_COPY[locale || 'en'][key] })
+      }
+      return options?.fallback
+    },
     t
   }
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
+  function render() {
+    const browser = React.createElement(WorkspaceBrowser, props)
+    root.render(desktopControls
+      ? React.createElement('div', { className: 'pI_x6G_sidebarCol' },
+        React.createElement('div', { 'data-dsh-sidebar-root': '' },
+          React.createElement('div', { className: 'dshChatSidebarNew' },
+            React.createElement(desktopControls.ChatNewSession, { label: 'New session', ariaLabel: 'New session', onClick() {} })),
+          React.createElement('div', { className: 'dshChatWorkspaceList' }, browser)))
+      : browser)
+  }
   return {
     host, catalog, workspaces, get cloud() { return cloud }, opened,
     updateCloud(patch) { cloud = { ...cloud, ...patch }; cloudListeners.forEach(fn => fn()) },
-    mount: () => root.render(React.createElement(WorkspaceBrowser, props)),
-    setGrouping(group) { view.groupBy = group; root.render(React.createElement(WorkspaceBrowser, props)) },
+    mount: render,
+    setGrouping(group) { view.groupBy = group; render() },
     openSearch: () => host.querySelector(`[aria-label="${t('search.sessions.aria')}"]`).click(),
     type(query) {
       const input = host.querySelector(`input[placeholder="${t('search.placeholder')}"]`)

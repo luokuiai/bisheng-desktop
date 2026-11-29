@@ -223,7 +223,17 @@ index b5ff487..0c8db8c 100644
  						return (0, react_jsx_runtime.jsxs)(react.Fragment, { children: [item.section !== void 0 && item.section !== group.items[index - 1]?.section ? (0, react_jsx_runtime.jsx)("div", {
  							className: MenuView_module_css_default.sectionTitle,
  							role: "presentation",
-@@ -1817,10 +1911,12 @@ window.__ModuleLoader__.load({
+@@ -1793,6 +1887,9 @@ window.__ModuleLoader__.load({
+ 							id: optionId(group.source, index),
+ 							type: "button",
+ 							role: "option",
++							title: state.open && state.hit?.trigger === "/" && document.body?.dataset.dshWorkspaceScene === "chat"
++								? [item.label ?? item.name, item.description].filter(Boolean).join("\n")
++								: void 0,
+ 							"aria-selected": active,
+ 							className: clsx(MenuView_module_css_default.item, active && MenuView_module_css_default.active),
+ 							onMouseDown: (ev) => {
+@@ -1817,10 +1914,12 @@ window.__ModuleLoader__.load({
  								}),
  								item.label !== void 0 && item.label.toLowerCase() !== item.name.toLowerCase() && (0, react_jsx_runtime.jsx)("span", {
  									className: MenuView_module_css_default.itemAlias,

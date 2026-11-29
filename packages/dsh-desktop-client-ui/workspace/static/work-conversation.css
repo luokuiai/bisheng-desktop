@@ -224,13 +224,38 @@ body[data-dsh-workspace-scene=chat] .uV2eYG_add[aria-expanded=true] svg { rotate
   body[data-dsh-workspace-scene=chat] .uV2eYG_add { transition: background-color 150ms ease; }
   body[data-dsh-workspace-scene=chat] .uV2eYG_add svg { transition: rotate 200ms ease; }
 }
-body[data-dsh-workspace-scene=chat] [data-trigger-menu="/"] {
+body[data-dsh-workspace-scene=chat] :is([data-trigger-menu="/"], [data-dsh-command-popup]) {
   inset-inline: 8px auto;
   width: min(361px, calc(100% - 16px));
 }
-body[data-dsh-workspace-scene=chat] :is([data-trigger-menu], .dshWorkPicker) {
+body[data-dsh-workspace-scene=chat] :is([data-trigger-menu], [data-dsh-command-popup], .dshWorkPicker) {
   --dsw-menu-surface-fill: transparent;
   --dsw-menu-backdrop-filter: none;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-command-popup] {
+  min-width: 0;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-command-popup] > input {
+  box-sizing: border-box;
+  flex: none;
+  min-width: 0;
+  margin: 0 0 4px;
+  padding: 6px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  corner-shape: round;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-command-popup] > input:focus {
+  border-color: var(--dsw-alias-state-business-primary);
+}
+body[data-dsh-workspace-scene=chat] :is([data-trigger-menu="/"], [data-dsh-command-popup]) [role=listbox] { gap: 2px; }
+body[data-dsh-workspace-scene=chat] [data-dsh-command-popup] [data-dsh-command-detail] {
+  color: var(--dsw-alias-label-secondary);
+  font-size: inherit;
+  line-height: inherit;
 }
 body[data-dsh-workspace-scene=chat] .uV2eYG_row :is(button[aria-haspopup="menu"], .dshWorkPickerTrigger) {
   border-radius: 10px;
@@ -241,7 +266,6 @@ body[data-dsh-workspace-scene=chat] [data-trigger-menu="/"][data-overflow-below]
   inset-inline: 8px 14px;
   bottom: 8px;
 }
-body[data-dsh-workspace-scene=chat] [data-trigger-menu="/"] [role=listbox] { gap: 2px; }
 body[data-dsh-workspace-scene=chat] [data-trigger-menu="/"] [role=presentation] {
   padding: 4px 8px;
   color: var(--dsw-alias-label-secondary);
