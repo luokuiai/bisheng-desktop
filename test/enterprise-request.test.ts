@@ -1,5 +1,28 @@
 import { describe, expect, it, vi } from 'vitest'
-import { requestEnterpriseStream } from '../src/main/enterprise/enterprise-request'
+import { requestJson } from '../packages/dsh-desktop-enterprise/contract.js'
+import { requestEnterpriseJson, requestEnterpriseStream } from '../src/main/enterprise/enterprise-request'
+
+it('keeps the network error code and uses neutral copy for streaming and JSON transport failures', async () => {
+  const fetchImpl = vi.fn(async () => { throw new TypeError('Failed to fetch') })
+  const base = 'https://platform.example.com'
+  const expected = { message: 'Could not reach the enterprise platform.', code: 'network_error' }
+  await expect(requestEnterpriseStream(fetchImpl, base, '/api/v1/dsh/responses', { body: {}, accessToken: 'test-access-token' }))
+    .rejects.toMatchObject(expected)
+  await expect(requestEnterpriseJson(fetchImpl, base, '/api/v1/dsh/config', { uncertainOnTransport: true }))
+    .rejects.toMatchObject({ ...expected, uncertain: true })
+})
+
+it('uses the same network error copy in the enterprise plugin transport', async () => {
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  try {
+    await expect(requestJson('https://platform.example.com', '/api/v1/dsh/config')).rejects.toMatchObject({
+      message: 'Could not reach the enterprise platform.',
+      code: 'network_error'
+    })
+  } finally {
+    fetchMock.mockRestore()
+  }
+})
 
 describe('enterprise stream conversation metadata', () => {
   it.each(['/api/v1/dsh/chat/completions', '/api/v1/dsh/responses'])(

@@ -1,6 +1,7 @@
 import { createAboutPresentation } from './about-presentation'
 import { APP_ICON_STYLES, createAppIcon, mountAppIconTheme } from './app-icon'
 import { renderSafeModeBannerLocale, type SafeModeBannerElements } from './safe-mode-locale'
+import { placeSafeModeBanner, workspaceSafeModeSeat } from './safe-mode-sidebar'
 import type { EnterpriseChatPresentation, EnterpriseChatViewState } from '../shared/enterprise-chat-view'
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import type { UpdateStatus } from '../shared/contracts'
@@ -172,7 +173,7 @@ function scheduleDomSync(): void {
 function runDomSync(): void {
   domSyncScheduled = false
   positionSafeModeFrame()
-  placeSafeModeBanner()
+  syncSafeModeBannerPlacement()
   mountMobileButton()
   pluginErrorToast.relocate(document)
   if (bootScanSettled) return
@@ -296,34 +297,12 @@ function renderMobileButton(): void {
   }
 }
 
-/**
- * Put the Safe Mode card into the sidebar, right above the settings row, and
- * keep it there across re-renders. A narrow sidebar shows only the compact
- * indicator button.
- */
-function placeSafeModeBanner(): void {
+function syncSafeModeBannerPlacement(): void {
   const host = safeModeBannerHost
   if (!host) return
   sidebarSettingsArea = liveElement(sidebarSettingsArea, '[data-dsh-sidebar-settings]')
-  const settingsArea = sidebarSettingsArea
-  if (!settingsArea?.parentElement) return
-  if (host.nextElementSibling !== settingsArea || host.parentElement !== settingsArea.parentElement) {
-    settingsArea.parentElement.insertBefore(host, settingsArea)
-  }
   sidebarRoot = liveElement(sidebarRoot, '[data-dsh-sidebar-root]')
-  const compact = sidebarRoot?.dataset.dshSidebarWide === 'false'
-  if (host.dataset.compact !== String(compact)) host.dataset.compact = String(compact)
-  if (compact || !sidebarRoot) return
-  // The card spans the sidebar's content width (14px inset on both sides,
-  // like the new-session button), whatever padding its container adds.
-  const parent = host.parentElement as HTMLElement
-  const parentStyle = getComputedStyle(parent)
-  const sidebarRect = sidebarRoot.getBoundingClientRect()
-  const parentRect = parent.getBoundingClientRect()
-  const left = Math.round(14 - (parentRect.left + parseFloat(parentStyle.paddingLeft) - sidebarRect.left))
-  const right = Math.round(14 - (sidebarRect.right - (parentRect.right - parseFloat(parentStyle.paddingRight))))
-  const margin = `0 ${right}px 8px ${left}px`
-  if (host.style.margin !== margin) host.style.margin = margin
+  placeSafeModeBanner(host, sidebarSettingsArea, sidebarRoot)
 }
 
 async function mountSafeModeBanner(): Promise<void> {
@@ -347,20 +326,39 @@ async function mountSafeModeBanner(): Promise<void> {
     // Theme comes from the Harness page's own custom properties, which
     // inherit into the shadow tree; the fallbacks match the light theme.
     style.textContent = `
-      :host([data-compact="true"]) { margin: 0 auto 8px; width: 32px; }
-      .bar { display:grid; gap:6px; padding:12px; border-radius:16px; color:var(--dsw-alias-label-primary, #27272a); background:var(--dsw-alias-bg-layer-1, rgba(255,255,255,.94)); }
+      :host([data-compact="true"]) { width: 36px; }
+      .bar { display:grid; gap:8px; padding:12px; border:1px solid var(--dsw-alias-border-l2, rgba(120,120,125,.25)); border-radius:12px; color:var(--dsw-alias-label-primary, #27272a); background:var(--dsw-alias-bg-layer-1, #fff); }
       :host([data-compact="true"]) .bar { display:none; }
       .head { display:flex; align-items:center; gap:8px; min-width:0; }
-      .dot { flex:none; width:7px; height:7px; border-radius:50%; background:#d97706; }
-      .title { font-size:12px; font-weight:700; line-height:1.3; }
-      .description { margin:0; color:var(--dsw-alias-label-secondary, #71717a); font-size:11px; font-weight:500; line-height:1.45; text-align:left; }
-      .actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:2px; }
-      .actions button { flex:1 1 auto; min-height:26px; padding:3px 8px; border:1px solid var(--dsw-alias-border-l2, rgba(120,120,125,.35)); border-radius:8px; color:var(--dsw-alias-label-primary, #3f3f46); background:transparent; cursor:pointer; font:inherit; font-size:11px; font-weight:600; white-space:nowrap; }
-      .actions button:hover { background:var(--dsw-alias-interactive-bg-hover, rgba(32,33,36,.08)); }
-      .actions button:disabled { opacity:.55; cursor:default; }
-      .compact { display:none; width:32px; height:32px; padding:0; border:1px solid var(--dsw-alias-border-l2, rgba(120,120,125,.35)); border-radius:9px; background:transparent; cursor:pointer; place-items:center; }
+      .dot { flex:none; width:7px; height:7px; border-radius:50%; background:var(--dsw-alias-state-warn-primary, #d97706); }
+      .title { font-size:13px; font-weight:650; line-height:1.3; }
+      .description { margin:0; color:var(--dsw-alias-label-secondary, #71717a); font-size:12px; line-height:1.45; text-align:start; }
+      .actions { display:grid; gap:6px; margin-top:2px; }
+      button {
+        box-sizing:border-box;
+        min-height:36px;
+        border:1px solid var(--dsw-alias-border-l2, rgba(120,120,125,.25));
+        border-radius:8px;
+        color:var(--dsw-alias-label-primary, #27272a);
+        background:transparent;
+        cursor:pointer;
+        -webkit-app-region:no-drag;
+      }
+      button:enabled:hover { background:var(--dsw-alias-interactive-bg-hover, rgba(32,33,36,.08)); }
+      button:focus-visible { outline:2px solid var(--dsw-alias-state-business-primary, #2563eb); outline-offset:2px; }
+      button:disabled { opacity:.55; cursor:default; }
+      .actions button { min-width:0; padding:6px 10px; font:inherit; font-size:13px; font-weight:600; line-height:1.3; }
+      .actions .exit {
+        border-color:transparent;
+        color:var(--dsw-alias-bg-layer-1, #fff);
+        background:var(--dsw-alias-label-primary, #27272a);
+      }
+      .actions .exit:enabled:hover {
+        background:color-mix(in srgb, var(--dsw-alias-label-primary, #27272a) 88%, var(--dsw-alias-bg-layer-1, #fff));
+      }
+      .compact { display:none; gap:6px; }
       :host([data-compact="true"]) .compact { display:grid; }
-      .compact:hover { background:var(--dsw-alias-interactive-bg-hover, rgba(32,33,36,.08)); }
+      .compact button { display:grid; width:100%; padding:0; place-items:center; font:600 16px/1 system-ui; }
     `
     const bar = document.createElement('div')
     bar.className = 'bar'
@@ -376,39 +374,49 @@ async function mountSafeModeBanner(): Promise<void> {
     actions.className = 'actions'
     const manage = document.createElement('button')
     manage.type = 'button'
-    manage.addEventListener('click', () => {
-      void ipcRenderer.invoke('safe-mode:manage')
-    })
     const exit = document.createElement('button')
     exit.type = 'button'
-    exit.addEventListener('click', () => {
-      manage.disabled = true
-      exit.disabled = true
-      void ipcRenderer.invoke('safe-mode:exit').then((result) => {
-        if (result?.blocked) {
-          manage.disabled = false
-          exit.disabled = false
-        }
-      }).catch(() => {
-        manage.disabled = false
-        exit.disabled = false
-      })
-    })
+    exit.className = 'exit'
     actions.append(manage, exit)
     head.append(dot, label)
     bar.append(head, description, actions)
+
+    const compactActions = document.createElement('div')
+    compactActions.className = 'compact'
     const compact = document.createElement('button')
     compact.type = 'button'
-    compact.className = 'compact'
     compact.appendChild(dot.cloneNode(true))
-    compact.addEventListener('click', () => {
-      void ipcRenderer.invoke('safe-mode:manage')
-    })
-    shadow.append(style, bar, compact)
-    safeModeBannerElements = { label, description, manage, exit, compact }
+    const compactExit = document.createElement('button')
+    compactExit.type = 'button'
+    compactExit.textContent = '↪'
+    compactActions.append(compact, compactExit)
+
+    const onManage = () => {
+      void ipcRenderer.invoke('safe-mode:manage').catch((error: unknown) => {
+        console.warn('[safe-mode] unable to open plugin management', error)
+      })
+    }
+    const setPending = (pending: boolean) => {
+      for (const button of [manage, exit, compact, compactExit]) button.disabled = pending
+    }
+    const onExit = () => {
+      setPending(true)
+      void ipcRenderer.invoke('safe-mode:exit').then((result) => {
+        if (result?.ok !== true) setPending(false)
+      }).catch((error: unknown) => {
+        console.warn('[safe-mode] unable to exit', error)
+        setPending(false)
+      })
+    }
+    manage.addEventListener('click', onManage)
+    compact.addEventListener('click', onManage)
+    exit.addEventListener('click', onExit)
+    compactExit.addEventListener('click', onExit)
+    shadow.append(style, bar, compactActions)
+    safeModeBannerElements = { label, description, manage, exit, compact, compactExit }
     renderSafeModeBannerLocale(safeModeBannerElements, locale)
     safeModeBannerHost = host
-    placeSafeModeBanner()
+    syncSafeModeBannerPlacement()
   } catch (error) {
     console.warn('[safe-mode] unable to mount status banner', error)
   }
@@ -598,13 +606,16 @@ function positionSafeModeFrame(): void {
     const host = safeModeFrameHost
     if (!host?.isConnected) return
     layoutSidebarRoot = liveElement(layoutSidebarRoot, '[data-dsh-sidebar-root]')
-    const root = layoutSidebarRoot
-    if (root && root !== layoutObservedRoot && layoutResizeObserver) {
+    const navigation = workspaceSafeModeSeat(document)?.parentElement
+    const navigationWidth = navigation?.offsetWidth ?? 0
+    const sidebarRight = layoutSidebarRoot?.getBoundingClientRect().right ?? 0
+    const root = layoutSidebarRoot && sidebarRight >= navigationWidth ? layoutSidebarRoot : navigation ?? undefined
+    if (root !== layoutObservedRoot && layoutResizeObserver) {
       if (layoutObservedRoot) layoutResizeObserver.unobserve(layoutObservedRoot)
-      layoutResizeObserver.observe(root)
+      if (root) layoutResizeObserver.observe(root)
       layoutObservedRoot = root
     }
-    const left = root ? Math.max(0, Math.round(root.getBoundingClientRect().right)) : 0
+    const left = Math.max(navigationWidth, Math.round(sidebarRight))
     const value = `${left}px`
     if (host.style.left !== value) host.style.left = value
   })

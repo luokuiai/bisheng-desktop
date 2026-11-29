@@ -1,13 +1,15 @@
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
-import { it, expect } from 'vitest'
+import { it, expect, vi } from 'vitest'
 import { build } from 'esbuild'
 import { publishWorkspace } from '../scripts/publish-workspace-assets.mjs'
-import { createPackage } from '@electron/asar'
 import verifier from '../scripts/verify-packaged-workspace.cjs'
 import snapshotPackagedWorkspace from '../scripts/snapshot-packaged-workspace.cjs'
 import postcss from 'postcss'
+
+const asar = createRequire(import.meta.url)('@electron/asar')
 
 it('applies the dark contribution palette and themed images inside Harness page slots', async () => {
   const path = new URL('../node_modules/@deepseek-ai/dsh-web-frontend/dist/desktop-workspace/workspace.css', import.meta.url)
@@ -87,17 +89,31 @@ it('keeps an open renderer’s lazy modules reachable and packages only the new 
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 
-it('verifies the packaged workspace bytes and rejects missing and stale lazy modules', async () => {
+it.each(['native', 'Windows'])('verifies the packaged workspace bytes and rejects missing and stale lazy modules with %s paths', async (platform) => {
   const root = await mkdtemp(path.join(tmpdir(), 'desktop-workspace-archive-'))
   const packaged = path.join(root, 'app/node_modules/@deepseek-ai/dsh-web-frontend/dist/desktop-workspace')
   const prepared = path.join(root, 'prepared')
+  const spies = []
   try {
     for (const directory of [prepared, packaged]) {
       await mkdir(path.join(directory, 'chunks'), { recursive: true })
+      await writeFile(path.join(directory, 'NOTICE.txt'), 'Workspace notices')
       await writeFile(path.join(directory, 'pages.js'), "import './chunks/admin.js'")
       await writeFile(path.join(directory, 'chunks/admin.js'), 'export default 1')
     }
-    await createPackage(path.join(root, 'app'), path.join(root, 'app.asar'))
+    await asar.createPackage(path.join(root, 'app'), path.join(root, 'app.asar'))
+    if (platform === 'Windows' && path.sep !== '\\') {
+      const listPackage = asar.listPackage
+      spies.push(vi.spyOn(asar, 'listPackage').mockImplementation(archive =>
+        listPackage(archive).map(entry => path.win32.normalize(entry))))
+      for (const method of ['statFile', 'extractFile']) {
+        const lookup = asar[method]
+        spies.push(vi.spyOn(asar, method).mockImplementation((archive, filename) => {
+          expect(filename).toBe(path.win32.normalize(filename))
+          return lookup(archive, filename.replaceAll('\\', path.sep))
+        }))
+      }
+    }
     const verify = () => verifier.verifyPackagedWorkspace(root, prepared)
     expect(verify).not.toThrow()
     const lazy = path.join(prepared, 'chunks/admin.js')
@@ -108,7 +124,10 @@ it('verifies the packaged workspace bytes and rejects missing and stale lazy mod
     await writeFile(lazy, 'export default 1')
     await writeFile(path.join(prepared, 'chunks/new.js'), '')
     expect(verify).toThrow('missing: chunks/new.js')
-  } finally { await rm(root, { recursive: true, force: true }) }
+  } finally {
+    for (const spy of spies) spy.mockRestore()
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 it('pins the same generation for all packaging targets while a dev renderer updates', async () => {

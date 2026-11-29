@@ -27,6 +27,7 @@ export default defineConfig({
       'test/update-feed-config.test.mjs',
       'test/browser-updater.test.mjs',
       'test/package-signing-policy.test.mjs',
+      'test/workspace-assets.test.mjs',
       'test/runtime.test.ts',
       'test/runtime-package-root.test.ts',
       'test/harness-node-entry.test.ts',

@@ -25,7 +25,7 @@ app.whenReady().then(async () => {
   const origin = `http://127.0.0.1:${server.address().port}`
   const win = new BrowserWindow({ width: 1200, height: 800, show: false,
     webPreferences: { preload: join(root, 'out/preload/index.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } })
-  const frame = new SafeModeFrame(win, () => {})
+  let frame = new SafeModeFrame(win, () => {})
   let locale = 'en', theme = 'light', locked = true, releaseStatus
   const status = new Promise(resolve => { releaseStatus = resolve })
   const model = () => buildSafeModeViewModel({ locale, plugins: ['example'], recoveryLocked: locked, notice: recovery, noticeTone: 'error' })
@@ -113,12 +113,20 @@ app.whenReady().then(async () => {
   for (const expected of ['安全模式', '已暂时停用所有第三方插件，可停用有问题的插件后重启。', '管理插件', '退出安全模式']) assert.ok(texts.includes(expected), expected)
   for (const original of ['Safe Mode', 'Manage plugins', 'Exit Safe Mode']) assert.equal(texts.includes(original), false)
   writeFileSync(join(output, 'zh-dark-sidebar.png'), (await win.webContents.capturePage()).toPNG())
-  const clickBannerButton = async label => {
+  const clickBannerButton = async (label, minHeight = 1) => {
     const button = (await bannerNodes()).find(node => node.nodeName === 'BUTTON' && textContent(node) === label)
     assert.ok(button, label)
     const { object } = await win.webContents.debugger.sendCommand('DOM.resolveNode', { nodeId: button.nodeId })
-    await win.webContents.debugger.sendCommand('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: 'function() { this.click() }' })
+    const { result } = await win.webContents.debugger.sendCommand('Runtime.callFunctionOn', {
+      objectId: object.objectId, functionDeclaration: `function() {
+        const { x, y, width, height } = this.getBoundingClientRect()
+        if (width <= 0 || height < ${minHeight} || this.disabled || document.elementFromPoint(x + width / 2, y + height / 2) !== this.getRootNode().host) return false
+        this.click()
+        return true
+      }`
+    })
     await win.webContents.debugger.sendCommand('Runtime.releaseObject', { objectId: object.objectId })
+    assert.equal(result.value, true, label)
   }
   await clickBannerButton('管理插件')
   await until(async () => bannerActions.length, count => count === 1)
@@ -130,9 +138,91 @@ app.whenReady().then(async () => {
   await win.webContents.executeJavaScript("document.querySelector('aside').dataset.dshSidebarWide = 'false'; const settings = document.querySelector('[data-dsh-sidebar-settings]'); settings.replaceWith(settings.cloneNode(true))")
   await until(() => win.webContents.executeJavaScript("document.querySelector('#dsh-desktop-safe-mode-banner').dataset.compact"), value => value === 'true')
   assert.match(await bannerText(), /安全模式：管理插件/)
+  const workspaceCss = readFileSync(join(root, 'packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css'), 'utf8')
+  const showNavigation = async compact => win.webContents.executeJavaScript(`(() => {
+    document.body.dataset.dshWorkspaceScene = 'workspace'
+    document.body.dataset.dshWorkspaceNavDensity = ${JSON.stringify(compact ? 'compact' : 'expanded')}
+    if (!document.getElementById('workspace-fixture-style')) {
+      const style = document.createElement('style')
+      style.id = 'workspace-fixture-style'
+      style.textContent = ${JSON.stringify('*{box-sizing:border-box}' + workspaceCss)}
+      document.head.append(style)
+    }
+    window.originalSafeModeBanner ??= document.getElementById('dsh-desktop-safe-mode-banner')
+    const nav = document.createElement('aside')
+    nav.className = ${JSON.stringify(compact ? 'dshWorkspaceRail' : 'dshWorkspaceDirectory')}
+    nav.innerHTML = '<nav></nav><div id="dsh-workspace-safe-mode-seat" data-compact="${compact}"></div>'
+    const previous = document.getElementById('dsh-workspace-safe-mode-seat')?.parentElement
+    if (previous) previous.replaceWith(nav)
+    else document.body.append(nav)
+  })()`)
+  const checkWorkspaceBanner = async (compact, accountMounted = false) => {
+    const readLayout = () => win.webContents.executeJavaScript(`(() => {
+      const seat = document.getElementById('dsh-workspace-safe-mode-seat')
+      const banner = document.getElementById('dsh-desktop-safe-mode-banner')
+      const frame = document.getElementById('dsh-desktop-safe-mode-frame')
+      const account = document.querySelector('[data-workspace-account-slot]')
+      const bounds = banner?.getBoundingClientRect()
+      const hit = bounds && document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+      return {
+        placed: banner?.parentElement === seat && banner === window.originalSafeModeBanner,
+        compact: banner?.dataset.compact,
+        count: document.querySelectorAll('#dsh-desktop-safe-mode-banner').length,
+        frameLeft: Number.parseInt(frame?.style.left),
+        navigationWidth: seat?.parentElement.offsetWidth,
+        navigationBottom: seat?.parentElement.getBoundingClientRect().bottom,
+        accountTop: account?.getBoundingClientRect().top,
+        bounds: bounds?.toJSON(),
+        hit: hit?.id || hit?.className || hit?.tagName
+      }
+    })()`)
+    const matches = layout => layout.placed && layout.compact === String(compact) && layout.count === 1 &&
+      layout.frameLeft === layout.navigationWidth && layout.bounds?.width > 0 && layout.bounds?.height > 0 &&
+      layout.hit === 'dsh-desktop-safe-mode-banner'
+    const layout = await until(readLayout, matches).catch(async error => {
+      throw new Error(`Safe Mode sidebar layout: ${JSON.stringify(await readLayout())}`, { cause: error })
+    })
+    if (accountMounted) assert.ok(layout.accountTop - layout.bounds.bottom >= 8, 'The account control has its own space below the banner')
+    else assert.equal(layout.navigationBottom - layout.bounds.bottom, 8, 'The banner aligns to the sidebar bottom inset')
+  }
+  frame = new SafeModeFrame(win, () => {})
+  show()
+  await showNavigation(true)
+  await checkWorkspaceBanner(true)
+  await clickBannerButton('↪', 36)
+  await until(async () => bannerActions.length, count => count === 3)
+  await until(async () => (await bannerNodes()).filter(node => node.nodeName === 'BUTTON').every(node => !(node.attributes || []).includes('disabled')), Boolean)
+  await showNavigation(false)
+  await checkWorkspaceBanner(false)
+  await clickBannerButton('管理插件', 36)
+  await until(async () => bannerActions.length, count => count === 4)
+  await clickBannerButton('退出安全模式', 36)
+  await until(async () => bannerActions.length, count => count === 5)
+  assert.equal(bannerActions.at(-1), 'exit')
+  writeFileSync(join(output, 'zh-dark-workspace-sidebar.png'), (await win.webContents.capturePage()).toPNG())
+  await win.webContents.executeJavaScript(`
+    const account = document.createElement('div')
+    account.className = 'dshWorkspaceAccount'
+    account.dataset.workspaceAccountSlot = 'expanded'
+    document.body.append(account)
+  `)
+  await checkWorkspaceBanner(false)
+  await win.webContents.executeJavaScript(`
+    const accountTrigger = document.createElement('button')
+    accountTrigger.style.height = '48px'
+    document.querySelector('[data-workspace-account-slot]').append(accountTrigger)
+  `)
+  await checkWorkspaceBanner(false, true)
+  await win.webContents.executeJavaScript(`
+    document.querySelector('[data-workspace-account-slot]').remove();
+    document.getElementById('dsh-workspace-safe-mode-seat').parentElement.remove();
+    delete document.body.dataset.dshWorkspaceScene;
+    delete document.body.dataset.dshWorkspaceNavDensity;
+  `)
+  await until(() => win.webContents.executeJavaScript("document.querySelector('[data-dsh-sidebar-root] > #dsh-desktop-safe-mode-banner') === window.originalSafeModeBanner"), Boolean)
   win.destroy()
   server.close()
-  console.log(JSON.stringify({ result: 'passed', platform: process.platform, checks: ['production-preload', 'isolated-ipc', 'late-locale', 'stale-status-response', 'live-manager-and-banner', 'zh-en', 'light-dark', 'repeat-update', 'selection-preserved', 'macos-dark-sidebar', 'banner-visible-copy', 'banner-action-ipc', 'blocked-exit-controls', 'compact-sidebar'], windowsInstalledAcceptance: 'pending' }))
+  console.log(JSON.stringify({ result: 'passed', platform: process.platform, checks: ['production-preload', 'isolated-ipc', 'late-locale', 'stale-status-response', 'live-manager-and-banner', 'zh-en', 'light-dark', 'repeat-update', 'selection-preserved', 'macos-dark-sidebar', 'banner-visible-copy', 'banner-action-ipc', 'blocked-exit-controls', 'compact-sidebar', 'workspace-sidebar', 'workspace-bottom-alignment', 'account-coexistence', 'minimum-button-height', 'classic-sidebar-restore'], windowsInstalledAcceptance: 'pending' }))
   app.quit()
 }).catch(error => { console.error(error); server.close(); app.exit(1) })
 setTimeout(() => app.exit(2), 30000).unref()

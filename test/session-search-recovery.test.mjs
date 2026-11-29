@@ -33,6 +33,31 @@ function expectCatalog() {
   expect(fixture.host.textContent).toContain('会话 two')
 }
 
+it('opens only for a fresh search request after switching pages', async () => {
+  const f = await mount()
+  const input = () => f.host.querySelector('input[placeholder="search.placeholder"]')
+  const expanded = () => f.host.querySelector('button[aria-label="search.sessions.aria"]').getAttribute('aria-expanded')
+  await act(async () => f.requestSearch())
+  expect(expanded()).toBe('true')
+  expect(document.activeElement).toBe(input())
+  await act(async () => f.leave())
+  await act(async () => f.mount())
+  expect(expanded()).toBe('false')
+  expect(document.activeElement).not.toBe(input())
+  await act(async () => f.requestSearch())
+  expect(expanded()).toBe('true')
+  expect(document.activeElement).toBe(input())
+})
+
+it('expands a narrow sidebar and focuses search on request', async () => {
+  const f = await mount({ wide: false })
+  const input = () => f.host.querySelector('input[placeholder="search.placeholder"]')
+  expect(input()).toBeNull()
+  await act(async () => f.requestSearch())
+  await settle()
+  expect(document.activeElement).toBe(input())
+})
+
 it.each([
   { groupBy: 'flat', shared: false },
   { groupBy: 'workspace-tree', shared: false },
@@ -149,7 +174,54 @@ it('keeps archived-only search empty when only cloud titles match', async () => 
   expect(f.host.textContent.match(/recentSearchEmpty|search.noMatches/g)).toHaveLength(1)
 })
 
-it('hides a verified Bot workspace only in grouped history and preserves nested projects', async () => {
+it('lists newly added, empty and draft-only workspaces alongside the current workspace', async () => {
+  const f = createSessionSearchFixture(workspaceSource, desktopSource, {
+    workspacePath: '/chat',
+    groupBy: 'workspace-tree',
+    groupExpansion: { current: true, draft: true, empty: true, archived: true },
+    archivedSessionIds: ['two'],
+    workspaceItems: [
+      { workspaceId: 'current', title: 'Current workspace', path: '/fixture/current', sessionIds: ['one'] },
+      { workspaceId: 'draft', title: 'Draft workspace', path: '/fixture/draft', sessionIds: ['draft-session'] },
+      { workspaceId: 'empty', title: 'Empty workspace', path: '/fixture/empty', sessionIds: [] },
+      { workspaceId: 'archived', title: 'Archived workspace', path: '/fixture/archived', sessionIds: ['two'] }
+    ]
+  })
+  fixture = f
+  f.catalog.byId.one.blank = true
+  f.catalog.byId.one.retainedBy.mainView = 1
+  f.catalog.ids.push('draft-session')
+  f.catalog.byId['draft-session'] = { id: 'draft-session', blank: true, retainedBy: {}, updatedAt: 1 }
+  await act(async () => f.mount())
+  const workspaceRows = () => [...f.host.querySelectorAll('[data-row-key^="workspace:"]')].map(row => row.dataset.rowKey)
+  expect(workspaceRows()).toEqual(['workspace:current', 'workspace:draft', 'workspace:empty', 'workspace:archived'])
+  expect(f.host.querySelector('[data-row-key="session:one"]')).toBeTruthy()
+  expect(f.host.querySelector('[data-row-key="session:draft-session"]')).toBeNull()
+  await act(async () => f.addWorkspace({ workspaceId: 'added', title: 'Added workspace', path: '/fixture/added', sessionIds: [] }))
+  expect(workspaceRows()).toEqual(['workspace:current', 'workspace:draft', 'workspace:empty', 'workspace:archived', 'workspace:added'])
+  await act(async () => f.setArchivedOnly(true))
+  expect(workspaceRows()).toEqual(['workspace:archived'])
+  expect(f.host.querySelector('[data-row-key="session:two"]')).toBeTruthy()
+})
+
+it('keeps explicit workspace and session visibility filters independent', async () => {
+  const f = await mount({
+    groupBy: 'workspace-tree',
+    groupExpansion: { visible: true, hidden: true },
+    isSessionVisible: id => id !== 'one',
+    isWorkspaceVisible: id => id !== 'hidden',
+    workspaceItems: [
+      { workspaceId: 'visible', title: 'Visible workspace', path: '/fixture/visible', sessionIds: ['one', 'two'] },
+      { workspaceId: 'hidden', title: 'Hidden workspace', path: '/fixture/hidden', sessionIds: [] }
+    ]
+  })
+  expect(f.host.querySelector('[data-row-key="workspace:visible"]')).toBeTruthy()
+  expect(f.host.querySelector('[data-row-key="workspace:hidden"]')).toBeNull()
+  expect(f.host.querySelector('[data-row-key="session:one"]')).toBeNull()
+  expect(f.host.querySelector('[data-row-key="session:two"]')).toBeTruthy()
+})
+
+it('hides a verified Bot workspace in classic grouped history and includes it in AI conversation', async () => {
   const dedicated = 'local-team-workspace'
   const ordinary = 'user-workspace'
   let workspaceId = dedicated
@@ -185,6 +257,11 @@ it('hides a verified Bot workspace only in grouped history and preserves nested 
   await act(async () => f.setGrouping('flat'))
   expectCatalog()
   await act(async () => f.setGrouping('workspace-tree'))
+  expect(f.host.textContent).not.toContain('Renamed team')
+  await act(async () => f.updateCloud({ workspacePath: '/chat' }))
+  expect(f.host.textContent).toContain('Renamed team')
+  expect(f.host.textContent).toContain('Nested user project')
+  await act(async () => f.updateCloud({ workspacePath: undefined }))
   expect(f.host.textContent).not.toContain('Renamed team')
 
   await act(async () => { workspaceId = ordinary; listeners.forEach(fn => fn()) })

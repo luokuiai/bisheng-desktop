@@ -138,39 +138,34 @@ html body[data-dsh-workspace-scene=chat][data-dsh-workspace-nav-density] .pI_x6G
   padding-inline-end: calc(var(--dsh-session-list-edge-inset) - var(--dsh-session-list-scrollbar-width) - var(--dsh-session-list-scrollbar-offset) + 12px);
 }
 body[data-dsh-workspace-scene=chat] .dshChatWorkspaceList [data-dsh-sidebar-search-header] {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto minmax(44px, auto);
+  grid-template-rows: 0 44px;
   flex: none;
-  gap: 8px;
+  gap: 8px 4px;
   height: auto;
   overflow: visible;
   margin-inline-end: 0;
   padding-inline: 0;
 }
-.dshChatWorkspaceList [data-dsh-sidebar-search-header] {
-  /* The Workspaces header row hosts the search trigger; the old dedicated
-     search row above it collapses to zero height. */
-  grid-template-rows: 0 44px;
-}
 .dshChatWorkspaceList [data-dsh-sidebar-search-header] > [data-dsh-sidebar-search-row] {
-  grid-area: 2 / 1 / 3 / -1;
+  grid-area: 2 / 1;
+  z-index: 1;
   min-width: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  /* Keep clear of the 60px row actions (arrange / new). */
-  padding-inline-end: 68px;
   pointer-events: none;
-  margin-inline-end: calc(-1 * var(--dsh-session-list-edge-inset));
 }
 .dshChatWorkspaceList [data-dsh-sidebar-search-header] > [data-dsh-sidebar-search-row] > * {
   pointer-events: auto;
 }
-/* The header label gives way while the field is open, so the field can grow
-   inside the same row instead of covering the actions. */
 .dshChatWorkspaceList [data-dsh-sidebar-search-header]:has(.dshChatSearch:not(.dshChatSearchCompact)) > :first-child {
   visibility: hidden;
+}
+.dshChatWorkspaceList [data-dsh-sidebar-search-header]:has(.dshChatSearch:not(.dshChatSearchCompact)) > [data-dsh-sidebar-header-actions] {
+  interactivity: inert;
 }
 .dshChatWorkspaceList [data-dsh-sidebar-search-header] > :first-child {
   grid-area: 2 / 1;
@@ -178,13 +173,40 @@ body[data-dsh-workspace-scene=chat] .dshChatWorkspaceList [data-dsh-sidebar-sear
 }
 .dshChatWorkspaceList [data-dsh-sidebar-search-header] > [data-dsh-sidebar-header-actions] { grid-area: 2 / 2; }
 .dshChatSearch .dshChatSearchPill { border-radius: 999px; corner-shape: round; }
+.dshChatSearch .dshChatSearchPill:focus-within {
+  background-color: var(--dsw-alias-bg-layer-1);
+  box-shadow:
+    inset 0 0 0 1px var(--dsw-alias-state-business-primary),
+    0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-business-primary) 20%, transparent);
+}
 /* Collapsed search is a single icon button; keep it on the row's trailing edge
    while the full-width field takes over when it expands. */
 .dshChatSearch.dshChatSearchCompact { display: flex; justify-content: flex-end; }
-/* Expand/collapse in place: the trigger and the field share one box so the
-   row animates between 36px and the field width. */
-.dshChatSearch { width: 36px; transition: width 180ms ease; }
-.dshChatSearch:not(.dshChatSearchCompact) { width: min(200px, 100%); }
+.dshChatSearch .dshChatSearchTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+.dshChatSearch .dshChatSearchTrigger:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dshChatSearch {
+  flex: none;
+  width: 28px;
+  margin-inline-end: 0;
+  transition: width 180ms ease, margin-inline-end 180ms ease;
+}
+.dshChatWorkspaceList [data-dsh-sidebar-search-row] .dshChatSearch:not(.dshChatSearchCompact) {
+  width: 100cqi;
+  margin-inline-end: calc(100% - 100cqi);
+}
 @media (prefers-reduced-motion: reduce) {
   .dshChatSearch { transition: none; }
 }
@@ -426,6 +448,11 @@ body[data-dsh-workspace-nav-density]:is(
   display: flex; flex-direction:column; gap:4px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
 }
 .dshWorkspaceDirectory nav { flex: 1; padding-block-end: 8px; overflow-x: hidden; }
+#dsh-workspace-safe-mode-seat { flex: none; align-self: stretch; }
+body[data-dsh-workspace-scene]:not(:has(.dshWorkspaceAccount > *))
+  :is(.dshWorkspaceDirectory,.dshWorkspaceRail):has(> #dsh-workspace-safe-mode-seat > *) {
+  padding-block-end: 0;
+}
 .dshWorkspaceNavBrand { display:flex; align-items:center; box-sizing:border-box; flex:none; }
 .dshWorkspaceDirectory :is(.dshWorkspaceRoute,.dshWorkspaceNavBrand) {
   min-width: 0; min-height: 40px; gap: 9px; border-radius: 12px; padding: 10px;

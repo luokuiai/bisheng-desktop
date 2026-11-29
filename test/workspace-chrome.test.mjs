@@ -48,9 +48,12 @@ it('starts each workspace compact and retains manual changes while navigating in
   const rail = container.querySelector('.dshWorkspaceRail')
   const directory = container.querySelector('.dshWorkspaceDirectory')
   const account = container.querySelector('[data-workspace-account-slot=compact]')
+  const safeModeSeat = container.querySelector('#dsh-workspace-safe-mode-seat')
   const actions = toolbar.querySelector('[data-workspace-actions-slot]')
   const right = toolbar.querySelector('[data-workspace-right-sidebar-slot]')
   expect(account).not.toBeNull()
+  expect(safeModeSeat?.parentElement).toBe(rail)
+  expect(safeModeSeat?.dataset.compact).toBe('true')
   expect(actions).not.toBeNull()
   expect(right).not.toBeNull()
   expect(toggle.getAttribute('aria-expanded')).toBe('false')
@@ -95,6 +98,19 @@ it('starts each workspace compact and retains manual changes while navigating in
   await render('/')
   expect(container.querySelector('[data-workspace-sidebar-toggle]').getAttribute('aria-expanded')).toBe('false')
   expect(document.body.dataset.dshWorkspaceNavDensity).toBe('compact')
+})
+
+it('moves the Safe Mode seat to the active navigation without leaving a duplicate', async () => {
+  const Chrome = createWorkspaceChrome(React)
+  await act(async () => root.render(React.createElement(Chrome, { path: '/chat', navigation: {}, t: key => key })))
+  const toggle = container.querySelector('[data-workspace-sidebar-toggle]')
+  for (const compact of [false, true]) {
+    await act(async () => toggle.click())
+    const seats = container.querySelectorAll('#dsh-workspace-safe-mode-seat')
+    expect(seats).toHaveLength(1)
+    expect(seats[0].dataset.compact).toBe(String(compact))
+    expect(seats[0].parentElement.matches('[inert], [aria-hidden=true]')).toBe(false)
+  }
 })
 
 it('shows the brand without a home action and keeps native and enterprise destinations accessible', async () => {

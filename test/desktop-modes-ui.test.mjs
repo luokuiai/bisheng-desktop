@@ -167,11 +167,13 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     navigationOptions.loadWorkModelPicker ?? (async () => null),
     navigationOptions.loadWorkspacePages ?? (async () => ({ WorkspacePages: () => React.createElement('main', { 'data-template-page': true }) }))
   )
-  const uiWorkspaceStart = navigationOptions.startSession ?? (() => {
-    if (navigate('new')) return
+  const uiWorkspaceStart = workspaceId => {
+    if (navigate('new', workspaceId)) return
+    navigationOptions.startSession?.(workspaceId)
+    liveState = { blank: true, pendingSubmissions: [], running: false, awaitingFirstTurn: false }
     setSessions({ phase: 'ready', byId: { draft: { id: 'draft', blank: true, retainedBy: { mainView: 1 } } } })
     setPanel(null)
-  })
+  }
   plugin.apply({
     theme: { getTheme: () => ({ active: { colorScheme: 'light' } }) },
     on: () => () => {},
@@ -345,6 +347,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     localeListenerCount: () => localeListeners.size,
     async navigation(entries, path = '/skills') { snapshot = { ...snapshot, navigation: { entries, homeLabel: 'Welcome' }, path, conversationId: undefined }; await act(async () => chatListener(snapshot)) },
     navigate: (...args) => navigate(...args),
+    startSession: (...args) => act(async () => uiWorkspaceStart(...args)),
     controller: registrations.get('desktop.mode.content')?.props.navigation,
     async click(mode) { await act(async () => container.querySelector(`#dsh-mode-${mode}`).click()) },
     async account(next, epoch = 1) {
@@ -871,6 +874,7 @@ it('passes the native new session action and shortcut to the Board UI sidebar bu
     workspaceRoutes: true, renderWorkspace: true, startSession, chatControls: { ChatNewSession, ChatSegment: () => null }
   })
   await act(async () => view.controller.navigate('/chat'))
+  await view.workSession(false)
   const button = container.querySelector('.dshChatSidebarNew button')
   expect(button.textContent).toBe('New session')
   expect(button.getAttribute('aria-label')).toBe('Start a new session')
@@ -879,6 +883,46 @@ it('passes the native new session action and shortcut to the Board UI sidebar bu
   startSession.mockClear()
   await act(async () => button.click())
   expect(startSession).toHaveBeenCalledTimes(1)
+})
+
+it('keeps the current blank Work session and its draft across repeated New Session actions', async () => {
+  const startSession = vi.fn()
+  const view = await mount(false, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true, startSession })
+  const draft = view.draft()
+  draft.value = 'Unsent draft'
+  const clickNew = () => container.querySelector('.dshChatSidebarNew button').click()
+  await act(async () => { clickNew(); clickNew() })
+  await view.startSession()
+  expect(startSession).not.toHaveBeenCalled()
+  expect(view.draft()).toBe(draft)
+  expect(view.draft().value).toBe('Unsent draft')
+
+  await view.workSession(false)
+  await act(async () => { clickNew(); clickNew() })
+  expect(startSession).toHaveBeenCalledOnce()
+  await view.startSession('another-workspace')
+  expect(startSession).toHaveBeenLastCalledWith('another-workspace')
+})
+
+it.each([
+  { pendingSubmissions: [{ requestId: 'sending' }] },
+  { awaitingFirstTurn: true },
+  { running: true }
+])('starts a fresh Work session when a blank summary has activity %j', async activity => {
+  const startSession = vi.fn()
+  const view = await mount(false, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true, startSession })
+  await view.workLive(activity)
+  await view.startSession()
+  expect(startSession).toHaveBeenCalledOnce()
+})
+
+it('allows New Session when Work has no selected session', async () => {
+  const startSession = vi.fn()
+  const view = await mount(false, {}, false, undefined, false, {
+    workspaceRoutes: true, renderWorkspace: true, startSession, sessionList: { phase: 'ready', byId: {} }
+  })
+  await view.startSession()
+  expect(startSession).toHaveBeenCalledOnce()
 })
 
 it('keeps the conversation mode switch available on the AI Chat route', async () => {

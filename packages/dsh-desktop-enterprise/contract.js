@@ -363,7 +363,7 @@ export async function requestJson(baseValue, path, options = {}) {
     })
   } catch (error) {
     if (options.signal?.aborted) throw error
-    throw new EnterpriseApiError('Could not reach the BiSheng platform.', {
+    throw new EnterpriseApiError('Could not reach the enterprise platform.', {
       code: 'network_error',
       uncertain: options.uncertainOnTransport === true
     })

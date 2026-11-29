@@ -162,7 +162,10 @@ window.__ModuleLoader__.load({
 
     function ChatSidebarSearch({ fallback, t, ...props }) {
       const controls = useChatControls(true)
-      return controls ? React.createElement(controls.ChatSearch, { ...props, caption: t('quickSearch') }) : fallback
+      return controls ? React.createElement(controls.ChatSearch, {
+        ...props, caption: t('quickSearch'),
+        triggerIcon: React.createElement(IconSearchOutlineRegular, { size: 16, 'aria-hidden': true })
+      }) : fallback
     }
 
     function subscribeWorkspaceToolbar(listener) {
@@ -645,6 +648,10 @@ window.__ModuleLoader__.load({
       let pendingRemoteId
       let resumeChatAfterSignIn = false
       const publish = (patch) => { value = { ...value, ...patch }; listeners.forEach(fn => fn()) }
+      const currentWorkSession = list => Object.values(list.byId).find(row => (row.retainedBy.mainView ?? 0) > 0)
+      const isBlankWorkSession = (current, live) => live
+        ? live.blank && live.pendingSubmissions.length === 0 && !live.running && !live.awaitingFirstTurn
+        : current?.blank === true
       const hasPanel = id => ctx.slots.entries('main').some(entry => entry.options.key === id)
       const currentBot = () => readBotReturn(createBotNavigation(ctx.slots).snapshot())
       let panelSource, iconRenderer, selectWorkspacePanel, botAction
@@ -957,13 +964,20 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
           const visibility = () => { if (!document.hidden) void sync() }
 // Older workspace hosts omit this registration. Failing here used to skip
 // the enterprise menu sync, so More never received knowledge and the other pages.
-const hasNavigationHandler = typeof ctx.uiWorkspace.registerNavigationHandler === 'function'
-const disposeNavigation = hasNavigationHandler
-  ? ctx.uiWorkspace.registerNavigationHandler((intent, workspaceId) => {
-    if (intent === 'new' && workspaceId === undefined && value.mode === 'chat') { void open('new'); return true }
-    if (!value.workspacePath || value.mode === 'chat') select('work')
-  })
-  : () => {}
+          const hasNavigationHandler = typeof ctx.uiWorkspace.registerNavigationHandler === 'function'
+          const disposeNavigation = hasNavigationHandler
+            ? ctx.uiWorkspace.registerNavigationHandler((intent, workspaceId) => {
+              if (intent === 'new' && workspaceId === undefined) {
+                if (value.mode === 'chat') { void open('new'); return true }
+                if (value.workspacePath === '/chat' && value.nativeWork && !value.panelOpen) {
+                  const current = currentWorkSession(ctx.sessions.list.getSnapshot())
+                  const live = current && ctx.sessions.binding(current.id)?.session.getSnapshot()
+                  if (isBlankWorkSession(current, live)) return true
+                }
+              }
+              if (!value.workspacePath || value.mode === 'chat') select('work')
+            })
+            : () => {}
 // This host never notifies session opens. A history click still replaces
 // the work session, so reveal that column when chat is covering it.
 const originalOpenSession = ctx.uiWorkspace.openSession
@@ -987,16 +1001,14 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           let workSession, unsubscribeWork = () => {}
           const workState = () => {
             const list = ctx.sessions.list.getSnapshot()
-            const current = Object.values(list.byId).find(row => (row.retainedBy.mainView ?? 0) > 0)
+            const current = currentWorkSession(list)
             const session = current && ctx.sessions.binding(current.id)?.session
             if (session !== workSession) {
               unsubscribeWork()
               workSession = session
               unsubscribeWork = session ? session.subscribe(workState) : () => {}
             }
-            const live = session?.getSnapshot()
-            const blank = live ? live.blank && live.pendingSubmissions.length === 0 && !live.running && !live.awaitingFirstTurn : current?.blank
-            publish({ workLanding: current ? blank === true : list.phase === 'ready' })
+            publish({ workLanding: current ? isBlankWorkSession(current, session?.getSnapshot()) : list.phase === 'ready' })
           }
           const panel = () => {
             const { activePanelId } = ctx.layout.panelInfo.getSnapshot()
@@ -1132,14 +1144,14 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
     /** Cloud identities stay namespaced; project ownership is projected by Harness. */
     function SharedCollection({ projects, items, mode, query, archivedOnly, searchPending = false, navigation, botNavigation, t, deleteText }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
-      const hiddenWorkspaceId = useHiddenBotWorkspace(botNavigation, mode === 'projects' && typeof window.dshDesktop?.restartHarness === 'function')
+      const grouped = state.workspacePath === '/chat' && mode === 'projects'
+      const hiddenWorkspaceId = useHiddenBotWorkspace(botNavigation, mode === 'projects' && !grouped && typeof window.dshDesktop?.restartHarness === 'function')
       const initialHistoryLoading = state.historyPhase === 'loading' && state.page === 0
       const resultsPending = initialHistoryLoading || (mode === 'search' && searchPending)
       const search = query.trim().toLocaleLowerCase()
       const local = items.map(item => ({ ...item, key: `work:${item.id}`, kind: 'work' }))
       const cloud = archivedOnly ? [] : state.items.filter(item => (item.title || t('newChat')).toLocaleLowerCase().includes(search))
         .map(item => ({ ...item, key: `chat:${item.id}`, kind: 'chat', updatedAt: Date.parse(item.updatedAt) || 0 }))
-      const grouped = state.workspacePath === '/chat' && mode === 'projects'
       const rows = (grouped ? cloud : [...local, ...cloud]).sort((a, b) => Number(!!b.blank) - Number(!!a.blank) || Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt || a.key.localeCompare(b.key))
       const renderLocal = item => React.createElement('div', { key: item.key, 'data-history-kind': 'work' }, item.render(state.mode === 'work'))
       return React.createElement('div', { className: 'dshSharedCollection', 'data-mode': state.mode },

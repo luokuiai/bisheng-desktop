@@ -89,18 +89,20 @@ describe('Safe Mode live language', () => {
     const dom = new JSDOM()
     try {
       const make = tag => dom.window.document.createElement(tag)
-      const elements = { label: make('span'), description: make('span'), manage: make('button'), exit: make('button'), compact: make('button') }
+      const elements = { label: make('span'), description: make('span'), manage: make('button'), exit: make('button'), compact: make('button'), compactExit: make('button') }
       renderSafeModeBannerLocale(elements, 'en')
       elements.exit.disabled = true
       renderSafeModeBannerLocale(elements, 'zh')
       expect(elements.label.textContent).toBe('安全模式')
       expect(elements.manage.textContent).toBe('管理插件')
       expect(elements.exit.getAttribute('aria-label')).toBe('退出安全模式并重启')
+      expect(elements.compactExit.getAttribute('aria-label')).toBe('退出安全模式并重启')
       expect(elements.compact.title).toBe('安全模式：管理插件')
       expect(elements.exit.disabled).toBe(true)
       renderSafeModeBannerLocale(elements, 'en')
       expect(elements.manage.textContent).toBe('Manage plugins')
       expect(elements.compact.getAttribute('aria-label')).toBe('Safe Mode: manage plugins')
+      expect(elements.compactExit.title).toBe('Exit Safe Mode and restart')
     } finally { dom.window.close() }
   })
 })

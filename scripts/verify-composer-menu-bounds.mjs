@@ -22,6 +22,18 @@ try {
   const trigger = await readFile(join(process.env.DSH_MENU_SOURCE ?? root, 'node_modules/@deepseek-ai/dsh-client-ui-input-trigger/lib/client.js'), 'utf8')
   const commands = await readFile(join(root, 'node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js'), 'utf8')
   const primitives = await readFile(join(root, 'node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/index.js'), 'utf8')
+  const theme = await readFile(join(root, 'node_modules/@deepseek-ai/dsh-client-ui-theme/lib/client.js'), 'utf8')
+  const conversation = await readFile(join(root, 'node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js'), 'utf8')
+  const attachment = await readFile(join(root, 'node_modules/@deepseek-ai/dsh-client-ui-attachment/lib/client.js'), 'utf8')
+  const office = await readFile(join(root, 'node_modules/dsh-desktop-office/client.js'), 'utf8')
+  const ppt = await readFile(join(root, 'node_modules/dsh-ppt-composer/lib/client.js'), 'utf8')
+  const inputBarStyles = ['css$1', 'pptAccessoryCss', 'composerAlignCss'].map(name => {
+    const declaration = conversation.split('\n').find(line => line.trimStart().startsWith('const ' + name + ' = ".uV2eYG_'))
+    assert.ok(declaration, `Installed InputBar stylesheet: ${name}`)
+    return JSON.parse(declaration.slice(declaration.indexOf('= ') + 2, -1))
+  }).join('')
+  const cornerShape = theme.match(/var corner_shape_css_default = ("[^\n]+");/)?.[1]
+  assert.ok(cornerShape, 'Installed Harness corner shape stylesheet')
   const workspace = join(root, 'packages/dsh-desktop-client-ui/workspace')
   const prepared = join(root, 'node_modules/@deepseek-ai/dsh-web-frontend/dist/desktop-workspace')
   await Promise.all(['workspace.css', 'workspace-chrome.css', 'work-conversation.css'].map(file => cp(join(prepared, file), join(temporary, file))))
@@ -34,14 +46,18 @@ try {
   await build({ stdin: { resolveDir: root, loader: 'jsx', contents: `
     import * as react from 'react'
     import React from 'react'
-    import { Fragment, forwardRef, useId, useRef, useState, useLayoutEffect } from 'react'
+    import { Fragment, forwardRef, useEffect, useId, useRef, useState, useLayoutEffect } from 'react'
     import * as react_jsx_runtime from 'react/jsx-runtime'
     import { jsx, jsxs } from 'react/jsx-runtime'
     import { createRoot } from 'react-dom/client'
     import { createPortal, flushSync } from 'react-dom'
     import { RadioDot } from '@/components/base/radio/radio'
+    import { ChatComposerLoader } from '@/chat-controls'
     import css$14 from './node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/MenuSurface.module.css'
+    import css$34 from './node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/ImageLightbox.module.css'
     const clsx = (...values) => values.filter(Boolean).join(' ')
+    const IconCloseOutlineRegular = () => null
+    ${region(primitives, 'ImageLightbox')}
     ${['overlay-top-margin', 'useAnchoredMaxHeight', 'MenuSurface'].map(name => region(primitives, name)).join('\n')}
     const _deepseek_ai_dsh_client_ui_primitives = { MenuSurface, useAnchoredMaxHeight, observeStickyMenuGroups() {} }
     ${trigger.slice(styleStart, styleEnd)}
@@ -160,6 +176,209 @@ try {
         radioSize: radio.offsetWidth, markerTop: marker.offsetTop, markerLeft: marker.offsetLeft
       }
     }
+    window.checkComposerLight = async () => {
+      const results = []
+      for (const [lines, running] of [[1, false], [2, true], [24, true], [24, false]]) {
+        flushSync(() => root.render(<div id="dsh-panel-work">
+          <div className="uV2eYG_card" data-composer-card="" style={{ width: 480 }}>
+            <div className="uV2eYG_promptRow">
+              <ChatComposerLoader running={running} />
+              <div className="uV2eYG_scroll"><div className="uV2eYG_grow">
+                <div className="uV2eYG_input" contentEditable suppressContentEditableWarning>
+                  {Array.from({ length: lines }, (_, index) => <p key={index}>Draft line {index + 1}</p>)}
+                </div>
+              </div></div>
+            </div>
+            <div className="uV2eYG_row">
+              <button className="uV2eYG_add">＋</button><button className="uV2eYG_primary">↑</button>
+            </div>
+          </div>
+        </div>))
+        await settle()
+        const prompt = document.querySelector('.uV2eYG_promptRow')
+        const clip = prompt.querySelector('.dshWorkComposerLoader svg').parentElement
+        const stroke = clip.querySelector('rect')
+        const scroll = prompt.querySelector('.uV2eYG_scroll')
+        scroll.scrollTop = scroll.scrollHeight
+        const bounds = prompt.getBoundingClientRect()
+        const scrollBounds = scroll.getBoundingClientRect()
+        const lastLine = scroll.querySelector('p:last-child').getBoundingClientRect()
+        const controlsAligned = ['.uV2eYG_add', '.uV2eYG_primary'].every(selector => {
+          const button = document.querySelector(selector).getBoundingClientRect()
+          return Math.abs(button.top + button.height / 2 - (bounds.top + bounds.height / 2)) < 1
+        })
+        results.push({
+          lines, running, width: bounds.width, height: bounds.height, controlsAligned,
+          scrolled: scroll.scrollTop > 0, lastLineVisible: lastLine.bottom <= scrollBounds.bottom,
+          shape: getComputedStyle(prompt).cornerShape,
+          clipShape: getComputedStyle(clip).cornerShape,
+          clipOverflow: getComputedStyle(clip).overflow,
+          clipHeight: clip.clientHeight,
+          strokeRadius: Number(stroke.getAttribute('rx'))
+        })
+      }
+      return results
+    }
+    window.checkComposerTemplates = async () => {
+      document.body.dataset.dshWorkspaceScene = 'chat'
+      const [office, ppt] = ${JSON.stringify([office, ppt])}.map(source => {
+        let plugin
+        window.__ModuleLoader__ = { load({ factory }) {
+          const modules = { react, 'react/jsx-runtime': react_jsx_runtime, '@deepseek-ai/dsh-client-ui-primitives': _deepseek_ai_dsh_client_ui_primitives }
+          plugin = factory(name => modules[name])
+        } }
+        new Function(source)()
+        return plugin
+      })
+      const results = []
+      for (const format of ['word', 'excel', 'ppt']) {
+        const image = 'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22/%3E'
+        const template = { id: 'example', name: 'Example', title: 'Example', mode: format, pageAspectRatios: [0.707],
+          previewImages: [image], thumbnail: image,
+          palette: { background: 'ffffff', surface: 'fafafa', text: '222222', muted: '777777', accent: '4488cc', secondary: 'dddddd' } }
+        const disposers = []
+        let Accessory, props
+        const plugin = format === 'ppt' ? ppt : office
+        plugin.apply({
+          get: () => ({ rpc: { async call() { return { ok: true, value: { templates: [template] } } } } }),
+          effect: run => disposers.push(run()),
+          on() {},
+          locale: { register() {} },
+          slots: { inject: (_name, run) => run(), register(meta, component) {
+            if (meta.name !== 'conversation.input.accessory') return
+            Accessory = component
+            props = { ...meta.inject(), session: { blank: true }, t: key => key }
+          } }
+        })
+        const render = multiline => flushSync(() => root.render(<div id="dsh-panel-work">
+          <div className="uV2eYG_card" style={{ width: 480 }}>
+            <div className="uV2eYG_promptRow">
+              <div className="uV2eYG_accessory"><div data-slot=""><Accessory {...props} /></div></div>
+              <div className="uV2eYG_scroll"><div className="uV2eYG_grow">
+                <div className="uV2eYG_input" contentEditable>{multiline ? <><p>First line</p><p>Second line</p></> : null}</div>
+                {!multiline && <div className="uV2eYG_placeholder">Describe what to build</div>}
+              </div></div>
+            </div>
+            <div className="uV2eYG_row">
+              <button className="uV2eYG_add">＋</button><button className="uV2eYG_primary">↑</button>
+            </div>
+          </div>
+        </div>))
+        const bounds = selector => document.querySelector(selector).getBoundingClientRect()
+        const height = () => bounds('.uV2eYG_promptRow').height
+        const center = selector => { const rect = bounds(selector); return rect.top + rect.height / 2 }
+        render(false)
+        await settle()
+        const before = height()
+        if (format === 'ppt') {
+          props.mode.update(undefined, state => ({ ...state, activeMode: 'ppt', templates: [template], selectedId: template.id }))
+        } else {
+          await props.store.mutate(undefined, 'mode', { mode: format })
+          await props.store.mutate(undefined, 'select', { templateId: template.id })
+        }
+        await settle()
+        const selected = height()
+        const aligned = ['.uV2eYG_placeholder', '.uV2eYG_add', '.uV2eYG_primary']
+          .every(selector => Math.abs(center(selector) - center('.uV2eYG_promptRow')) < 1)
+        const remove = document.querySelector('.dsh-template-thumb button:last-child')
+        remove.focus()
+        await settle()
+        const removeBounds = remove.getBoundingClientRect()
+        const canRemove = remove.contains(document.elementFromPoint(removeBounds.x + removeBounds.width / 2, removeBounds.y + removeBounds.height / 2))
+        render(true)
+        const expanded = height()
+        remove.click()
+        await settle()
+        const cleared = !document.querySelector('.dsh-template-thumb')
+        const expandedClear = height()
+        render(false)
+        results.push({ format, before, selected, aligned, canRemove, cleared, after: height(), expanded, expandedClear })
+        flushSync(() => root.render(null))
+        disposers.forEach(dispose => dispose?.())
+      }
+      delete window.__ModuleLoader__
+      return results
+    }
+    window.checkComposerAttachments = async () => {
+      let Attachments
+      window.__ModuleLoader__ = { load({ factory }) {
+        const modules = {
+          react, 'react/jsx-runtime': react_jsx_runtime, 'react-dom': { createPortal },
+          '@deepseek-ai/dsh-client-ui-primitives': {
+            ImageLightbox, IconCloseFillRegular: () => null, IconChevronLeftOutlineRegular: () => null,
+            IconChevronRightOutlineRegular: () => null, fileExtension: () => 'TXT', fileSizeText: () => '1 B'
+          }
+        }
+        factory(name => modules[name]).apply({ slots: {
+          registerFactory() {},
+          inject(name, register) { if (name === 'conversation.input.attachments') register() },
+          register(_meta, component) { Attachments = component }
+        } })
+      } }
+      ${attachment}
+      delete window.__ModuleLoader__
+      const image = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96"/></svg>')
+      const photo = { kind: 'image', id: 'photo', file: new File([''], 'photo.png'), previewUrl: image }
+      const file = { kind: 'file', id: 'file', file: new File(['x'], 'notes.txt') }
+      function Composer({ pending, width }) {
+        const [attachments, setAttachments] = useState(pending)
+        return <div id="dsh-panel-work">
+          <div className="uV2eYG_card" data-composer-card="" style={{ width }}>
+            <div data-slot="conversation.input.attachments" style={{ display: 'contents' }}>
+              <Attachments attachments={attachments} canAcceptDrop={false} uploads={{}}
+                onAddFiles={() => {}} onRemoveAttachment={id => setAttachments(items => items.filter(item => item.id !== id))}
+                onRetryFile={() => {}} t={key => key} />
+            </div>
+            <div className="uV2eYG_promptRow"><div className="uV2eYG_scroll" /></div>
+          </div>
+        </div>
+      }
+      const render = async (pending, width = 480, scene = 'chat') => {
+        flushSync(() => root.render(null))
+        document.body.dataset.dshWorkspaceScene = scene
+        flushSync(() => root.render(<Composer pending={pending} width={width} />))
+        await settle()
+      }
+      const bounds = selector => document.querySelector(selector).getBoundingClientRect()
+      const thumbnailSelector = 'button[title="image.openOriginal"]'
+      const promptBounds = () => bounds('.uV2eYG_promptRow')
+      const thumbnail = () => {
+        const { width, height, bottom } = bounds(thumbnailSelector)
+        return { width, height, gap: promptBounds().top - bottom }
+      }
+      const fileBounds = () => {
+        const { width, height, bottom } = bounds('[title="notes.txt"]')
+        return { width, height, gap: promptBounds().top - bottom }
+      }
+      await render([photo])
+      const single = thumbnail()
+      const opener = document.querySelector(thumbnailSelector)
+      opener.focus()
+      opener.click()
+      await settle()
+      const preview = document.querySelector('[role=dialog] img')?.getAttribute('src') === image
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await settle()
+      const focusRestored = !document.querySelector('[role=dialog]') && document.activeElement === opener
+      document.querySelector('button[aria-label="image.remove"]').click()
+      await settle()
+      const cleared = !document.querySelector('[aria-label="attachment.pending"]') && promptBounds().height === 52
+
+      document.body.setAttribute('data-ds-dark-theme', '')
+      await render([photo, file], 330)
+      const mixed = { image: thumbnail(), file: fileBounds() }
+      await render([file])
+      const fileOnly = fileBounds()
+      document.body.removeAttribute('data-ds-dark-theme')
+      await render([photo], 480, 'classic')
+      const classicWidth = thumbnail().width
+      await render(Array.from({ length: 6 }, (_, index) => ({ ...photo, id: String(index) })), 210)
+      const rail = document.querySelector('[aria-label="attachment.pending"]')
+      const overflow = document.querySelector('[aria-label="attachment.scrollRight"]') !== null
+      rail.dispatchEvent(new WheelEvent('wheel', { deltaY: 60, cancelable: true }))
+      await settle()
+      return { single, preview, focusRestored, cleared, mixed, fileOnly, classicWidth, overflow, scrolled: rail.scrollLeft > 0 }
+    }
   ` }, bundle: true, outfile: join(temporary, 'renderer.js'), alias: { '@': workspace },
     loader: { '.css': 'local-css' }, define: { 'process.env.NODE_ENV': '"production"' } })
   await writeFile(join(temporary, 'index.html'), `<!doctype html><html data-platform="win32"><head><link rel="stylesheet" href="renderer.css"><style>
@@ -174,7 +393,8 @@ try {
     .anchor{position:absolute;height:0;inset:0 0 auto}.card textarea{box-sizing:border-box;width:100%;height:78px;font-size:var(--fixture-font)}
     #add{display:block;width:30px;height:30px;margin-top:8px}
     [data-trigger-menu] [role=option]{font-size:var(--fixture-font);line-height:1.55}
-    body[data-dsh-workspace-scene=chat] *{corner-shape:superellipse(1.5)}
+    ${JSON.parse(cornerShape)}
+    ${inputBarStyles}
     .submenu-anchor{position:absolute;bottom:70px;inset-inline:28px;height:0}
   </style><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="workspace-chrome.css"><link rel="stylesheet" href="work-conversation.css">
   </head><body><div id="root"></div><script src="renderer.js"></script></body></html>`)
@@ -213,6 +433,23 @@ try {
       assert.deepEqual(workspace, { menuWidth: 361, radius: '16px', animation: 'dsh-workspace-popup-enter',
         material: 'none', focused: true, searchShape: 'round', rowFont: '14px',
         radioShapes: ['round', 'round', 'round'], radioSize: 14, markerTop: 5, markerLeft: 5 })
+      const composerLight = await window.webContents.executeJavaScript('window.checkComposerLight()')
+      assert.deepEqual(composerLight, [[1, false], [2, true], [24, true], [24, false]].map(([lines, running]) => ({
+        lines, running, width: 480, height: 52, controlsAligned: true, scrolled: lines > 1, lastLineVisible: true,
+        shape: 'round', clipShape: 'round', clipOverflow: 'hidden', clipHeight: 52, strokeRadius: 26
+      })), 'Drafts scroll inside the fixed capsule while the light and controls stay aligned')
+      const templates = await window.webContents.executeJavaScript('window.checkComposerTemplates()')
+      assert.deepEqual(templates, ['word', 'excel', 'ppt'].map(format => ({
+        format, before: 52, selected: 52, aligned: true, canRemove: true, cleared: true, after: 52, expanded: 52, expandedClear: 52
+      })), 'Template selection does not change the height or alignment of the composer')
+      const attachments = await window.webContents.executeJavaScript('window.checkComposerAttachments()')
+      const thumbnail = { width: 48, height: 48, gap: 6 }
+      assert.deepEqual(attachments, {
+        single: thumbnail, preview: true, focusRestored: true, cleared: true,
+        mixed: { image: thumbnail, file: { width: 240, height: 64, gap: 6 } },
+        fileOnly: { width: 240, height: 64, gap: 0 },
+        classicWidth: 64, overflow: true, scrolled: true
+      }, 'Work thumbnails are compact and separated from the composer while preserving native attachment actions')
       window.destroy(); app.exit(0)
     }).catch(error => { console.error(error); app.exit(1) })
   `)
