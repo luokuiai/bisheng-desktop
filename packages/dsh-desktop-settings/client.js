@@ -730,12 +730,40 @@ window.__ModuleLoader__.load({
       }, failed && h('p', { className: 'dshAccountDialogError', role: 'alert' }, t('logoutFailed')))
     }
 
-    function AccountLauncher({ wide: sidebarWide, settingsOpen, openSettings, settingsShortcut, t }) {
+    function readWorkspaceAccountSlot() {
+      const seat = document.querySelector('[data-workspace-account-slot]')
+      return seat && { seat, wide: seat.dataset.workspaceAccountSlot === 'expanded' }
+    }
+
+    function useWorkspaceAccountSlot() {
+      const [workspace, setWorkspace] = useState(readWorkspaceAccountSlot)
+      React.useLayoutEffect(() => {
+        const sync = () => {
+          const next = readWorkspaceAccountSlot()
+          setWorkspace(previous => previous?.seat === next?.seat && previous?.wide === next?.wide ? previous : next)
+        }
+        const event = 'luokui:workspace-account-slot-ready'
+        document.addEventListener(event, sync)
+        sync()
+        return () => document.removeEventListener(event, sync)
+      }, [])
+      return workspace
+    }
+
+    function SidebarAccountLauncher(props) {
+      const workspace = useWorkspaceAccountSlot()
+      return workspace ? null : h(AccountLauncher, props)
+    }
+
+    function WorkspaceAccountLauncher(props) {
+      const workspace = useWorkspaceAccountSlot()
+      return workspace ? h(AccountLauncher, { ...props, workspace, wide: workspace.wide }) : null
+    }
+
+    function AccountLauncher({ workspace, wide, settingsOpen, openSettings, settingsShortcut, t }) {
       const controls = useBoardControls()
       const identity = useAccountIdentity()
       const pending = useApprovalsPending()
-      const [workspace, setWorkspace] = useState(null)
-      const wide = workspace ? workspace.wide : sidebarWide
       const [menuOpen, setMenuOpen] = useState(false)
       const [approvalsOpen, setApprovalsOpen] = useState(false)
       const [logoutOpen, setLogoutOpen] = useState(false)
@@ -744,17 +772,6 @@ window.__ModuleLoader__.load({
       const [actionError, setActionError] = useState(false)
       const alive = useRef(true)
       const trigger = useRef(null)
-      React.useLayoutEffect(() => {
-        const sync = () => {
-          const seat = document.querySelector('[data-workspace-account-slot]')
-          const next = seat && { seat, wide: seat.dataset.workspaceAccountSlot === 'expanded' }
-          setWorkspace(previous => previous?.seat === next?.seat && previous?.wide === next?.wide ? previous : next)
-        }
-        const event = 'luokui:workspace-account-slot-ready'
-        document.addEventListener(event, sync)
-        sync()
-        return () => document.removeEventListener(event, sync)
-      }, [])
       useEffect(() => { setMenuOpen(false) }, [workspace?.seat])
       const closeApprovals = React.useCallback(() => setApprovalsOpen(false), [])
       const restoreApprovalsFocus = React.useCallback(() => trigger.current?.focus(), [])
@@ -1147,7 +1164,8 @@ window.__ModuleLoader__.load({
         void window.dshEnterpriseChat?.state().then(state => { if (!disposed && request === revision) sync(state) }).catch(() => { /* Unavailable capability stays hidden until the next host state. */ })
         return () => { disposed = true; unsubscribe?.(); disposeEntry?.() }
       }, 'desktop-settings: account capabilities')
-      register('settings.launcher', 'desktop-account-menu', AccountLauncher)
+      register('settings.launcher', 'desktop-account-menu', SidebarAccountLauncher)
+      register('settings.workspace.account', 'desktop-workspace-account-menu', WorkspaceAccountLauncher)
       // The shell only has glyphs for its native sections and falls back to the gear; the Bisheng
       // sections get theirs here, through the shell's own row so selection and focus stay native.
       ctx.slots.inject('settings.navigation', () => ctx.slots.register({ name: 'settings.navigation', id: 'desktop-nav-glyphs', inject: () => ({ t }) }, SettingsNavigation))

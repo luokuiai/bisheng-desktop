@@ -1,7 +1,6 @@
 // The titlebar is loaded independently of the heavier page catalogue. The two
 // surfaces share Harness's React instance and navigation controller.
 const localEntries = [
-  { id: '/', kind: 'local', route: '/', icon: 'home' },
   { id: '/chat', kind: 'local', route: '/chat', icon: 'chat' }
 ]
 // The original platform menu keeps its published order. Entries are emitted
@@ -19,7 +18,6 @@ const pageSidebars = new Set(['/components'])
 const nativeSurfaces = new Map([
   ['/ai-chat', 'code'], ['/ai-image-generation', 'image'], ['/project-board', 'board'], ['/multi-agent-chat', 'agents']
 ])
-const compactKey = 'dsh-desktop:workspace:compact'
 
 export function workspaceScene(path) {
   if (path === '/chat') return 'chat'
@@ -35,8 +33,8 @@ export function sidebarShortcut(event, binding, macos) {
       binding.modifiers.includes(name) === [event.ctrlKey, event.metaKey, event.altKey, event.shiftKey][i])
 }
 
-const pageKey = path => path.startsWith('/admin/') ? 'admin' : path.slice(1) || 'home'
-const activeRoute = (path, dest) => path === dest || (dest !== '/' && path.startsWith(dest + '/'))
+const pageKey = path => path.startsWith('/admin/') ? 'admin' : path.slice(1)
+const activeRoute = (path, dest) => path === dest || path.startsWith(dest + '/')
 const mark = '/desktop-workspace/luokui-ai-logo.png'
 const iconFile = '/desktop-workspace/workspace-icons.svg'
 const EMPTY_STATE = {}
@@ -66,43 +64,7 @@ export function buildDestinations({ entries = [], workspaceEntries = [] } = {}) 
   return destinations
 }
 
-// Some template sidebars sit inside their own padded flex item. Animate its
-// occupied width, preserving the authored panel width and any focused editor.
-function preparePageMotion() {
-  const body = document.body
-  const sidebar = document.querySelector('[data-desktop-workspace-path] [data-titlebar-sidebar="desktop"]')
-  if (!sidebar || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null
-  const parent = sidebar.parentElement
-  const wrapped = parent?.childElementCount === 1 && getComputedStyle(parent.parentElement).display.includes('flex')
-  const column = wrapped ? parent : sidebar
-  const density = body.dataset.dshWorkspaceDensity
-  body.dataset.dshWorkspaceDensity = 'compact'
-  const closed = column.getBoundingClientRect()
-  const closedMargin = Number.parseFloat(getComputedStyle(column).marginInlineEnd) || 0
-  body.dataset.dshWorkspaceDensity = density
-  body.dataset.dshWorkspaceNavMotion = ''
-  const style = getComputedStyle(column)
-  const width = column.getBoundingClientRect().width
-  const margin = Number.parseFloat(style.marginInlineEnd) || 0
-  const gap = Number.parseFloat(getComputedStyle(column.parentElement).columnGap) || 0
-  const end = wrapped ? closed.width + closedMargin : -gap
-  column.style.setProperty('--dsh-workspace-column-end', margin + 'px')
-  column.style.setProperty('--dsh-workspace-column-closed', (end - width) + 'px')
-  column.dataset.dshWorkspaceNavColumn = ''
-  column.getBoundingClientRect()
-  return {
-    column, sidebar,
-    dispose() {
-      delete column.dataset.dshWorkspaceNavColumn
-      delete body.dataset.dshWorkspaceNavMotion
-      column.style.removeProperty('--dsh-workspace-column-end')
-      column.style.removeProperty('--dsh-workspace-column-closed')
-      sidebar.inert = false
-    }
-  }
-}
-
-export function createWorkspaceChrome(React) {
+export function createWorkspaceChrome(React, { Tooltip } = {}) {
   const h = React.createElement
 
   function Icon({ name }) {
@@ -110,27 +72,23 @@ export function createWorkspaceChrome(React) {
       h('use', { href: iconFile + '#' + name }))
   }
 
-  // The local-storage implementation in the desktop preload survives changes
-  // to Harness's loopback port. Storage-less webviews still support toggling.
-  function readCompact() {
-    try { return window.localStorage.getItem(compactKey) === 'true' }
-    catch { return false }
-  }
-
-  function RouteButton({ destination, active, t, navigate, openRemote, compact = false, branded = false }) {
+  function RouteButton({ destination, active, t, navigate, openRemote, compact, inactive }) {
     const label = destination.label || t(destination.labelKey || pageKey(destination.route))
     const dest = destination.route
     const open = destination.open ?? (() => destination.kind === 'remote'
       ? (openRemote ? openRemote(destination.moduleId) : navigate(dest))
       : navigate(dest))
-    return h('button', {
+    const withHint = compact && Tooltip
+    const button = h('button', {
       type: 'button', className: 'dshWorkspaceRoute', 'data-workspace-route': dest,
       'data-workspace-kind': destination.kind,
-      title: compact ? label : undefined, 'aria-label': label, 'aria-current': active ? 'page' : undefined,
+      title: withHint ? undefined : label, 'aria-label': label, 'aria-current': active ? 'page' : undefined,
       onClick: open
-    }, branded
-      ? h(React.Fragment, null, h('img', { src: mark, alt: '' }), h('strong', null, 'LUOKUI-AI'))
-      : h(React.Fragment, null, destination.glyph ?? h(Icon, { name: destination.icon }), !compact && h('span', null, label)))
+    }, destination.renderGlyph ? destination.renderGlyph(!inactive) : destination.glyph ?? h(Icon, { name: destination.icon }),
+      !compact && h('span', null, label))
+    return withHint ? h(Tooltip, {
+      label: h('span', { 'data-workspace-rail-hint': '' }, label), side: 'right', portal: true, disabled: inactive
+    }, button) : button
   }
 
   // The Harness host and template builds can use different React majors.
@@ -144,18 +102,16 @@ export function createWorkspaceChrome(React) {
     return h('aside', {
       ref: navigationRef(navRef, inactive), className: compact ? 'dshWorkspaceRail' : 'dshWorkspaceDirectory',
       'aria-hidden': inactive || undefined
-    }, compact && h('button', { type: 'button', className: 'dshWorkspaceRailBrand',
-      title: t('home'), 'aria-label': t('home'), onClick: () => navigate('/') }, h('img', { src: mark, alt: '' })),
-    h('nav', { 'aria-label': compact ? t('quickNavigation') : t('navigation') },
+    }, h('nav', { 'aria-label': compact ? t('quickNavigation') : t('navigation') },
+      h('div', { className: 'dshWorkspaceNavBrand' },
+        h('img', { src: mark, alt: compact ? 'LUOKUI-AI' : '' }), !compact && h('strong', null, 'LUOKUI-AI')),
       destinations.map(destination => h(RouteButton, {
-        key: destination.id, destination, active: destination.id === activeId, t, navigate, openRemote, compact,
-        branded: !compact && destination.route === '/'
+        key: destination.id, destination, active: destination.id === activeId, t, navigate, openRemote, compact, inactive
       }))))
   }
 
-  return function WorkspaceChrome({ path, native = false, navigation, theme, shortcuts, expandBotSidebar, t, modePicker }) {
-    const [compact, setCompact] = React.useState(readCompact)
-    const dark = React.useSyncExternalStore(theme.subscribe, theme.snapshot) === 'dark'
+  return function WorkspaceChrome({ path, native = false, navigation, shortcuts, t }) {
+    const [compact, setCompact] = React.useState(true)
     const state = React.useSyncExternalStore(navigation.subscribe ?? EMPTY_SUBSCRIBE, navigation.snapshot ?? EMPTY_SNAPSHOT)
     const destinations = buildDestinations({
       entries: state.connected ? state.navigation?.entries : undefined,
@@ -168,58 +124,33 @@ export function createWorkspaceChrome(React) {
     const toggleRef = React.useRef(null)
     const navRef = React.useRef(null)
     const railRef = React.useRef(null)
-    const moving = React.useRef(null)
     const scene = native ? 'workspace' : workspaceScene(path)
     const surface = native ? nativeSurfaces.get(path) : undefined
-    const showHostNavigation = scene !== 'chat'
     const sessionToolbar = scene === 'chat' && state.mode === 'work' && state.nativeWork && !state.panelOpen
-    const accountPlacement = !showHostNavigation ? undefined : compact ? 'compact' : scene === 'workspace' ? 'expanded' : undefined
+    const accountPlacement = compact ? 'compact' : 'expanded'
     const toggle = () => {
-      const active = document.activeElement
-      const inPageSidebar = active?.closest('[data-titlebar-sidebar]') ||
-        (scene === 'chat' && active?.closest('[data-dsh-sidebar-root]')) ||
-        (surface === 'agents' && active?.closest('.bt-leftcol'))
-      if ((compact ? railRef.current : navRef.current)?.contains(active) || inPageSidebar) {
+      if ((compact ? railRef.current : navRef.current)?.contains(document.activeElement)) {
         toggleRef.current?.focus({ preventScroll: true })
       }
-      if (scene === 'page' && !moving.current) moving.current = preparePageMotion()
-      try { window.localStorage.setItem(compactKey, String(!compact)) } catch { /* Session-only navigation preference. */ }
-      setCompact(!compact)
+      setCompact(value => !value)
     }
     React.useLayoutEffect(() => {
       const body = document.body
       body.dataset.dshWorkspaceScene = scene
       if (surface) body.dataset.dshWorkspaceNative = surface
-      body.dataset.dshWorkspaceDensity = compact ? 'compact' : 'expanded'
+      // Published board and team clients require this value to expose and align
+      // their content sidebars. Code Workbench owns its toggle when it is absent.
+      if (surface === 'board' || surface === 'agents') body.dataset.dshWorkspaceDensity = 'expanded'
       return () => {
         delete body.dataset.dshWorkspaceScene
         delete body.dataset.dshWorkspaceNative
         delete body.dataset.dshWorkspaceDensity
       }
-    }, [scene, compact, surface])
+    }, [scene, surface])
     React.useLayoutEffect(() => {
-      if (surface === 'agents' && !compact) expandBotSidebar?.()
-    }, [surface, compact, expandBotSidebar])
-    React.useLayoutEffect(() => {
-      const motion = moving.current
-      if (!motion) return
-      let current = true
-      motion.sidebar.inert = compact
-      const animations = motion.column.getAnimations().filter(animation =>
-        animation.transitionProperty === 'margin-inline-end' || animation.transitionProperty === 'margin-right' ||
-        animation.transitionProperty === 'clip-path')
-      Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
-        if (current && moving.current === motion) {
-          motion.dispose()
-          moving.current = null
-        }
-      })
-      return () => { current = false }
+      document.body.dataset.dshWorkspaceNavDensity = compact ? 'compact' : 'expanded'
+      return () => { delete document.body.dataset.dshWorkspaceNavDensity }
     }, [compact])
-    React.useLayoutEffect(() => () => {
-      moving.current?.dispose()
-      moving.current = null
-    }, [path])
     React.useLayoutEffect(() => {
       // Templates portal their right-side history or inspector control into
       // this seat. Notify on both edges, including a switch back to native UI.
@@ -244,7 +175,7 @@ export function createWorkspaceChrome(React) {
       }
       window.addEventListener('keydown', handle, true)
       return () => window.removeEventListener('keydown', handle, true)
-    }, [compact, shortcuts, scene, surface])
+    }, [compact, shortcuts])
     const navigate = navigation.navigate
     const openRemote = moduleId => navigation.openRemoteModule?.(moduleId)
     const tool = (icon, label, activate, extra = {}) => h('button', {
@@ -259,18 +190,14 @@ export function createWorkspaceChrome(React) {
               if (event.button === 0 && document.activeElement?.matches('textarea,input,[contenteditable="true"]')) event.preventDefault()
             }
           }),
-          tool('home', t('home'), () => navigate('/')),
           path.startsWith('/templates/') && tool('templates', t('templates'), () => navigate('/templates'))),
-        scene === 'chat' && modePicker && h('div', { className: 'dshWorkspaceModePicker' }, modePicker),
         h('div', { className: 'dshWorkspaceToolbarEnd' },
           sessionToolbar && h('div', { 'data-workspace-session-toolbar': '' }),
           h('div', { className: 'dshWorkspaceTools' },
             h('span', { 'data-workspace-actions-slot': '', className: 'dshWorkspacePortal dshWorkspaceActions' }),
-            tool('settings', t('settings'), () => navigation.host.openCapability('settings')),
-            tool(dark ? 'sun' : 'moon', t(dark ? 'light' : 'dark'), () => theme.set(dark ? 'light' : 'dark')),
             h('span', { 'data-workspace-right-sidebar-slot': '' })))),
-      showHostNavigation && h(DirectoryNav, { compact: true, destinations, activeId, t, navigate, openRemote, navRef: railRef, inactive: !compact }),
-      showHostNavigation && scene === 'workspace' && h(DirectoryNav, { destinations, activeId, t, navigate, openRemote, navRef, inactive: compact }),
-      accountPlacement && h('div', { className: 'dshWorkspaceAccount', 'data-workspace-account-slot': accountPlacement }))
+      h(DirectoryNav, { compact: true, destinations, activeId, t, navigate, openRemote, navRef: railRef, inactive: !compact }),
+      h(DirectoryNav, { destinations, activeId, t, navigate, openRemote, navRef, inactive: compact }),
+      h('div', { className: 'dshWorkspaceAccount', 'data-workspace-account-slot': accountPlacement }))
   }
 }

@@ -1,22 +1,23 @@
-/* The native session/attachment/editor slots remain in the Harness grid. */
+/* Keep Harness's original session, dock and resize handle in the shared shell tracks. */
+body[data-dsh-workspace-scene=chat] .dshModes[data-workspace-native-dock] {
+  display: grid;
+  grid-template: minmax(0, 1fr) / subgrid;
+}
+body[data-dsh-workspace-scene=chat] .dshModes[data-workspace-native-dock] > #dsh-panel-work {
+  grid-column: main / end;
+  grid-template-columns: subgrid;
+}
 body[data-dsh-workspace-scene=chat] #dsh-panel-work {
-  --dsh-work-paper: var(--dsh-workspace-card-surface);
+  --dsh-work-paper: var(--dsh-workspace-main-surface);
   --dsh-work-surface: var(--color-background-primary-default, var(--dsw-alias-bg-base));
   --dsh-work-gap: 12px;
   box-sizing: border-box;
   min-width: 0;
-  padding: var(--dsh-workspace-content-inset);
-  padding-inline-end: 0;
+  padding: 0;
   grid-template-columns: minmax(0, 1fr) minmax(0px, 0px);
   font-family: var(--font-inter), 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
-body[data-dsh-workspace-scene=chat] .pI_x6G_frame:not([data-rightbar-collapsed]) #dsh-panel-work {
-  grid-template-columns: minmax(0, 1fr) minmax(0px, var(--dsh-work-rightbar-width));
-}
 @media (prefers-reduced-motion: no-preference) {
-  body[data-dsh-workspace-scene=chat] .pI_x6G_frame:not([data-dragging], [data-rightbar-fullscreen], [data-rightbar-instant]) #dsh-panel-work {
-    transition: grid-template-columns var(--ds-transition-duration-slow) var(--ds-ease-in-out);
-  }
   @starting-style {
     body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-sidebar-right-panel=push][data-sidebar-right-open] :is([data-dockkit-host=dock], [data-dockkit-empty], [data-dockkit-divider]) {
       transform: translateX(var(--dsh-sidebar-width));
@@ -29,18 +30,72 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-work > .pI_x6G_centerCol {
   position: relative;
   isolation: isolate;
   border: none;
-  border-radius: var(--dsh-workspace-card-radius);
+  border-radius: 0;
   overflow: clip;
   box-shadow: none;
 }
-body[data-dsh-workspace-scene=chat] .pI_x6G_frame[data-rightbar-collapsed] #dsh-panel-work > .pI_x6G_centerCol {
-  margin-inline-end: 12px;
+/* Both modes share a single focusable switch. Anchor it to the active card
+   so neither the session list nor an open dock counts toward its center. */
+body[data-dsh-workspace-scene=chat] #dsh-panel-work:not([hidden]) > .pI_x6G_centerCol,
+body[data-dsh-workspace-scene=chat] #dsh-panel-chat:not([hidden]) {
+  anchor-name: --dsh-mode-card;
+}
+.dshModes > .dshWorkspaceModePicker {
+  position: absolute;
+  position-anchor: --dsh-mode-card;
+  top: anchor(top);
+  left: anchor(left);
+  right: anchor(right);
+  height: var(--dsh-mode-header-height);
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+}
+.dshWorkspaceModePicker > * { pointer-events: auto; }
+.dshModes:has(> .dshWorkspaceModePicker) #dsh-panel-work > .pI_x6G_centerCol {
+  box-sizing: border-box;
+  padding-block-start: var(--dsh-mode-header-height);
+}
+.pI_x6G_frame[data-rightbar-fullscreen] .dshModes:has(> #dsh-panel-work:not([hidden])) > .dshWorkspaceModePicker {
+  display: none;
 }
 body[data-dsh-workspace-scene=chat] #dsh-panel-work > [data-rightbar-col] {
   grid-area: 1 / 2;
   z-index: 2;
-  margin-block: -12px;
+  margin-block: 0;
   anchor-name: --dsh-workspace-dock;
+}
+body[data-dsh-workspace-scene=chat] .dshModes[data-workspace-native-dock] #dsh-panel-work > [data-rightbar-col] {
+  grid-column: extension / end;
+}
+/* Harness keeps a preferred pixel width, and supplies 100vw in fullscreen.
+   Both can exceed the space beside the host navigation and session list. */
+.dshModes[data-workspace-native-dock] #dsh-panel-work [data-sidebar-right-panel][data-sidebar-right-open] {
+  max-width: 100%;
+}
+.dshModes[data-workspace-native-dock] #dsh-panel-work > [data-rightbar-col]:has([data-sidebar-right-session]:not([hidden]) [data-sidebar-right-panel=fullscreen][data-sidebar-right-open]) {
+  grid-column: main / end;
+}
+.dshModes[data-workspace-native-dock] #dsh-panel-work > .pI_x6G_handle[data-side=rightbar] {
+  grid-area: 1 / extension / 2 / end;
+  left: 0;
+  right: auto;
+  margin-left: -4px;
+}
+/* A narrow Work area keeps its full conversation width. The active session's
+   extension opens over its right edge and retains the normal close/fullscreen actions. */
+.dshModes[data-workspace-native-dock][data-workspace-narrow-dock] #dsh-panel-work:has(
+  > [data-rightbar-col] [data-sidebar-right-session]:not([hidden], [data-sidebar-right-panel])
+  [data-sidebar-right-panel=push][data-sidebar-right-open]
+) {
+  & > .pI_x6G_centerCol, & > [data-rightbar-col] { grid-column: main / end; }
+  & > [data-rightbar-col] {
+    justify-self: end;
+    width: min(320px, 100%);
+  }
+  & > .pI_x6G_handle[data-side=rightbar] { display: none; }
 }
 body[data-dsh-workspace-scene=chat] .pI_x6G_frame[data-rightbar-fullscreen] #dsh-panel-work > .pI_x6G_centerCol {
   content-visibility: hidden;
@@ -49,7 +104,7 @@ body[data-dsh-workspace-scene=chat] .pI_x6G_frame[data-rightbar-fullscreen] #dsh
   background: var(--dsw-alias-bg-base);
 }
 html:not([data-windows-titlebar]:not([data-fullscreen])) body[data-dsh-workspace-scene=chat] #dsh-panel-work > [data-rightbar-col] {
-  margin-block-start: calc(-12px - var(--dsh-workspace-bar));
+  margin-block-start: calc(-1 * var(--dsh-workspace-bar));
 }
 html:not([data-windows-titlebar]:not([data-fullscreen])) body[data-dsh-workspace-scene=chat] #dsh-panel-work > .pI_x6G_handle[data-side=rightbar] {
   top: calc(-1 * var(--dsh-workspace-bar));
@@ -91,6 +146,7 @@ body[data-dsh-workspace-scene=chat] .wSkVaW_body { --dsh-composer-side-clearance
 body[data-dsh-workspace-scene=chat] .wSkVaW_scrollBody { scrollbar-gutter: auto; margin: 0; }
 body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-content-phase=hero] > [data-conversation-scroll] {
   justify-content: safe center;
+  container: dsh-work-welcome / size;
 }
 body[data-dsh-workspace-scene=chat] .wSkVaW_composerHero {
   width: min(100%, 792px);
@@ -113,7 +169,23 @@ body[data-dsh-workspace-scene=chat] .pXSMma_root {
 body[data-dsh-workspace-scene=chat] .pXSMma_fishHitbox { display: none; }
 body[data-dsh-workspace-scene=chat] .pXSMma_titleGroup { min-width: 0; }
 body[data-dsh-workspace-scene=chat] .pXSMma_titleGroup > [data-slot] { min-width: 0; }
-.dshWorkWelcome { display: flex; align-items: center; flex-direction: column; gap: 4px; text-align: center; }
+.dshWorkWelcome { position: relative; display: flex; align-items: center; flex-direction: column; gap: 4px; text-align: center; }
+.dshWorkWelcomeArt {
+  position: absolute;
+  bottom: calc(100% + clamp(12px, 3cqh, 30px));
+  inline-size: min(456px, 86cqw, calc(100cqh - 315px));
+  aspect-ratio: 456 / 208;
+  pointer-events: none;
+}
+/* In a compact pane the artwork scrolls with the heading and composer. */
+@container dsh-work-welcome (max-height: 510px) or (max-width: 480px) {
+  .dshWorkWelcomeArt {
+    position: relative;
+    bottom: auto;
+    inline-size: min(300px, 84cqw, 40cqh);
+    margin-block-end: 8px;
+  }
+}
 .dshWorkWelcome strong { font-size: 22px; line-height: 28px; letter-spacing: -.035em; font-weight: 550; }
 .dshWorkIntro,.dshWorkPrompts button { color: var(--dsw-alias-label-secondary); font: 400 14px/20px var(--font-inter), 'PingFang SC', 'Microsoft YaHei', sans-serif; }
 .dshWorkPrompts { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
@@ -187,7 +259,7 @@ body[data-dsh-workspace-scene=chat] .uV2eYG_promptRow {
   border-radius: 999px;
   corner-shape: round;
   background: var(--dsh-work-surface);
-  box-shadow: 0 1px 2px var(--dsw-alias-border-l2);
+  box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2), 0 1px 2px var(--dsw-alias-border-l1);
 }
 body[data-dsh-workspace-scene=chat] .dshWorkComposerLoader {
   position: absolute;
@@ -224,13 +296,38 @@ body[data-dsh-workspace-scene=chat] .uV2eYG_add[aria-expanded=true] svg { rotate
   body[data-dsh-workspace-scene=chat] .uV2eYG_add { transition: background-color 150ms ease; }
   body[data-dsh-workspace-scene=chat] .uV2eYG_add svg { transition: rotate 200ms ease; }
 }
-body[data-dsh-workspace-scene=chat] [data-trigger-menu="/"] {
+body[data-dsh-workspace-scene=chat] :is([data-trigger-menu="/"], [data-dsh-command-popup]) {
   inset-inline: 8px auto;
   width: min(361px, calc(100% - 16px));
 }
-body[data-dsh-workspace-scene=chat] :is([data-trigger-menu], .dshWorkPicker) {
+body[data-dsh-workspace-scene=chat] :is([data-trigger-menu], [data-dsh-command-popup], .dshWorkPicker) {
   --dsw-menu-surface-fill: transparent;
   --dsw-menu-backdrop-filter: none;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-command-popup] {
+  min-width: 0;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-command-popup] > input {
+  box-sizing: border-box;
+  flex: none;
+  min-width: 0;
+  margin: 0 0 4px;
+  padding: 6px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  corner-shape: round;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-command-popup] > input:focus {
+  border-color: var(--dsw-alias-state-business-primary);
+}
+body[data-dsh-workspace-scene=chat] :is([data-trigger-menu="/"], [data-dsh-command-popup]) [role=listbox] { gap: 2px; }
+body[data-dsh-workspace-scene=chat] [data-dsh-command-popup] [data-dsh-command-detail] {
+  color: var(--dsw-alias-label-secondary);
+  font-size: inherit;
+  line-height: inherit;
 }
 body[data-dsh-workspace-scene=chat] .uV2eYG_row :is(button[aria-haspopup="menu"], .dshWorkPickerTrigger) {
   border-radius: 10px;
@@ -241,7 +338,6 @@ body[data-dsh-workspace-scene=chat] [data-trigger-menu="/"][data-overflow-below]
   inset-inline: 8px 14px;
   bottom: 8px;
 }
-body[data-dsh-workspace-scene=chat] [data-trigger-menu="/"] [role=listbox] { gap: 2px; }
 body[data-dsh-workspace-scene=chat] [data-trigger-menu="/"] [role=presentation] {
   padding: 4px 8px;
   color: var(--dsw-alias-label-secondary);

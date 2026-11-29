@@ -1,8 +1,29 @@
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js b/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js
-index 111d8aa..688ce79 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js
-@@ -1954,6 +1954,9 @@ window.__ModuleLoader__.load({
+@@ -1551,7 +1551,10 @@
+ 						...contribution.icon === void 0 ? {} : { icon: contribution.icon }
+ 					});
+ 				}
+-				const visible = rows.filter((c) => req.position === "leading" || c.hint === void 0);
++				const desktopWork = document.body?.dataset.dshWorkspaceScene === "chat";
++				const visible = rows.filter(({ name, hint }) =>
++					(req.position === "leading" || hint === void 0) &&
++					(!desktopWork || name !== "permission" && name !== "model"));
+ 				return req.query === "" ? sectionRows(visible, this.t) : (0, _deepseek_ai_dsh_client_ui_primitives.rankByName)(visible, req.query);
+ 			}
+ 			/** Decision table, menu column: contribution/decorated-host → popup or action; host input → claim; host bare → detached execute. */
+@@ -1940,6 +1943,9 @@ window.__ModuleLoader__.load({
+ 			const renderOption = (option, index) => (0, react_jsx_runtime.jsxs)("div", {
+ 				role: "option",
+ 				"aria-selected": index === state.active,
++				title: document.body?.dataset.dshWorkspaceScene === "chat"
++					? [option.label, option.detail].filter(Boolean).join("\n")
++					: void 0,
+ 				"aria-label": option.badge === void 0 ? void 0 : `${option.label} ${option.badge}`,
+ 				className: clsx(PopupSelectView_module_css_default.row, index === state.active && PopupSelectView_module_css_default.rowActive),
+ 				onClick: () => {
+@@ -1954,6 +1960,9 @@ window.__ModuleLoader__.load({
  						children: [(0, react_jsx_runtime.jsx)("span", {
  							className: PopupSelectView_module_css_default.labelText,
  							children: option.label
@@ -12,6 +33,22 @@ index 111d8aa..688ce79 100644
  						}), option.badge !== void 0 && (0, react_jsx_runtime.jsx)("sup", {
  							className: PopupSelectView_module_css_default.badge,
  							children: option.badge
+@@ -1961,6 +1970,7 @@
+ 					}),
+ 					option.detail !== void 0 && (0, react_jsx_runtime.jsx)("span", {
+ 						className: PopupSelectView_module_css_default.detail,
++						"data-dsh-command-detail": "",
+ 						children: option.detail
+ 					}),
+ 					option.active === true && (0, react_jsx_runtime.jsx)("span", {
+@@ -1973,6 +1983,7 @@
+ 			return (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [state.confirming === null && (0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.MenuSurface, {
+ 				ref: cardRef,
+ 				className: PopupSelectView_module_css_default.card,
++				"data-dsh-command-popup": "",
+ 				style: { maxHeight },
+ 				"aria-label": t("overlay.aria", { command: String(state.command) }),
+ 				onKeyDown,
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/contract.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/contract.d.ts
 index 93cd2d4..cc4596f 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/contract.d.ts

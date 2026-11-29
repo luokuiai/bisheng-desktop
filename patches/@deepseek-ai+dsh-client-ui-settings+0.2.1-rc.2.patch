@@ -1,8 +1,8 @@
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-settings/lib/types/client/contract/slots.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-settings/lib/types/client/contract/slots.d.ts
-index 3253a36..309ca3a 100644
+index 3253a36..c4025f3 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-settings/lib/types/client/contract/slots.d.ts
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-settings/lib/types/client/contract/slots.d.ts
-@@ -10,6 +10,15 @@
+@@ -10,6 +10,17 @@
   */
  declare module '@deepseek-ai/dsh-client-ui-slots' {
      interface SlotMap {
@@ -15,10 +15,12 @@ index 3253a36..309ca3a 100644
 +        /** Layout for feature-owned header actions; unknown contributions stay available. */
 +        'settings.actions.layout': { kind: 'single'; scope: 'root'; owner: SettingsItemsLayoutOwnerProps };
 +        'settings.controls': { kind: 'single'; scope: 'root'; owner: { open: boolean; render: (controls?: SettingsControls, exiting?: boolean) => import('react').ReactNode } };
++        /** Workspace account menu; remains available alongside a surface-specific settings launcher. */
++        'settings.workspace.account': { kind: 'single'; scope: 'root'; owner: SettingsLauncherOwnerProps };
          /** Optional sidebar account launcher; opens the shell-owned settings panel. */
          'settings.launcher': {
              kind: 'single';
-@@ -128,11 +137,11 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
+@@ -128,11 +139,11 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
  export interface SettingsGeneralItemOwnerProps {
      /** Marker field: item owner props are intentionally empty. */
      children?: never;
@@ -33,7 +35,7 @@ index 3253a36..309ca3a 100644
  }
  /** Owner share of the trigger content seat: the sidebar column state. */
  export interface SettingsTriggerOwnerProps {
-@@ -154,6 +163,34 @@ export interface SettingsHeaderOwnerProps {
+@@ -154,6 +165,34 @@ export interface SettingsHeaderOwnerProps {
  export interface SettingsSectionOwnerProps {
      /** Close the settings panel (the shell owns the open state). */
      close: () => void;
@@ -68,7 +70,7 @@ index 3253a36..309ca3a 100644
  }
  /** Owner share of the currently active settings-backed onboarding step. */
  export interface SettingsOnboardingOwnerProps {
-@@ -182,4 +219,13 @@ export interface SettingsLauncherOwnerProps {
+@@ -182,4 +221,13 @@ export interface SettingsLauncherOwnerProps {
      /** @param id - registered onboarding editor to open explicitly. */
      openOnboarding: (id: string) => void;
  }

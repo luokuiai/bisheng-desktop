@@ -1,15 +1,33 @@
 import { EventEmitter } from 'node:events'
 import { shell } from 'electron'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EnterpriseChatView } from '../src/main/enterprise/chat-view'
 import { EnterprisePlatformError } from '../src/main/enterprise/enterprise-request'
 import { parseChatPresentation } from '../src/shared/enterprise-chat-view'
 import { parseWebSession } from '../src/main/enterprise/web-session'
 
 const fake = vi.hoisted(() => ({ views: [] as any[], sessions: [] as any[], hangLoads: false, loadFailures: 0, loadErrorCode: 'ERR_CONNECTION_RESET', emitCloseAsGone: false, loadLanding: undefined as string | undefined }))
+const tooltip = vi.hoisted(() => ({
+  create: vi.fn(), ignoreMouse: vi.fn(), paint: vi.fn(async (_script: string) => {}), setBounds: vi.fn(),
+  zoom: vi.fn(), show: vi.fn(), hide: vi.fn(), destroy: vi.fn(), load: vi.fn(async (_url: string) => {})
+}))
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events')
   return {
+    BrowserWindow: class extends EventEmitter {
+      private visible = false
+      private destroyed = false
+      constructor(options: Electron.BrowserWindowConstructorOptions) { super(); tooltip.create(options) }
+      webContents = { setWindowOpenHandler: vi.fn(), executeJavaScript: tooltip.paint, setZoomFactor: tooltip.zoom }
+      isVisible = () => this.visible
+      isDestroyed = () => this.destroyed
+      loadURL = tooltip.load
+      setBounds = tooltip.setBounds
+      setIgnoreMouseEvents = tooltip.ignoreMouse
+      showInactive() { this.visible = true; tooltip.show() }
+      hide() { this.visible = false; tooltip.hide() }
+      destroy() { this.destroyed = true; tooltip.destroy(); this.emit('closed') }
+    },
     session: { fromPartition: () => {
       const isolated = { webRequest: { onBeforeRequest: vi.fn(), onBeforeSendHeaders: vi.fn(), onCompleted: vi.fn() }, fetch: vi.fn(async (url: string) => url.endsWith('usage-summary') || url.endsWith('quota/effective') ? usageResponse(url) : ({ ok: true, json: async () => ({ data: [{ chat_id: 'cloud-a', name: 'Cloud A', flow_type: 15, update_time: '2026-10-16' }] }) })), cookies: { set: vi.fn(async () => {}) }, clearStorageData: vi.fn(async () => {}), closeAllConnections: vi.fn(async () => {}), setPermissionRequestHandler: vi.fn(), setPermissionCheckHandler: vi.fn() }
       fake.sessions.push(isolated)
@@ -60,6 +78,139 @@ function fixture() {
 const hostedAppUrl = 'https://enterprise.example/apps/writing-assistant/'
 const hostedAppBounds = { x: 32, y: 104, width: 1068, height: 652 }
 type PopupHandler = Parameters<Electron.WebContents['setWindowOpenHandler']>[0]
+
+describe('native navigation tooltip', () => {
+  const railHint = { text: '应用广场', bounds: { x: 58, y: 130, width: 74, height: 26 } }
+  const remote = { ...presentation, bounds: { x: 60, y: 48, width: 980, height: 720 } }
+  function connectedOwner() {
+    const f = fixture()
+    Object.assign(f.owner, { getContentBounds: () => ({ x: -300, y: 24, width: 1100, height: 800 }), isVisible: () => true, isMinimized: () => false, isFocused: () => true })
+    return f
+  }
+  beforeEach(() => { for (const spy of Object.values(tooltip)) spy.mockClear() })
+
+  it('validates bounded single-line labels and their viewport bounds', () => {
+    expect(parseChatPresentation({ ...remote, railHint }).railHint).toEqual(railHint)
+    for (const hint of [
+      null, { ...railHint, text: 'a\nb' }, { ...railHint, text: 'x'.repeat(121) },
+      ...[{ width: 0 }, { width: 513 }, { height: 65 }, { x: -1 }, { y: Infinity }].map(change => ({ ...railHint, bounds: { ...railHint.bounds, ...change } }))
+    ]) expect(() => parseChatPresentation({ ...remote, railHint: hint })).toThrow()
+  })
+
+  it('paints only in a local mouse-transparent child where a visible native view overlaps, respecting host zoom and screen origin', async () => {
+    const f = connectedOwner()
+    try {
+      f.owner.webContents.getZoomFactor = () => 1.5
+      f.host.present(f.owner, remote)
+      await flush()
+      f.host.present(f.owner, { ...remote, railHint: { ...railHint, bounds: { ...railHint.bounds, x: 1, width: 20 } } })
+      expect(tooltip.create).not.toHaveBeenCalled()
+      const view = fake.views[0]
+      f.host.present(f.owner, { ...remote, railHint })
+      await flush()
+      expect(tooltip.create).toHaveBeenCalledWith(expect.objectContaining({ parent: f.owner, focusable: false, show: false, transparent: true }))
+      expect(tooltip.ignoreMouse).toHaveBeenCalledWith(true)
+      expect(tooltip.zoom).toHaveBeenCalledWith(1.5)
+      expect(tooltip.setBounds).toHaveBeenCalledWith({ x: -213, y: 219, width: 111, height: 39 })
+      expect(tooltip.show).toHaveBeenCalledOnce()
+      expect(tooltip.paint).toHaveBeenCalledWith(expect.stringContaining(railHint.text))
+      expect(view.webContents.executeJavaScript.mock.calls.flat().join(' ')).not.toContain(railHint.text)
+      f.host.present(f.owner, { ...remote, railHint })
+      await flush()
+      expect(tooltip.paint).toHaveBeenCalledTimes(1)
+      f.host.present(f.owner, remote)
+      expect(tooltip.hide).toHaveBeenCalledOnce()
+      f.host.present(f.owner, { ...remote, railHint })
+      f.owner.emit('hide')
+      await flush()
+      expect(tooltip.show).toHaveBeenCalledTimes(1)
+    } finally { f.host.dispose() }
+    expect(tooltip.destroy).toHaveBeenCalledOnce()
+  })
+
+  it('follows the visible hosted application, clearing stale labels on close, settings, or document navigation', async () => {
+    const f = connectedOwner()
+    try {
+      const popup = await prepareHostedPopup(f)
+      popup(popupDetails(hostedAppUrl))
+      await flush()
+      const app = { ...remote, hostedAppBounds: { ...hostedAppBounds, x: 240 }, railHint }
+      f.host.present(f.owner, app)
+      expect(tooltip.create).not.toHaveBeenCalled()
+      f.host.present(f.owner, { ...app, hostedAppBounds })
+      await flush()
+      expect(tooltip.show).toHaveBeenCalledOnce()
+      f.host.closeHostedApp(false)
+      expect(tooltip.hide).toHaveBeenCalledOnce()
+      await flush()
+      expect(tooltip.show).toHaveBeenCalledTimes(1)
+      f.host.present(f.owner, { ...remote, railHint })
+      await flush()
+      f.host.present(f.owner, { ...remote, railHint, settings: 'notifications' })
+      expect(tooltip.hide).toHaveBeenCalledTimes(2)
+      f.host.present(f.owner, { ...remote, railHint })
+      await flush()
+      fake.views[0].webContents.navigateInPage('https://enterprise.example/workspace/square')
+      expect(tooltip.hide).toHaveBeenCalledTimes(3)
+    } finally { f.host.dispose() }
+  })
+
+  it('drops a first hover that ends before the tooltip document has loaded, then reuses it for the current label', async () => {
+    const f = connectedOwner()
+    let loaded: () => void = () => { throw new Error('Tooltip did not start loading') }
+    tooltip.load.mockReturnValueOnce(new Promise<void>(resolve => { loaded = resolve }))
+    try {
+      f.host.present(f.owner, remote)
+      await flush()
+      f.host.present(f.owner, { ...remote, railHint })
+      f.host.present(f.owner, remote)
+      loaded()
+      await flush()
+      expect(tooltip.show).not.toHaveBeenCalled()
+      expect(tooltip.paint).not.toHaveBeenCalled()
+      f.host.present(f.owner, { ...remote, railHint: { ...railHint, text: '下一项' } })
+      await flush()
+      expect(tooltip.create).toHaveBeenCalledTimes(1)
+      expect(tooltip.show).toHaveBeenCalledOnce()
+      expect(tooltip.paint).toHaveBeenCalledWith(expect.stringContaining('下一项'))
+    } finally { f.host.dispose() }
+  })
+
+  it('keeps late presentations hidden after native window blur and rechecks focus after painting', async () => {
+    const f = connectedOwner()
+    let focused = true
+    f.owner.isFocused = () => focused
+    try {
+      f.host.present(f.owner, remote)
+      await flush()
+      const hovered = { ...remote, railHint }
+      f.host.present(f.owner, hovered)
+      await flush()
+      expect(tooltip.show).toHaveBeenCalledTimes(1)
+      focused = false
+      f.owner.emit('blur')
+      f.host.present(f.owner, hovered)
+      await flush()
+      expect(tooltip.hide).toHaveBeenCalledTimes(1)
+      expect(tooltip.paint).toHaveBeenCalledTimes(1)
+      expect(tooltip.show).toHaveBeenCalledTimes(1)
+
+      focused = true
+      let finishPaint: () => void = () => { throw new Error('Tooltip has not painted') }
+      tooltip.paint.mockImplementationOnce(() => new Promise<void>(resolve => { finishPaint = resolve }))
+      f.host.present(f.owner, hovered)
+      await flush()
+      focused = false
+      finishPaint()
+      await flush()
+      expect(tooltip.show).toHaveBeenCalledTimes(1)
+      focused = true
+      f.host.present(f.owner, hovered)
+      await flush()
+      expect(tooltip.show).toHaveBeenCalledTimes(2)
+    } finally { f.host.dispose() }
+  })
+})
 
 async function prepareHostedPopup(f: ReturnType<typeof fixture>, path = '/workspace/apps'): Promise<PopupHandler> {
   f.host.present(f.owner, presentation)

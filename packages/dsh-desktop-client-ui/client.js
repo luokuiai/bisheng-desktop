@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
     Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' })
 
     const React = require('react')
-    const { Menu, MenuItemButton, Modal, Button, ReferenceIconRegular, IconPanelLeftOutlineRegular, IconNewChatOutlineRegular, IconSearchOutlineRegular, IconUsersOutlineRegular, IconChevronLeftOutlineRegular } = require('@deepseek-ai/dsh-client-ui-primitives')
+    const { Menu, MenuItemButton, Modal, Button, Tooltip, ReferenceIconRegular, IconPanelLeftOutlineRegular, IconNewChatOutlineRegular, IconSearchOutlineRegular, IconUsersOutlineRegular, IconChevronLeftOutlineRegular } = require('@deepseek-ai/dsh-client-ui-primitives')
 
     // luokui-ui:list-section:start
     /** A host can inject its own React runtime (including classic script loaders). */
@@ -77,13 +77,18 @@ window.__ModuleLoader__.load({
       return React.createElement(WorkConversationPart, { ...props, component: 'WorkSpeech' })
     }
 
+    async function bindWorkspaceHost() {
+      const runtime = await import('/desktop-workspace/host-runtime.js')
+      runtime.bindHost(require)
+    }
+
     let chatControlsRequest
     function useChatControls(enabled) {
       const [controls, setControls] = React.useState(null)
       React.useEffect(() => {
         if (!enabled || controls) return
         let current = true
-        chatControlsRequest ??= import('/desktop-workspace/chat-controls.js').catch(error => {
+        chatControlsRequest ??= bindWorkspaceHost().then(() => import('/desktop-workspace/chat-controls.js')).catch(error => {
           chatControlsRequest = undefined
           console.warn('[desktop-workspace] Could not load chat controls', error)
           return null
@@ -92,6 +97,13 @@ window.__ModuleLoader__.load({
         return () => { current = false }
       }, [enabled, controls])
       return controls
+    }
+
+    function MultiAgentNavigationGlyph() {
+      const controls = useChatControls(true)
+      return controls?.MultiAgentNavIcon
+        ? React.createElement(controls.MultiAgentNavIcon)
+        : React.createElement(IconUsersOutlineRegular, { size: 16 })
     }
 
     function WorkThinkingStatus({ navigation, elapsedLabel, fallback, t }) {
@@ -114,10 +126,7 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         if (!inWork || Picker) return
         let active = true
-        workModelPickerRequest ??= import('/desktop-workspace/host-runtime.js').then(runtime => {
-          runtime.bindHost(require)
-          return import('/desktop-workspace/work-model-picker.js')
-        }).catch(error => {
+        workModelPickerRequest ??= bindWorkspaceHost().then(() => import('/desktop-workspace/work-model-picker.js')).catch(error => {
           workModelPickerRequest = undefined
           console.warn('[desktop-workspace] Could not load the Work model picker', error)
           return null
@@ -172,8 +181,11 @@ window.__ModuleLoader__.load({
 
     function ConversationBrandTitle({ navigation, services, t }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
+      const showArt = state.workspacePath === '/chat' && state.mode === 'work' && !state.panelOpen && Boolean(services)
+      const controls = useChatControls(showArt)
       if (state.workspacePath === '/chat' && services) return React.createElement(WorkConversationPart, {
-        component: 'WorkWelcome', services, t, title: state.navigation?.branding?.welcomeMessage
+        component: 'WorkWelcome', services, t, title: state.navigation?.branding?.welcomeMessage,
+        HeroAgents: showArt ? controls?.HeroAgents : undefined
       })
       return React.createElement('span', { 'data-dsh-welcome-title': true }, state.navigation?.branding?.welcomeMessage || t('welcomeMessage'))
     }
@@ -520,7 +532,7 @@ window.__ModuleLoader__.load({
     // apart from a real color; the probe never renders, so the sentinel is never seen.
     const PALETTE_FALLBACK = [1, 2, 3]
 
-    function samplePalette(workspaceCard) {
+    function samplePalette(useWorkspaceSurface) {
       if (!document.body) return undefined
       const probe = document.createElement('span')
       probe.setAttribute('aria-hidden', 'true')
@@ -533,7 +545,7 @@ window.__ModuleLoader__.load({
           if (channels.length < 3 || PALETTE_FALLBACK.every((channel, index) => channel === channels[index])) return undefined
           return channels
         }
-        const surface = read(workspaceCard ? '--dsh-workspace-card-surface' : PALETTE_TOKENS.surface)
+        const surface = read(useWorkspaceSurface ? '--dsh-workspace-main-surface' : PALETTE_TOKENS.surface)
         if (!surface) return undefined
         const palette = {}
         for (const [role, token] of Object.entries(PALETTE_TOKENS)) {
@@ -551,14 +563,14 @@ window.__ModuleLoader__.load({
 
     let sampledPalette
     /**
-     * Reuse the sampled palette while the theme and card surface stay the same.
+     * Reuse the sampled palette while the theme and surface stay the same.
      * If the theme styles are still loading, retry on the next presentation.
      */
-    function hostPalette(workspaceCard) {
+    function hostPalette(useWorkspaceSurface) {
       const theme = document.body?.hasAttribute('data-ds-dark-theme') ? 'dark' : 'light'
-      if (sampledPalette?.theme !== theme || sampledPalette.workspaceCard !== workspaceCard) {
-        const value = samplePalette(workspaceCard)
-        sampledPalette = value ? { theme, workspaceCard, value } : undefined
+      if (sampledPalette?.theme !== theme || sampledPalette.useWorkspaceSurface !== useWorkspaceSurface) {
+        const value = samplePalette(useWorkspaceSurface)
+        sampledPalette = value ? { theme, useWorkspaceSurface, value } : undefined
         return value
       }
       return sampledPalette.value
@@ -566,12 +578,11 @@ window.__ModuleLoader__.load({
 
     /** One renderer-owned mode/history controller shared by the content and sidebar slots. */
     async function loadWorkspacePages() {
-      const runtime = await import('/desktop-workspace/host-runtime.js')
-      runtime.bindHost(require)
+      await bindWorkspaceHost()
       return import('/desktop-workspace/pages.js')
     }
 
-    function WorkspaceView({ navigation, path, entries, t }) {
+    function WorkspaceView({ navigation, path, t }) {
       const [result, setResult] = React.useState(null)
       const [attempt, retry] = React.useReducer(number => number + 1, 0)
       React.useEffect(() => {
@@ -588,7 +599,7 @@ window.__ModuleLoader__.load({
         return () => { active = false }
       }, [attempt])
       return React.createElement('section', { className: 'dshWorkspacePages', 'data-workspace-path': path },
-        result?.Page ? React.createElement(result.Page, { path, entries, navigate: navigation.navigate, host: navigation.host }) :
+        result?.Page ? React.createElement(result.Page, { path, navigate: navigation.navigate, host: navigation.host }) :
           React.createElement('div', { role: 'status', className: 'dshWorkspaceLoadState' },
             t(result?.failed ? 'workspaceFailed' : 'workspaceLoading'),
             result?.failed && React.createElement('button', { type: 'button', onClick: retry }, t('workspaceRetry'))))
@@ -596,20 +607,15 @@ window.__ModuleLoader__.load({
 
     const workspacePanels = { '/plugins': 'plugins', '/ai-chat': 'code-workbench-layout', '/ai-image-generation': 'copylee-image-gen.paintings', '/project-board': 'super-kanban' }
     const workspacePanelRoutes = new Map(Object.entries(workspacePanels).map(([path, id]) => [id, path]))
-    const legacyWorkspaceOwners = new Map([
-      ['code-workbench-layout', '@luokuiai/dsh-code-workbench'],
-      ['copylee-image-gen.paintings', '@luokuiai/dsh-image-gen'],
-      ['super-kanban', '@luokaiui/dsh-task-kanban'],
-      ['bot-return', '@luokuiai/dsh-agent-team']
-    ])
+    const workspacePanelPath = id => workspacePanelRoutes.get(id) ?? '/panel/' + encodeURIComponent(id)
     const workspaceRemoteIds = new Set(['knowledge', 'channel', 'apps', 'capabilities', 'skills', 'square'])
     const remoteModuleAliases = { capabilities: 'skills', skills: 'capabilities' }
-    const workspaceDestinations = new Set(['', 'chat', 'plugins', 'knowledge', 'channel', 'apps', 'capabilities', 'skills', 'square', 'lab', 'components', 'charts', 'icons', 'templates', 'admin', 'model', 'harness'])
+    const workspaceDestinations = new Set(['chat', 'plugins', 'knowledge', 'channel', 'apps', 'capabilities', 'skills', 'square', 'lab', 'components', 'charts', 'icons', 'templates', 'admin', 'model', 'harness'])
     function createChatNavigation(ctx) {
       let value = { mode: 'work', connected: false, phase: 'idle', epoch: undefined, items: [], page: 0, hasMore: false, historyPhase: 'idle', settingsOpen: false, signInPromptOpen: false, approvalsOpen: false, accountDialogOpen: false, settingsSurface: undefined, pageId: undefined, remotePageId: undefined, navigation: undefined, workLanding: false, nativeWork: true, panelOpen: false, activePanelId: null }
       const enabled = typeof document !== 'undefined' && Boolean(document.querySelector?.('link[href="/desktop-workspace/workspace.css"]'))
       const trail = []
-      value.workspacePath = enabled ? '/' : undefined
+      value.workspacePath = enabled ? '/chat' : undefined
       value.workspaceEntries = []
       const listeners = new Set()
       let active = false, revision = 0, historyRequest = 0, historyDirty = false
@@ -618,12 +624,7 @@ window.__ModuleLoader__.load({
       const publish = (patch) => { value = { ...value, ...patch }; listeners.forEach(fn => fn()) }
       const hasPanel = id => ctx.slots.entries('main').some(entry => entry.options.key === id)
       const currentBot = () => readBotReturn(createBotNavigation(ctx.slots).snapshot())
-      let panelSource, iconRenderer, selectWorkspacePanel, botAction, botRegistrant
-      let workspacePluginDescriptions = new Map()
-      const workspaceDescription = (id, registrant) => {
-        const text = workspacePluginDescriptions.get(registrant) ?? workspacePluginDescriptions.get(legacyWorkspaceOwners.get(id))
-        return text && ctx.locale.resolveText(text)?.trim() || undefined
-      }
+      let panelSource, iconRenderer, selectWorkspacePanel, botAction
       function WorkspacePanelIcon({ id }) {
         return iconRenderer?.(id) ?? React.createElement(NavigationIcon, { id: 'apps' })
       }
@@ -632,30 +633,26 @@ window.__ModuleLoader__.load({
         routeRevision++
         resumeChatAfterSignIn = false
         leaveBot()
-        const workspacePath = workspacePanelRoutes.get(id) ?? '/panel/' + encodeURIComponent(id)
-        publish({ workspacePath, workspaceNative: true, mode: 'work', pageId: undefined, remotePageId: undefined, signInPromptOpen: false })
+        publish({ workspacePath: workspacePanelPath(id), workspaceNative: true, mode: 'work', pageId: undefined, remotePageId: undefined, signInPromptOpen: false })
         selectWorkspacePanel(id)
       }
       const syncWorkspaceEntries = () => {
-        const panels = new Map(ctx.slots.entries('main').map(entry => [entry.options.key, entry]))
+        const panels = new Set(ctx.slots.entries('main').map(entry => entry.options.key))
         const menu = (panelSource ?? []).filter(({ id }) => panels.has(id))
         const entries = menu.map(({ id, label }) => ({
           id: `panel:${id}`, kind: 'panel', panelId: id, label,
-          description: workspaceDescription(id, panels.get(id)?.registrant),
-          route: workspacePanelRoutes.get(id) ?? '/panel/' + encodeURIComponent(id),
+          route: workspacePanelPath(id),
           glyph: React.createElement(WorkspacePanelIcon, { id }),
           open: () => openWorkspacePanel(id)
         }))
-        if (botAction) entries.push({
+        if (botAction) entries.unshift({
           id: BOT_RETURN_ID, kind: 'local', route: '/multi-agent-chat',
           label: ctx.locale.bind(MODES_NS)('multiAgentCollaboration'),
-          description: workspaceDescription(BOT_RETURN_ID, botRegistrant),
-          glyph: React.createElement(IconUsersOutlineRegular, { size: 16 }),
+          renderGlyph: visible => visible ? React.createElement(MultiAgentNavigationGlyph) : null,
           open: () => currentBot()?.open()
         })
         if (entries.length === value.workspaceEntries.length && entries.every((entry, index) =>
-          entry.id === value.workspaceEntries[index].id && entry.label === value.workspaceEntries[index].label &&
-          entry.description === value.workspaceEntries[index].description)) return
+          entry.id === value.workspaceEntries[index].id && entry.label === value.workspaceEntries[index].label)) return
         publish({ workspaceEntries: entries })
       }
       const setWorkspacePanelSource = (panels, renderPanelIcon, selectPanel) => {
@@ -680,6 +677,13 @@ window.__ModuleLoader__.load({
         leaveBot()
         closePanel()
         publish({ workspacePath: undefined, workspaceNative: false, mode: 'work', pageId: undefined, remotePageId: undefined })
+      }
+      const showEnterprisePage = id => {
+        // The current Apps document is already behind its hosted child.
+        if (value.hostedApp && id === 'apps' && /^\/apps\/?$/u.test(value.path ?? '')) {
+          return window.dshEnterpriseChat.closeHostedApp()
+        }
+        return window.dshEnterpriseChat.openPage(id)
       }
       /**
        * Open an enterprise module inside the workspace chrome. Unlike the
@@ -707,10 +711,10 @@ window.__ModuleLoader__.load({
         pendingRemoteId = undefined
         const epoch = value.epoch
         try {
-          await window.dshEnterpriseChat.openPage(moduleId)
+          await showEnterprisePage(moduleId)
         } catch {
-          if (!active || request !== routeRevision || epoch !== value.epoch) return
-          publish({ workspacePath: '/', remotePageId: undefined, pageId: undefined })
+          if (!active || request !== routeRevision || epoch !== value.epoch || value.remotePageId !== moduleId) return
+          publish({ workspacePath: '/chat', mode: 'work', remotePageId: undefined, pageId: undefined })
           void readHostState()
         }
       }
@@ -718,7 +722,7 @@ window.__ModuleLoader__.load({
         if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) return
         const url = new URL(path, 'https://workspace.invalid')
         if (url.origin !== 'https://workspace.invalid') return
-        const target = url.pathname
+        const target = url.pathname === '/' ? '/chat' : url.pathname
         if (target === '/settings') return host.openCapability('settings')
         if (target === '/ai-profile') return host.openCapability('usage')
         if (!workspaceDestinations.has(target.split('/')[1])) return
@@ -728,7 +732,7 @@ window.__ModuleLoader__.load({
         resumeChatAfterSignIn = false
         const panel = !preview && workspacePanels[target]
         const nativePanel = Boolean(panel && hasPanel(panel))
-        const workspacePath = nativePanel ? target : path
+        const workspacePath = nativePanel || target === '/chat' ? target : path
         const previous = value.workspacePath
         if (remember && previous && previous !== workspacePath && workspaceDestinations.has(previous.split(/[/?#]/u, 2)[1])) {
           trail.push(previous)
@@ -776,11 +780,13 @@ window.__ModuleLoader__.load({
           publish({ signInPromptOpen: true })
           return false
         }
+        const workspacePath = value.workspacePath ? '/chat' : undefined
         const dismissApp = mode === 'work' && value.mode !== 'work' && value.hostedApp
+        routeRevision++
         leaveBot()
         if (value.workspaceNative && mode === 'chat') closePanel()
         resumeChatAfterSignIn = false
-        publish({ mode, workspacePath: value.workspacePath === '/chat' ? '/chat' : undefined, workspaceNative: false, pageId: undefined, remotePageId: undefined, signInPromptOpen: false })
+        publish({ mode, workspacePath, workspaceNative: false, pageId: undefined, remotePageId: undefined, signInPromptOpen: false })
         if (dismissApp) void window.dshEnterpriseChat.closeHostedApp(false).catch(() => { if (active) void readHostState() })
         return true
       }
@@ -818,10 +824,10 @@ publish({ items: [...new Map(items.map(item => [item.id, item])).values()], page
       })
       const open = async (id) => {
         if (!select('chat')) return
-        const epoch = value.epoch
+        const request = routeRevision, epoch = value.epoch
         try {
           await window.dshEnterpriseChat.open(id)
-          if (active && epoch === value.epoch) { publish({ conversationId: id }); void refreshHistory() }
+          if (active && request === routeRevision && epoch === value.epoch) { publish({ conversationId: id }); void refreshHistory() }
         }
         catch { if (active && epoch === value.epoch) void readHostState() }
       }
@@ -844,18 +850,18 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
         publish({
           ...next,
           remotePageId,
-          ...(remoteLost ? { workspacePath: '/', workspaceNative: false } : {}),
+          ...(remoteLost ? { workspacePath: '/chat', workspaceNative: false } : {}),
           hostedApp: next.connected ? next.hostedApp : undefined,
           ...(clearHistory ? { items: [], page: 0, hasMore: false, historyPhase: 'idle' } : {}),
           signInPromptOpen: next.connected ? false : value.signInPromptOpen,
           pageId: next.navigation?.entries.find(entry => entry.active)?.id,
-          mode: next.connected ? resumeChat || signedIn && !value.workspacePath ? 'chat' : value.mode : 'work'
+          mode: next.connected && !remoteLost ? resumeChat || signedIn && !value.workspacePath ? 'chat' : value.mode : 'work'
         })
         if (pendingRemoteId !== undefined && next.navigation !== undefined) {
           const id = pendingRemoteId
           pendingRemoteId = undefined
           const authorized = next.navigation.entries.find(entry => entry.id === id || entry.id === remoteModuleAliases[id])
-          if (next.connected && authorized) void openRemoteModule(authorized.id)
+          if (remotePageId === id && authorized) void openRemoteModule(authorized.id)
         }
         if (!next.connected) pendingRemoteId = undefined
         if (signedIn) window.dispatchEvent(new CustomEvent('dsh-desktop:close-settings'))
@@ -883,7 +889,7 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
         subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn) },
         select, open, refreshHistory, deletion, navigate, openDesktop, openRemoteModule, host, registerPageLocale, setWorkspacePanelSource, workspaceEnabled: enabled,
         canGoBack: () => trail.length > 0,
-        goBack() { navigate(trail.pop() || '/', false) },
+        goBack() { navigate(trail.pop() || '/chat', false) },
         requestDelete(id, title, epoch) {
           if (value.connected && epoch === value.epoch && value.items.some(item => item.id === id)) deletion.request(id, title, epoch)
         },
@@ -904,17 +910,12 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
         },
         async openPage(id) {
           if (!value.connected || !value.navigation?.entries.some(entry => entry.id === id)) return
-          const hostedApp = value.hostedApp
-          const returningToDirectory = hostedApp && id === 'apps' && /^\/apps\/?$/u.test(value.path ?? '')
+          if (value.workspacePath) return openRemoteModule(id)
           leaveBot()
           ctx.layout.selectPanel(null)
           publish({ mode: 'chat', workspacePath: undefined, workspaceNative: false, pageId: id })
           const epoch = value.epoch
-          try {
-            // Apps already owns the document behind an app launched from the center.
-            if (returningToDirectory) await window.dshEnterpriseChat.closeHostedApp()
-            else await window.dshEnterpriseChat.openPage(id)
-          }
+          try { await showEnterprisePage(id) }
           catch { if (active && epoch === value.epoch) void readHostState() }
         },
         openRemoteModule,
@@ -979,56 +980,19 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             // The layout subscription also fires when unrelated layout state changes.
             if (value.activePanelId === activePanelId) return
             const panelOpen = activePanelId !== null
-            const route = enabled && panelOpen && (workspacePanelRoutes.get(activePanelId) ??
-              (value.workspacePath && value.workspaceEntries.find(entry => entry.panelId === activePanelId)?.route))
+            // A plugin can select a detail panel without publishing a menu row.
+            // Keep it inside the current shell, including before menu discovery finishes.
+            const route = value.workspacePath && panelOpen ? workspacePanelPath(activePanelId) : undefined
             if (panelOpen) leaveBot()
             if (panelOpen && value.mode !== 'work') select('work')
             const leavingPanel = value.workspaceNative && !panelOpen && value.activePanelId && value.workspacePath !== '/multi-agent-chat'
             publish({ panelOpen, activePanelId, remotePageId: undefined, ...(route ? { workspacePath: route, workspaceNative: true } :
-              leavingPanel ? { workspacePath: '/', workspaceNative: false } : panelOpen ? { workspacePath: undefined, workspaceNative: false } : {}) })
+              leavingPanel ? { workspacePath: '/chat', workspaceNative: false } : panelOpen ? { workspacePath: undefined, workspaceNative: false } : {}) })
           }
           const unsubscribe = ctx.layout.panelInfo.subscribe(panel)
           let stopBot = () => {}, stopBotSlots = () => {}
           let stopMainSlots = () => {}, stopWorkspaceLocale = () => {}
-          let inventoryFiber
           if (enabled) {
-            inventoryFiber = ctx.inject(['remote', 'remote.pluginInventory'], scoped => {
-              scoped.effect(() => {
-                let inventoryRequest = 0
-                let disposed = false
-                const refreshInventory = async () => {
-                  const request = ++inventoryRequest
-                  try {
-                    const result = await scoped.remote.pluginInventory.list()
-                    if (!active || disposed || request !== inventoryRequest) return
-                    if (!result.ok) {
-                      console.warn('[desktop-workspace] Could not read plugin descriptions', result.error?.code)
-                      return
-                    }
-                    workspacePluginDescriptions = new Map(result.value.entries
-                      .filter(entry => entry.enabled && entry.meta?.description)
-                      .map(entry => [entry.moduleName, entry.meta.description]))
-                    syncWorkspaceEntries()
-                  } catch (error) {
-                    if (!disposed && request === inventoryRequest) console.warn('[desktop-workspace] Could not read plugin descriptions', error)
-                  }
-                }
-                const stopChanged = scoped.remote.$on?.('plugin-manager/changed', refreshInventory)
-                const stopReset = scoped.on('connection/reset', () => {
-                  workspacePluginDescriptions.clear()
-                  syncWorkspaceEntries()
-                  void refreshInventory()
-                })
-                void refreshInventory()
-                return () => {
-                  disposed = true
-                  stopChanged?.()
-                  stopReset?.()
-                  workspacePluginDescriptions.clear()
-                  if (active) syncWorkspaceEntries()
-                }
-              }, 'desktop workspace: plugin descriptions')
-            })
             stopMainSlots = ctx.slots.subscribe('main', () => {
               syncWorkspaceEntries()
               if (value.workspaceNative && value.activePanelId && !hasPanel(value.activePanelId)) closePanel()
@@ -1042,18 +1006,17 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
               stopBot(); stopBot = () => {}; entry = next
               const bot = readBotReturn(entry)
               botAction = bot
-              botRegistrant = entry?.registrant
               syncWorkspaceEntries()
               if (!bot) {
-                if (isNativeBot()) publish({ workspacePath: '/', workspaceNative: false })
+                if (isNativeBot()) publish({ workspacePath: '/chat', workspaceNative: false })
                 return
               }
               const syncSurface = () => {
                 if (bot.snapshot() === 'bot') {
                   closePanel()
-                  publish({ mode: 'work', workspacePath: '/multi-agent-chat', workspaceNative: true })
+                  publish({ mode: 'work', workspacePath: '/multi-agent-chat', workspaceNative: true, pageId: undefined, remotePageId: undefined })
                 } else if (isNativeBot()) {
-                  publish({ workspacePath: '/', workspaceNative: false })
+                  publish({ workspacePath: '/chat', workspaceNative: false })
                 }
               }
               // Discovery can finish after a user has opened a page. A restored
@@ -1082,7 +1045,6 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           return () => {
             active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); unsubscribeSessions(); unsubscribeWork(); unsubscribeChat?.()
             stopBot(); stopBotSlots(); stopMainSlots(); stopWorkspaceLocale()
-            inventoryFiber?.dispose()
             window.removeEventListener('dsh-desktop:enterprise-account-changed', account)
             disposeNavigation()
             if (revealWorkSession && ctx.uiWorkspace.openSession === revealWorkSession) ctx.uiWorkspace.openSession = originalOpenSession
@@ -1198,7 +1160,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       const offsets = new Map()
       let bounds
       let modals = []
-      let floatingRight = 0
+      let placement = { right: 0, railHint: undefined }
       let disposed = false
       let scheduled = false
       const readModals = () => [...document.querySelectorAll(dialogSelector)].filter(dialog =>
@@ -1206,6 +1168,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         (dialog.getAttribute('aria-modal') === 'true' || dialog.matches(`:modal, ${botDialog}`)))
       const fit = () => {
         let right = bounds?.x ?? 0
+        let railHint
         const floating = bounds ? [...document.querySelectorAll(floatingSelector)] : []
         for (const element of offsets.keys()) {
           if (floating.includes(element)) continue
@@ -1217,6 +1180,21 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         for (const element of floating) {
           if (!offsets.has(element)) sizes.observe(element)
           const previous = offsets.get(element) ?? { x: 0, y: 0 }
+          // The global rail hint is painted above an overlapping native view.
+          // Leave its anchor position and the document's viewport intact.
+          const label = element.querySelector('[data-workspace-rail-hint]')
+          if (label) {
+            offsets.set(element, previous)
+            if (element.checkVisibility({ checkVisibilityCSS: true })) {
+              const rect = element.getBoundingClientRect()
+              const text = label.textContent.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 120)
+              if (text && rect.width > 0 && rect.width <= 512 && rect.height > 0 && rect.height <= 64 && rect.right > bounds.x &&
+                  rect.bottom > bounds.y && rect.top < bounds.y + bounds.height) {
+                railHint = { text, bounds: { x: Math.max(0, rect.x), y: Math.max(0, rect.y), width: rect.width, height: rect.height } }
+              }
+            }
+            continue
+          }
           let offset = 0
           let offsetY = 0
           if (element.checkVisibility({ checkVisibilityCSS: true })) {
@@ -1256,16 +1234,16 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           }
           offsets.set(element, { x: offset, y: offsetY })
         }
-        return right
+        return { right, railHint }
       }
       const refresh = () => {
         if (disposed) return
         const open = readModals()
-        const right = fit()
+        const next = fit()
         const modalsChanged = open.length !== modals.length || open.some((dialog, index) => dialog !== modals[index])
-        if (!modalsChanged && right === floatingRight) return
+        if (!modalsChanged && next.right === placement.right && JSON.stringify(next.railHint) === JSON.stringify(placement.railHint)) return
         modals = open
-        floatingRight = right
+        placement = next
         report()
       }
       const schedule = () => {
@@ -1293,8 +1271,8 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         },
         fitBeside(nextBounds) {
           bounds = nextBounds
-          floatingRight = fit()
-          return floatingRight
+          placement = fit()
+          return placement
         },
         dispose() {
           disposed = true
@@ -1456,6 +1434,9 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
       const { mode, settingsOpen, settingsSurface } = state
       const inChatWorkspace = state.workspacePath === '/chat'
+      const nativeWorkDock = inChatWorkspace && mode === 'work' && state.nativeWork && !state.panelOpen
+      const showWorkspaceModePicker = inChatWorkspace && canPickMode(state)
+      const modePicker = React.useRef(null)
       const nativeChat = mode === 'chat' && (!state.workspacePath || inChatWorkspace)
       const workspaceView = Boolean(state.workspacePath && !inChatWorkspace && !state.remotePageId && !state.workspaceNative && !state.panelOpen)
       const workspaceDockOpen = mode === 'chat' && state.phase === 'ready' && state.workspaceDockOpen === true
@@ -1466,6 +1447,12 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       const surfaceOpen = settingsOpen || state.approvalsOpen || state.accountDialogOpen
       const hostedApp = mode === 'chat' ? state.hostedApp : undefined
       const hostedAppSlug = hostedApp?.slug
+      React.useLayoutEffect(() => {
+        const frame = nativeWorkDock && panel.current?.closest('.pI_x6G_frame')
+        if (!frame) return
+        frame.style.setProperty('--dsh-workspace-dock-preference', `${rightbarWidth ?? 0}px`)
+        return () => frame.style.removeProperty('--dsh-workspace-dock-preference')
+      }, [nativeWorkDock, rightbarWidth])
       React.useEffect(() => {
         const bridge = window.dshEnterpriseChat
         if (!bridge) return
@@ -1483,10 +1470,11 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           if (botSidebar !== observedBotSidebar) {
             botSidebarState.disconnect()
             observedBotSidebar = botSidebar
-            if (botSidebar) botSidebarState.observe(botSidebar, { attributes: true, attributeFilter: ['data-left', 'data-leaving', 'aria-hidden', 'hidden'] })
+            if (botSidebar) botSidebarState.observe(botSidebar, { attributes: true, attributeFilter: ['data-left', 'data-leaving', 'aria-hidden', 'hidden', 'class', 'style'] })
           }
-          const botSidebarMode = botSidebar?.matches(':not([data-leaving]):not([aria-hidden="true"]):not([hidden])')
-            ? botSidebar.dataset.left : undefined
+          // A compact-aware plugin may retain its expanded layout box offscreen.
+          const botSidebarMode = botSidebar?.matches(':not([data-leaving]):not([aria-hidden="true"]):not([hidden])') &&
+            botSidebar.checkVisibility({ checkVisibilityCSS: true }) ? botSidebar.dataset.left : undefined
           const botSidebarDocked = botSidebarMode === 'open' || botSidebarMode === 'rail'
           if (modes) {
             // Both tabs follow the outer rail's visual edge, including its
@@ -1532,13 +1520,17 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           // Keep the title beside the native controls instead of adding a row.
           const baseX = chrome && chrome.bottom > rect.y && chrome.left < rect.right
             ? Math.max(contentLeft, chrome.right) : contentLeft
-          const y = rect.y
+          // The native enterprise view paints above HTML, so start it below the host's mode switch.
+          const pickerBottom = nativeChat && modePicker.current ? modePicker.current.getBoundingClientRect().bottom : rect.y
+          const y = Math.max(rect.y, pickerBottom)
+          const height = Math.max(0, rect.height - (y - rect.y))
           const modalPresent = surfaceOpen || Boolean(document.querySelector('[data-dsh-settings-overlay], .dshApprovalsDialog, .dshAccountDialog'))
           const remote = modalPresent && state.settingsProtocolVersion === 1 && settingsSurface
           const safeModePageOpen = document.documentElement.hasAttribute('data-dsh-safe-mode-page')
           const hostOverlayOpen = overlays.isModalOpen(remote?.element) || appRoot?.inert || document.documentElement.hasAttribute('data-dsh-about-open')
           const workspaceCard = inChatWorkspace && nativeChat && !remote
-          const palette = hostPalette(workspaceCard)
+          const remotePage = mode === 'chat' && Boolean(state.remotePageId)
+          const palette = hostPalette(workspaceCard || (remotePage && !remote))
           const card = workspaceCard ? panel.current : modes
           const cardStyle = card && typeof getComputedStyle === 'function' ? getComputedStyle(card) : undefined
           // Keep the native view inside the skin card's inner corners.
@@ -1546,14 +1538,13 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             ? Math.max(0, Math.round((Number.parseFloat(cardStyle.borderTopLeftRadius) || 0) - (Number.parseFloat(cardStyle.borderTopWidth) || 0)))
             : 0
           const chatVisible = nativeChat && !modalPresent && !safeModePageOpen && !hostOverlayOpen && botSidebarMode !== 'drawer'
-          const remotePage = mode === 'chat' && Boolean(state.remotePageId)
           const remotePageVisible = remotePage && !modalPresent && !safeModePageOpen && !hostOverlayOpen && botSidebarMode !== 'drawer'
           const settingsVisible = remote && !hostOverlayOpen && state.connected && remote.bounds.width > 0 && remote.bounds.height > 0
           const wideSidebar = chatVisible && document.querySelector('[data-dsh-sidebar-root][data-dsh-sidebar-wide="true"]')?.getBoundingClientRect()
           const overlayBounds = settingsVisible ? remote.bounds
-            : chatVisible ? { x: Math.max(baseX, previewRight), y, height: rect.height, wideSidebar }
-              : remotePageVisible ? { x: rect.x, y, height: rect.height } : undefined
-          const floatingRight = overlays.fitBeside(overlayBounds)
+            : chatVisible ? { x: Math.max(baseX, previewRight), y, height, wideSidebar }
+              : remotePageVisible ? { x: rect.x, y, height } : undefined
+          const { right: floatingRight, railHint } = overlays.fitBeside(overlayBounds)
           const visibleLeft = Math.min(rect.right, Math.max(baseX, previewRight, floatingRight))
           const x = preview ? baseX : visibleLeft
           const remoteBounds = remote && { ...remote.bounds, x: Math.max(remote.bounds.x, floatingRight),
@@ -1563,12 +1554,13 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           if (hostedRect && hostedOffsetTarget) hostedOffsetTarget.style.setProperty('--dsh-hosted-start-offset', `${visibleLeft - rect.x}px`)
           void bridge.present({
             visible: remote ? settingsVisible && remoteBounds.width > 0 : remotePageVisible || chatVisible,
+            ...(railHint ? { railHint } : {}),
             ...(modalPresent && !safeModePageOpen && (nativeChat || remotePage) ? { backdrop: true } : {}),
             ...(remote ? { settings: remote.section } : {}),
             ...(palette ? { palette } : {}),
             ...(workspaceCard ? { workspaceCard } : {}),
             radius,
-            bounds: remote ? remoteBounds : { x, y, width: Math.max(0, rect.right - x), height: Math.max(0, rect.height) },
+            bounds: remote ? remoteBounds : { x, y, width: Math.max(0, rect.right - x), height },
             ...(!remote && preview && visibleLeft > x ? { coveredLeft: visibleLeft - x } : {}),
             ...(hostedRect ? { hostedAppBounds: { x: visibleLeft, y: hostedRect.y, width: Math.max(0, hostedRect.right - visibleLeft), height: Math.max(0, hostedRect.height) } } : {}),
             theme: document.body.hasAttribute('data-ds-dark-theme') ? 'dark' : 'light',
@@ -1581,7 +1573,12 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         if (appRoot) interaction.observe(appRoot, { attributes: true, attributeFilter: ['inert'] })
         // About covers Chat and remote settings. The recovery page covers Chat only.
         interaction.observe(document.documentElement, { attributes: true, attributeFilter: ['data-dsh-about-open', 'data-dsh-safe-mode-page'] })
-        const resize = new ResizeObserver(present)
+        const resize = new ResizeObserver(entries => {
+          const workArea = nativeWorkDock && entries.find(entry => entry.target === modes)
+          // Inline-size containment would disable this element's column subgrid.
+          if (workArea) modes.toggleAttribute('data-workspace-narrow-dock', workArea.contentRect.width < 640)
+          present()
+        })
         const followRailMotion = () => {
           if (railFrame !== null) return
           railFrame = requestAnimationFrame(() => {
@@ -1634,6 +1631,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         syncRails()
         if (modes) resize.observe(modes)
         if (panel.current) resize.observe(panel.current)
+        if (modePicker.current) resize.observe(modePicker.current)
         if (remoteSeat.current) resize.observe(remoteSeat.current)
         if (hostedSeat.current) resize.observe(hostedSeat.current)
         const sidebar = document.querySelector('[data-dsh-sidebar-root]')
@@ -1653,27 +1651,31 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         const shellFrame = frame?.closest('.pI_x6G_frame') ?? frame
         if (shellFrame) chromeLayout.observe(shellFrame, { childList: true, attributes: true, attributeFilter: ['data-sidebar-collapsed', 'data-dsh-sidebar-preview'] })
         chromeLayout.observe(document.body, { childList: true })
-        const theme = new MutationObserver(present)
-        theme.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
+        const presentationStyle = new MutationObserver(present)
+        presentationStyle.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme', 'data-dsh-workspace-nav-density', 'data-dsh-workspace-native'] })
         const overlays = observeHostOverlays(present)
         const unsubscribeLocale = locale.subscribe(present)
         window.addEventListener('resize', present)
         present()
         return () => {
+          modes?.removeAttribute('data-workspace-narrow-dock')
           railMount.disconnect()
           sidebarPreviewColumn?.removeEventListener('transitionrun', onPreviewMotion)
           for (const rail of rails) observeRailMotion(rail, false)
           if (railFrame !== null) cancelAnimationFrame(railFrame)
           modes?.removeAttribute('data-dsh-plugin-rail-inset')
           if (railInset) modes?.style.removeProperty('--dsh-plugin-rail-inset')
-          overlays.dispose(); interaction.disconnect(); resize.disconnect(); botSidebarState.disconnect(); chromeLayout.disconnect(); theme.disconnect(); unsubscribeLocale(); window.removeEventListener('resize', present)
+          overlays.dispose(); interaction.disconnect(); resize.disconnect(); botSidebarState.disconnect(); chromeLayout.disconnect(); presentationStyle.disconnect(); unsubscribeLocale(); window.removeEventListener('resize', present)
         }
-      }, [mode, state.workspacePath, state.remotePageId, surfaceOpen, hostedAppSlug, settingsSurface, state.connected, state.settingsProtocolVersion, workspaceDockOpen, locale])
+      }, [mode, state.workspacePath, state.remotePageId, surfaceOpen, hostedAppSlug, settingsSurface, state.connected, state.settingsProtocolVersion, workspaceDockOpen, showWorkspaceModePicker, nativeWorkDock, locale])
       React.useEffect(() => () => {
         void window.dshEnterpriseChat?.present({ visible: false, bounds: { x: 0, y: 48, width: 0, height: 0 }, theme: 'light' }).catch(() => {})
       }, [])
       const showLegacyModePicker = !state.workspacePath && !settingsOpen && canPickMode(state)
-      return React.createElement('div', { className: 'dshModes', 'data-dsh-workspace-dock': workspaceDockOpen ? '' : undefined },
+      return React.createElement('div', {
+        className: 'dshModes', 'data-dsh-workspace-dock': workspaceDockOpen ? '' : undefined,
+        'data-workspace-native-dock': nativeWorkDock ? '' : undefined
+      },
         !state.workspacePath && document.documentElement.dataset.platform === 'darwin' && slots.entriesOfSlot &&
           React.createElement(BotSidebarToggle, { slots, shortcuts, t: botSidebarText }),
         state.signInPromptOpen && React.createElement(Modal, {
@@ -1685,7 +1687,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         showLegacyModePicker && React.createElement('header', { className: 'dshModesHeader' },
           React.createElement(ModeTabs, { mode, select: navigation.choose, t, onAnimate: setAnimateWork })),
         React.createElement('section', { id: 'dsh-panel-work', role: 'tabpanel', 'aria-label': t('work'), hidden: workspaceView || Boolean(state.remotePageId) || nativeChat, className: 'dshModeBody dshWorkContent', 'data-reveal-controls': animateWork, onTransitionEnd: event => { if (event.propertyName === 'clip-path') setAnimateWork(false) }, style: { '--dsh-work-rightbar-width': `${rightbarWidth ?? 0}px` } }, work, resizeHandle),
-        workspaceView && React.createElement(WorkspaceView, { navigation, path: state.workspacePath, entries: state.workspaceEntries, t }),
+        workspaceView && React.createElement(WorkspaceView, { navigation, path: state.workspacePath, t }),
         state.remotePageId && React.createElement('section', {
           ref: remoteSeat, id: 'dsh-panel-remote', role: 'tabpanel', 'aria-label': t('chat'),
           className: 'dshModeBody dshRemoteContent', 'data-dsh-remote-module': state.remotePageId
@@ -1693,7 +1695,9 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         React.createElement('section', { ref: panel, id: 'dsh-panel-chat', role: 'tabpanel', 'aria-label': t('chat'), hidden: !nativeChat, className: 'dshModeBody' },
           hostedApp && !state.remotePageId ? React.createElement(HostedAppContent, { key: hostedAppSlug, app: hostedApp, seat: hostedSeat, sourcePath: state.path, t }) : React.createElement('div', { className: 'dshChatStatus', role: 'status' },
             React.createElement('p', null, state.phase === 'error' ? t('error') : state.phase === 'ready' ? '' : t('loading')),
-            state.connected && state.phase === 'error' && React.createElement('button', { type: 'button', onClick: () => { void window.dshEnterpriseChat.retry().catch(() => {}) } }, t('retry')))))
+            state.connected && state.phase === 'error' && React.createElement('button', { type: 'button', onClick: () => { void window.dshEnterpriseChat.retry().catch(() => {}) } }, t('retry')))),
+        showWorkspaceModePicker && React.createElement('div', { ref: modePicker, className: 'dshWorkspaceModePicker' },
+          React.createElement(WorkspaceModePicker, { mode, select: navigation.choose, t })))
     }
     const NAV_ICON_PATHS = {
       new: 'M12 20H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7M16 16v6m-3-3h6M7 8h10M7 12h5',
@@ -1971,7 +1975,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
     const WORKSPACE_CHROME_NS = 'desktop.workspaceChrome'
     const WORKSPACE_CHROME_COPY = {
       zh: {
-        home: '总览', chat: 'AI 对话', 'multi-agent-chat': '多代理协作', 'ai-chat': '代码工作台',
+        chat: 'AI 对话', 'multi-agent-chat': '多代理协作', 'ai-chat': '代码工作台',
         'ai-image-generation': '图像生成', 'project-board': '任务看板',
         plugins: '插件', knowledge: '知识空间', channel: '订阅', apps: '应用', skills: '工具与技能', square: '发现广场',
         lab: '组件实验室', charts: '数据图表', icons: '图标库', templates: '整页模板', admin: 'AI 管理后台',
@@ -1984,7 +1988,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         loading: '正在打开工作台…'
       },
       en: {
-        home: 'Overview', chat: 'AI chat', 'multi-agent-chat': 'Multi-agent chat', 'ai-chat': 'Code workspace',
+        chat: 'AI chat', 'multi-agent-chat': 'Multi-agent chat', 'ai-chat': 'Code workspace',
         'ai-image-generation': 'Image generation', 'project-board': 'Task board',
         plugins: 'Plugins', knowledge: 'Knowledge', channel: 'Subscriptions', apps: 'Apps', skills: 'Tools and skills', square: 'Discover',
         lab: 'Component lab', charts: 'Charts', icons: 'Icons', templates: 'Page templates', admin: 'AI administration',
@@ -1998,14 +2002,14 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       }
     }
 
-    function WorkspaceChromeMount({ navigation, theme, shortcuts, expandBotSidebar, t, modeText }) {
+    function WorkspaceChromeMount({ navigation, shortcuts, t }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
-      const { workspacePath, workspaceNative, mode } = state
+      const { workspacePath, workspaceNative } = state
       const [result, setResult] = React.useState(null)
       React.useEffect(() => {
         let active = true
         import('/desktop-workspace/workspace-chrome.js').then(module => {
-          if (active) setResult({ Chrome: module.createWorkspaceChrome(React) })
+          if (active) setResult({ Chrome: module.createWorkspaceChrome(React, { Tooltip }) })
         }).catch(error => {
           console.error('[desktop-workspace] Loading navigation failed', error)
           if (active) setResult({ failed: true })
@@ -2018,15 +2022,12 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           React.createElement('p', { role: result?.failed ? 'alert' : 'status' }, t(result?.failed ? 'unavailable' : 'loading')),
           result?.failed && React.createElement(Button, { type: 'button', onClick: navigation.openDesktop }, t('native')))
       }
-      const modePicker = workspacePath === '/chat' && canPickMode(state)
-        ? React.createElement(WorkspaceModePicker, { mode, select: navigation.choose, t: modeText })
-        : null
       return React.createElement(result.Chrome, {
-        path: workspacePath.split(/[?#]/u, 1)[0], native: workspaceNative === true, navigation, theme, shortcuts, expandBotSidebar, t, modePicker
+        path: workspacePath.split(/[?#]/u, 1)[0], native: workspaceNative === true, navigation, shortcuts, t
       })
     }
 
-    function PrimaryNavigation({ wide, renderAction, panels, selectPanel, renderPanelIcon, navigation, botNavigation, t, workspaceHome }) {
+    function PrimaryNavigation({ wide, renderAction, panels, selectPanel, renderPanelIcon, navigation, botNavigation, t }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
       const { entry: botEntry, action: botAction } = useBotReturn(botNavigation)
       const botSurface = botAction ?? EMPTY_BOT_SOURCE
@@ -2098,7 +2099,6 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         }
       }
       return React.createElement('nav', { className: 'dshPrimaryNavigation', 'data-wide': wide, 'aria-label': t('navigation') },
-        workspaceHome && renderAction({ id: 'workspace-home', label: workspaceHome, icon: BishengMark(), onClick: () => navigation.navigate('/') }),
         plugins && renderAction({ id: plugins.id, label: plugins.label, icon: renderPanelIcon(plugins.id), active: state.mode === 'work' && state.activePanelId === plugins.id, onClick: () => { setMenuOpen(false); navigation.select('work'); selectPanel(plugins.id) } }),
         visible.map(item => React.createElement(React.Fragment, { key: item.id }, renderAction({ ...item, active: item.id === selectedId, onClick: () => openItem(item.id) }))),
         items.length > 0 && React.createElement(Menu, {
@@ -2119,29 +2119,11 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       const workspaceEnabled = Boolean(navigation.snapshot().workspacePath)
       if (workspaceEnabled) {
         ctx.effect(() => ctx.locale.register(WORKSPACE_CHROME_NS, WORKSPACE_CHROME_COPY))
-        const theme = {
-          subscribe: listener => ctx.on('theme/change', listener),
-          snapshot: () => ctx.theme.getTheme().active.colorScheme,
-          set: id => ctx.theme.setTheme(id)
-        }
-        // DS Bot can restore its previous stand-alone rail. An expanded
-        // workspace uses that plugin's own navigation rows and resize state.
-        const expandBotSidebar = () => {
-          try {
-            const entry = ctx.slots.entriesOfSlot?.('sidebar.workspaces')?.[0]
-            const face = entry?.inject?.()
-            if (face?.actions?.surfaceMode?.() !== 'bot' || !face.hooks?.sidebarPref) return
-            if (face.hooks.sidebarPref.getSnapshot() !== 'open') face.actions.setSidebarPref?.('open')
-          } catch (error) {
-            // A replaced or unloading optional plugin can lose its slot face.
-            console.warn('[desktop-workspace] Could not expand agent navigation', error)
-          }
-        }
         ctx.slots.inject('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay', id: 'desktop-workspace-chrome', locale: WORKSPACE_CHROME_NS,
           inject: () => ({
-            navigation, theme, shortcuts: ctx.get?.('shortcuts'), expandBotSidebar,
-            t: ctx.locale.bind(WORKSPACE_CHROME_NS), modeText: ctx.locale.bind(MODES_NS)
+            navigation, shortcuts: ctx.get?.('shortcuts'),
+            t: ctx.locale.bind(WORKSPACE_CHROME_NS)
           })
         }, WorkspaceChromeMount))
       }
@@ -2273,7 +2255,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         document.head.appendChild(style)
         return () => style.remove()
       })
-      ctx.slots.inject('sidebar.primaryNavigation', () => ctx.slots.register({ name: 'sidebar.primaryNavigation', id: 'desktop-primary-navigation', inject: () => ({ navigation, botNavigation, t: ctx.locale.bind(MODES_NS), workspaceHome: workspaceEnabled && ctx.locale.bind(WORKSPACE_CHROME_NS)('home') }) }, PrimaryNavigation))
+      ctx.slots.inject('sidebar.primaryNavigation', () => ctx.slots.register({ name: 'sidebar.primaryNavigation', id: 'desktop-primary-navigation', inject: () => ({ navigation, botNavigation, t: ctx.locale.bind(MODES_NS) }) }, PrimaryNavigation))
       ctx.slots.inject('sidebar.content', () => ctx.slots.register({ name: 'sidebar.content', id: 'desktop-chat-sidebar', inject: () => ({ navigation }) }, ChatSidebarContent))
       ctx.slots.inject('sidebar.workspaces.search', () => ctx.slots.register({
         name: 'sidebar.workspaces.search', id: 'desktop-chat-search', locale: MODES_NS

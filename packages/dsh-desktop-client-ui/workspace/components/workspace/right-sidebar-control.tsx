@@ -2,7 +2,6 @@
 
 import { createContext, forwardRef, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { RiSideBarFill } from "@remixicon/react";
 import { IconButton, type IconButtonProps } from "@/components/base/buttons/icon-button";
 
 type ToolbarHost = {
@@ -47,11 +46,19 @@ type RightSidebarButtonProps = Omit<IconButtonProps, "icon" | "aria-label"> & {
   controls?: string;
 };
 
+function RightSidebarIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <use href="/desktop-workspace/sidebar-right.svg#sidebar-right" />
+    </svg>
+  );
+}
+
 export const RightSidebarButton = forwardRef<HTMLButtonElement, RightSidebarButtonProps>(function RightSidebarButton({ label, expanded, controls, ...props }, ref) {
   return (
     <IconButton
       ref={ref}
-      icon={RiSideBarFill}
+      icon={RightSidebarIcon}
       className="sidebar-tool-button"
       data-workspace-right-sidebar-toggle
       title={label}

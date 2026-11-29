@@ -136,6 +136,25 @@ describe('input trigger menu scroll ownership', () => {
     expect(scrollIntoView).toHaveBeenCalledTimes(0)
   })
 
+  it('exposes complete desktop command labels and descriptions on hover', async () => {
+    const previousScene = document.body.getAttribute('data-dsh-workspace-scene')
+    const items = [
+      { name: 'skills', label: '技能', description: '选择本次任务使用的技能' },
+      { name: 'file', label: '文件' }
+    ]
+    try {
+      document.body.dataset.dshWorkspaceScene = 'chat'
+      await act(async () => dispatch({ type: 'source-settled', source: 'command', generation: 1, items }))
+      expect([...host.querySelectorAll('[role=option]')].map(row => row.title))
+        .toEqual(['技能\n选择本次任务使用的技能', '文件'])
+      await act(async () => dispatch({ type: 'close' }))
+      expect(host.querySelector('[role=option]')).toBeNull()
+    } finally {
+      if (previousScene === null) delete document.body.dataset.dshWorkspaceScene
+      else document.body.setAttribute('data-dsh-workspace-scene', previousScene)
+    }
+  })
+
   it('preserves a manually scrolled position across pointer highlights and result refreshes', async () => {
     const list = host.querySelector('[role=listbox]')
     list.scrollTop = 12

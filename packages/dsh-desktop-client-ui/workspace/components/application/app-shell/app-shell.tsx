@@ -45,11 +45,7 @@ export function useStarterBase(): string {
 }
 
 export function starterNav(base: string): DashboardNavItem[] {
-  const sidebarRoutes = workspaceRoutes;
-  return [
-    { key: "home", label: "总览", icon: RiDashboardLine, href: base || "/" },
-    ...[...sidebarRoutes, ...workspaceTools].map(({ id, label, icon, href }) => ({ key: id, label, icon, href: `${base}${href}` })),
-  ];
+  return [...workspaceRoutes, ...workspaceTools].map(({ id, label, icon, href }) => ({ key: id, label, icon, href: `${base}${href}` }));
 }
 
 /** The nav key of the page at the current URL. */

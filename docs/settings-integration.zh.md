@@ -16,7 +16,7 @@
 
 ## 组件与数据归属
 
-`dsh-desktop-settings` 复用 Harness 已有的 single/root `settings.launcher`，账号菜单使用 UI primitives 的 Menu / MenuItemButton，消息面板使用 Modal。`settings.general.layout` 为通用设置行分组，`settings.actions.layout` 按 ID 隐藏 `open-document`。插件页、添加模型和 Agent 预设指南通过 `settings.controls` 复用 Board UI Tabs，保留功能方的选中状态、禁用规则和已挂载内容。消息加载状态使用放大至 32px 的 Harness `StateDot`。
+`dsh-desktop-settings` 通过 `settings.workspace.account` 把账号菜单放在工作台侧栏底部，经典侧栏沿用 `settings.launcher`。两个入口共用 Harness 原生设置动作，多代理协作可通过经典入口调用模型设置和引导。账号菜单使用 UI primitives 的 Menu / MenuItemButton，消息面板使用 Modal。`settings.general.layout` 为通用设置行分组，`settings.actions.layout` 按 ID 隐藏 `open-document`。插件页、添加模型和 Agent 预设指南通过 `settings.controls` 复用 Board UI Tabs，保留功能方的选中状态、禁用规则和已挂载内容。消息加载状态使用放大至 32px 的 Harness `StateDot`。
 
 DSH 原生组件与各 feature-owned rows 保持原挂载位置及生命周期，不复制设置组件、不移动 React DOM、不改变 slot 竞争规则。设置状态仍由 Harness 服务持有，企业身份由主进程企业服务管理，账号资料和云端用量仍由 Bisheng 后端维护，不迁移用户配置。
 

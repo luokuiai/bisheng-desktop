@@ -7,14 +7,12 @@ import { ModelStatusPanel } from '../packages/dsh-desktop-client-ui/workspace/ho
 import { HarnessWorkspace } from '../packages/dsh-desktop-client-ui/workspace/app/harness/workspace'
 import { RightSidebarButton } from '../packages/dsh-desktop-client-ui/workspace/components/workspace/right-sidebar-control'
 import { ChatSidebar } from '../packages/dsh-desktop-client-ui/workspace/chat-sidebar'
-import { ChatSearch } from '../packages/dsh-desktop-client-ui/workspace/chat-controls'
-import HomePage from '../packages/dsh-desktop-client-ui/workspace/app/page'
+import { ChatSearch, HeroAgents, MultiAgentNavIcon } from '../packages/dsh-desktop-client-ui/workspace/chat-controls'
+import { WorkspacePages } from '../packages/dsh-desktop-client-ui/workspace/pages'
 import TemplatesPage from '../packages/dsh-desktop-client-ui/workspace/app/templates/page'
 import { PageBoundary } from '../packages/dsh-desktop-client-ui/workspace/host/page-boundary'
 import { inertWhen } from '../packages/dsh-desktop-client-ui/workspace/host/inert'
 import Links from '../packages/dsh-desktop-client-ui/workspace/host/link'
-
-vi.mock('../packages/dsh-desktop-client-ui/workspace/components/workspace/hero-agents', () => ({ HeroAgents: () => null }))
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 let root, container, host, navigate
@@ -31,41 +29,24 @@ afterEach(async () => {
   expect(document.querySelector('.dshWorkspacePortal')).toBeNull()
   container.remove()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
-async function mount(component, props, entries) {
-  await act(async () => root.render(React.createElement(WorkspaceProvider, { path: '/', host, navigate, entries },
+async function mount(component, props) {
+  await act(async () => root.render(React.createElement(WorkspaceProvider, { path: '/chat', host, navigate },
     React.createElement(component, props))))
 }
 
-it.each([['zh-CN', '打开工作空间', 'AI 对话', '开始对话'], ['en', 'Open a workspace', 'AI chat', 'Start a conversation']])(
-  'offers a hero CTA and puts Chat, AI profile, and registered destinations below it in %s', async (locale, heading, chatLabel, startLabel) => {
+it.each([['zh-CN', '找不到此工作区页面', '打开对话'], ['en', 'Workspace page not found', 'Open chat']])(
+  'recovers an unavailable workspace page into the conversation in %s', async (locale, heading, action) => {
     host.locale = locale
-    const open = vi.fn()
-    const glyph = React.createElement('svg', { 'data-plugin-icon': '' })
-    await mount(HomePage, undefined, [{ id: 'panel:test', label: 'Registered workspace', glyph, open }])
-    const [hero, spaces] = container.querySelectorAll('main > section')
-    const links = hero.querySelectorAll('a')
-    expect(links).toHaveLength(1)
-    expect(links[0].textContent.trim()).toBe(startLabel)
-    expect(links[0].getAttribute('href')).toBe('/chat')
-    await act(async () => links[0].click())
+    await act(async () => root.render(React.createElement(WorkspacePages, { path: '/unavailable', host, navigate })))
+    expect(container.querySelector('h1').textContent).toBe(heading)
+    const link = container.querySelector('a')
+    expect(link.textContent).toBe(action)
+    expect(link.getAttribute('href')).toBe('/chat')
+    await act(async () => link.click())
     expect(navigate).toHaveBeenCalledExactlyOnceWith('/chat')
-    navigate.mockClear()
-    expect(spaces.querySelector('h2').textContent).toBe(heading)
-    const [chat, profile, plugin] = spaces.querySelectorAll('button')
-    expect(chat.textContent).toContain(chatLabel)
-    expect(plugin.textContent).toBe('Registered workspace')
-    expect(plugin.querySelector('[data-plugin-icon]')).not.toBeNull()
-    await act(async () => profile.click())
-    expect(host.openCapability).toHaveBeenCalledWith('usage')
-    expect(navigate).not.toHaveBeenCalled()
-    await act(async () => chat.click())
-    expect(navigate).toHaveBeenCalledWith('/chat')
-    await act(async () => plugin.click())
-    expect(open).toHaveBeenCalledOnce()
-    await mount(HomePage)
-    expect(container.querySelector('[data-workspace-card="panel:test"]')).toBeNull()
   })
 
 it('keeps quick-search shortcut metadata and restores focus after closing the pill field', async () => {
@@ -95,6 +76,7 @@ it('omits AI activity from the shared workspace sidebar', async () => {
   await mount(ChatSidebar, { path: '/chat', host, navigate })
   const sidebar = container.querySelector('.dshWorkspaceChatSidebar')
   expect(sidebar.querySelector('a[href="/chat"]')).not.toBeNull()
+  expect(sidebar.querySelector('a[href="/"]')).toBeNull()
   expect(sidebar.querySelector('a[href="/project-board"]')).toBeNull()
   expect(sidebar.querySelector('a[href="/ai-profile"]')).toBeNull()
 })
@@ -103,12 +85,12 @@ it('renders the shared flat destination list when the chat scene receives one', 
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   const icon = () => null
   const items = [
-    { key: 'home', label: '总览', icon, href: '/' },
+    { key: 'chat', label: 'AI 对话', icon, href: '/chat' },
     { key: 'knowledge', label: '知识空间', icon, href: '/knowledge' }
   ]
   await mount(ChatSidebar, { path: '/chat', host, navigate, items, selected: 'knowledge' })
   const sidebar = container.querySelector('.dshWorkspaceChatSidebar')
-  expect([...sidebar.querySelectorAll('nav')[0].querySelectorAll('a')].map(link => link.getAttribute('href'))).toEqual(['/', '/knowledge'])
+  expect([...sidebar.querySelectorAll('nav')[0].querySelectorAll('a')].map(link => link.getAttribute('href'))).toEqual(['/chat', '/knowledge'])
   expect(sidebar.querySelector('a[href="/knowledge"]').getAttribute('aria-current')).toBe('page')
 })
 
@@ -176,20 +158,74 @@ it('omits the removed page previews from the template catalogue', async () => {
   expect(container.querySelector('a[href="/templates/dashboard"]')).not.toBeNull()
 })
 
-it('retains the same focusable toolbar button ref across drawer open and close', async () => {
+it('uses the AI conversation sidebar icon and keeps toolbar focus across drawer open and close', async () => {
   const ref = React.createRef()
   function Toggle() {
     const [open, setOpen] = React.useState(false)
-    return React.createElement(RightSidebarButton, { ref, expanded: open, label: 'Inspector', onClick: () => setOpen(value => !value) })
+    return React.createElement(RightSidebarButton, {
+      ref, expanded: open, controls: 'inspector', label: open ? 'Close inspector' : 'Open inspector', onClick: () => setOpen(value => !value)
+    })
   }
   await mount(Toggle)
   const button = ref.current
   expect(button).toBeInstanceOf(HTMLButtonElement)
-  for (const expanded of ['true', 'false']) {
+  const icon = button.querySelector('svg')
+  expect([icon.getAttribute('width'), icon.getAttribute('height')]).toEqual(['15', '15'])
+  expect(icon.getAttribute('viewBox')).toBe('0 0 16 16')
+  expect(icon.getAttribute('aria-hidden')).toBe('true')
+  expect(button.getAttribute('aria-controls')).toBe('inspector')
+  button.focus()
+  for (const open of [true, false]) {
     await act(async () => button.click())
     expect(ref.current).toBe(button)
-    expect(button.getAttribute('aria-expanded')).toBe(expanded)
+    expect(document.activeElement).toBe(button)
+    expect(button.getAttribute('aria-expanded')).toBe(String(open))
+    expect(button.getAttribute('aria-label')).toBe(open ? 'Close inspector' : 'Open inspector')
+    expect(button.querySelector('svg use').getAttribute('href')).toBe('/desktop-workspace/sidebar-right.svg#sidebar-right')
   }
+})
+
+it('keeps the original orange welcome character’s expression and texture in the navigation icon', async () => {
+  const avatar = await import('../packages/dsh-desktop-client-ui/workspace/components/application/agent-avatar/agent-avatar')
+  const draw = vi.spyOn(avatar, 'AgentAvatar').mockImplementation(() => React.createElement('canvas'))
+  await mount(HeroAgents)
+  const orange = draw.mock.calls.map(([props]) => props).find(({ config }) => config.foldShape === 'pocket')
+  expect(orange).toMatchObject({ size: 90, config: { hue: 25, eyes: 'thinking' } })
+  draw.mockClear()
+
+  await mount(MultiAgentNavIcon)
+  expect(container.querySelector('canvas').closest('[aria-hidden="true"]')).not.toBeNull()
+  const [[icon]] = draw.mock.calls
+  expect(icon.config).toBe(orange.config)
+  expect(icon.size).toBe(20)
+  expect(icon.artworkSize).toBe(orange.size)
+  expect(icon.paused).not.toBe(true)
+})
+
+it('draws the navigation icon at its display resolution and stops animation when motion is reduced', async () => {
+  vi.stubGlobal('devicePixelRatio', 2)
+  const motion = new EventTarget()
+  motion.matches = true
+  vi.stubGlobal('matchMedia', () => motion)
+  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
+  const frame = vi.fn(() => 17)
+  const cancel = vi.fn()
+  vi.stubGlobal('requestAnimationFrame', frame)
+  vi.stubGlobal('cancelAnimationFrame', cancel)
+  const draw = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  await mount(MultiAgentNavIcon)
+  const canvas = container.querySelector('canvas')
+  expect([canvas.style.width, canvas.style.height, canvas.width, canvas.height]).toEqual(['20px', '20px', 40, 40])
+  expect(draw).toHaveBeenCalled()
+  expect(frame).not.toHaveBeenCalled()
+  motion.matches = false
+  await act(async () => motion.dispatchEvent(new Event('change')))
+  expect(frame).toHaveBeenCalledOnce()
+  motion.matches = true
+  await act(async () => motion.dispatchEvent(new Event('change')))
+  expect(cancel).toHaveBeenCalledWith(17)
+  frame.mock.calls[0][0](100)
+  expect(frame).toHaveBeenCalledOnce()
 })
 
 it('keeps a transparent avatar grain tile when an offscreen canvas cannot allocate a 2D context', async () => {

@@ -2,7 +2,7 @@
 
 Presentation-only host plugin for Harness 0.2.0-rc.2. It uses the existing settings shell and feature-owned components; no account, model or preference data is copied into this package.
 
-- One account-owned sidebar launcher uses the existing `settings.launcher` slot. Its menu shows Settings, Approvals, Connect phone and Log out in that order. The original Settings shortcut and shell remain owned by Harness.
+- The workspace and classic sidebar share one account menu. The workspace uses `settings.workspace.account` so plugins can use `settings.launcher` to open native settings and onboarding. The classic sidebar uses `settings.launcher` for its account menu. Harness owns the settings window and shortcut in both layouts.
 - Harness owns the flat section navigation, General rows, header actions and Plugins tabs. Bisheng adds account details, usage, personal access and About through the existing slots; no Advanced disclosure groups override the framework.
 - Settings rows and technical plugin inventory remain owned by their original features and render once. Approvals use a separate modal and are not registered as a settings section.
 - Enterprise account details, usage and approvals occupy a bounded native document surface. The Chat/Work presenter remains its single geometry owner.

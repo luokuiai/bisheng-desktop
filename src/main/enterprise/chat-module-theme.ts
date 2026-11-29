@@ -175,6 +175,9 @@ export function moduleThemePaletteCss(palette: EnterprisePalette): string {
   return [
     `html.dsh-host-dark:root{${body}}`,
     `html.dsh-module-dark body[data-dsh-chat-theme] :is(${CHAT_LAYOUT_SCOPES}){${body}}`,
+    // The deployed shell also declares --bg-page directly on main. Module
+    // content must inherit its host surface across that local declaration.
+    'html.dsh-module-dark body[data-dsh-chat-theme] .dsh-web-chat > main{--bg-page:inherit}',
     ...(palette.composer ? [`html[data-dsh-host-theme=dark] body[data-dsh-chat-theme=dark] .dsh-web-chat{--dsh-composer-bg:${palette.composer.join(' ')}}`] : [])
   ].join('\n')
 }

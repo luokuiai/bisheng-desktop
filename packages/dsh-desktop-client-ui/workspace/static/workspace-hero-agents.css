@@ -1,0 +1,58 @@
+.dshWorkspaceHeroAgents {
+  --dsh-hero-accent: var(--color-accent-400, var(--dsw-alias-state-business-primary));
+  --dsh-hero-light: var(--color-accent-300, color-mix(in oklab, var(--dsh-hero-accent) 60%, white));
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 560 / 286;
+  container-type: size;
+  --dsh-hero-unit: min(calc(100cqw / 560), calc(100cqh / 286));
+}
+.dshWorkspaceHeroOrbit {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-radial-gradient(ellipse at 56% 54%,
+      transparent 0 calc(34 * var(--dsh-hero-unit)),
+      color-mix(in oklab, var(--dsh-hero-accent) 25%, transparent) calc(35 * var(--dsh-hero-unit)) calc(36 * var(--dsh-hero-unit)),
+      transparent calc(37 * var(--dsh-hero-unit)) calc(51 * var(--dsh-hero-unit)));
+  mask-image: radial-gradient(ellipse closest-side, black 52%, transparent 100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dshWorkspaceHeroOrbit {
+    transform-origin: 56% 54%;
+    animation: dsh-welcome-orbit-breathe 8s ease-in-out infinite alternate;
+  }
+  @keyframes dsh-welcome-orbit-breathe {
+    from { transform: scale(.98); }
+    to { transform: scale(1.02); }
+  }
+}
+.dshWorkspaceHeroStars > i {
+  position: absolute;
+  width: calc(6 * var(--dsh-hero-unit));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--dsh-hero-light);
+}
+.dshWorkspaceHeroStars > :first-child { inset-inline-start: 8%; top: 22%; }
+.dshWorkspaceHeroStars > :nth-child(2) { inset-inline-end: 15%; top: 20%; width: calc(8 * var(--dsh-hero-unit)); }
+.dshWorkspaceHeroStars > :last-child { inset-inline-end: 28%; bottom: 20%; background: var(--dsh-hero-accent); }
+.dshWorkspaceHeroActor {
+  position: absolute;
+  aspect-ratio: 1;
+}
+.dshWorkspaceMultiAgentIcon {
+  display: inline-flex;
+  flex: none;
+}
+.dshWorkspaceHeroActor > canvas {
+  display: block;
+  /* AgentAvatar's inline size chooses the drawing resolution. This ornament
+     scales the rendered canvas with its orbit in the standalone placement. */
+  width: 100% !important;
+  height: 100% !important;
+}

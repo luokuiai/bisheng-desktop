@@ -138,8 +138,8 @@ function drawAvatar(canvas: HTMLCanvasElement, c: AvatarConfig, phase: number, r
   ctx.restore();
 }
 
-export type AvatarProps = { config: AvatarConfig; size?: number; paused?: boolean; label?: string; interactive?: boolean; portrait?: boolean; entranceKey?: number; workingKey?: number; workingCycles?: number };
-export function AgentAvatar({ config, size = 64, paused = false, label = "代理头像", entranceKey, workingKey, workingCycles = 1 }: AvatarProps) {
+export type AvatarProps = { config: AvatarConfig; size?: number; artworkSize?: number; paused?: boolean; label?: string; interactive?: boolean; portrait?: boolean; entranceKey?: number; workingKey?: number; workingCycles?: number };
+export function AgentAvatar({ config, size = 64, artworkSize = size, paused = false, label = "代理头像", entranceKey, workingKey, workingCycles = 1 }: AvatarProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const phase = useRef(0);
   const blink = useRef<BlinkState | null>(null);
@@ -159,7 +159,9 @@ export function AgentAvatar({ config, size = 64, paused = false, label = "代理
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const cycles = Math.max(1, Math.floor(workingCycles));
     const workingDuration = WORKING_SECONDS * cycles;
-    const appearance = faceAtSize(config, size);
+    // A small copy of an existing character may keep the full portrait's
+    // expression and paper texture while drawing only the displayed pixels.
+    const appearance = faceAtSize(config, artworkSize);
     if (entrance.current.key !== entranceKey) entrance.current = { key: entranceKey, elapsed: entranceKey === undefined || paused ? ENTRANCE_SECONDS : 0 };
     if (working.current.key !== workingKey) {
       working.current = { key: workingKey, elapsed: workingKey === undefined || paused ? workingDuration : 0 };
@@ -179,31 +181,32 @@ export function AgentAvatar({ config, size = 64, paused = false, label = "代理
     face.current ??= target;
     gaze.current ??= gazeAngles(appearance, phase.current, target, wander.current.point);
     if (config.idle || workingKey === undefined) working.current.elapsed = workingDuration;
-    const draw = () => drawAvatar(canvas, appearance, phase.current, face.current ?? target, gaze.current ?? [0, 0], size, entrance.current.elapsed, working.current.elapsed, paused || reduced.matches || config.motion === 0 ? undefined : shapeMorph.current, cycles);
+    const draw = () => drawAvatar(canvas, appearance, phase.current, face.current ?? target, gaze.current ?? [0, 0], artworkSize, entrance.current.elapsed, working.current.elapsed, paused || reduced.matches || config.motion === 0 ? undefined : shapeMorph.current, cycles);
+    const shouldAnimate = () => visible && !document.hidden && !paused && !reduced.matches && config.motion > 0;
     const tick = (now: number) => {
+      // A queued frame may still run after the media preference changes.
+      if (!shouldAnimate()) return;
       if (!last) last = now;
       if (now - last >= (transitioning ? 16 : 32)) {
-        if (visible && !document.hidden) {
-          const seconds = Math.min(now - last, 64) / 1000;
-          entrance.current.elapsed = Math.min(ENTRANCE_SECONDS, entrance.current.elapsed + seconds);
-          working.current.elapsed = Math.min(workingDuration, working.current.elapsed + seconds);
-          const base = easeFace(expression.current ?? target, target, expressionVelocity.current, seconds);
-          expression.current = base;
-          transitioning = (Object.keys(target) as (keyof FaceRig)[]).some((key) => base[key] !== target[key]) || shapeMorph.current.active;
-          face.current = (config.family === "fold" || base.smile > .2) && attention.current
-            ? advanceAttention(attention.current, seconds * 8 / config.duration, base, appearance)
-            : base;
-          if (blink.current && face.current) {
-            face.current.blink = config.idle ? 1 : advanceBlink(blink.current, seconds);
-            transitioning ||= blink.current.blinking;
-          }
-          phase.current = (phase.current + Math.min(now - last, 64) / 1000 * TAU / config.duration) % TAU;
-          if (!config.idle && config.lookAt === "wander" && wander.current) advanceWander(wander.current, seconds * 8 / config.duration, config.family === "fold");
-          const aim = gazeAngles(appearance, phase.current, face.current, wander.current?.point);
-          const ease = 1 - Math.exp(-Math.min(now - last, 64) / 85);
-          gaze.current = aim.map((v, i) => (gaze.current?.[i] ?? v) + (v - (gaze.current?.[i] ?? v)) * ease) as [number, number];
-          draw();
+        const seconds = Math.min(now - last, 64) / 1000;
+        entrance.current.elapsed = Math.min(ENTRANCE_SECONDS, entrance.current.elapsed + seconds);
+        working.current.elapsed = Math.min(workingDuration, working.current.elapsed + seconds);
+        const base = easeFace(expression.current ?? target, target, expressionVelocity.current, seconds);
+        expression.current = base;
+        transitioning = (Object.keys(target) as (keyof FaceRig)[]).some((key) => base[key] !== target[key]) || shapeMorph.current.active;
+        face.current = (config.family === "fold" || base.smile > .2) && attention.current
+          ? advanceAttention(attention.current, seconds * 8 / config.duration, base, appearance)
+          : base;
+        if (blink.current && face.current) {
+          face.current.blink = config.idle ? 1 : advanceBlink(blink.current, seconds);
+          transitioning ||= blink.current.blinking;
         }
+        phase.current = (phase.current + Math.min(now - last, 64) / 1000 * TAU / config.duration) % TAU;
+        if (!config.idle && config.lookAt === "wander" && wander.current) advanceWander(wander.current, seconds * 8 / config.duration, config.family === "fold");
+        const aim = gazeAngles(appearance, phase.current, face.current, wander.current?.point);
+        const ease = 1 - Math.exp(-Math.min(now - last, 64) / 85);
+        gaze.current = aim.map((v, i) => (gaze.current?.[i] ?? v) + (v - (gaze.current?.[i] ?? v)) * ease) as [number, number];
+        draw();
         last = now;
       }
       frame = requestAnimationFrame(tick);
@@ -211,7 +214,7 @@ export function AgentAvatar({ config, size = 64, paused = false, label = "代理
     const syncClock = () => {
       cancelAnimationFrame(frame);
       last = 0;
-      if (visible && !document.hidden && !paused && !reduced.matches && config.motion > 0) {
+      if (shouldAnimate()) {
         frame = requestAnimationFrame(tick);
       }
     };
@@ -246,6 +249,6 @@ export function AgentAvatar({ config, size = 64, paused = false, label = "代理
       document.removeEventListener("visibilitychange", syncClock);
       reduced.removeEventListener("change", start);
     };
-  }, [config, size, paused, entranceKey, workingKey, workingCycles]);
+  }, [config, size, artworkSize, paused, entranceKey, workingKey, workingCycles]);
   return <canvas ref={ref} role="img" aria-label={label} style={{ width: size, height: size, maxWidth: "100%", objectFit: "contain" }} />;
 }
