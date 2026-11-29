@@ -1,11 +1,13 @@
 import { join } from 'node:path'
 import { realpath } from 'node:fs/promises'
+import { registerAssistantIdentity } from './assistant-identity.js'
 import { completionProjection } from './completion-projection.js'
 
 /** Desktop completion facts share Harness's authenticated, reconnecting control stream. */
 export const inject = ['sessionProjections']
 export function apply(ctx) {
   ctx.sessionProjections.register(completionProjection)
+  ctx.inject(['systemPrompt'], registerAssistantIdentity)
   ctx.inject(['connection', 'workspaceRegistry'], (scope) => {
     scope.connection.fetch.register({
       path: '/api/desktop-ds-bot-workspace', methods: ['GET'], requestBody: 'buffered',

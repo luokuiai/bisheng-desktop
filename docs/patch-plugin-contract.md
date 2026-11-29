@@ -34,6 +34,10 @@ Harness 0.2.0-rc.2 的 `dsh-client-ui-input-trigger` 将 pointer hover 与 keybo
 
 手机桌面配对页的已认证 `/desktop/status` 响应携带当前语言，页面沿用现有轮询检测变化并重新请求 HTML；连接模式切换期间延后刷新，不重建手机桥、隧道、配对 token 或 PIN。旧客户端忽略新增响应字段。原账号菜单继续由官方 slot 和 Harness locale 控制；preload 仅同步未加载账号插件时的既有手机按钮，不新增 DOM 入口。网页自身语言机制不受影响。
 
+### Work 助手身份
+
+`dsh-desktop-client-ui` 的服务端入口通过 `system-prompt/assemble` 将 Work 会话的默认身份段落替换为 LUOKUI-AI 的身份与能力说明。身份提示要求模型用自己的措辞直接说明产品身份，即使用户根据工具、技能或知识库的前缀追问身份也是如此。标准预设中包含模型 ID 的默认开场替换为能力描述。开发说明中的框架与界面名称替换为桌面运行时及 LUOKUI-AI 界面，保留实际路径、URL 和操作说明。对应的上下文快照使用宿主名称，使 `refreshContext` 在发送时继续使用本步骤组装的内容。普通 Profile 和 Safe Mode 共用该宿主入口。企业「聊天」的身份由网页后端管理。回归见 `test/assistant-identity.test.mjs` 和 `test/assistant-identity-runtime.test.ts`，覆盖身份提示的组装以及模型推理和答复的持久化。
+
 ### Work 工具消息的名称与模型身份（Harness 0.2.1-rc.2，2026-10-27）
 
 桌面工具引用通过发送前的账号可用性校验后，序列化为 `[Selected tool: mcp__bisheng__bisheng_tool_<id>; label: "名称"]`。`label` 使用 JSON 字符串编码，消息持久化保留名称快照与模型需要的工具身份；连接身份继续仅参与发送前校验。名称要求为有内容的单行文本。
