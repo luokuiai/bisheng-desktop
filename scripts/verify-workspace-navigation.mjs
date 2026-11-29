@@ -14,6 +14,84 @@ try {
   const source = await readFile(join(root, 'packages/dsh-desktop-client-ui/client.js'), 'utf8')
   const styles = source.match(/function installDesktopModes\(ctx(?:, services)?\)[\s\S]*?style\.textContent = `([\s\S]*?)`/)
   assert.ok(styles, 'Desktop mode stylesheet is available')
+  const chrome = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css'), 'utf8')
+  const pluginSurfaces = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/workspace-plugin-surfaces.css'), 'utf8')
+  const contentMotion = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/workspace-content-motion.css'), 'utf8')
+  const sidebarFixture = join(temporary, 'sidebar.html')
+  await writeFile(sidebarFixture, `<!doctype html><html><head><style>
+    ${chrome}\n${pluginSurfaces}
+    html,body{margin:0;height:100%}
+    body[data-dsh-workspace-scene]{--dsw-alias-bg-layer-1:#fff;--dsw-alias-bg-module-platform:#e8ebef;--dsh-workspace-motion:280ms ease-in-out}
+    body[data-theme=dark]{--dsw-alias-bg-layer-1:#202124;--dsw-alias-bg-module-platform:#303439}
+    .pI_x6G_frame{display:grid;position:relative;height:100%;grid-template-rows:minmax(0,1fr) auto}
+    .fixture-grid-edge{position:absolute;grid-area:1/content-start/2/main;inset:0}
+    .fixture-embedded{grid-area:1/content-start/2/main}
+    .fixture-embedded div,.fixture-embedded aside{height:100%}
+    .fixture-embedded aside{width:260px}
+    body:not([data-dsh-workspace-scene=chat]) .pI_x6G_sidebarCol{display:none}
+    .bt-leftcol{position:fixed;width:260px;overflow:hidden}
+    [data-shell-overlay]{display:contents}
+  </style></head><body data-dsh-workspace-scene="chat" data-dsh-workspace-nav-density="expanded">
+    <div class="pI_x6G_frame">
+      <aside class="pI_x6G_sidebarCol"><div data-dsh-sidebar-root></div></aside>
+      <div class="fixture-grid-edge"></div>
+      <div class="fixture-embedded"></div>
+      <div data-shell-overlay><aside class="dshWorkspaceDirectory" aria-hidden="false"></aside><aside class="dshWorkspaceRail" aria-hidden="true"></aside></div>
+    </div>
+    <aside class="bt-leftcol" data-left="open"><div class="bt-side"></div></aside>
+    <script>
+      const frame = document.querySelector('.pI_x6G_frame')
+      const edge = document.querySelector('.fixture-grid-edge')
+      const dock = document.querySelector('.bt-leftcol')
+      const embedded = document.querySelector('.fixture-embedded')
+      const pluginDocks = {
+        board: '<div class="sk-workspace-layout"><aside data-luokui-board-nav></aside></div>',
+        image: '<div class="dig-body"><aside class="dig-project-nav"></aside></div>',
+        code: '<div class="cwl-embedded"><aside class="cwl-projects"></aside></div>'
+      }
+      window.selectSidebarScene = async scene => {
+        // Select the fixture at rest before starting the navigation-width change.
+        frame.style.setProperty('transition', 'none', 'important')
+        document.body.dataset.dshWorkspaceScene = scene === 'chat' ? 'chat' : 'workspace'
+        if (scene === 'chat' || scene === 'workspace') delete document.body.dataset.dshWorkspaceNative
+        else document.body.dataset.dshWorkspaceNative = scene
+        document.body.dataset.dshWorkspaceDensity = 'expanded'
+        embedded.innerHTML = pluginDocks[scene] ?? ''
+        await nextPaint()
+        frame.style.removeProperty('transition')
+      }
+      const nextPaint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      let transitions
+      window.beginSidebarTransition = density => {
+        frame.getBoundingClientRect()
+        document.body.dataset.dshWorkspaceNavDensity = density
+        document.querySelector('.dshWorkspaceDirectory').ariaHidden = String(density === 'compact')
+        document.querySelector('.dshWorkspaceRail').ariaHidden = String(density === 'expanded')
+        transitions = frame.getAnimations({ subtree: true })
+        transitions.forEach(transition => transition.pause())
+        return transitions.some(transition => transition.transitionProperty === 'grid-template-columns')
+      }
+      window.sidebarFrameAt = async progress => {
+        for (const transition of transitions) transition.currentTime = transition.effect.getTiming().duration * progress
+        await nextPaint()
+        return Math.round(edge.getBoundingClientRect().left)
+      }
+      window.finishSidebarTransition = async () => {
+        transitions.forEach(transition => transition.finish())
+        await nextPaint()
+      }
+      window.beginDockSlide = leaving => {
+        dock.toggleAttribute('data-leaving', leaving)
+        const positions = [{ transform: 'translateX(-100%)' }, { transform: 'none' }]
+        const slide = dock.animate(leaving ? positions.reverse() : positions, { duration: 280, easing: 'ease-in-out' })
+        slide.pause()
+        transitions = [slide]
+      }
+      window.dockBounds = () => {
+        const { left, right } = dock.getBoundingClientRect()
+        return { left: Math.round(left), right: Math.round(right) }
+      }
+    </script></body></html>`)
   await build({ stdin: { contents: `
     import { mountWindowsTitlebarLayout } from './src/preload/windows-titlebar'
     mountWindowsTitlebarLayout({ document, ipcRenderer: { invoke: async () => undefined } })
@@ -27,13 +105,94 @@ try {
     import assert from 'node:assert/strict'
     import { app, BrowserWindow, WebContentsView } from 'electron'
     import { chatLayoutCss } from './src/main/enterprise/chat-layout'
+    import { animateEnterpriseContent } from './src/main/enterprise/workspace-content-arrival'
     app.setPath('userData', ${JSON.stringify(join(temporary, 'profile'))})
     app.whenReady().then(async () => {
-      const win = new BrowserWindow({ width:1080,height:700,show:true,frame:false,
+      const win = new BrowserWindow({ width:1080,height:700,show:false,frame:false,
         webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false} })
+      await win.loadFile(${JSON.stringify(sidebarFixture)})
+      const run = js => win.webContents.executeJavaScript(js)
+      const expandedWidth = await run('parseFloat(getComputedStyle(document.body).getPropertyValue("--dsh-workspace-sidebar-width"))')
+      const pixel = async (x, y=100) => Array.from((await win.webContents.capturePage({x,y,width:1,height:1})).toBitmap().subarray(0,3))
+      let sidebarFrames = 0
+      for (const theme of ['light','dark']) {
+        await run('document.body.dataset.theme = ' + JSON.stringify(theme))
+        for (const scene of ['chat','workspace','board','image','code','agents']) {
+          await run('selectSidebarScene(' + JSON.stringify(scene) + ')')
+          for (const density of ['compact','expanded']) {
+            assert.equal(await run('beginSidebarTransition(' + JSON.stringify(density) + ')'), true)
+            for (const progress of [0.25,0.5,0.75]) {
+              const edge = await run('sidebarFrameAt(' + progress + ')')
+              assert.ok(edge > 60 && edge < expandedWidth, 'The grid must be between its start and end widths')
+              const sample = [scene,theme,density,progress].join(' ')
+              const sidebar = await pixel(edge - 4)
+              const content = await pixel(edge + 300)
+              assert.notDeepEqual(sidebar, content, 'Sidebar and content backgrounds must differ: ' + sample)
+              if (scene === 'workspace') {
+                assert.deepEqual(await pixel(edge - 4, 20), sidebar, 'Caption must cover the moving navigation track: ' + sample)
+                assert.deepEqual(await pixel(edge + 4, 20), content, 'Caption must stop at the moving navigation edge: ' + sample)
+              } else {
+                assert.deepEqual(await pixel(edge + 4), sidebar, 'Gap between sidebars: ' + sample)
+              }
+              if (scene === 'agents') {
+                const dock = await run('dockBounds()')
+                assert.equal(dock.left, edge, 'Agent dock must follow the moving grid: ' + sample)
+                assert.deepEqual(await pixel(dock.right - 4, 20), sidebar, 'Agent caption must follow the dock: ' + sample)
+              } else if (scene !== 'workspace') {
+                const right = edge + (scene === 'chat' ? 276 : 260)
+                assert.deepEqual(await pixel(right - 4, 20), sidebar, 'Caption must cover the dock: ' + sample)
+                assert.deepEqual(await pixel(right + 4, 20), content, 'Caption must end at the dock: ' + sample)
+              }
+              sidebarFrames++
+            }
+            await run('finishSidebarTransition()')
+          }
+        }
+        const dockAtRest = await run('dockBounds()')
+        for (const leaving of [false,true]) {
+          await run('beginDockSlide(' + leaving + ')')
+          for (const progress of [0.25,0.5,0.75]) {
+            await run('sidebarFrameAt(' + progress + ')')
+            const { right } = await run('dockBounds()')
+            assert.ok(right > expandedWidth + 4 && right < dockAtRest.right, 'The agent dock must be sliding')
+            const sample = [theme,leaving,progress].join(' ')
+            assert.deepEqual(await pixel(right - 4, 20), await pixel(right - 4), 'Caption and dock separate mid-slide: ' + sample)
+            assert.deepEqual(await pixel(right + 4, 20), await pixel(right + 4), 'Caption must end at the dock edge: ' + sample)
+            sidebarFrames++
+          }
+          await run('finishSidebarTransition()')
+        }
+      }
+      console.log('Checked ' + sidebarFrames + ' rendered sidebar transition frames')
       await win.loadFile(${JSON.stringify(join(temporary, 'host.html'))})
+      win.show()
+      win.focus()
       const view = new WebContentsView({webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}})
       win.contentView.addChildView(view)
+      view.setBounds({x:420,y:48,width:600,height:560})
+      const contentMotion = ${JSON.stringify(contentMotion)}
+      await win.webContents.insertCSS(contentMotion)
+      await view.webContents.loadURL('data:text/html,' + encodeURIComponent('<!doctype html><main>Enterprise module</main>'))
+      view.webContents.focus()
+      // The guest can finish loading before macOS marks its window as visible.
+      await view.webContents.executeJavaScript('new Promise((resolve,reject) => { if (!document.hidden) return resolve(); const timeout=setTimeout(() => reject(new Error("Enterprise fixture is hidden")),4000); document.addEventListener("visibilitychange", () => { if (!document.hidden) { clearTimeout(timeout); resolve() } }) })')
+      const pathname = new URL(view.webContents.getURL()).pathname
+      await view.webContents.executeJavaScript('window.arrivals = []; document.body.addEventListener("animationstart", () => window.arrivals.push(document.body.getAnimations()[0]?.effect.getTiming().duration))')
+      await animateEnterpriseContent(view.webContents, contentMotion, '/different-route', () => true)
+      assert.deepEqual(await view.webContents.executeJavaScript('window.arrivals'), [])
+      for (const reduced of [false,true]) {
+        for (const contents of [win.webContents, view.webContents]) {
+          contents.debugger.attach('1.3')
+          await contents.debugger.sendCommand('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:reduced?'reduce':'no-preference'}]})
+        }
+        const localDuration = await run('(() => { const content=document.querySelector(".dshModesHeader"); content.setAttribute("data-dsh-workspace-arriving", ""); const duration=content.getAnimations()[0]?.effect.getTiming().duration ?? 0; content.removeAttribute("data-dsh-workspace-arriving"); return duration })()')
+        assert.equal(localDuration, reduced ? 0 : 160)
+        await animateEnterpriseContent(view.webContents, contentMotion, pathname, () => true)
+        assert.deepEqual(await view.webContents.executeJavaScript('window.arrivals'), [160])
+        assert.equal(await view.webContents.executeJavaScript('document.documentElement.hasAttribute("data-dsh-workspace-arriving")'), false)
+        for (const contents of [win.webContents, view.webContents]) contents.debugger.detach()
+      }
+      console.log('Verified desktop and native enterprise content arrival, route matching and reduced motion')
       let cases = 0
       for (const platform of ['win32','darwin']) {
         await win.webContents.executeJavaScript('document.documentElement.dataset.platform = ' + JSON.stringify(platform))

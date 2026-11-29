@@ -161,7 +161,7 @@ it('shows full localized compact route names on hover and keyboard focus outside
   expect(container.querySelector('.dshWorkspaceDirectory [data-workspace-route="/plugins"]').title).toBe(plugin.label)
 })
 
-it('keeps the sidebar divider between the brand and account and retains full names for truncated labels', async () => {
+it('keeps the divider aligned with the tightly inset brand and account and retains full labels', async () => {
   const sheet = document.head.appendChild(document.createElement('style'))
   const sessions = document.body.appendChild(document.createElement('aside'))
   sessions.className = 'pI_x6G_sidebarCol'
@@ -217,20 +217,25 @@ it('keeps the sidebar divider between the brand and account and retains full nam
       expect([line.insetInlineEnd, line.right]).toContain('0px')
       const [top, bottom = top] = line.insetBlock.split(/\s+/u)
       const account = getComputedStyle(container.querySelector('[data-workspace-account-slot]'))
-      expect(top).toBe(compact ? '10px' : '12px')
-      expect(bottom).toBe(compact ? '10px' : '16px')
+      expect(top).toBe('4px')
+      expect(bottom).toBe('8px')
       expect(top).toBe(edge.paddingTop)
       expect(bottom).toBe(account.insetBlockEnd)
       if (compact) {
         const list = getComputedStyle(nav.querySelector('nav'))
         expect(edge.overflow).toBe('hidden')
         expect([list.overflowY, list.overflow.split(/\s+/u).at(-1)]).toContain('auto')
+      } else {
+        const brand = getComputedStyle(nav.querySelector('.dshWorkspaceNavBrand'))
+        expect(brand.minHeight).toBe('36px')
+        expect(brand.paddingBlock).toBe('8px')
       }
       for (const { path, label } of entries) {
         const button = nav.querySelector(`[data-workspace-route="${path}"]`)
         expect(button.getAttribute('aria-label')).toBe(label)
         expect(button.title).toBe(label)
         if (compact) continue
+        expect(getComputedStyle(button).minHeight).toBe('40px')
         const text = button.querySelector('span')
         expect(text.textContent).toBe(label)
         const style = getComputedStyle(text)
@@ -463,7 +468,8 @@ it.each(plugins)('changes only the global navigation width on the published $sur
       expect(document.activeElement).toBe(button)
       const style = getComputedStyle(sidebar)
       expect(style.width).toBe('240px')
-      expect(style.getPropertyValue('anchor-name')).toBe('--dsh-workspace-list')
+      if (plugin.surface === 'agents') expect(style.boxShadow).toContain('--dsh-workspace-bar')
+      else expect(style.getPropertyValue('anchor-name')).toBe('--dsh-workspace-list')
       const surfaceStyle = getComputedStyle(surface)
       expect(parseFloat(surfaceStyle.borderTopLeftRadius || surfaceStyle.borderRadius)).toBe(0)
       expect(surfaceStyle.boxShadow).toBe('none')

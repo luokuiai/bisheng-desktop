@@ -45,7 +45,7 @@ vi.mock('electron', async () => {
       setBorderRadius = vi.fn()
       constructor(public options: any) {
         let url = ''
-        this.webContents = Object.assign(new EventEmitter(), { id: fake.views.length + 100, session: options.webPreferences.session, isDestroyed: () => false, setWindowOpenHandler: vi.fn(), focus: vi.fn(), send: vi.fn(), mainFrame: {}, getURL: () => url, getZoomFactor: () => 1, close: vi.fn(() => { if (fake.emitCloseAsGone) { const contents = this.webContents; setTimeout(() => contents.emit('render-process-gone'), 0) } }), executeJavaScript: vi.fn(async () => {}), insertCSS: vi.fn(async () => 'key'), loadURL: vi.fn(async (next: string) => {
+        this.webContents = Object.assign(new EventEmitter(), { id: fake.views.length + 100, session: options.webPreferences.session, isDestroyed: () => false, setWindowOpenHandler: vi.fn(), focus: vi.fn(), send: vi.fn(), mainFrame: {}, getURL: () => url, getZoomFactor: () => 1, close: vi.fn(() => { if (fake.emitCloseAsGone) { const contents = this.webContents; setTimeout(() => contents.emit('render-process-gone'), 0) } }), executeJavaScript: vi.fn(async () => {}), insertCSS: vi.fn(async () => 'key'), removeInsertedCSS: vi.fn(async () => {}), loadURL: vi.fn(async (next: string) => {
           this.webContents.emit('did-start-navigation', {}, next, false, true)
           if (fake.hangLoads) return await new Promise<void>(() => {})
           if (fake.loadFailures > 0) { fake.loadFailures -= 1; throw Object.assign(new Error('load failed'), { code: fake.loadErrorCode }) }
@@ -745,6 +745,46 @@ it('opens only account-published module entries and clears them with the identit
     f.change({ connected: false, connectionKey: 'tenant-a' })
     expect(f.host.snapshot().navigation).toBeUndefined()
     await expect(f.host.openPage('knowledge')).rejects.toThrow('unavailable')
+  } finally { f.host.dispose() }
+})
+
+it('plays a workspace arrival only for the confirmed, current module and releases its stylesheet', async () => {
+  const f = fixture()
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const contents = fake.views[0].webContents
+    const entries = ['knowledge', 'apps'].map(id => ({ id, label: id, path: `/${id}`, primary: true, active: false }))
+    contents.emit('ipc-message', { senderFrame: contents.mainFrame }, 'enterprise-chat:navigation', { path: '/workspace/', navigation: { entries } })
+    const playScripts = () => contents.executeJavaScript.mock.calls.map(([script]: [string]) => script)
+      .filter((script: string) => script.includes('data-dsh-workspace-arriving'))
+    const choose = (workspaceModule: string) => f.host.present(f.owner, { ...presentation, workspaceModule })
+    choose('knowledge')
+    expect(playScripts()).toHaveLength(0)
+    let finishEarlier: () => void = () => { throw new Error('The earlier stylesheet was not requested') }
+    contents.insertCSS.mockImplementationOnce(() => new Promise<string>(resolve => {
+      finishEarlier = () => resolve('earlier')
+    }))
+    contents.navigateInPage('https://enterprise.example/workspace/knowledge')
+    choose('apps')
+    finishEarlier()
+    await flush()
+    expect(playScripts()).toHaveLength(0)
+    expect(contents.removeInsertedCSS).toHaveBeenCalledWith('earlier')
+    contents.navigateInPage('https://enterprise.example/workspace/apps')
+    await flush()
+    choose('apps')
+    expect(playScripts()).toHaveLength(1)
+    expect(playScripts()[0]).toContain('/workspace/apps')
+    expect(contents.removeInsertedCSS).toHaveBeenCalledWith('key')
+
+    f.host.present(f.owner, { ...presentation, visible: false, workspaceModule: 'apps' })
+    choose('apps')
+    expect(playScripts()).toHaveLength(1)
+    f.host.present(f.owner, { ...presentation, visible: false })
+    choose('apps')
+    await flush()
+    expect(playScripts()).toHaveLength(2)
   } finally { f.host.dispose() }
 })
 

@@ -16,6 +16,8 @@ import { EnterpriseSettingsView } from './settings-view'
 import { SettingsBackdrop } from './settings-backdrop'
 import { EnterpriseRailTooltip, intersectsHint } from './rail-hint'
 import { enterpriseWebOriginOverride } from './web-origin-override'
+import { animateEnterpriseContent } from './workspace-content-arrival'
+import workspaceContentMotion from '../../../packages/dsh-desktop-client-ui/workspace/static/workspace-content-motion.css?raw'
 
 /** Remote Chat gets its own in-memory browser session and a presentation-only preload. */
 const DOCUMENT_LOAD_TIMEOUT_MS = 45_000
@@ -109,6 +111,7 @@ export class EnterpriseChatView {
   private unsubscribe: () => void
   private state: EnterpriseChatViewState = { phase: 'idle' }
   private presentation?: EnterpriseChatPresentation
+  private workspaceArrival?: symbol
   private settingsView?: EnterpriseSettingsView
   private backdrop: SettingsBackdrop
   private railTooltip: EnterpriseRailTooltip
@@ -172,6 +175,7 @@ export class EnterpriseChatView {
         }
       })
     }
+    if (this.presentation?.workspaceModule !== presentation.workspaceModule) this.workspaceArrival = undefined
     this.presentation = presentation
     this.syncSettings()
     this.layout()
@@ -501,7 +505,24 @@ export class EnterpriseChatView {
       : this.workspaceChatSurface(pathname)
     this.view.setBackgroundColor(windowDialog || crop ? '#00000000' : surface ? `#${surface.map((channel) => channel.toString(16).padStart(2, '0')).join('')}` : theme === 'dark' ? '#141416' : '#ffffff')
     if (this.state.phase === 'ready') this.applyTheme()
+    if (!hosted && !windowDialog && this.state.phase === 'ready') this.playWorkspaceArrival(pathname)
     this.backdrop.clear()
+  }
+
+  private playWorkspaceArrival(pathname: string): void {
+    const view = this.view
+    const module = this.navigation?.entries.find(entry => entry.id === this.presentation?.workspaceModule)
+    if (!view || !module || this.workspaceArrival) return
+    const current = new URL(view.webContents.getURL())
+    if (current.origin !== this.origin) return
+    const destination = new URL(`/workspace${module.path}`, current.origin).pathname.replace(/\/$/u, '')
+    if (pathname !== destination && !pathname.startsWith(`${destination}/`)) return
+    const arrival = Symbol()
+    this.workspaceArrival = arrival
+    void animateEnterpriseContent(view.webContents, workspaceContentMotion, pathname, () =>
+      this.view === view && this.workspaceArrival === arrival && this.presentation?.visible === true &&
+      !this.presentation.backdrop && !this.presentation.settings && !this.modalOpen && !this.hostedApp.snapshot()
+    ).catch(() => this.note('[enterprise-chat] workspace_arrival_failed'))
   }
 
   private workspaceChatSurface(pathname: string) {
@@ -866,6 +887,7 @@ export class EnterpriseChatView {
     this.workspaceDockPath = undefined
     this.navigation = undefined
     this.navigationRequest++
+    this.workspaceArrival = undefined
     this.generation += 1
     this.initialAttempt = 0
     this.renewalAttempt = 0

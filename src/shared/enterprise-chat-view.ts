@@ -12,6 +12,8 @@ export interface EnterpriseRailHint {
 
 export interface EnterpriseChatPresentation {
   visible: boolean
+  /** Account-published module requested by the workspace navigation. */
+  workspaceModule?: string
   backdrop?: boolean
   bounds: EnterpriseViewBounds
   /** Left portion covered by the host sidebar, in CSS pixels. */
@@ -146,6 +148,7 @@ export function parseChatPresentation(value: unknown): EnterpriseChatPresentatio
   }
   return {
     visible: input.visible,
+    ...(input.workspaceModule === undefined ? {} : { workspaceModule: parseChatId(input.workspaceModule) }),
     theme: input.theme as 'light' | 'dark',
     locale: input.locale,
     settings,

@@ -582,9 +582,32 @@ window.__ModuleLoader__.load({
       return import('/desktop-workspace/pages.js')
     }
 
-    function WorkspaceView({ navigation, path, t }) {
+    function useWorkspaceContentArrival(ref, arrival, ready) {
+      React.useLayoutEffect(() => {
+        const content = ref.current
+        if (!content || !ready || !arrival || arrival.played) return
+        arrival.played = true
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+        const clear = () => content.removeAttribute('data-dsh-workspace-arriving')
+        const finish = event => {
+          if (event.target === content && event.animationName === 'dsh-workspace-content-arrival') clear()
+        }
+        content.addEventListener('animationend', finish)
+        content.addEventListener('animationcancel', finish)
+        content.setAttribute('data-dsh-workspace-arriving', '')
+        return () => {
+          content.removeEventListener('animationend', finish)
+          content.removeEventListener('animationcancel', finish)
+          clear()
+        }
+      }, [ref, arrival, ready])
+    }
+
+    function WorkspaceView({ navigation, path, arrival, t }) {
       const [result, setResult] = React.useState(null)
       const [attempt, retry] = React.useReducer(number => number + 1, 0)
+      const content = React.useRef(null)
+      useWorkspaceContentArrival(content, arrival, Boolean(result?.Page))
       React.useEffect(() => {
         let active = true
         setResult(null)
@@ -598,7 +621,7 @@ window.__ModuleLoader__.load({
         })
         return () => { active = false }
       }, [attempt])
-      return React.createElement('section', { className: 'dshWorkspacePages', 'data-workspace-path': path },
+      return React.createElement('section', { ref: content, className: 'dshWorkspacePages', 'data-workspace-path': path },
         result?.Page ? React.createElement(result.Page, { path, navigate: navigation.navigate, host: navigation.host }) :
           React.createElement('div', { role: 'status', className: 'dshWorkspaceLoadState' },
             t(result?.failed ? 'workspaceFailed' : 'workspaceLoading'),
@@ -1438,6 +1461,19 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       const modePicker = React.useRef(null)
       const nativeChat = mode === 'chat' && (!state.workspacePath || inChatWorkspace)
       const workspaceView = Boolean(state.workspacePath && !inChatWorkspace && !state.remotePageId && !state.workspaceNative && !state.panelOpen)
+      const workVisible = !workspaceView && !state.remotePageId && !nativeChat
+      const workSeat = React.useRef(null)
+      const previousPath = React.useRef(state.workspacePath)
+      const [pendingArrival, setPendingArrival] = React.useState(undefined)
+      React.useLayoutEffect(() => {
+        if (previousPath.current === state.workspacePath) return
+        setPendingArrival(previousPath.current && state.workspacePath ? { path: state.workspacePath, played: false } : undefined)
+        previousPath.current = state.workspacePath
+      }, [state.workspacePath])
+      const arrival = pendingArrival?.path === state.workspacePath ? pendingArrival : undefined
+      const nativePanelReady = state.activePanelId && workspacePanelPath(state.activePanelId) === state.workspacePath
+      const workReady = workVisible && (!state.workspaceNative || nativePanelReady || state.workspacePath === '/multi-agent-chat')
+      useWorkspaceContentArrival(workSeat, arrival, workReady)
       const workspaceDockOpen = mode === 'chat' && state.phase === 'ready' && state.workspaceDockOpen === true
       const panel = React.useRef(null)
       const remoteSeat = React.useRef(null)
@@ -1553,6 +1589,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           if (hostedRect && hostedOffsetTarget) hostedOffsetTarget.style.setProperty('--dsh-hosted-start-offset', `${visibleLeft - rect.x}px`)
           void bridge.present({
             visible: remote ? settingsVisible && remoteBounds.width > 0 : remotePageVisible || chatVisible,
+            ...(state.remotePageId ? { workspaceModule: state.remotePageId } : {}),
             ...(railHint ? { railHint } : {}),
             ...(modalPresent && !safeModePageOpen && (nativeChat || remotePage) ? { backdrop: true } : {}),
             ...(remote ? { settings: remote.section } : {}),
@@ -1685,8 +1722,8 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         }, React.createElement('p', { className: 'dshChatSignInDescription' }, t('signInDescription'))),
         showLegacyModePicker && React.createElement('header', { className: 'dshModesHeader' },
           React.createElement(ModeTabs, { mode, select: navigation.choose, t, onAnimate: setAnimateWork })),
-        React.createElement('section', { id: 'dsh-panel-work', role: 'tabpanel', 'aria-label': t('work'), hidden: workspaceView || Boolean(state.remotePageId) || nativeChat, className: 'dshModeBody dshWorkContent', 'data-reveal-controls': animateWork, onTransitionEnd: event => { if (event.propertyName === 'clip-path') setAnimateWork(false) }, style: { '--dsh-work-rightbar-width': `${rightbarWidth ?? 0}px` } }, work, resizeHandle),
-        workspaceView && React.createElement(WorkspaceView, { navigation, path: state.workspacePath, t }),
+        React.createElement('section', { ref: workSeat, id: 'dsh-panel-work', role: 'tabpanel', 'aria-label': t('work'), hidden: !workVisible, className: 'dshModeBody dshWorkContent', 'data-reveal-controls': animateWork, onTransitionEnd: event => { if (event.propertyName === 'clip-path') setAnimateWork(false) }, style: { '--dsh-work-rightbar-width': `${rightbarWidth ?? 0}px` } }, work, resizeHandle),
+        workspaceView && React.createElement(WorkspaceView, { navigation, path: state.workspacePath, arrival, t }),
         state.remotePageId && React.createElement('section', {
           ref: remoteSeat, id: 'dsh-panel-remote', role: 'tabpanel', 'aria-label': t('chat'),
           className: 'dshModeBody dshRemoteContent', 'data-dsh-remote-module': state.remotePageId
