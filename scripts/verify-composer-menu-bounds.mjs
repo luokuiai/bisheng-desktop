@@ -163,6 +163,7 @@ try {
       </section>))
       await settle()
       const card = document.querySelector('[data-dsh-command-popup]')
+      if (!card) throw new Error('Installed CommandPopup did not render the desktop style hook')
       const search = card.querySelector('input')
       const radio = document.querySelector('.dshModelPickerRadio')
       const marker = radio.lastElementChild
@@ -177,8 +178,9 @@ try {
       }
     }
     window.checkComposerLight = async () => {
+      document.body.dataset.dshWorkspaceScene = 'chat'
       const results = []
-      for (const [lines, running] of [[1, false], [2, true], [24, true], [24, false]]) {
+      for (const [lines, running] of [[1, false], [2, true], [8, true], [9, true], [24, false]]) {
         flushSync(() => root.render(<div id="dsh-panel-work">
           <div className="uV2eYG_card" data-composer-card="" style={{ width: 480 }}>
             <div className="uV2eYG_promptRow">
@@ -210,6 +212,7 @@ try {
         results.push({
           lines, running, width: bounds.width, height: bounds.height, controlsAligned,
           scrolled: scroll.scrollTop > 0, lastLineVisible: lastLine.bottom <= scrollBounds.bottom,
+          radius: getComputedStyle(prompt).borderRadius,
           shape: getComputedStyle(prompt).cornerShape,
           clipShape: getComputedStyle(clip).cornerShape,
           clipOverflow: getComputedStyle(clip).overflow,
@@ -429,19 +432,20 @@ try {
       assert.equal(failures.length, 0, 'Menu and every scroll destination fit the actual clipping boundary')
       window.setSize(1280, 900)
       window.webContents.setZoomFactor(1)
+      const composerLight = await window.webContents.executeJavaScript('window.checkComposerLight()')
+      assert.deepEqual(composerLight, [[1, false], [2, true], [8, true], [9, true], [24, false]].map(([lines, running]) => {
+        const height = 24 * Math.min(lines, 8) + 28
+        return { lines, running, width: 480, height, controlsAligned: true, scrolled: lines > 8, lastLineVisible: true,
+          radius: '24px', shape: 'round', clipShape: 'round', clipOverflow: 'hidden', clipHeight: height, strokeRadius: 24 }
+      }), 'Drafts grow through eight lines and then scroll, with a fixed radius and aligned controls')
+      const templates = await window.webContents.executeJavaScript('window.checkComposerTemplates()')
+      assert.deepEqual(templates, ['word', 'excel', 'ppt'].map(format => ({
+        format, before: 52, selected: 52, aligned: true, canRemove: true, cleared: true, after: 52, expanded: 76, expandedClear: 76
+      })), 'Template selection preserves composer sizing for both single-line and multiline drafts')
       const workspace = await window.webContents.executeJavaScript('window.checkWorkspaceMenus()')
       assert.deepEqual(workspace, { menuWidth: 361, radius: '16px', animation: 'dsh-workspace-popup-enter',
         material: 'none', focused: true, searchShape: 'round', rowFont: '14px',
         radioShapes: ['round', 'round', 'round'], radioSize: 14, markerTop: 5, markerLeft: 5 })
-      const composerLight = await window.webContents.executeJavaScript('window.checkComposerLight()')
-      assert.deepEqual(composerLight, [[1, false], [2, true], [24, true], [24, false]].map(([lines, running]) => ({
-        lines, running, width: 480, height: 52, controlsAligned: true, scrolled: lines > 1, lastLineVisible: true,
-        shape: 'round', clipShape: 'round', clipOverflow: 'hidden', clipHeight: 52, strokeRadius: 26
-      })), 'Drafts scroll inside the fixed capsule while the light and controls stay aligned')
-      const templates = await window.webContents.executeJavaScript('window.checkComposerTemplates()')
-      assert.deepEqual(templates, ['word', 'excel', 'ppt'].map(format => ({
-        format, before: 52, selected: 52, aligned: true, canRemove: true, cleared: true, after: 52, expanded: 52, expandedClear: 52
-      })), 'Template selection does not change the height or alignment of the composer')
       const attachments = await window.webContents.executeJavaScript('window.checkComposerAttachments()')
       const thumbnail = { width: 48, height: 48, gap: 6 }
       assert.deepEqual(attachments, {

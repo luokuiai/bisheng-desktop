@@ -436,32 +436,24 @@ it('keeps the same navigation column and selected width on chat, panels and temp
   }
 })
 
-it.each(plugins)('changes only the global navigation width on the published $surface plugin', async plugin => {
+it.each(plugins.filter(plugin => plugin.surface !== 'agents'))('changes only the global navigation width on the published $surface plugin', async plugin => {
   const sheet = document.head.appendChild(document.createElement('style'))
   const pane = document.body.appendChild(document.createElement('div'))
   const mutations = []
   const observer = new MutationObserver(records => mutations.push(...records.map(record => record.attributeName)))
   try {
     sheet.textContent = `
-      .dig-project-nav, .cwl-projects, .sk-workspace-layout > [data-luokui-board-nav], .bt-leftcol { width: 240px; }
+      .dig-project-nav, .cwl-projects, .sk-workspace-layout > [data-luokui-board-nav] { width: 240px; }
       body[data-dsh-workspace-native=image][data-dsh-workspace-density=compact] .dig-project-nav {
         width: 0; visibility: hidden; pointer-events: none;
       }
       .sk-workspace-layout > [data-luokui-board-nav] { visibility: hidden; pointer-events: none; }
       body[data-dsh-workspace-native=board][data-dsh-workspace-density=expanded] .sk-workspace-layout > [data-luokui-board-nav] {
         visibility: visible; pointer-events: auto;
-      }
-      body[data-dsh-workspace-native=agents][data-dsh-workspace-density=compact] > .bt-leftcol[data-left] {
-        visibility: hidden; pointer-events: none;
       }`
     sheet.append(await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8'))
-    pane.innerHTML = plugin.html ?? '<div class="bt-side"></div>'
+    pane.innerHTML = plugin.html
     const sidebar = pane.querySelector('aside') ?? pane
-    if (plugin.surface === 'agents') {
-      pane.className = 'bt-leftcol'
-      pane.dataset.left = 'open'
-      pane.dataset.luokuiTeam = 'sidebar-frame'
-    }
     const surface = pane.querySelector(plugin.surfaceSelector)
     const button = surface.appendChild(document.createElement('button'))
     button.textContent = 'Project action'
@@ -485,8 +477,7 @@ it.each(plugins)('changes only the global navigation width on the published $sur
       expect(document.activeElement).toBe(button)
       const style = getComputedStyle(sidebar)
       expect(style.width).toBe('240px')
-      if (plugin.surface === 'agents') expect(style.boxShadow).toContain('--dsh-workspace-bar')
-      else expect(style.getPropertyValue('anchor-name')).toBe('--dsh-workspace-list')
+      expect(style.getPropertyValue('anchor-name')).toBe('--dsh-workspace-list')
       const surfaceStyle = getComputedStyle(surface)
       expect(parseFloat(surfaceStyle.borderTopLeftRadius || surfaceStyle.borderRadius)).toBe(0)
       expect(surfaceStyle.boxShadow).toBe('none')
@@ -510,6 +501,36 @@ it.each(plugins)('changes only the global navigation width on the published $sur
     pane.remove()
     sheet.remove()
   }
+})
+
+it('uses the caption button and shortcut to toggle the desktop navigation on the Team route', async () => {
+  const Chrome = createWorkspaceChrome(React)
+  const navigation = { navigate: vi.fn() }
+  const render = (path, native = false) => act(async () => root.render(React.createElement(Chrome, {
+    path, native, navigation, t: key => key
+  })))
+  await render('/multi-agent-chat', true)
+  const toggle = container.querySelector('[data-workspace-sidebar-toggle]')
+  const directory = document.getElementById(toggle.getAttribute('aria-controls'))
+  const rail = container.querySelector('.dshWorkspaceRail')
+  expect(document.body.dataset.dshWorkspaceDensity).toBe('expanded')
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(toggle.getAttribute('aria-label')).toBe('expand')
+  expect(directory.hasAttribute('inert')).toBe(true)
+  expect(rail.hasAttribute('inert')).toBe(false)
+  await act(async () => toggle.click())
+  expect(document.body.dataset.dshWorkspaceNavDensity).toBe('expanded')
+  expect(document.body.dataset.dshWorkspaceDensity).toBe('expanded')
+  expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  expect(directory.hasAttribute('inert')).toBe(false)
+  expect(rail.hasAttribute('inert')).toBe(true)
+  await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', {
+    code: 'Backslash', metaKey: true, cancelable: true
+  })))
+  expect(document.body.dataset.dshWorkspaceNavDensity).toBe('compact')
+  expect(document.body.dataset.dshWorkspaceDensity).toBe('expanded')
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(directory.hasAttribute('inert')).toBe(true)
 })
 
 it('keeps the Team conversation and window canvas on the current theme when the plugin overrides the base color', async () => {

@@ -153,6 +153,6 @@ export function ChatThinking({ label, elapsedLabel }: { label: string; elapsedLa
 
 export function ChatComposerLoader({ running }: { running: boolean }) {
   return <div className="dshSettingsControl dshWorkComposerLoader" aria-hidden="true">
-    <ComposerLoader active={running} surface={false} className="h-full">{null}</ComposerLoader>
+    <ComposerLoader active={running} radius={24} surface={false} className="h-full">{null}</ComposerLoader>
   </div>
 }

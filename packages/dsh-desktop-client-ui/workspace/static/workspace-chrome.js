@@ -98,9 +98,9 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
     node?.toggleAttribute('inert', inactive)
   }
 
-  function DirectoryNav({ compact, destinations, activeId, t, navigate, openRemote, navRef, inactive }) {
+  function DirectoryNav({ id, compact, destinations, activeId, t, navigate, openRemote, navRef, inactive }) {
     return h('aside', {
-      ref: navigationRef(navRef, inactive), className: compact ? 'dshWorkspaceRail' : 'dshWorkspaceDirectory',
+      id, ref: navigationRef(navRef, inactive), className: compact ? 'dshWorkspaceRail' : 'dshWorkspaceDirectory',
       'aria-hidden': inactive || undefined
     },
       h('nav', { 'aria-label': compact ? t('quickNavigation') : t('navigation') },
@@ -114,6 +114,7 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
 
   return function WorkspaceChrome({ path, native = false, navigation, shortcuts, t }) {
     const [compact, setCompact] = React.useState(true)
+    const directoryId = React.useId()
     const state = React.useSyncExternalStore(navigation.subscribe ?? EMPTY_SUBSCRIBE, navigation.snapshot ?? EMPTY_SNAPSHOT)
     const destinations = buildDestinations({
       entries: state.connected ? state.navigation?.entries : undefined,
@@ -140,8 +141,7 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
       const body = document.body
       body.dataset.dshWorkspaceScene = scene
       if (surface) body.dataset.dshWorkspaceNative = surface
-      // Published board and team clients require this value to expose and align
-      // their content sidebars. Code Workbench owns its toggle when it is absent.
+      // Published board and team clients keep their content sidebars alongside host navigation.
       if (surface === 'board' || surface === 'agents') body.dataset.dshWorkspaceDensity = 'expanded'
       return () => {
         delete body.dataset.dshWorkspaceScene
@@ -256,7 +256,7 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
         scene === 'chat' && h('span', { className: 'dshModeDragHole', 'aria-hidden': 'true' }),
         h('div', { className: 'dshWorkspaceToolbarStart' },
           tool('sidebar', t(compact ? 'expand' : 'collapse'), toggle, {
-            ref: toggleRef, 'aria-expanded': !compact, 'data-workspace-sidebar-toggle': '',
+            ref: toggleRef, 'aria-expanded': !compact, 'aria-controls': directoryId, 'data-workspace-sidebar-toggle': '',
             onMouseDown: event => {
               if (event.button === 0 && document.activeElement?.matches('textarea,input,[contenteditable="true"]')) event.preventDefault()
             }
@@ -268,7 +268,7 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
             h('span', { 'data-workspace-actions-slot': '', className: 'dshWorkspacePortal dshWorkspaceActions' }),
             h('span', { 'data-workspace-right-sidebar-slot': '' })))),
       h(DirectoryNav, { compact: true, destinations, activeId, t, navigate, openRemote, navRef: railRef, inactive: !compact }),
-      h(DirectoryNav, { destinations, activeId, t, navigate, openRemote, navRef, inactive: compact }),
+      h(DirectoryNav, { id: directoryId, destinations, activeId, t, navigate, openRemote, navRef, inactive: compact }),
       h('div', { className: 'dshWorkspaceAccount', 'data-workspace-account-slot': accountPlacement }))
   }
 }
