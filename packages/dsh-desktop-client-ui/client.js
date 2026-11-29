@@ -502,10 +502,10 @@ window.__ModuleLoader__.load({
     const MODES_COPY = {
       zh: { ...WORK_CONVERSATION_COPY.zh,  workspaceImagePrompt: '请生成图像：{prompt}', workspaceAgentsUnavailable: '请先在插件管理中启用多代理协作。', workspaceLoading: '正在打开工作台…', workspaceFailed: '工作台页面加载失败。', workspaceRetry: '重新加载', welcomeMessage: '来一起创造', welcome: '欢迎来到', newConversation: '新建对话', navigation: '导航', moreNavigation: '更多', recent: '对话', projects: '工作区', all: '所有会话', results: '搜索结果', cloud: '云端聊天', local: '本地工作', recentEmpty: '暂无最近会话', recentSearchEmpty: '当前列表没有匹配的会话', chat: '聊天', work: '工作', label: '聊天与工作', loading: '正在连接企业聊天…', error: '企业聊天连接失败，请重试', retry: '重新连接', refresh: '刷新聊天记录', historyLoading: '正在加载聊天记录…', historyError: '加载失败，点击重试', empty: '暂无聊天记录', more: '加载更多', newChat: '新聊天', signIn: '登录企业账号', signInTitle: '登录后使用聊天', signInDescription: '聊天由企业平台提供。登录后，即可使用平台中的模型和对话记录。', continueWork: '继续使用工作', close: '关闭', justNow: '刚刚',
         reorderNavigation: '调整顺序', navigationOrderDescription: '拖动调整顺序，前 5 个显示在侧栏，其余放入“更多”。也可以使用上移、下移按钮。', navigationMoveUp: '上移', navigationMoveDown: '下移', navigationDirect: '侧栏', navigationOverflow: '更多', navigationOrderSave: '保存', navigationOrderCancel: '取消', navigationOrderError: '保存顺序失败，请重试。',
-        multiAgentCollaboration: '多代理协作', botBack: '返回', botBackToAgent: '返回经典 Agent 界面', hostedAppBack: '返回应用中心', hostedAppBackToSquare: '返回应用广场', hostedAppLoading: '正在打开应用…', hostedAppError: '应用加载失败。', hostedAppActionError: '操作失败，请重试。', hostedAppRetry: '重试' },
+        multiAgentCollaboration: '多代理协作', botBack: '返回', botBackToAgent: '返回经典 Agent 界面', hostedAppBack: '返回应用中心', hostedAppBackToSquare: '返回应用广场', hostedFileBack: '返回知识空间', hostedAppLoading: '正在打开应用…', hostedFileLoading: '正在打开文件…', hostedAppError: '应用加载失败。', hostedFileError: '文件加载失败。', hostedAppActionError: '操作失败，请重试。', hostedAppRetry: '重试' },
       en: { ...WORK_CONVERSATION_COPY.en,  workspaceImagePrompt: 'Generate an image: {prompt}', workspaceAgentsUnavailable: 'Enable the agent team in Plugins first.', workspaceLoading: 'Opening workspace…', workspaceFailed: 'Could not load the workspace.', workspaceRetry: 'Reload', welcomeMessage: "Let's Create Together", welcome: 'Welcome', newConversation: 'New conversation', navigation: 'Navigation', moreNavigation: 'More', recent: 'Conversations', projects: 'Workspaces', all: 'All conversations', results: 'Search results', cloud: 'Cloud chat', local: 'Local work', recentEmpty: 'No recent conversations', recentSearchEmpty: 'No matches in the current list', chat: 'Chat', work: 'Work', label: 'Chat and Work', loading: 'Connecting to enterprise Chat…', error: 'Could not connect to enterprise Chat. Try again.', retry: 'Reconnect', refresh: 'Refresh Chat history', historyLoading: 'Loading history…', historyError: 'Loading failed. Retry', empty: 'No chats yet', more: 'Load more', newChat: 'New chat', signIn: 'Sign in to your enterprise account', signInTitle: 'Sign in to use Chat', signInDescription: 'Chat is provided by your enterprise platform. Sign in to use its models and conversations.', continueWork: 'Continue in Work', close: 'Close', justNow: 'Now',
         reorderNavigation: 'Reorder navigation', navigationOrderDescription: 'Drag to reorder. The first 5 appear in the sidebar; the rest appear under More. You can also use the Move up and Move down buttons.', navigationMoveUp: 'Move up', navigationMoveDown: 'Move down', navigationDirect: 'Sidebar', navigationOverflow: 'More', navigationOrderSave: 'Save', navigationOrderCancel: 'Cancel', navigationOrderError: 'Could not save the order. Try again.',
-        multiAgentCollaboration: 'Multi-Agent Collaboration', botBack: 'Back', botBackToAgent: 'Back to classic Agent', hostedAppBack: 'Back to App Center', hostedAppBackToSquare: 'Back to Discover', hostedAppLoading: 'Opening app…', hostedAppError: 'Could not load the app.', hostedAppActionError: 'The action failed. Try again.', hostedAppRetry: 'Retry' }
+        multiAgentCollaboration: 'Multi-Agent Collaboration', botBack: 'Back', botBackToAgent: 'Back to classic Agent', hostedAppBack: 'Back to App Center', hostedAppBackToSquare: 'Back to Discover', hostedFileBack: 'Back to knowledge space', hostedAppLoading: 'Opening app…', hostedFileLoading: 'Opening file…', hostedAppError: 'Could not load the app.', hostedFileError: 'Could not load the file.', hostedAppActionError: 'The action failed. Try again.', hostedAppRetry: 'Retry' }
     }
     /**
      * Host tokens the embedded enterprise document reuses. It cannot read the host's CSS, so the
@@ -1315,15 +1315,16 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         try { await action(); setCommand('idle') }
         catch { setCommand('error') }
       }
-      const backLabel = /^\/(?:square|apps\/explore)(?:\/|$)/u.test(sourcePath ?? '') ? 'hostedAppBackToSquare' : 'hostedAppBack'
+      const file = app.kind === 'knowledge-file'
+      const backLabel = file ? 'hostedFileBack' : /^\/(?:square|apps\/explore)(?:\/|$)/u.test(sourcePath ?? '') ? 'hostedAppBackToSquare' : 'hostedAppBack'
       return React.createElement(React.Fragment, null,
         React.createElement('header', { className: 'dshHostedAppHeader' },
           React.createElement(Button, { type: 'button', variant: 'outline', disabled: command === 'pending', onClick: () => { void run(() => window.dshEnterpriseChat.closeHostedApp()) } }, t(backLabel)),
           command === 'error' && React.createElement('span', { role: 'alert' }, t('hostedAppActionError'))),
         React.createElement('div', { ref: seat, className: 'dshModeBody' },
-          app.phase === 'loading' && React.createElement('div', { className: 'dshChatStatus', role: 'status' }, t('hostedAppLoading')),
+          app.phase === 'loading' && React.createElement('div', { className: 'dshChatStatus', role: 'status' }, t(file ? 'hostedFileLoading' : 'hostedAppLoading')),
           app.phase === 'error' && React.createElement('div', { className: 'dshChatStatus' },
-            React.createElement('p', { role: 'alert' }, t('hostedAppError')),
+            React.createElement('p', { role: 'alert' }, t(file ? 'hostedFileError' : 'hostedAppError')),
             React.createElement(Button, { type: 'button', variant: 'outline', disabled: command === 'pending', onClick: () => { void run(() => window.dshEnterpriseChat.retryHostedApp()) } }, t('hostedAppRetry')))))
     }
 

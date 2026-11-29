@@ -119,7 +119,7 @@ export class EnterpriseChatView {
     this.hostedApp = new HostedAppView(() => {
       const account = this.enterprise.snapshot()
       if (account.connected && this.webCredential?.connectionKey === account.connectionKey) return this.webCredential
-    }, () => { this.layout(); this.notify() }, note)
+    }, () => { this.layout(); this.notify() }, note, () => this.presentation && { theme: this.presentation.theme, palette: this.presentation.palette })
     this.unsubscribe = enterprise.subscribe((state) => {
       if (!state.connected || (this.key !== undefined && state.connectionKey !== this.key)) this.clear()
       this.notify()

@@ -84,7 +84,7 @@ describe('enterprise hosted app popup', () => {
       expect(popup(popupDetails(hostedAppUrl))).toEqual({ action: 'deny' })
       await flush()
       expect(shell.openExternal).not.toHaveBeenCalled()
-      expect(f.host.snapshot().hostedApp).toEqual({ slug: 'writing-assistant', phase: 'ready' })
+      expect(f.host.snapshot().hostedApp).toEqual({ kind: 'app', slug: 'writing-assistant', phase: 'ready' })
       const hosted = fake.views[1]
       expect(hosted.options.webPreferences).toMatchObject({ sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true })
       expect(hosted.options.webPreferences.preload).toBeUndefined()
@@ -222,14 +222,14 @@ describe('enterprise hosted app popup', () => {
       fake.loadFailures = 1
       popup(popupDetails(hostedAppUrl))
       await flush()
-      expect(f.host.snapshot()).toMatchObject({ hostedApp: { slug: 'writing-assistant', phase: 'error' }, phase: 'ready' })
+      expect(f.host.snapshot()).toMatchObject({ hostedApp: { kind: 'app', slug: 'writing-assistant', phase: 'error' }, phase: 'ready' })
       const chat = fake.views[0].webContents
       const failed = fake.views[1].webContents
       expect(failed.close).toHaveBeenCalledOnce()
 
       await f.host.retryHostedApp()
       await flush()
-      expect(f.host.snapshot().hostedApp).toEqual({ slug: 'writing-assistant', phase: 'ready' })
+      expect(f.host.snapshot().hostedApp).toEqual({ kind: 'app', slug: 'writing-assistant', phase: 'ready' })
       const retried = fake.views[2].webContents
       expect(retried.session).not.toBe(failed.session)
       expect(retried.loadURL).toHaveBeenCalledWith(hostedAppUrl)
@@ -249,7 +249,7 @@ describe('enterprise hosted app popup', () => {
       const isolated = guest.session
       guest.isDestroyed = () => true
       guest.emit('destroyed')
-      expect(f.host.snapshot()).toMatchObject({ hostedApp: { slug: 'writing-assistant', phase: 'error' }, phase: 'ready' })
+      expect(f.host.snapshot()).toMatchObject({ hostedApp: { kind: 'app', slug: 'writing-assistant', phase: 'error' }, phase: 'ready' })
       expect(f.owner.contentView.removeChildView).toHaveBeenCalledExactlyOnceWith(hosted)
       expect(guest.close).not.toHaveBeenCalled()
       expect(isolated.clearStorageData).toHaveBeenCalledOnce()
@@ -287,7 +287,7 @@ describe('enterprise hosted app popup', () => {
       beforeRequest(scoped, cancelled)
       expect(cancelled).toHaveBeenCalledWith({ cancel: true })
       await flush()
-      expect(f.host.snapshot()).toMatchObject({ hostedApp: { slug: 'writing-assistant', phase: 'error' }, phase: 'ready' })
+      expect(f.host.snapshot()).toMatchObject({ hostedApp: { kind: 'app', slug: 'writing-assistant', phase: 'error' }, phase: 'ready' })
       expect(guest.close).toHaveBeenCalledOnce()
 
       f.enterprise.webSession.mockImplementation(async () => ({
@@ -305,6 +305,108 @@ describe('enterprise hosted app popup', () => {
       retried.session.webRequest.onBeforeSendHeaders.mock.lastCall[1]({ ...scoped, webContentsId: retried.id, requestHeaders: {} }, recovered)
       expect(recovered).toHaveBeenCalledWith({ requestHeaders: { Cookie: 'bs_credits_3007=recovered-cookie' } })
     } finally { f.host.dispose(); vi.useRealTimers() }
+  })
+})
+
+describe('enterprise knowledge file preview', () => {
+  const knowledgeFileUrl = 'https://enterprise.example/workspace/knowledge/file/file-42?name=%E6%8A%A5%E5%91%8A.pdf&type=pdf&spaceId=3'
+
+  it('opens the preview route inside the client from the knowledge space', async () => {
+    const f = fixture()
+    try {
+      const popup = await prepareHostedPopup(f, '/workspace/knowledge/space/3')
+      vi.mocked(shell.openExternal).mockClear()
+      expect(f.host.snapshot().phase).toBe('ready')
+      expect(popup(popupDetails(knowledgeFileUrl))).toEqual({ action: 'deny' })
+      await flush()
+      expect(fake.views).toHaveLength(2)
+      expect(shell.openExternal).not.toHaveBeenCalled()
+      expect(f.host.snapshot().hostedApp).toEqual({ kind: 'knowledge-file', slug: 'file-42', phase: 'ready' })
+      expect(fake.views[1].webContents.loadURL).toHaveBeenCalledWith(knowledgeFileUrl)
+      expect(fake.views[1].webContents.session).not.toBe(fake.views[0].webContents.session)
+    } finally { f.host.dispose() }
+  })
+
+  it('opens a cited knowledge file from a Chat page without replacing the conversation', async () => {
+    const f = fixture()
+    try {
+      const popup = await prepareHostedPopup(f, '/workspace/c/chat-1')
+      expect(popup(popupDetails(knowledgeFileUrl))).toEqual({ action: 'deny' })
+      await flush()
+      expect(f.host.snapshot().hostedApp).toEqual({ kind: 'knowledge-file', slug: 'file-42', phase: 'ready' })
+      expect(fake.views[0].webContents.getURL()).toBe('https://enterprise.example/workspace/c/chat-1')
+      f.host.closeHostedApp()
+      await flush()
+      expect(f.host.snapshot().hostedApp).toBeUndefined()
+      expect(fake.views[0].webContents.getURL()).toBe('https://enterprise.example/workspace/c/chat-1')
+    } finally { f.host.dispose() }
+  })
+
+  it('keeps the enterprise cookie on preview requests and passes signed storage URLs through', async () => {
+    const f = fixture()
+    try {
+      const popup = await prepareHostedPopup(f, '/workspace/knowledge/space/3')
+      popup(popupDetails(knowledgeFileUrl))
+      await flush()
+      const preview = fake.views[1].webContents
+      const beforeRequest = preview.session.webRequest.onBeforeRequest.mock.lastCall[1]
+      const beforeHeaders = preview.session.webRequest.onBeforeSendHeaders.mock.lastCall[1]
+      const api = {
+        url: 'https://enterprise.example/api/v1/knowledge/space/3/files/file-42/preview',
+        resourceType: 'xhr' as const, method: 'GET', id: 1, timestamp: 0, referrer: knowledgeFileUrl, uploadData: [],
+        webContentsId: preview.id, requestHeaders: { Accept: 'application/json' }
+      }
+      const allowed = vi.fn()
+      beforeRequest(api, allowed)
+      expect(allowed).toHaveBeenCalledWith({ cancel: false })
+      const attached = vi.fn<(response: Electron.BeforeSendResponse) => void>()
+      beforeHeaders(api, attached)
+      const response = attached.mock.lastCall?.[0]
+      const delivered = Object.fromEntries(Object.entries(response?.requestHeaders ?? {}).map(([key, value]) => [key.toLowerCase(), value]))
+      expect(delivered).toEqual({ accept: 'application/json', cookie: 'bs_credits_3007=test-cookie' })
+
+      // Converted documents and media are signed URLs on the storage host; they carry no cookie.
+      const storage = { url: 'https://storage.example/2026/preview/a.html?X-Amz-Signature=sig', webContentsId: preview.id, method: 'GET' }
+      const passed = vi.fn()
+      beforeRequest(storage, passed)
+      expect(passed).toHaveBeenCalledWith({ cancel: false })
+      const untouched = vi.fn()
+      beforeHeaders(storage, untouched)
+      expect(untouched).toHaveBeenCalledWith({})
+      for (const blocked of [{ ...storage, method: 'POST' }, { ...storage, url: 'file:///tmp/preview.html' }, { ...storage, webContentsId: fake.views[0].webContents.id }]) {
+        const cancel = vi.fn()
+        beforeRequest(blocked, cancel)
+        expect(cancel).toHaveBeenCalledWith({ cancel: true })
+      }
+
+      // A foreign read is a storage-style passthrough: no enterprise cookie, and the
+      // browser's same-origin policy still guards the response.
+      const foreignApi = vi.fn()
+      beforeRequest({ ...api, url: 'https://enterprise.example.evil.test/api/v1/user/info', webContentsId: preview.id }, foreignApi)
+      expect(foreignApi).toHaveBeenCalledWith({ cancel: false })
+      const foreignHeaders = vi.fn()
+      beforeHeaders({ ...api, url: 'https://enterprise.example.evil.test/api/v1/user/info', webContentsId: preview.id }, foreignHeaders)
+      expect(foreignHeaders).toHaveBeenCalledWith({})
+    } finally { f.host.dispose() }
+  })
+
+  it('rejects preview popups outside the file route or with unlisted parameters', async () => {
+    const f = fixture()
+    try {
+      const popup = await prepareHostedPopup(f, '/workspace/knowledge/space/3')
+      vi.mocked(shell.openExternal).mockClear()
+      const rejected = [
+        'https://enterprise.example/workspace/knowledge/file/file-42?next=https%3A%2F%2Fevil.test',
+        'https://enterprise.example/workspace/knowledge/file/file-42#fragment',
+        'https://enterprise.example/workspace/knowledge/space/3',
+        'https://other.example/workspace/knowledge/file/file-42'
+      ]
+      for (const url of rejected) expect(popup(popupDetails(url))).toEqual({ action: 'deny' })
+      await flush()
+      expect(fake.views).toHaveLength(1)
+      expect(f.host.snapshot().hostedApp).toBeUndefined()
+      expect(vi.mocked(shell.openExternal).mock.calls.flat()).toEqual(rejected.filter(url => /^https?:\/\//u.test(url)))
+    } finally { f.host.dispose() }
   })
 })
 
