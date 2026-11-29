@@ -20,7 +20,9 @@ export const MODULE_ROUTE_PATTERN = '^/workspace/(capabilities|knowledge|channel
 export function moduleThemeScript(theme: EnterpriseChatPresentation['theme'], palette?: EnterprisePalette, chatSurface?: EnterprisePalette['surface']): string {
   const paletteCss = palette ? moduleThemePaletteCss(palette) : ''
   const chatCss = chatSurface
-    ? `html[data-dsh-host-theme] body .dsh-web-chat{--bg-page:${chatSurface.join(' ')};background-color:rgb(var(--bg-page))}`
+    ? `html[data-dsh-host-theme] body .dsh-web-chat{--bg-page:${chatSurface.join(' ')};background-color:rgb(var(--bg-page))}
+html[data-dsh-host-theme] body .dsh-web-chat > main{--bg-page:${chatSurface.join(' ')}}
+html[data-dsh-host-theme] body .dsh-web-chat .dsh-chat-surface{--dsh-chat-background:rgb(${chatSurface.join(' ')})}`
     : ''
   return `(() => {
     const root = document.documentElement;

@@ -1457,7 +1457,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       const { mode, settingsOpen, settingsSurface } = state
       const inChatWorkspace = state.workspacePath === '/chat'
       const nativeWorkDock = inChatWorkspace && mode === 'work' && state.nativeWork && !state.panelOpen
-      const showWorkspaceModePicker = inChatWorkspace && canPickMode(state)
+      const showWorkspaceModePicker = inChatWorkspace && !state.remotePageId && !state.hostedApp
       const modePicker = React.useRef(null)
       const nativeChat = mode === 'chat' && (!state.workspacePath || inChatWorkspace)
       const workspaceView = Boolean(state.workspacePath && !inChatWorkspace && !state.remotePageId && !state.workspaceNative && !state.panelOpen)
@@ -1551,7 +1551,9 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             observedLeading = leading
             if (leading) resize.observe(leading)
           }
-          const chrome = leading?.getBoundingClientRect()
+          const macCaption = document.documentElement.dataset.platform === 'darwin'
+          const captionToggle = state.remotePageId && macCaption ? document.querySelector('[data-workspace-sidebar-toggle]') : null
+          const chrome = (captionToggle ?? leading)?.getBoundingClientRect()
           // Keep the title beside the native controls instead of adding a row.
           const baseX = chrome && chrome.bottom > rect.y && chrome.left < rect.right
             ? Math.max(contentLeft, chrome.right) : contentLeft
@@ -2836,7 +2838,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       }
       /* Work owns the empty caption strip. Chat and module pages draw their
          own top row in a native view, where controls need pointer input. */
-      html[data-platform="darwin"]:not([data-fullscreen="true"]) body[data-dsh-desktop-ui="dsh"]
+      html[data-platform="darwin"]:not([data-fullscreen="true"]) body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene])
       .pI_x6G_frame:not(:has(.dshModes > :is(.dshModesHeader, #dsh-panel-chat:not([hidden]))))::before {
         content: "";
         position: absolute;
@@ -2864,11 +2866,11 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       html[data-platform="darwin"]:not([data-fullscreen="true"]) body[data-dsh-desktop-ui="dsh"] .pI_x6G_frame[data-sidebar-collapsed] [data-dsh-sidebar-root] > .hHd-Xa_newSession {
         display: none;
       }
-      html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"] .pI_x6G_frame[data-sidebar-collapsed] [data-dsh-sidebar-wide="false"] {
+      html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene="chat"]) .pI_x6G_frame[data-sidebar-collapsed] [data-dsh-sidebar-wide="false"] {
         inline-size: 100%;
         padding: 8px 9px 6px;
       }
-      html[data-platform="darwin"]:not([data-fullscreen="true"]) body[data-dsh-desktop-ui="dsh"]
+      html[data-platform="darwin"]:not([data-fullscreen="true"]) body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene="chat"])
       .pI_x6G_frame[data-sidebar-collapsed] [data-dsh-sidebar-wide="false"] {
         padding-block-start: var(--dsk-shell-top);
       }

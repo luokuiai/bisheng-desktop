@@ -754,7 +754,7 @@ it('places the AI Chat switch in the conversation area and keeps login gating an
   await act(async () => view.controller.open('cloud-a'))
   expect(window.dshEnterpriseChat.open).toHaveBeenLastCalledWith('cloud-a')
   expect(view.selected()).toBe('chat')
-  expect(container.querySelector('.dshWorkspaceModePicker')).toBeNull()
+  expect(container.querySelector('.dshWorkspaceModePicker')).not.toBeNull()
   await act(async () => container.querySelector('[data-local-row]').click())
   expect(view.selected()).toBe('work')
   await view.click('chat')
@@ -881,27 +881,27 @@ it('passes the native new session action and shortcut to the Board UI sidebar bu
   expect(startSession).toHaveBeenCalledTimes(1)
 })
 
-it('shows the conversation mode switch only for blank conversations on the AI Chat route', async () => {
+it('keeps the conversation mode switch available on the AI Chat route', async () => {
   const view = await mount(true, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true })
   const picker = () => container.querySelector('.dshModes .dshWorkspaceModePicker')
   await act(async () => view.controller.navigate('/chat'))
   expect(picker()).not.toBeNull()
   await view.workLive({ pendingSubmissions: [{ requestId: 'sending' }] })
-  expect(picker()).toBeNull()
+  expect(picker()).not.toBeNull()
   await view.workLive({ pendingSubmissions: [], blank: false })
-  expect(picker()).toBeNull()
+  expect(picker()).not.toBeNull()
   await act(async () => container.querySelector('.dshChatSidebarNew button').click())
   await view.workLive({ blank: true })
   expect(picker()).not.toBeNull()
   await view.click('chat')
   expect(picker()).not.toBeNull()
   await view.cloudLanding(false)
-  expect(picker()).toBeNull()
+  expect(picker()).not.toBeNull()
   await view.cloudLanding(true)
   expect(picker()).not.toBeNull()
 })
 
-it('presents native Chat below the mode switch and restores the full card for an active conversation', async () => {
+it('keeps native Chat below the mode switch after the landing screen is replaced', async () => {
   let switchHeight = 48
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
     const x = document.body.dataset.dshWorkspaceNavDensity === 'compact' ? 152 : 368
@@ -933,8 +933,8 @@ it('presents native Chat below the mode switch and restores the full card for an
   await view.resize(picker)
   expect(bounds()).toEqual({ x: 152, y: 116, width: 1096, height: 624 })
   await view.cloudLanding(false)
-  expect(container.querySelector('.dshWorkspaceModePicker')).toBeNull()
-  expect(bounds()).toEqual({ x: 152, y: 60, width: 1096, height: 680 })
+  expect(container.querySelector('.dshWorkspaceModePicker')).toBe(picker)
+  expect(bounds()).toEqual({ x: 152, y: 116, width: 1096, height: 624 })
 })
 
 it('matches Chat and Subscriptions to the workspace canvas across navigation and theme changes and keeps the settings palette', async () => {

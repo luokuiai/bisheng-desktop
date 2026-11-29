@@ -130,6 +130,29 @@ html[data-bisheng-surface="desktop"] .dsh-chat-landing .dsh-chat-headline-title 
 /** Windows owns dragging in its separate caption row; macOS uses the Chat header. */
 export function chatLayoutCss(platform: NodeJS.Platform): string {
   return platform === 'darwin'
-    ? `${CHAT_LAYOUT_CSS}\n.dsh-chat-surface .dsh-chat-header { -webkit-app-region: drag; }`
+    ? `${CHAT_LAYOUT_CSS}\n${MACOS_CHAT_LAYOUT_CSS}`
     : CHAT_LAYOUT_CSS
 }
+
+const MACOS_CHAT_LAYOUT_CSS = `
+.dsh-chat-surface .dsh-chat-header { -webkit-app-region: drag; }
+html[data-bisheng-surface="desktop"] .dsh-web-chat :has(> header > [data-module-home-title]) {
+  padding-block-start: 0;
+}
+html[data-bisheng-surface="desktop"] .dsh-web-chat :is(header:has(> [data-module-home-title]), .luokui-app-catalog-heading) {
+  box-sizing: border-box;
+  min-block-size: 50px;
+  align-items: center;
+  padding-block: 0;
+  -webkit-app-region: no-drag;
+}
+html[data-bisheng-surface="desktop"] .luokui-app-catalog-heading-copy { padding-block-start: 0; }
+html[data-bisheng-surface="desktop"][data-dsh-page="square"] .dsh-web-chat [class~="pt-[18px]"]:has(> div [role="radiogroup"]),
+html[data-bisheng-surface="desktop"][data-dsh-page="square"] .dsh-web-chat [class~="pt-[18px]"]:has(> div [role="tablist"]) {
+  box-sizing: border-box;
+  min-block-size: 50px;
+  padding-block: 0;
+  align-items: center;
+  -webkit-app-region: no-drag;
+}
+`

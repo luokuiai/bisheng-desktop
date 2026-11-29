@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { FRAME_DARK_CSS, MODULE_ROUTE_PATTERN, MODULE_THEME_CSS, darkDeclaration, moduleThemePaletteCss, moduleThemeScript } from '../src/main/enterprise/chat-module-theme'
+import { chatLayoutCss } from '../src/main/enterprise/chat-layout'
 import type { EnterprisePalette } from '../src/shared/enterprise-chat-view'
 
 const palette: EnterprisePalette = {
@@ -26,6 +27,11 @@ function fakeHead() {
 }
 
 describe('enterprise module page theme', () => {
+  it('keeps embedded module controls clickable in the macOS caption', () => {
+    const mac = chatLayoutCss('darwin')
+    expect(mac).toMatch(/:is\(header:has\(> \[data-module-home-title\]\), \.luokui-app-catalog-heading\) \{[^}]*min-block-size: 50px;[^}]*-webkit-app-region: no-drag;/u)
+    expect(chatLayoutCss('win32')).not.toContain('min-block-size: 50px')
+  })
   it('matches module routes but never conversation routes', () => {
     const route = new RegExp(MODULE_ROUTE_PATTERN, 'u')
     // Embedded settings pages, approvals included, sit inside host panels and share the module scope.

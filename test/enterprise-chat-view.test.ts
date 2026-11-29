@@ -1199,6 +1199,8 @@ it.each(['light', 'dark'] as const)('uses the workspace surface on %s Chat route
     expect(view.setBorderRadius).toHaveBeenLastCalledWith(24)
     expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#2c2d2e')
     expect(lastThemeScript()).toContain(chatStyle)
+    expect(lastThemeScript()).toContain('.dsh-web-chat > main{--bg-page:44 45 46}')
+    expect(lastThemeScript()).toContain('.dsh-chat-surface{--dsh-chat-background:rgb(44 45 46)}')
     const modal = (open: boolean) => contents.emit('ipc-message', { senderFrame: contents.mainFrame }, 'enterprise-chat:modal', { open, path: '/workspace/c/new' })
     modal(true)
     expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#00000000')

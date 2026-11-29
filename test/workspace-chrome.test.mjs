@@ -366,7 +366,7 @@ it('keeps the same navigation column and selected width on chat, panels and temp
     accountButton.addEventListener('click', openAccount)
     const toggle = container.querySelector('[data-workspace-sidebar-toggle]')
     const compactTrack = track()
-    expect(compactTrack).toBe('60px')
+    expect(compactTrack.replace(/\s/gu, '')).toBe('calc(80px*var(--dsh-caption-scale,1))')
     await act(async () => toggle.click())
     const expandedTrack = track()
     // Widened from 150px so the destination labels and the caption sidebar
@@ -389,6 +389,7 @@ it('keeps the same navigation column and selected width on chat, panels and temp
         expect(toggle.getAttribute('aria-expanded')).toBe(String(!compact))
         expect(document.body.dataset.dshWorkspaceDensity).toBe(plugin?.legacyDensity)
         expect(track()).toBe(compact ? compactTrack : expandedTrack)
+        expect(Boolean(container.querySelector('.dshModeDragHole'))).toBe(path === '/chat')
         expect(getComputedStyle(frame).gridTemplateColumns.match(/\[[\w-]+\]/gu))
           .toEqual(['[navigation]', '[content-start]', '[main]', '[extension]', '[end]'])
         const activeNav = compact ? rail : directory
