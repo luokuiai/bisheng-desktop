@@ -60,13 +60,13 @@ macOS 上，桌面 UI 读取 ds-bot 0.3.10 在 `sidebar.workspaces` 当前贡献
 
 窄栏通过插件已有的 `.bt-rail-top` 按「返回、新建、搜索」排列顶部操作，新建和搜索调用同一贡献项中的 `openNewChat` 和 `openPalette`。顶部操作实际挂载后隐藏底部重复的新建按钮。工作区行菜单的对齐由 `dsh-client-ui-workspace@0.2.1-rc.2` 的补丁设为末端，使菜单从触发按钮向侧栏内部展开。该版本没有用于配置工作区行菜单对齐的 slot。上游提供相同对齐行为后可移除该补丁段。
 
-### DS Bot 的主菜单入口
+### Bot 的主菜单入口
 
-经典 Agent 模式的「多代理协作」由桌面 UI 插件通过现有 `sidebar.primaryNavigation` 渲染。插件读取 ds-bot 0.3.9 注册在 `sidebar.footer.action` 的 `bot-return`，沿用其 `surface` 快照及 `setSurface('bot')`。主菜单渲染入口时，通过列表插槽的优先级接管同 ID 的页脚位置。入口卸载时释放页脚占位，缺少兼容注册时保留插件自己的页脚。升级 ds-bot 或 Harness 时重跑 `test/desktop-modes-ui.test.mjs` 的菜单与页脚回归，并用对应企业插件验证实际切换。ds-bot 提供正式的模式切换接缝后迁移。
+经典 Agent 模式的「Bot」由桌面 UI 插件通过现有 `sidebar.primaryNavigation` 渲染。插件读取 ds-bot 0.3.9 注册在 `sidebar.footer.action` 的 `bot-return`，沿用其 `surface` 快照及 `setSurface('bot')`。主菜单渲染入口时，通过列表插槽的优先级接管同 ID 的页脚位置。入口卸载时释放页脚占位，缺少兼容注册时保留插件自己的页脚。升级 ds-bot 或 Harness 时重跑 `test/desktop-modes-ui.test.mjs` 的菜单与页脚回归，并用对应企业插件验证实际切换。ds-bot 提供正式的模式切换接缝后迁移。
 
 Bot 模式通过 `shell.overlay` 在可见的 `.bt-side-top > .bt-brand` 或 `.bt-rail-top` 内挂载宿主返回按钮，沿用侧栏留白，进入 `setSurface('agent')`。0.3.9 的账号菜单没有单项 ID，适配按 `.bt-account-menu`、切换图标和 DS Bot 词典的标签识别唯一按钮。顶部返回存在时临时隐藏并禁用旧项，同时收起它前面的分隔线。原账号菜单的键盘处理会跳过禁用项。卸载或失配时恢复原状态。升级时连同 Windows 标题栏、窄栏和键盘路径一起验证，等 DS Bot 提供正式导航接缝后移除这段 DOM 兼容代码。
 
-识别到 0.3.9 的原始标题后，展开的侧栏在「返回」右侧显示宿主标题，并用局部样式隐藏原始标题。标题与主菜单共用「多代理协作」文案。标题结构变化时保留插件标题。
+识别到 0.3.9 的原始标题后，展开的侧栏在「返回」右侧显示宿主标题，并用局部样式隐藏原始标题。标题与主菜单共用「Bot」文案。标题结构变化时保留插件标题。
 
 经典 Agent 的工作区分组读取 `bot-return` 所携带的 roster 工作区 ID，并向 Harness 宿主验证 `$DSH_HOME/bot/workspace` 的原生路径和登记 ID。两者一致时，通过 Harness 0.2.1-rc.2 的 `sidebar.workspaces.collection.projects` 可选工作区 ID 参数省略该组。会话归属及已有排序数据继续参与计算，搜索和平铺仍使用原列表。子工作区提升一层显示。路径链接到普通项目、DS Bot 使用自定义团队目录或查询失败时，沿用原分组。回归入口为 `test/desktop-ds-bot-workspace.test.mjs` 和 `test/session-search-recovery.test.mjs`。Harness 提供同等渲染参数后移除本地补丁增量。
 
@@ -505,7 +505,7 @@ AI 对话通过 `sidebar.content.renderSettings` 保留设置组件的挂载，�
 | 代码工作台 | `main` 面板 `code-workbench-layout` |
 | 图像生成 | `main` 面板 `copylee-image-gen.paintings` |
 | 任务看板 | `main` 面板 `super-kanban` |
-| 多代理协作 | `sidebar.footer.action` 的 `bot-return` 提供 surface 与切换方法，正文复用 Work 会话 |
+| Bot | `sidebar.footer.action` 的 `bot-return` 提供 surface 与切换方法，正文复用 Work 会话 |
 
 桌面工作台按左、中、右布局。左侧的 `shell.overlay` 持续挂载功能导航和账号入口。每次打开工作台，功能入口以 60px 图标栏显示，展开后宽 150px。两种宽度下，右侧紧邻同底色的停靠列表时都显示宽 0.5px、不透明度 60% 的竖线，两端分别对齐品牌区域的上沿和账号设置按钮的下沿。1× 显示器用 1 个物理像素和 30% 不透明度呈现相同的视觉重量。直接相邻的正文或浮动抽屉通过自身底色区分。左上角按钮和快捷键只切换全局功能入口的宽度，由 `data-dsh-workspace-nav-density`（`expanded` 或 `compact`）标记，切换页面时保留该选择。中间由当前功能管理正文和内部导航。已发布的任务看板与多代理协作分别依赖旧标记 `data-dsh-workspace-density=expanded` 启用项目导航和对齐聊天列表，宿主在这两个页面保留该标记。代码工作台使用插件自己的仓库栏开关，并随内容区可用宽度切换列表或抽屉视图。AI 对话与上述四个插件的内部列表和全局入口共用侧栏底色，正文背景延续至窗口标题栏。停靠列表通过 CSS 锚点标出标题栏内两种底色的交界。AI 对话的「新会话」、搜索和会话列表属于中间功能区，「聊天／工作」位于对话正文顶部，按正文宽度居中。
 
