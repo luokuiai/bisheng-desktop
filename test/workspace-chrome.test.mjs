@@ -364,7 +364,9 @@ it('keeps the same navigation column and selected width on chat, panels and temp
     expect(compactTrack).toBe('60px')
     await act(async () => toggle.click())
     const expandedTrack = track()
-    expect(expandedTrack).toBe('150px')
+    // Widened from 150px so the destination labels and the caption sidebar
+    // toggle (at --dsh-toolbar-start) keep clear of each other.
+    expect(expandedTrack).toBe('200px')
 
     for (const compact of [false, true]) {
       if (compact) await act(async () => toggle.click())
