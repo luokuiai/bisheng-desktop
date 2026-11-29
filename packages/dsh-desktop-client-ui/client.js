@@ -3446,6 +3446,10 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             box-sizing: border-box;
             min-block-size: 44px;
           }
+          /* Windows keeps the page title directly under the caption bar. */
+          body[data-dsh-desktop-ui="dsh"] .dshWorkContent .t-XoWW_pageHeading {
+            padding-block-start: 0 !important;
+          }
           html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]
           .pI_x6G_frame[data-sidebar-collapsed]:has(> [data-shell-leading]) .dshWorkContent :is(
             [data-plugin-panel] > header[data-window-drag], [data-testid="task-manager-page"] .t-XoWW_pageHeading, .dshWbMarketHeader, .workspace-template > header, .dig-head

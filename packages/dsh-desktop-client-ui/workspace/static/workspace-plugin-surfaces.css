@@ -121,3 +121,13 @@ body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-panel {
   background: var(--dsh-workspace-main-surface);
   max-inline-size: calc(100% - var(--dsh-workspace-nav-width));
 }
+
+/* The board module paints the workspace avatar twice (sidebar identity row and
+   the board breadcrumb). The navigation brand already carries the mark, so the
+   duplicated logos are hidden here. */
+.sk-workspace-layout aside img.size-8.rounded-lg { display: none; }
+.dshWorkContent li button img.size-full.object-cover { display: none; }
+
+/* Board page: keep the breadcrumb and title flush with the workspace area
+   instead of the 24px page gutter. */
+.sk-workspace-layout main { padding-inline-start: 8px; }
