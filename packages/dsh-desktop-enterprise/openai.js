@@ -280,6 +280,10 @@ const LOCAL_CHAT_FAILURES = Object.freeze({
   'Enterprise model response timed out.': {
     zh: '模型响应超时，请稍后手动重试。',
     en: 'The model response timed out. Try again manually later.'
+  },
+  'Could not reach the enterprise platform.': {
+    zh: '无法连接企业平台。',
+    en: 'Could not reach the enterprise platform.'
   }
 })
 
@@ -385,9 +389,11 @@ function formatEnterpriseChatFailure(status, payload, language) {
   if (platformChatCode(payload) === 'context_length_exceeded') return 'Model context length exceeded'
   const zh = isChineseLocale(language)
   const raw = rawChatMessage(payload)
-  const local = LOCAL_CHAT_FAILURES[raw]
+  const local = normalizeChatPhrase(raw) === 'could not reach the bisheng platform'
+    ? LOCAL_CHAT_FAILURES['Could not reach the enterprise platform.']
+    : LOCAL_CHAT_FAILURES[raw]
   if (local) return zh ? local.zh : local.en
-  const fallback = zh ? `毕昇模型请求失败（${status}）。` : `BiSheng model request failed (${status}).`
+  const fallback = zh ? `平台模型请求失败（${status}）。` : `Platform model request failed (${status}).`
   if (!raw || messageLooksLikeHtml(raw)) {
     const stripped = raw ? sanitizeChatMessage(raw) : ''
     return stripped || fallback

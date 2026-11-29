@@ -757,6 +757,7 @@ window.__ModuleLoader__.load({
       'model not allowed': 'model_not_allowed',
       'too many requests': 'too_many_requests',
       'internal error': 'internal_error',
+      'could not reach the enterprise platform': 'network_error',
       'could not reach the bisheng platform': 'network_error',
       'bisheng dsh contract version is incompatible with this desktop build': 'contract_incompatible',
       'enterprise credential vault could not be decrypted': 'vault_decrypt_failed'

@@ -63,7 +63,7 @@ vi.mock('electron', async () => {
 })
 
 afterEach(() => { fake.views.length = 0; fake.sessions.length = 0; fake.hangLoads = false; fake.loadFailures = 0; fake.loadErrorCode = 'ERR_CONNECTION_RESET'; fake.emitCloseAsGone = false; fake.loadLanding = undefined; fake.packaged = true; vi.unstubAllEnvs() })
-const networkError = () => new EnterprisePlatformError('Could not reach the BiSheng platform.', { code: 'network_error' })
+const networkError = () => new EnterprisePlatformError('Could not reach the enterprise platform.', { code: 'network_error' })
 const elapse = async (ms: number) => { await vi.advanceTimersByTimeAsync(ms); await flush() }
 const presentation = { visible: true, theme: 'dark', bounds: { x: 0, y: 56, width: 1100, height: 700 } }
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve() }

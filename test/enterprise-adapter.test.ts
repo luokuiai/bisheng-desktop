@@ -501,13 +501,21 @@ describe('enterprise chat failure copy', () => {
 
   it('localizes the generic status fallback and known local 409 reasons', async () => {
     const formatEnterpriseChatFailure = await loadFormatEnterpriseChatFailure()
-    expect(formatEnterpriseChatFailure(409, {}, 'zh-CN')).toBe('毕昇模型请求失败（409）。')
-    expect(formatEnterpriseChatFailure(409, {}, 'en-US')).toBe('BiSheng model request failed (409).')
+    expect(formatEnterpriseChatFailure(409, {}, 'zh-CN')).toBe('平台模型请求失败（409）。')
+    expect(formatEnterpriseChatFailure(409, {}, 'en-US')).toBe('Platform model request failed (409).')
     expect(formatEnterpriseChatFailure(409, { error: 'Enterprise models are unavailable.' }, 'zh-CN'))
       .toBe('企业模型暂不可用。')
     expect(formatEnterpriseChatFailure(409, { error: 'Enterprise session changed.' }, 'en-US'))
       .toBe('Enterprise session changed.')
   })
+
+  it.each(['Could not reach the enterprise platform.', 'Could not reach the BiSheng platform.'])(
+    'localizes the connection failure from %s', async (error) => {
+      const formatEnterpriseChatFailure = await loadFormatEnterpriseChatFailure()
+      expect(formatEnterpriseChatFailure(502, { error }, 'zh-CN')).toBe('无法连接企业平台。')
+      expect(formatEnterpriseChatFailure(502, { error }, 'en-US')).toBe('Could not reach the enterprise platform.')
+    }
+  )
 
   it('classifies a desktop header timeout without replacing an upstream error code', async () => {
     const source = await readFile(join(import.meta.dirname, '../packages/dsh-desktop-enterprise/openai.js'), 'utf8')
