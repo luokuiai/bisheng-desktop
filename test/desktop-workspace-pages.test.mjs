@@ -49,7 +49,7 @@ it.each([['zh-CN', '找不到此工作区页面', '打开对话'], ['en', 'Works
     expect(navigate).toHaveBeenCalledExactlyOnceWith('/chat')
   })
 
-it('keeps quick-search shortcut metadata and restores focus after closing the pill field', async () => {
+it('keeps quick-search shortcut metadata and restores focus after closing the field', async () => {
   function Search() {
     const [expanded, setExpanded] = React.useState(false)
     const [query, setQuery] = React.useState('')
@@ -61,14 +61,17 @@ it('keeps quick-search shortcut metadata and restores focus after closing the pi
     })
   }
   await mount(Search)
-  const trigger = container.querySelector('button.dshChatSearchPill')
-  expect(trigger.textContent).toBe('Quick search')
+  // The collapsed state is an icon button; the caption only names it.
+  const trigger = container.querySelector('button.dshChatSearchTrigger')
+  expect(trigger.textContent).toBe('')
+  expect(trigger.getAttribute('aria-label')).toBe('Search conversations')
+  expect(trigger.getAttribute('title')).toBe('Quick search')
   expect(trigger.getAttribute('aria-keyshortcuts')).toBe('Meta+K')
   await act(async () => trigger.click())
   const input = container.querySelector('.dshChatSearchPill input')
   expect(document.activeElement).toBe(input)
   await act(async () => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
-  expect(document.activeElement).toBe(container.querySelector('button.dshChatSearchPill'))
+  expect(document.activeElement).toBe(container.querySelector('button.dshChatSearchTrigger'))
 })
 
 it('omits AI activity from the shared workspace sidebar', async () => {

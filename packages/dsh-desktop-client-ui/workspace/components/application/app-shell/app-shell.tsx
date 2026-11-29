@@ -21,7 +21,6 @@ import { Breadcrumb, BreadcrumbItem } from "@/components/base/breadcrumb/breadcr
 import { IconButton } from "@/components/base/buttons/icon-button";
 import { cx } from "@/utils/cx";
 import { teamName } from "@/components/workspace/identity";
-import { WorkspaceTeamAvatar } from "@/components/workspace/brand";
 import { workspaceRoutes, workspaceTools } from "@/components/workspace/navigation";
 
 /**
@@ -111,7 +110,6 @@ export function AppShell({
           <header className="flex w-full flex-col gap-2">
             <Breadcrumb>
               <BreadcrumbItem href="/">
-                <WorkspaceTeamAvatar size="xs" />
                 {teamName}
               </BreadcrumbItem>
               <BreadcrumbItem href="/">

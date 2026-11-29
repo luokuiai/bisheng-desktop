@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { RiChatNewLine, RiSearchLine } from '@remixicon/react'
 import { Button } from '@/components/base/buttons/button'
 import { CloseButton } from '@/components/base/buttons/close-button'
@@ -69,12 +69,42 @@ type ChatSearchProps = {
 
 export function ChatSearch({ caption, label, clearLabel, placeholder, expanded, shortcut, query, maxLength, inputRef, onOpen, onClose, onChange }: ChatSearchProps) {
   const restoreFocus = useRef(false)
+  // The host owns `expanded`, but older sidebar seats keep it true after a
+  // close request; local state makes blur/✕ collapse immediately either way.
+  const [closedLocally, setClosedLocally] = useState(false)
+  useEffect(() => {
+    if (expanded) setClosedLocally(false)
+  }, [expanded])
+  const open = () => {
+    setClosedLocally(false)
+    onOpen()
+  }
   const close = () => {
     restoreFocus.current = true
+    setClosedLocally(true)
     onClose()
   }
-  return <div className="dshSettingsControl dshChatSearch">
-    {expanded
+  const active = expanded && !closedLocally
+  const rootRef = useRef<HTMLDivElement>(null)
+  // Document-level focusout: the host portal re-renders the seat, so the React
+  // onBlur on the wrapper is not reliable across those swaps.
+  useEffect(() => {
+    if (!active) return
+    const handle = (event: FocusEvent) => {
+      const root = rootRef.current
+      if (!root) return
+      const next = event.relatedTarget
+      if (next instanceof Node && root.contains(next)) return
+      close()
+    }
+    document.addEventListener('focusout', handle)
+    return () => document.removeEventListener('focusout', handle)
+  }, [active])
+  return <div
+    ref={rootRef}
+    className={`dshSettingsControl dshChatSearch${active ? '' : ' dshChatSearchCompact'}`}
+  >
+    {active
       ? <InputBase
           ref={inputRef}
           type="text"
@@ -104,11 +134,11 @@ export function ChatSearch({ caption, label, clearLabel, placeholder, expanded, 
           aria-label={label}
           aria-keyshortcuts={shortcut}
           aria-expanded={false}
-          onClick={onOpen}
-          className="dshChatSearchPill flex h-9 w-full cursor-pointer items-center gap-2 bg-background-tertiary-default px-2.5 text-start text-body-medium text-text-secondary transition-colors duration-150 hover:bg-background-tertiary-hover/55"
+          title={caption}
+          onClick={open}
+          className="dshChatSearchTrigger flex size-9 cursor-pointer items-center justify-center rounded-full bg-background-tertiary-default text-foreground-icon-secondary transition-colors duration-150 hover:bg-background-tertiary-hover/55"
         >
-          <RiSearchLine className="size-5 shrink-0 text-foreground-icon-secondary" aria-hidden />
-          <span className="min-w-0 flex-1 truncate">{caption}</span>
+          <RiSearchLine className="size-5" aria-hidden />
         </button>}
   </div>
 }

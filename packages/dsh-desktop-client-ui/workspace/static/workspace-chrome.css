@@ -1,8 +1,12 @@
 /* The Harness frame still owns the content, bottom and overlay slots. This
    layout only takes over while one of the workspace routes is selected. */
 body[data-dsh-workspace-scene] {
-  --dsh-workspace-bar: calc(48px * var(--dsh-caption-scale, 1));
-  --dsh-workspace-sidebar-width: 150px;
+  /* Match the native caption row: the Windows overlay buttons occupy the top
+     40px, so the workspace bar uses the same height instead of 48px. */
+  --dsh-workspace-bar: calc(40px * var(--dsh-caption-scale, 1));
+  /* Wide enough for the destination labels and for the caption sidebar toggle,
+     which sits at --dsh-toolbar-start and used to touch the 150px edge. */
+  --dsh-workspace-sidebar-width: 200px;
   --dsh-workspace-nav-top-inset: 12px;
   --dsh-workspace-account-bottom-inset: 16px;
   --dsh-workspace-divider-scale: 0.5;
@@ -128,10 +132,29 @@ body[data-dsh-workspace-scene=chat] .dshChatWorkspaceList [data-dsh-sidebar-sear
   margin-inline-end: 0;
   padding-inline: 0;
 }
+.dshChatWorkspaceList [data-dsh-sidebar-search-header] {
+  /* The Workspaces header row hosts the search trigger; the old dedicated
+     search row above it collapses to zero height. */
+  grid-template-rows: 0 44px;
+}
 .dshChatWorkspaceList [data-dsh-sidebar-search-header] > [data-dsh-sidebar-search-row] {
-  grid-area: 1 / 1 / 2 / -1;
+  grid-area: 2 / 1 / 3 / -1;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  /* Keep clear of the 60px row actions (arrange / new). */
+  padding-inline-end: 68px;
+  pointer-events: none;
   margin-inline-end: calc(-1 * var(--dsh-session-list-edge-inset));
+}
+.dshChatWorkspaceList [data-dsh-sidebar-search-header] > [data-dsh-sidebar-search-row] > * {
+  pointer-events: auto;
+}
+/* The header label gives way while the field is open, so the field can grow
+   inside the same row instead of covering the actions. */
+.dshChatWorkspaceList [data-dsh-sidebar-search-header]:has(.dshChatSearch:not(.dshChatSearchCompact)) > :first-child {
+  visibility: hidden;
 }
 .dshChatWorkspaceList [data-dsh-sidebar-search-header] > :first-child {
   grid-area: 2 / 1;
@@ -139,6 +162,16 @@ body[data-dsh-workspace-scene=chat] .dshChatWorkspaceList [data-dsh-sidebar-sear
 }
 .dshChatWorkspaceList [data-dsh-sidebar-search-header] > [data-dsh-sidebar-header-actions] { grid-area: 2 / 2; }
 .dshChatSearch .dshChatSearchPill { border-radius: 999px; corner-shape: round; }
+/* Collapsed search is a single icon button; keep it on the row's trailing edge
+   while the full-width field takes over when it expands. */
+.dshChatSearch.dshChatSearchCompact { display: flex; justify-content: flex-end; }
+/* Expand/collapse in place: the trigger and the field share one box so the
+   row animates between 36px and the field width. */
+.dshChatSearch { width: 36px; transition: width 180ms ease; }
+.dshChatSearch:not(.dshChatSearchCompact) { width: min(200px, 100%); }
+@media (prefers-reduced-motion: reduce) {
+  .dshChatSearch { transition: none; }
+}
 .dshChatSearch button:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: -2px; }
 body[data-dsh-workspace-scene] [data-desktop-workspace-path]:not([data-desktop-workspace-path^="/templates/"]) [data-dsh-workspace-sidebar] {
   border-color: var(--dsh-workspace-line);
@@ -226,7 +259,9 @@ html[data-platform=darwin][data-fullscreen=true] .dshWorkspaceToolbar {
   --dsh-toolbar-start: calc(14px * var(--dsh-caption-scale, 1));
 }
 html[data-windows-titlebar]:not([data-fullscreen]) .dshWorkspaceToolbar {
-  --dsh-toolbar-start: 172px;
+  /* Sit the workspace toggle right after the caption menubar (8px inset plus
+     the ~98px menu) instead of leaving a wide empty gap. */
+  --dsh-toolbar-start: 118px;
   --dsh-toolbar-end: max(146px, calc(100vw - env(titlebar-area-width, 100vw)));
 }
 html[data-windows-titlebar] body[data-dsh-workspace-scene] [data-dsh-windows-menu] {

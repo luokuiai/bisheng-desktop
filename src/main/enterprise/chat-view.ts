@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { session, shell, WebContentsView, type BrowserWindow, type Session } from 'electron'
+import { app, session, shell, WebContentsView, type BrowserWindow, type Session } from 'electron'
 import { parseEnterpriseNavigation, parseChatPage, parseChatId, parseChatPresentation, type EnterpriseChatHistory, type EnterpriseChatPresentation, type EnterpriseChatViewState, type EnterpriseViewBounds } from '../../shared/enterprise-chat-view'
 import type { EnterpriseDesktopRuntime } from './enterprise-desktop'
 import { MODULE_ROUTE_PATTERN, MODULE_THEME_CSS, moduleThemeScript } from './chat-module-theme'
@@ -15,6 +15,7 @@ import type { EnterpriseWebSession } from './web-session'
 import { EnterpriseSettingsView } from './settings-view'
 import { SettingsBackdrop } from './settings-backdrop'
 import { EnterpriseRailTooltip, intersectsHint } from './rail-hint'
+import { enterpriseWebOriginOverride } from './web-origin-override'
 
 /** Remote Chat gets its own in-memory browser session and a presentation-only preload. */
 const DOCUMENT_LOAD_TIMEOUT_MS = 45_000
@@ -559,8 +560,12 @@ export class EnterpriseChatView {
     try {
       const credential = await this.enterprise.webSession(key)
       if (generation !== this.generation || this.key !== key || !this.owner || this.owner.isDestroyed()) return
+      // Development builds can serve the workspace pages from a local dev
+      // server while the login, identity and cookie exchange stay remote.
+      const issuedOrigin = new URL(credential.base).origin
+      const origin = enterpriseWebOriginOverride(process.env, app.isPackaged) ?? issuedOrigin
+      if (origin !== issuedOrigin) this.note(`[enterprise-chat] local web origin ${origin}`)
       if (!this.view) {
-        const origin = new URL(credential.base).origin
         this.origin = origin
         const isolated = session.fromPartition(`enterprise-chat-${randomUUID()}`)
         isolated.setPermissionRequestHandler((_contents, permission, callback, details) => {
@@ -682,7 +687,10 @@ export class EnterpriseChatView {
       const view = this.view
       if (!view) throw new Error('Enterprise page unavailable.')
       stage = 'cookie'
-      await view.webContents.session.cookies.set({ url: credential.base, name: credential.cookieName, value: credential.cookie, path: '/', httpOnly: true, secure: new URL(credential.base).protocol === 'https:', sameSite: 'lax', expirationDate: credential.expiresAt / 1000 })
+      // Seed the cookie on the origin the view actually loads. With the local
+      // web override that is the loopback dev server, which forwards the
+      // session to the platform API.
+      await view.webContents.session.cookies.set({ url: origin, name: credential.cookieName, value: credential.cookie, path: '/', httpOnly: true, secure: new URL(origin).protocol === 'https:', sameSite: 'lax', expirationDate: credential.expiresAt / 1000 })
       if (generation !== this.generation) return
       this.webCredential = credential
       stage = this.renewalMode ? 'renew' : 'load'
@@ -690,7 +698,7 @@ export class EnterpriseChatView {
       if (reloaded) {
         this.offWorkspaceRecovery = this.renewalMode
         try {
-          await loadWithin(view.webContents.loadURL(this.entryURL('/workspace/', credential.base)), DOCUMENT_LOAD_TIMEOUT_MS)
+          await loadWithin(view.webContents.loadURL(this.entryURL('/workspace/', origin)), DOCUMENT_LOAD_TIMEOUT_MS)
         } finally { this.offWorkspaceRecovery = false }
       }
       if (generation !== this.generation) return

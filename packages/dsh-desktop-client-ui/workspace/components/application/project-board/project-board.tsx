@@ -50,7 +50,6 @@ import {
 } from "@remixicon/react";
 
 import { Avatar } from "@/components/base/avatar/avatar";
-import { WorkspaceTeamAvatar } from "@/components/workspace/brand";
 import { teamName } from "@/components/workspace/identity";
 import { Chip } from "@/components/base/badges/chip";
 import { Breadcrumb, BreadcrumbItem } from "@/components/base/breadcrumb/breadcrumb";
@@ -371,7 +370,6 @@ function ProjectBoardHeader({
     <header className="flex w-full shrink-0 flex-col gap-2 sm:gap-0">
       <Breadcrumb>
         <BreadcrumbItem href="/">
-          <WorkspaceTeamAvatar size="xs" />
           {teamName}
         </BreadcrumbItem>
         <BreadcrumbItem href="/">

@@ -184,6 +184,11 @@ import {
   isZoomMenuCommand,
   type DesktopMenuCommand
 } from '../shared/desktop-menu'
+import {
+  documentThemeIsDark,
+  readDocumentThemeSignals,
+  type DocumentThemeSignals
+} from '../shared/window-theme'
 import { buildPluginRecoveryViewModel } from './plugin-recovery-view'
 import {
   buildSafeModeViewModel,
@@ -576,20 +581,56 @@ async function syncNativeTheme(window: BrowserWindow): Promise<void> {
 
   // Harness's marked chrome rows own window dragging. Its resolved body theme
   // also works when macOS renders a transparent page over native vibrancy.
-  const isDark = await window.webContents.executeJavaScript(
-    `(() => {
-      if (${process.platform === 'darwin'}) return document.body.hasAttribute('data-ds-dark-theme')
-      if (document.body.hasAttribute('data-ds-dark-theme')) return true
-      const color = getComputedStyle(document.body).backgroundColor
-      const channels = color.match(/[\\d.]+/g)?.slice(0, 3).map(Number)
-      if (!channels || channels.length < 3) {
-        return matchMedia('(prefers-color-scheme: dark)').matches
-      }
-      const [red, green, blue] = channels
-      return red * 0.2126 + green * 0.7152 + blue * 0.0722 < 128
-    })()`
-  )
+  // macOS keeps reading only the Harness palette marker; Windows additionally
+  // needs the workspace's `html.dark` palette and painted background, because
+  // the desktop workspace owns its own theme surface.
+  const signals = await readRendererThemeSignals(window)
+  const isDark = process.platform === 'darwin'
+    ? signals.bodyDarkAttribute
+    : documentThemeIsDark(signals)
   applyWindowChromeTheme(window, isDark)
+}
+
+function isDocumentThemeSignals(value: unknown): value is DocumentThemeSignals {
+  if (typeof value !== 'object' || value === null) return false
+  const record = value as Record<string, unknown>
+  return typeof record.htmlDarkClass === 'boolean'
+    && typeof record.htmlDarkAttribute === 'boolean'
+    && typeof record.bodyDarkAttribute === 'boolean'
+    && typeof record.themeSource === 'string'
+    && typeof record.colorScheme === 'string'
+    && Array.isArray(record.backgrounds)
+    && record.backgrounds.every((background) => typeof background === 'string')
+    && typeof record.prefersDark === 'boolean'
+}
+
+/**
+ * Reads the resolved page theme. The reader is injected from the shared module
+ * so the renderer and the main process cannot drift on how a palette is
+ * detected; unreadable pages fall back to the operating-system preference.
+ */
+async function readRendererThemeSignals(window: BrowserWindow): Promise<DocumentThemeSignals> {
+  const fallback: DocumentThemeSignals = {
+    htmlDarkClass: false,
+    htmlDarkAttribute: false,
+    bodyDarkAttribute: nativeTheme.shouldUseDarkColors,
+    themeSource: '',
+    colorScheme: '',
+    backgrounds: [],
+    prefersDark: nativeTheme.shouldUseDarkColors
+  }
+  try {
+    // `readDocumentThemeSignals` is deliberately import-free so its source can
+    // run inside the page.
+    const signals: unknown = await window.webContents.executeJavaScript(
+      `(${readDocumentThemeSignals.toString()})(document)`,
+      true
+    )
+    return isDocumentThemeSignals(signals) ? signals : fallback
+  } catch (error) {
+    runtime?.note(`[desktop] unable to read the page theme: ${String(error)}`)
+    return fallback
+  }
 }
 
 /**

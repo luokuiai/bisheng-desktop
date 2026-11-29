@@ -6,7 +6,7 @@ import { EnterprisePlatformError } from '../src/main/enterprise/enterprise-reque
 import { parseChatPresentation } from '../src/shared/enterprise-chat-view'
 import { parseWebSession } from '../src/main/enterprise/web-session'
 
-const fake = vi.hoisted(() => ({ views: [] as any[], sessions: [] as any[], hangLoads: false, loadFailures: 0, loadErrorCode: 'ERR_CONNECTION_RESET', emitCloseAsGone: false, loadLanding: undefined as string | undefined }))
+const fake = vi.hoisted(() => ({ views: [] as any[], sessions: [] as any[], hangLoads: false, loadFailures: 0, loadErrorCode: 'ERR_CONNECTION_RESET', emitCloseAsGone: false, loadLanding: undefined as string | undefined, packaged: true }))
 const tooltip = vi.hoisted(() => ({
   create: vi.fn(), ignoreMouse: vi.fn(), paint: vi.fn(async (_script: string) => {}), setBounds: vi.fn(),
   zoom: vi.fn(), show: vi.fn(), hide: vi.fn(), destroy: vi.fn(), load: vi.fn(async (_url: string) => {})
@@ -14,6 +14,7 @@ const tooltip = vi.hoisted(() => ({
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events')
   return {
+    app: { get isPackaged() { return fake.packaged } },
     BrowserWindow: class extends EventEmitter {
       private visible = false
       private destroyed = false
@@ -61,7 +62,7 @@ vi.mock('electron', async () => {
   }
 })
 
-afterEach(() => { fake.views.length = 0; fake.sessions.length = 0; fake.hangLoads = false; fake.loadFailures = 0; fake.loadErrorCode = 'ERR_CONNECTION_RESET'; fake.emitCloseAsGone = false; fake.loadLanding = undefined })
+afterEach(() => { fake.views.length = 0; fake.sessions.length = 0; fake.hangLoads = false; fake.loadFailures = 0; fake.loadErrorCode = 'ERR_CONNECTION_RESET'; fake.emitCloseAsGone = false; fake.loadLanding = undefined; fake.packaged = true; vi.unstubAllEnvs() })
 const networkError = () => new EnterprisePlatformError('Could not reach the BiSheng platform.', { code: 'network_error' })
 const elapse = async (ms: number) => { await vi.advanceTimersByTimeAsync(ms); await flush() }
 const presentation = { visible: true, theme: 'dark', bounds: { x: 0, y: 56, width: 1100, height: 700 } }
@@ -1815,6 +1816,33 @@ describe('cloud conversation deletion', () => {
       await expect(f.host.remove('cloud-a', f.host.snapshot().epoch)).resolves.toBeDefined()
       expect(f.host.snapshot().phase).toBe('ready')
       expect(fake.views[0].webContents.close).not.toHaveBeenCalled()
+    } finally { f.host.dispose() }
+  })
+})
+
+describe('enterprise Chat local web override', () => {
+  it('loads the workspace and seeds the cookie on a loopback dev server while login stays remote', async () => {
+    fake.packaged = false
+    vi.stubEnv('DSH_DESKTOP_ENTERPRISE_WEB_ORIGIN', 'http://localhost:4001')
+    const f = fixture()
+    try {
+      f.host.present(f.owner, presentation)
+      await flush()
+      expect(f.enterprise.webSession).toHaveBeenCalledWith('tenant-a')
+      expect(fake.views[0].webContents.loadURL).toHaveBeenCalledWith(expect.stringMatching(/^http:\/\/localhost:4001\/workspace\/\?/u))
+      expect(fake.sessions[0].cookies.set).toHaveBeenCalledWith(expect.objectContaining({ url: 'http://localhost:4001', secure: false }))
+    } finally { f.host.dispose() }
+  })
+
+  it('ignores the override in packaged builds', async () => {
+    fake.packaged = true
+    vi.stubEnv('DSH_DESKTOP_ENTERPRISE_WEB_ORIGIN', 'http://localhost:4001')
+    const f = fixture()
+    try {
+      f.host.present(f.owner, presentation)
+      await flush()
+      expect(fake.views[0].webContents.loadURL).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/enterprise\.example\/workspace\//u))
+      expect(fake.sessions[0].cookies.set).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://enterprise.example', secure: true }))
     } finally { f.host.dispose() }
   })
 })

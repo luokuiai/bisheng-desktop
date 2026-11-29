@@ -37,6 +37,18 @@ On PowerShell, set the same variables using `$env:BISHENG_DEV_USER_DATA` and `$e
 
 The overview and workspace routes are rendered by `dsh-desktop-client-ui` inside the authenticated Harness document. Use `npm run workspace:prepare` after editing page components, CSS, chrome modules or media. Reload the app to pick up a rebuilt entry point. Open renderers keep access to their previous lazy chunks during development. Before enumerating files, electron-builder pins a clean copy of `.build/desktop-workspace` for the entire packaging run. The package check compares all lazy chunks, media and fonts against that copy. The build uses the host React runtime and serves all fonts and media locally.
 
+### Local enterprise web
+
+The enterprise workspace Chat view loads the origin issued by the enterprise login. To work on that web app locally, start its dev server and launch the desktop with a loopback origin override:
+
+```powershell
+$env:DSH_DESKTOP_ENTERPRISE_WEB_ORIGIN = "http://localhost:4001"
+npm run dev
+```
+
+The desktop keeps the remote login, identity and cookie exchange; only the page origin changes, and the session cookie is seeded on the local origin so the dev server can proxy the platform API. The variable is ignored in packaged builds, accepts only bare `http`/`https` loopback origins, and logs `[enterprise-chat] local web origin …` when it applies. Omit it to return to the remote workspace.
+
+
 The main workspace entries open the corresponding registered plugins. The template directory also provides previews. The AI chat editor, session history, model catalog and task list use the active Profile. Account settings and workspace usage follow enterprise sign-in. For local acceptance, use the isolated development Profile described above.
 
 ## Validation

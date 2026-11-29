@@ -176,13 +176,82 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
       window.addEventListener('keydown', handle, true)
       return () => window.removeEventListener('keydown', handle, true)
     }, [compact, shortcuts])
+    // The Chat/Work switch paints above the caption toolbar but lives outside its
+    // drag region, so a real press would start a window drag. Mirror the switch
+    // rect onto the in-toolbar hole that carves the drag region out of the way.
+    const headerRef = React.useRef(null)
+    React.useLayoutEffect(() => {
+      if (document.documentElement.dataset.platform === 'darwin') return
+      const header = headerRef.current
+      if (!header) return
+      // The measured drag hole is an enhancement for real Chromium pages; the
+      // settings-preview tests mount the chrome with a minimal DOM stub.
+      if (typeof MutationObserver !== 'function' || typeof document.querySelector !== 'function') return
+      const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (callback) => setTimeout(callback, 16)
+      const caf = typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : clearTimeout
+      let frame = 0
+      let attempts = 0
+      const timers = new Set()
+      let observed = null
+      // jsdom and older harness pages have no ResizeObserver; the measured hole
+      // is an enhancement, so degrade to the mutation/resize triggers instead.
+      const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => schedule()) : null
+      const update = () => {
+        frame = 0
+        const segment = document.querySelector('.dshChatSegment')
+        if (!segment) {
+          if (observed) { resize?.unobserve(observed); observed = null }
+          header.style.removeProperty('--dsh-mode-hole-left')
+          header.style.removeProperty('--dsh-mode-hole-width')
+          // The picker is mounted by the client plugin after the chrome; keep
+          // sampling frames for a while instead of depending on a later event.
+          if (attempts++ < 600) frame = raf(update)
+          return
+        }
+        attempts = 0
+        if (observed !== segment) {
+          if (observed) resize?.unobserve(observed)
+          observed = segment
+          resize?.observe(segment)
+          const card = segment.closest('#dsh-panel-chat, #dsh-panel-work')
+          if (card) resize?.observe(card)
+        }
+        const rect = segment.getBoundingClientRect()
+        header.style.setProperty('--dsh-mode-hole-left', `${Math.round(rect.left)}px`)
+        header.style.setProperty('--dsh-mode-hole-width', `${Math.round(rect.width)}px`)
+      }
+      const schedule = () => { if (!frame) frame = raf(update) }
+      // The sidebar animates for a few hundred milliseconds; sample again after
+      // the transition so the hole lands exactly under the switch.
+      const scheduleBurst = () => {
+        schedule()
+        for (const delay of [120, 320, 620]) {
+          const timer = setTimeout(() => { timers.delete(timer); schedule() }, delay)
+          timers.add(timer)
+        }
+      }
+      update()
+      scheduleBurst()
+      resize?.observe(document.documentElement)
+      const scene = new MutationObserver(scheduleBurst)
+      scene.observe(document.body, { attributes: true, attributeFilter: ['data-dsh-workspace-scene', 'data-dsh-workspace-nav-density', 'data-dsh-workspace-density'] })
+      window.addEventListener('resize', scheduleBurst)
+      return () => {
+        if (frame) caf(frame)
+        for (const timer of timers) clearTimeout(timer)
+        resize?.disconnect()
+        scene.disconnect()
+        window.removeEventListener('resize', scheduleBurst)
+      }
+    }, [])
     const navigate = navigation.navigate
     const openRemote = moduleId => navigation.openRemoteModule?.(moduleId)
     const tool = (icon, label, activate, extra = {}) => h('button', {
       type: 'button', className: 'dshWorkspaceTool', 'aria-label': label, title: label, onClick: activate, ...extra
     }, h(Icon, { name: icon }))
     return h(React.Fragment, null,
-      h('header', { className: 'dshWorkspaceToolbar', 'aria-label': t('toolbar') },
+      h('header', { ref: headerRef, className: 'dshWorkspaceToolbar', 'aria-label': t('toolbar') },
+        h('span', { className: 'dshModeDragHole', 'aria-hidden': 'true' }),
         h('div', { className: 'dshWorkspaceToolbarStart' },
           tool('sidebar', t(compact ? 'expand' : 'collapse'), toggle, {
             ref: toggleRef, 'aria-expanded': !compact, 'data-workspace-sidebar-toggle': '',

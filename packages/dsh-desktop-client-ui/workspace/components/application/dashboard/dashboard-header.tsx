@@ -8,7 +8,6 @@ import { Avatar } from "@/components/base/avatar/avatar";
 import { Breadcrumb, BreadcrumbItem } from "@/components/base/breadcrumb/breadcrumb";
 import { Button } from "@/components/base/buttons/button";
 import { IconButton } from "@/components/base/buttons/icon-button";
-import { WorkspaceTeamAvatar } from "@/components/workspace/brand";
 import { teamName } from "@/components/workspace/identity";
 
 /**
@@ -25,7 +24,6 @@ export function DashboardHeader({ onMenuClick }: { onMenuClick?: () => void } = 
       {/* Breadcrumb */}
       <Breadcrumb>
         <BreadcrumbItem href="#">
-          <WorkspaceTeamAvatar size="xs" />
           {teamName}
         </BreadcrumbItem>
         <BreadcrumbItem href="#">
