@@ -80,11 +80,13 @@ export function createSessionSearchFixture(workspaceSource, desktopSource, { gro
   function render() {
     const browser = React.createElement(WorkspaceBrowser, props)
     root.render(desktopControls
-      ? React.createElement('div', { className: 'pI_x6G_sidebarCol' },
-        React.createElement('div', { 'data-dsh-sidebar-root': '' },
-          React.createElement('div', { className: 'dshChatSidebarNew' },
-            React.createElement(desktopControls.ChatNewSession, { label: 'New session', ariaLabel: 'New session', onClick() {} })),
-          React.createElement('div', { className: 'dshChatWorkspaceList' }, browser)))
+      ? React.createElement(React.Fragment, null,
+        React.createElement('div', { 'data-shell-overlay': '', style: { display: 'contents' } }),
+        React.createElement('div', { className: 'pI_x6G_sidebarCol' },
+          React.createElement('div', { 'data-dsh-sidebar-root': '' },
+            React.createElement('div', { className: 'dshChatSidebarNew' },
+              React.createElement(desktopControls.ChatNewSession, { label: 'New session', ariaLabel: 'New session', onClick() {} })),
+            React.createElement('div', { className: 'dshChatWorkspaceList' }, browser))))
       : browser)
   }
   return {

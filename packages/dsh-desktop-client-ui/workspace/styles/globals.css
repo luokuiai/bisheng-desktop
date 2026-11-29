@@ -65,9 +65,6 @@
 [data-workspace-right-sidebar-toggle]:focus-visible::after {
   inset-inline: auto 0;
 }
-[data-workspace-right-sidebar-toggle]:dir(ltr) svg {
-  scale: -1 1;
-}
 
 /* The next theme is revealed by ThemeToggle from the exact interaction point.
  * Native view-transition crossfades are disabled so only the soft circular
@@ -152,18 +149,12 @@ body {
   color: var(--color-text-primary);
 }
 
-/* Theme-aware monochrome BoardUI mark. Both images keep their intrinsic
- * dimensions while the root theme class decides which one participates in
- * layout, avoiding a light-logo flash during hydration. */
-.theme-logo-dark,
 .theme-asset-dark {
   display: none;
 }
-.dark .theme-logo-light,
 .dark .theme-asset-light {
   display: none;
 }
-.dark .theme-logo-dark,
 .dark .theme-asset-dark {
   display: block;
 }

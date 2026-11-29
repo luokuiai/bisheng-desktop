@@ -5,12 +5,19 @@ export interface EnterpriseViewBounds {
   height: number
 }
 
+export interface EnterpriseRailHint {
+  text: string
+  bounds: EnterpriseViewBounds
+}
+
 export interface EnterpriseChatPresentation {
   visible: boolean
   backdrop?: boolean
   bounds: EnterpriseViewBounds
   /** Left portion covered by the host sidebar, in CSS pixels. */
   coveredLeft?: number
+  /** Compact navigation label and its painted bounds in the host viewport's CSS pixels. */
+  railHint?: EnterpriseRailHint
   hostedAppBounds?: EnterpriseViewBounds
   theme: 'light' | 'dark'
   locale?: 'zh' | 'en'
@@ -102,6 +109,16 @@ function parseViewBounds(value: unknown): EnterpriseViewBounds {
   return { x: Number(bounds.x), y: Number(bounds.y), width: Number(bounds.width), height: Number(bounds.height) }
 }
 
+function parseRailHint(value: unknown): EnterpriseRailHint | undefined {
+  if (value === undefined) return undefined
+  if (!value || typeof value !== 'object' || !('text' in value) || !('bounds' in value) ||
+    typeof value.text !== 'string' || !value.text.trim() || value.text.length > 120 ||
+    /[\p{Cc}\u2028\u2029]/u.test(value.text)) throw new Error('Invalid navigation hint.')
+  const bounds = parseViewBounds(value.bounds)
+  if (!bounds.width || !bounds.height || bounds.width > 512 || bounds.height > 64) throw new Error('Invalid navigation hint bounds.')
+  return { text: value.text.trim(), bounds }
+}
+
 export function parseChatPresentation(value: unknown): EnterpriseChatPresentation {
   if (!value || typeof value !== 'object') throw new Error('Chat presentation is required.')
   const input = value as Record<string, unknown>
@@ -122,6 +139,7 @@ export function parseChatPresentation(value: unknown): EnterpriseChatPresentatio
   }
   const hostedAppBounds = input.hostedAppBounds === undefined ? undefined : parseViewBounds(input.hostedAppBounds)
   const bounds = parseViewBounds(input.bounds)
+  const railHint = parseRailHint(input.railHint)
   const coveredLeft = input.coveredLeft
   if (coveredLeft !== undefined && (typeof coveredLeft !== 'number' || !Number.isFinite(coveredLeft) || coveredLeft < 0 || coveredLeft > bounds.width)) {
     throw new Error('Invalid Chat coverage.')
@@ -136,6 +154,7 @@ export function parseChatPresentation(value: unknown): EnterpriseChatPresentatio
     ...(workspaceCard === true ? { workspaceCard } : {}),
     ...(palette ? { palette } : {}),
     ...(hostedAppBounds ? { hostedAppBounds } : {}),
+    ...(railHint ? { railHint } : {}),
     ...(coveredLeft ? { coveredLeft } : {}),
     bounds
   }

@@ -8,6 +8,8 @@ import { SegmentedControl, SegmentedControlItem } from '@/components/base/segmen
 import { AgentThinking } from '@/components/application/agent-thinking/agent-thinking'
 import { ComposerLoader } from '@/components/application/composer-loader/composer-loader'
 
+export { HeroAgents, MultiAgentNavIcon } from '@/components/workspace/hero-agents'
+
 type ChatMode = 'chat' | 'work'
 
 type ChatNewSessionProps = {

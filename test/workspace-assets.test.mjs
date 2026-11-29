@@ -2,6 +2,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import path from 'node:path'
 import { tmpdir } from 'node:os'
 import { it, expect } from 'vitest'
+import { build } from 'esbuild'
 import { publishWorkspace } from '../scripts/publish-workspace-assets.mjs'
 import { createPackage } from '@electron/asar'
 import verifier from '../scripts/verify-packaged-workspace.cjs'
@@ -14,7 +15,7 @@ it('applies the dark contribution palette and themed images inside Harness page 
   const selectors = []
   sheet.walkRules(rule => selectors.push(...rule.selectors))
   expect(selectors).toContain(':scope:where(.dark, .dark *) .contributions-grid[data-accent="violet"]')
-  expect(selectors).toContain(':scope:where(.dark, .dark *) .theme-logo-dark')
+  expect(selectors).toContain(':scope:where(.dark, .dark *) .theme-asset-dark')
 })
 
 it('keeps the workspace page background off embedded settings control wrappers', async () => {
@@ -49,6 +50,24 @@ it('isolates CSS Modules and their animations from plugin dialogs sharing the do
   expect(classes).toContain('dsh_workspace_sidebar_motion_pushSidebar')
   expect([...classes].filter(name => !name.startsWith('dsh_workspace_') && name !== 'dark')).toEqual([])
   sheet.walkAtRules('keyframes', rule => expect(rule.params).toMatch(/^dsh_workspace_/u))
+})
+
+it('publishes the Work welcome and navigation agents through chat controls with their shared stylesheet', async () => {
+  const frontend = path.resolve('node_modules/@deepseek-ai/dsh-web-frontend/dist')
+  const workspace = path.join(frontend, 'desktop-workspace')
+  const html = await readFile(path.join(frontend, 'index.html'), 'utf8')
+  expect(html).toContain('href="/desktop-workspace/workspace-hero-agents.css"')
+  const sheet = postcss.parse(await readFile(path.join(workspace, 'workspace-hero-agents.css'), 'utf8'))
+  const selectors = []
+  sheet.walkRules(rule => selectors.push(...rule.selectors))
+  expect(selectors).toContain('.dshWorkspaceHeroAgents')
+  expect(selectors).toContain('.dshWorkspaceMultiAgentIcon')
+  // Resolve the artwork from its shipped entry point, including lazy chunks.
+  const result = await build({
+    stdin: { contents: "export { HeroAgents, MultiAgentNavIcon } from './chat-controls.js'", resolveDir: workspace },
+    bundle: true, write: false, metafile: true, format: 'esm', external: ['/desktop-workspace/host-runtime.js']
+  })
+  expect(Object.values(result.metafile.outputs)[0].exports).toEqual(['HeroAgents', 'MultiAgentNavIcon'])
 })
 
 it('keeps an open renderer’s lazy modules reachable and packages only the new workspace', async () => {

@@ -240,7 +240,8 @@ window.__ModuleLoader__.load({
         this.ready = false
         this.error = ''
         this.blocked = false
-        this.restoreMarketOnLoad = storedMarketOpen()
+        this.startsWithNewSession = Boolean(globalThis.document?.querySelector?.('meta[name="dsh-initial-session"][content="new"]'))
+        this.restoreMarketOnLoad = !this.startsWithNewSession && storedMarketOpen()
         this.marketOpen = this.restoreMarketOnLoad
         this.pending = 0
         this.disposed = false
@@ -880,7 +881,12 @@ window.__ModuleLoader__.load({
           ])
           await this.ctx.sessions.refresh()
           if (this.disposed || ticket !== this.navigation) return
-          this.state = data.state
+          // The desktop owns its initial view. Reload data without letting a
+          // different window's persisted selection replace this one's choice.
+          const currentActive = this.state.active
+          this.state = this.startsWithNewSession
+            ? { ...data.state, active: data.state.added.includes(currentActive) ? currentActive : null }
+            : data.state
           this.revision = data.revision
           this.installs = installs
           if (catalog?.skipped || !this.networkMarketAllowed) {

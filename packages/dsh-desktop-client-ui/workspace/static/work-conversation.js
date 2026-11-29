@@ -47,10 +47,12 @@ export function submitSuggestion(services, prompt) {
   input.submit(undefined, 'click')
 }
 
-export function WorkWelcome({ React, services, t, title }) {
+export function WorkWelcome({ React, services, t, title, HeroAgents }) {
   const [notice, setNotice] = React.useState(null)
   const h = React.createElement
   return h('span', { className: 'dshWorkWelcome' },
+    HeroAgents && h('span', { className: 'dshWorkWelcomeArt', 'aria-hidden': true },
+      h(HeroAgents)),
     h('strong', { 'data-dsh-welcome-title': true }, title || t('workWelcome')),
     h('span', { className: 'dshWorkIntro' }, t('workIntro')),
     h('span', { className: 'dshWorkPrompts' }, ...['workAsk1', 'workAsk2', 'workAsk3'].map(key =>
@@ -112,7 +114,6 @@ function age(time, locale, justNow) {
 const iconPaths = {
   "speak": "M6.60282 10.0001L10 7.22056V16.7796L6.60282 14.0001H3V10.0001H6.60282ZM2 16.0001H5.88889L11.1834 20.3319C11.2727 20.405 11.3846 20.4449 11.5 20.4449C11.7761 20.4449 12 20.2211 12 19.9449V4.05519C12 3.93977 11.9601 3.8279 11.887 3.73857C11.7121 3.52485 11.3971 3.49335 11.1834 3.66821L5.88889 8.00007H2C1.44772 8.00007 1 8.44778 1 9.00007V15.0001C1 15.5524 1.44772 16.0001 2 16.0001ZM23 12C23 15.292 21.5539 18.2463 19.2622 20.2622L17.8445 18.8444C19.7758 17.1937 21 14.7398 21 12C21 9.26016 19.7758 6.80629 17.8445 5.15557L19.2622 3.73779C21.5539 5.75368 23 8.70795 23 12ZM18 12C18 10.0883 17.106 8.38548 15.7133 7.28673L14.2842 8.71584C15.3213 9.43855 16 10.64 16 12C16 13.36 15.3213 14.5614 14.2842 15.2841L15.7133 16.7132C17.106 15.6145 18 13.9116 18 12Z",
   "mute": "M10 7.22056L6.60282 10.0001H3V14.0001H6.60282L10 16.7796V7.22056ZM5.88889 16.0001H2C1.44772 16.0001 1 15.5524 1 15.0001V9.00007C1 8.44778 1.44772 8.00007 2 8.00007H5.88889L11.1834 3.66821C11.3971 3.49335 11.7121 3.52485 11.887 3.73857C11.9601 3.8279 12 3.93977 12 4.05519V19.9449C12 20.2211 11.7761 20.4449 11.5 20.4449C11.3846 20.4449 11.2727 20.405 11.1834 20.3319L5.88889 16.0001ZM20.4142 12.0001L23.9497 15.5356L22.5355 16.9498L19 13.4143L15.4645 16.9498L14.0503 15.5356L17.5858 12.0001L14.0503 8.46454L15.4645 7.05032L19 10.5859L22.5355 7.05032L23.9497 8.46454L20.4142 12.0001Z",
-  "sidebar": "M3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3ZM9 5V19H20V5H9Z",
   "plus": "M11 11V5H13V11H19V13H13V19H11V13H5V11H11Z",
   "close": "M11.9997 10.5865L16.9495 5.63672L18.3637 7.05093L13.4139 12.0007L18.3637 16.9504L16.9495 18.3646L11.9997 13.4149L7.04996 18.3646L5.63574 16.9504L10.5855 12.0007L5.63574 7.05093L7.04996 5.63672L11.9997 10.5865Z",
   "download": "M3 19H21V21H3V19ZM13 13.1716L19.0711 7.1005L20.4853 8.51472L12 17L3.51472 8.51472L4.92893 7.1005L11 13.1716V2H13V13.1716Z",
@@ -315,7 +316,8 @@ export function WorkHistory({ React, createPortal, Menu, services, t }) {
       if (docked) setExpanded(!expanded)
       else if (drawerOpen) closeDrawer()
       else setDrawerOpen(true)
-    } }, icon(h, 'sidebar'))
+    } }, h('svg', { viewBox: '0 0 16 16', width: 15, height: 15, 'aria-hidden': true, focusable: false },
+      h('use', { href: '/desktop-workspace/sidebar-right.svg#sidebar-right' })))
   const seat = h('span', { ref: triggerSeat, className: 'dshWorkHistoryToggleSeat' })
   return h(React.Fragment, null,
     h('div', { ref: panel, className: 'dshWorkHistoryDock', 'data-motion': motion || undefined, 'data-open': docked && expanded || undefined,

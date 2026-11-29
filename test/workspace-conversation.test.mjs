@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
 import * as jsx from 'react/jsx-runtime'
 import { readFile } from 'node:fs/promises'
+import postcss from 'postcss'
 import { runInNewContext } from 'node:vm'
 import { afterEach, expect, it, vi } from 'vitest'
 import { WorkModelPicker } from '../packages/dsh-desktop-client-ui/workspace/work-model-picker'
@@ -13,36 +14,149 @@ function store(value) {
   return { getSnapshot: () => value, subscribe: () => () => {} }
 }
 
-it('hides the Work conversation only during right sidebar fullscreen and restores the same editor', async () => {
-  const style = document.createElement('style')
-  style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/work-conversation.css', 'utf8')
-  document.head.append(style)
-  document.body.dataset.dshWorkspaceScene = 'chat'
-  document.body.innerHTML = `
-    <div class="pI_x6G_frame">
-      <section id="dsh-panel-work">
-        <div class="pI_x6G_centerCol"><textarea>Unsaved draft</textarea></div>
-        <div data-rightbar-col><div data-sidebar-right-panel="push" data-sidebar-right-open></div></div>
-      </section>
-    </div>`
+it('reserves the extension track for the active dock session and restores the same editor after fullscreen', async () => {
+  const style = document.head.appendChild(document.createElement('style'))
+  const frame = document.body.appendChild(document.createElement('div'))
   try {
-    const frame = document.querySelector('.pI_x6G_frame')
+    const styles = await Promise.all(['workspace-chrome', 'work-conversation'].map(name =>
+      readFile(`packages/dsh-desktop-client-ui/workspace/static/${name}.css`, 'utf8')))
+    const css = postcss.parse(styles.join('\n'))
+    // jsdom does not cascade nested rules. Give its style engine the same
+    // selectors Chromium expands from the stylesheet's ampersands.
+    css.walkRules(rule => {
+      if (rule.parent.type !== 'rule') return
+      const parent = rule.parent
+      rule.selector = rule.selector.replaceAll('&', `:is(${parent.selector})`)
+      parent.after(rule)
+    })
+    style.textContent = css.toString()
+    Object.assign(document.body.dataset, { dshDesktopUi: 'dsh', dshWorkspaceScene: 'chat', dshWorkspaceNavDensity: 'expanded' })
+    frame.className = 'pI_x6G_frame'
+    frame.innerHTML = `
+      <div class="dshModes" data-workspace-native-dock>
+        <section id="dsh-panel-work">
+          <div class="pI_x6G_handle" data-side="rightbar"></div>
+          <div class="pI_x6G_centerCol"><textarea>Unsaved draft</textarea></div>
+          <div data-rightbar-col>
+            <div data-sidebar-right-session="background" hidden>
+              <div data-sidebar-right-session="background" data-sidebar-right-panel="push" data-sidebar-right-open></div>
+            </div>
+            <div data-sidebar-right-session="draft">
+              <div data-sidebar-right-session="draft" data-sidebar-right-panel="push"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div data-shell-overlay></div>`
+    frame.style.setProperty('--dsh-workspace-dock-preference', '420px')
+    const modes = frame.querySelector('.dshModes')
     const center = frame.querySelector('.pI_x6G_centerCol')
     const editor = center.querySelector('textarea')
-    const panel = frame.querySelector('[data-sidebar-right-panel]')
-    expect(getComputedStyle(center).getPropertyValue('content-visibility')).not.toBe('hidden')
+    const right = frame.querySelector('[data-rightbar-col]')
+    const panel = right.querySelector('[data-sidebar-right-session=draft][data-sidebar-right-panel]')
+    const extension = () => getComputedStyle(frame).getPropertyValue('--dsh-workspace-extension-width').trim() || '0px'
+    expect(getComputedStyle(modes).gridColumn).toBe('main / end')
+    // jsdom retains grid-template shorthands without expanding their column track.
+    expect(getComputedStyle(modes).gridTemplate).toMatch(/\/\s*subgrid$/u)
+    expect(getComputedStyle(right).gridColumn).toBe('extension / end')
+    expect(getComputedStyle(frame.querySelector('#dsh-panel-work')).gridTemplateColumns).toBe('subgrid')
+    expect(getComputedStyle(frame).gridTemplateColumns).toContain('[extension]')
+    expect(extension()).toBe('0px')
+    const handle = frame.querySelector('[data-side=rightbar]')
+    modes.setAttribute('data-workspace-narrow-dock', '')
+    // The background session's open panel must not force the active editor into overlay mode.
+    expect(getComputedStyle(right).gridColumn).toBe('extension / end')
+    expect(getComputedStyle(handle).display).not.toBe('none')
+    panel.setAttribute('data-sidebar-right-open', '')
+    expect(extension()).toBe('0px')
+    expect(getComputedStyle(center).gridColumn).toBe('main / end')
+    expect(getComputedStyle(right).gridColumn).toBe('main / end')
+    expect(getComputedStyle(right).justifySelf).toBe('end')
+    expect(getComputedStyle(handle).display).toBe('none')
+    modes.removeAttribute('data-workspace-narrow-dock')
+    expect(getComputedStyle(right).gridColumn).toBe('extension / end')
+    expect(getComputedStyle(handle).display).not.toBe('none')
+    expect(extension()).toContain('--dsh-workspace-dock-preference')
+    const expandedDock = extension()
+    document.body.dataset.dshWorkspaceNavDensity = 'compact'
+    expect(extension()).toBe(expandedDock)
+    modes.removeAttribute('data-workspace-native-dock')
+    expect(extension()).toBe('0px')
+    expect(getComputedStyle(modes).gridColumn).toBe('main / extension')
+    modes.setAttribute('data-workspace-native-dock', '')
     panel.dataset.sidebarRightPanel = 'fullscreen'
+    expect(extension()).toBe('0px')
     frame.setAttribute('data-rightbar-fullscreen', '')
+    expect(getComputedStyle(right).gridColumn).toBe('main / end')
     expect(getComputedStyle(center).getPropertyValue('content-visibility')).toBe('hidden')
     panel.dataset.sidebarRightPanel = 'push'
     frame.removeAttribute('data-rightbar-fullscreen')
+    expect(extension()).toBe(expandedDock)
+    expect(getComputedStyle(right).gridColumn).toBe('extension / end')
     expect(getComputedStyle(center).getPropertyValue('content-visibility')).not.toBe('hidden')
     expect(center.querySelector('textarea')).toBe(editor)
     expect(editor.value).toBe('Unsaved draft')
   } finally {
+    frame.remove()
     style.remove()
+    delete document.body.dataset.dshDesktopUi
+    delete document.body.dataset.dshWorkspaceNavDensity
     delete document.body.dataset.dshWorkspaceScene
-    document.body.replaceChildren()
+  }
+})
+
+it('centers the mode switch on the active conversation card independently of either sidebar', async () => {
+  const sheet = document.head.appendChild(document.createElement('style'))
+  const frame = document.body.appendChild(document.createElement('div'))
+  try {
+    sheet.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/work-conversation.css', 'utf8')
+    document.body.dataset.dshWorkspaceScene = 'chat'
+    frame.className = 'pI_x6G_frame'
+    frame.innerHTML = `
+      <aside data-slot="sidebar"></aside>
+      <div class="dshModes">
+        <section id="dsh-panel-work"><div class="pI_x6G_centerCol"></div><aside data-rightbar-col></aside></section>
+        <section id="dsh-panel-chat" hidden></section>
+        <div class="dshWorkspaceModePicker"><button>Chat</button></div>
+      </div>`
+    const picker = frame.querySelector('.dshWorkspaceModePicker')
+    const work = frame.querySelector('#dsh-panel-work'), chat = frame.querySelector('#dsh-panel-chat')
+    const center = work.querySelector('.pI_x6G_centerCol')
+    // jsdom drops physical inset anchor() values. Check those three declarations
+    // in the rule that matches the control, then exercise the CSS cascade below.
+    const pins = {}
+    postcss.parse(sheet.textContent).walkRules(rule => {
+      if (rule.selector !== '.dshModes > .dshWorkspaceModePicker') return
+      rule.walkDecls(/^(top|left|right)$/u, ({ prop, value }) => { pins[prop] = value })
+    })
+    expect(pins).toEqual({ top: 'anchor(top)', left: 'anchor(left)', right: 'anchor(right)' })
+    const anchorName = element => getComputedStyle(element).getPropertyValue('anchor-name')
+    const activeAnchor = () => getComputedStyle(picker).getPropertyValue('position-anchor')
+    expect(activeAnchor()).toBe('--dsh-mode-card')
+    for (const compact of [false, true]) {
+      document.body.dataset.dshWorkspaceNavDensity = compact ? 'compact' : 'expanded'
+      for (const collapsedDock of [false, true]) {
+        frame.toggleAttribute('data-rightbar-collapsed', collapsedDock)
+        expect(anchorName(center)).toBe(activeAnchor())
+        expect(anchorName(work.querySelector('[data-rightbar-col]'))).not.toBe(activeAnchor())
+        expect(anchorName(frame.querySelector('[data-slot=sidebar]'))).not.toBe(activeAnchor())
+        expect(anchorName(chat)).not.toBe(activeAnchor())
+        expect(getComputedStyle(picker).placeItems).toBe('center')
+        expect(getComputedStyle(picker).display).toBe('grid')
+      }
+    }
+    frame.setAttribute('data-rightbar-fullscreen', '')
+    expect(getComputedStyle(picker).display).toBe('none')
+    work.hidden = true
+    chat.hidden = false
+    expect(anchorName(chat)).toBe(activeAnchor())
+    expect(anchorName(center)).not.toBe(activeAnchor())
+    expect(getComputedStyle(picker).display).toBe('grid')
+  } finally {
+    frame.remove()
+    sheet.remove()
+    delete document.body.dataset.dshWorkspaceNavDensity
+    delete document.body.dataset.dshWorkspaceScene
   }
 })
 
@@ -423,6 +537,8 @@ it('docks history by available width, restores the chosen dock state, and naviga
     React, createPortal, Menu: props => props.anchor, t: key => key, rightbarWidth: 0, services
   })))
   const toggle = toolbar.querySelector('button')
+  const glyph = toggle.querySelector('svg use')
+  expect(glyph.getAttribute('href')).toBe('/desktop-workspace/sidebar-right.svg#sidebar-right')
   expect(toggle.getAttribute('aria-expanded')).toBe('true')
   await act(async () => host.querySelector('.dshWorkHistoryNew').click())
   expect(workspace.startSession).toHaveBeenCalledOnce()
@@ -434,6 +550,7 @@ it('docks history by available width, restores the chosen dock state, and naviga
   await act(async () => toggle.click())
   expect(host.querySelector('dialog').open).toBe(true)
   expect(host.querySelector('dialog').contains(toggle)).toBe(true)
+  expect(toggle.querySelector('svg use')).toBe(glyph)
   expect(document.querySelectorAll('[data-chat-history-toggle]')).toHaveLength(1)
   expect(document.activeElement).toBe(toggle)
   await act(async () => toggle.click())

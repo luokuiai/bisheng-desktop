@@ -27,8 +27,8 @@ try {
       window.fixture = createSessionSearchFixture(workspace, desktop, { ...searchOptions, desktopControls: chatSidebar ? desktopControls : undefined })
       if (chatSidebar) {
         document.body.dataset.dshWorkspaceScene = 'chat'
-        document.body.dataset.dshWorkspaceDensity = 'expanded'
-        window.fixture.host.className = 'chat-sidebar-fixture'
+        document.body.dataset.dshWorkspaceNavDensity = 'compact'
+        window.fixture.host.className = 'pI_x6G_frame chat-sidebar-fixture'
       }
       window.fixture.mount()
       await new Promise(resolve => setTimeout(resolve, 50))
@@ -41,6 +41,7 @@ try {
       const search = fixture.host.querySelector('.dshChatSearchPill')
       return {
         expanded: Boolean(search.querySelector('input')),
+        context: bounds(fixture.host.querySelector('.pI_x6G_sidebarCol')),
         search: bounds(search),
         newSession: bounds(fixture.host.querySelector('.dshChatSidebarNew button'))
       }
@@ -49,8 +50,7 @@ try {
   platform: 'browser', outfile: join(dir, 'renderer.js'), define: { 'process.env.NODE_ENV': '"production"' } })
   await writeFile(join(dir, 'index.html'), `<!doctype html><meta charset="UTF-8"><title>Session search fixture</title>
     <style>${workspaceCss}${boardCss}${chromeCss}
-      .chat-sidebar-fixture { width: var(--dsh-workspace-sidebar-width); height: 500px; }
-      .chat-sidebar-fixture > div { width: 100%; height: 100%; }
+      .chat-sidebar-fixture { display: grid; height: 500px; }
       .chat-sidebar-fixture [data-dsh-sidebar-root] {
         --dsh-sidebar-inline-padding: 12px;
         flex-direction: column;
@@ -96,15 +96,23 @@ try {
         cases++
       }
       await run('mountSearch({chatSidebar: true, groupBy: "workspace-tree"})')
-      for (const phase of ['collapsed', 'expanded', 'closed']) {
-        if (phase === 'expanded') await step('fixture.openSearch()')
-        if (phase === 'closed') await step('fixture.escape()')
-        const { expanded, search, newSession } = await run('sidebarBounds()')
-        assert.equal(expanded, phase === 'expanded', 'Search reaches the expected ' + phase + ' state')
-        assert.ok(newSession.right > newSession.left, 'New session is visible')
-        assert.deepEqual(search, newSession, 'Search aligns with New session when ' + phase)
+      let compactLeft
+      for (const density of ['compact', 'expanded']) {
+        await step('document.body.dataset.dshWorkspaceNavDensity = ' + JSON.stringify(density))
+        const { context } = await run('sidebarBounds()')
+        if (density === 'compact') compactLeft = context.left
+        else assert.ok(context.left > compactLeft, 'The session list follows the expanded navigation')
+        for (const phase of ['collapsed', 'expanded', 'closed']) {
+          if (phase === 'expanded') await step('fixture.openSearch()')
+          if (phase === 'closed') await step('fixture.escape()')
+          const { expanded, search, newSession } = await run('sidebarBounds()')
+          assert.equal(expanded, phase === 'expanded', 'Search reaches the expected ' + phase + ' state')
+          assert.ok(newSession.right > newSession.left, 'New session is visible')
+          assert.ok(newSession.left >= context.left && newSession.right <= context.right, 'New session fits its content column')
+          assert.deepEqual(search, newSession, 'Search aligns with New session when ' + phase)
+        }
       }
-      console.log(JSON.stringify({ cases, sidebarStates: 3, hostPlatform: process.platform, electron: process.versions.electron, scope: 'shipped components with fixture stores' }))
+      console.log(JSON.stringify({ cases, sidebarStates: 6, hostPlatform: process.platform, electron: process.versions.electron, scope: 'shipped components with fixture stores' }))
       win.destroy(); app.exit(0)
     }).catch(error => { console.error(error); app.exit(1) })
   `)

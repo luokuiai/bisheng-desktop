@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <g id="sidebar-right" fill="none" stroke="currentColor" stroke-width="1">
+    <rect x="1.5" y="1.5" width="13" height="13" rx="1"/>
+    <path d="M10.5 1.5v13"/>
+  </g>
+</svg>

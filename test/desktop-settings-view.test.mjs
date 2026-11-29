@@ -10,6 +10,7 @@ import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, expect, it, vi } from 'vitest'
 import * as usageProfile from '../packages/dsh-desktop-client-ui/workspace/usage-profile'
+import { createWorkspaceChrome } from '../packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.js'
 
 const source = await readFile(new URL('../packages/dsh-desktop-settings/client.js', import.meta.url), 'utf8')
 const usageData = ({ storage, ...summary }) => ({ summary: { status: 'ready', data: summary }, storage: { status: 'ready', data: storage } })
@@ -236,15 +237,19 @@ async function builtInComponents(packageName, names) {
   const path = require.resolve(`${packageName}/package.json`).replace('package.json', 'lib/client.js')
   const code = (await readFile(path, 'utf8')).replace('exports.apply = apply;', `${names.map(name => `exports.${name} = ${name};`).join(' ')} exports.apply = apply;`)
   let definition
-  vm.runInNewContext(code, { window: { __ModuleLoader__: { load: next => { definition = next } }, dispatchEvent: window.dispatchEvent.bind(window) }, document, CustomEvent: window.CustomEvent })
+  const loader = window.__ModuleLoader__
+  try {
+    window.__ModuleLoader__ = { load: next => { definition = next } }
+    vm.runInNewContext(code, { window, document, CustomEvent: window.CustomEvent })
+  } finally { window.__ModuleLoader__ = loader }
   const icons = Object.fromEntries(['Settings', 'User', 'Data', 'AgentPreset', 'Personalization', 'Archive', 'Light', 'Dark', 'Followsystem'].map(name => [`Icon${name}OutlineMedium`, () => React.createElement('svg')]))
   return definition.factory(id => ({
     react: React,
     'react/jsx-runtime': jsxRuntime,
     'react-dom': { createPortal },
-    '@deepseek-ai/dsh-client-ui-primitives': { ...icons, IconCloseOutlineRegular: () => React.createElement('svg'), useModalLayer() {} },
+    '@deepseek-ai/dsh-client-ui-primitives': { ...icons, IconCloseOutlineRegular: () => React.createElement('svg'), Tooltip: ({ children }) => children, ConnectionIndicator: () => null, useModalLayer() {} },
     '@deepseek-ai/dsh-client-ui-slots': {},
-    '@deepseek-ai/dsh-client-store': {}
+    '@deepseek-ai/dsh-client-store': { createSnapshotStore: () => ({}), defineStore: () => ({ create: () => ({}) }) }
   })[id])
 }
 
@@ -669,10 +674,15 @@ it.each([true, false])('dismisses the account menu when focus moves to native Ch
   remove.mockRestore()
 })
 
-it('moves the existing account launcher between the workspace footer and the native sidebar', async () => {
+it('renders one account launcher as the workspace footer appears, changes density and disappears', async () => {
   const f = await fixture()
   const openSettings = vi.fn()
-  await f.render('settings.launcher', { wide: false, openSettings })
+  function Launchers() {
+    const props = { wide: false, openSettings }
+    return React.createElement(React.Fragment, null, f.renderSlot('settings.launcher', props), f.renderSlot('settings.workspace.account', props))
+  }
+  await f.mount(Launchers)
+  expect(document.querySelectorAll('#root .dshAccountTriggerRail')).toHaveLength(1)
   const signal = () => document.dispatchEvent(new window.Event('luokui:workspace-account-slot-ready'))
   const seat = document.createElement('div')
   seat.dataset.workspaceAccountSlot = 'expanded'
@@ -693,12 +703,102 @@ it('moves the existing account launcher between the workspace footer and the nat
   expect(trigger.querySelector('.dshAccountTriggerCopy')).toBeNull()
   await click(trigger)
   expect(seat.querySelector('[role="menu"].dshAccountMenuWorkspace')).not.toBeNull()
+  await click([...seat.querySelectorAll('[role="menuitem"]')].find(item => item.textContent === '设置'))
+  expect(openSettings).toHaveBeenCalledTimes(2)
+  await click(trigger)
   await act(async () => { seat.remove(); signal() })
   expect(document.querySelectorAll('#root .dshAccountTriggerRail')).toHaveLength(1)
   expect(document.querySelector('[role="menu"]')).toBeNull()
   await click(document.querySelector('#root .dshAccountTriggerRail'))
   expect(document.querySelector('#root [role="menu"]').classList.contains('dshWorkspacePopup')).toBe(false)
   expect(f.primitives.Menu.mock.lastCall[0].animatePresence).toBe(false)
+})
+
+it('preserves the workspace account and Team’s native settings action while Team overrides the launcher', async () => {
+  const f = await fixture()
+  vi.stubGlobal('Event', window.Event)
+  const settings = await builtInComponents('@deepseek-ai/dsh-client-ui-settings-general', [])
+  const Chrome = createWorkspaceChrome(React)
+  const core = new SlotCore()
+  core.register({ name: 'root', children: { 'sidebar.settings': { kind: 'single', scope: 'root' } } }, () => null)
+  settings.apply({
+    get: () => ({}), effect() {}, locale: { bind: () => key => key }, shortcuts: { register: () => () => {} }, remote: { $host: { isLoopback: false } },
+    slots: { inject: (name, register) => { if (name === 'sidebar.settings') register() }, register: (...args) => core.register(...args) }
+  })
+  const launchers = ['settings.launcher', 'settings.workspace.account']
+  for (const name of launchers) {
+    const desktop = f.registrations.find(entry => entry.options.name === name)
+    core.register(desktop.options, desktop.Component)
+  }
+  const [owner] = core.entriesOfSlot('sidebar.settings')
+  const team = {}
+  // Team 1.0.5 claims the public launcher just to retain the native actions.
+  function HostSettingsActions({ openSettings, openOnboarding }) {
+    React.useLayoutEffect(() => {
+      Object.assign(team, { openSettings, openOnboarding })
+      return () => { delete team.openSettings; delete team.openOnboarding }
+    }, [openSettings, openOnboarding])
+    return null
+  }
+  const rows = [{ id: 'general', label: 'General' }]
+  const snapshot = { mode: 'work', nativeWork: true }
+  const none = select => select([])
+  function Shell({ path }) {
+    const [open, setOpen] = React.useState(false)
+    React.useSyncExternalStore(listener => core.subscribe('settings.launcher', listener), () => core.getVersion('settings.launcher'))
+    const renderSlot = (name, props, options) => {
+      if (launchers.includes(name)) {
+        const [active] = core.entriesOfSlot(name)
+        return active && React.createElement(active.component, { ...active.inject?.(), ...props })
+      }
+      if (name === 'settings.controls') return options.fallback
+      return f.renderSlot(name, props, options)
+    }
+    return React.createElement(React.Fragment, null,
+      React.createElement(Chrome, { path, native: path === '/multi-agent-chat', t: key => key, navigation: { snapshot: () => snapshot } }),
+      React.createElement(owner.component, {
+        wide: true, useStore: select => select({ open, activeId: 'general' }), renderSlot,
+        actions: { open: () => setOpen(true), close: () => setOpen(false) }, t: key => key,
+        useShortcuts: none, useSections: select => select(rows), useActionItems: none, useOnboardingSteps: none,
+        useSessions: select => select({ phase: 'ready' }), useConnectionState: select => select('connected'), useDesktopUpdate: select => select({})
+      }))
+  }
+  const account = () => {
+    const buttons = document.querySelectorAll('.dshAccountTrigger')
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0].closest('[data-workspace-account-slot]')).not.toBeNull()
+    return buttons[0]
+  }
+  const checkSettings = async () => {
+    const dialogs = document.querySelectorAll('[role=dialog][data-dsh-settings-section=general]')
+    expect(dialogs).toHaveLength(1)
+    await click(dialogs[0].querySelector('[data-dsh-settings-close]'))
+    expect(document.querySelector('[role=dialog]')).toBeNull()
+  }
+  const openFromFooter = async () => {
+    await click(account())
+    await click([...document.querySelectorAll('[role=menuitem]')].find(item => item.textContent === '设置'))
+    await checkSettings()
+  }
+  await f.mount(Shell, { path: '/chat' })
+  await openFromFooter()
+  let leaveTeam
+  await act(async () => {
+    leaveTeam = core.register({ name: 'settings.launcher', priority: -100 }, HostSettingsActions)
+    await f.mount(Shell, { path: '/multi-agent-chat' })
+  })
+  expect(document.body.dataset.dshWorkspaceNative).toBe('agents')
+  expect(team.openOnboarding).toBeTypeOf('function')
+  for (const density of ['compact', 'expanded']) {
+    if (density === 'expanded') await click(document.querySelector('[data-workspace-sidebar-toggle]'))
+    expect(account().closest('[data-workspace-account-slot]').dataset.workspaceAccountSlot).toBe(density)
+    await openFromFooter()
+    await act(async () => team.openSettings())
+    await checkSettings()
+  }
+  await act(async () => { leaveTeam(); await f.mount(Shell, { path: '/chat' }) })
+  expect(team.openSettings).toBeUndefined()
+  await openFromFooter()
 })
 
 it('matches the expanded account menu to its trigger without shrinking the collapsed menu', async () => {
@@ -999,7 +1099,7 @@ it('loads the enterprise profile photo when the workspace account has no login a
   window.dshEnterpriseChat.profile = vi.fn(async () => ({ avatar: profilePhoto }))
   const seat = document.body.appendChild(document.createElement('div'))
   seat.dataset.workspaceAccountSlot = 'expanded'
-  await f.render('settings.launcher', { wide: false })
+  await f.render('settings.workspace.account', { wide: false })
   const image = () => seat.querySelector('.dshAccountTrigger .dshAccountAvatar img')
   expect(image().getAttribute('src')).toBe(profilePhoto)
   const triggerImage = image()

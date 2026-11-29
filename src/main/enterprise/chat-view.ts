@@ -14,6 +14,7 @@ import { HostedAppView, hostedApplication } from './hosted-app-view'
 import type { EnterpriseWebSession } from './web-session'
 import { EnterpriseSettingsView } from './settings-view'
 import { SettingsBackdrop } from './settings-backdrop'
+import { EnterpriseRailTooltip, intersectsHint } from './rail-hint'
 
 /** Remote Chat gets its own in-memory browser session and a presentation-only preload. */
 const DOCUMENT_LOAD_TIMEOUT_MS = 45_000
@@ -109,6 +110,8 @@ export class EnterpriseChatView {
   private presentation?: EnterpriseChatPresentation
   private settingsView?: EnterpriseSettingsView
   private backdrop: SettingsBackdrop
+  private railTooltip: EnterpriseRailTooltip
+  private removeHintListeners?: () => void
   private backgroundRadius = 0
   private appearance?: string
   private webCredential?: EnterpriseWebSession
@@ -116,6 +119,7 @@ export class EnterpriseChatView {
 
   constructor(private enterprise: EnterpriseDesktopRuntime, private note: (line: string) => void, private notificationWindow?: () => BrowserWindow | undefined) {
     this.backdrop = new SettingsBackdrop(note)
+    this.railTooltip = new EnterpriseRailTooltip(note)
     this.hostedApp = new HostedAppView(() => {
       const account = this.enterprise.snapshot()
       if (account.connected && this.webCredential?.connectionKey === account.connectionKey) return this.webCredential
@@ -143,22 +147,31 @@ export class EnterpriseChatView {
   }
 
   present(window: BrowserWindow, input: unknown): EnterpriseChatViewState {
-    this.presentation = parseChatPresentation(input)
+    const presentation = parseChatPresentation(input)
     if (this.owner !== window) {
       this.clear()
+      this.removeHintListeners?.()
       this.owner = window
+      const dismiss = () => this.dismissRailHint()
+      const events = ['blur', 'hide', 'minimize', 'move', 'resize'] as const
+      const emitter: NodeJS.EventEmitter = window
+      for (const event of events) emitter.on(event, dismiss)
+      this.removeHintListeners = () => { for (const event of events) emitter.removeListener(event, dismiss) }
       window.once('closed', () => {
         if (this.owner !== window) return
+        this.removeHintListeners?.(); this.removeHintListeners = undefined
         this.clear(); this.owner = undefined
       })
       window.webContents.on('did-start-navigation', (_event, _url, _inPlace, isMainFrame) => {
         if (this.owner === window && isMainFrame && this.presentation) {
+          this.dismissRailHint()
           this.presentation = { ...this.presentation, visible: false, backdrop: false, settings: undefined }
           this.syncSettings()
           this.layout()
         }
       })
     }
+    this.presentation = presentation
     this.syncSettings()
     this.layout()
     if (this.state.phase !== 'error' && this.enterprise.snapshot().connected && !this.view) void this.connect()
@@ -176,6 +189,7 @@ export class EnterpriseChatView {
 
   closeHostedApp(restoreFocus = true): void {
     if (!this.hostedApp.close()) return
+    this.dismissRailHint()
     this.backdrop.clear()
     this.layout()
     this.notify()
@@ -389,6 +403,7 @@ export class EnterpriseChatView {
     current.searchParams.delete('dshLocale')
     const request = ++this.navigationRequest
     if (current.pathname + current.search === route) return
+    this.dismissRailHint()
     const accepted = await view.webContents.executeJavaScript(`(() => {
       const event = new CustomEvent('dsh:navigate', { detail: { path: ${JSON.stringify(route.slice('/workspace'.length))} }, cancelable: true });
       window.dispatchEvent(event);
@@ -413,11 +428,17 @@ export class EnterpriseChatView {
     }
   }
 
+  private dismissRailHint(): void {
+    if (this.presentation?.railHint) delete this.presentation.railHint
+    this.railTooltip.hide()
+  }
+
   private layout(): void {
     if (!this.view || !this.owner || this.owner.isDestroyed() || !this.presentation) return
     const { bounds, visible, theme, hostedAppBounds, coveredLeft, settings, backdrop } = this.presentation
     const zoom = this.owner.webContents.getZoomFactor()
     const [width = 0, height = 0] = this.owner.getContentSize()
+    if (settings || backdrop || !visible || this.modalOpen) this.dismissRailHint()
     if (backdrop && this.enterprise.snapshot().connected) {
       const hostedView = this.hostedApp.visibleView()
       this.backdrop.ensure(this.owner, hostedView ?? this.view, hostedView ? 0 : this.backgroundRadius, () => this.layout())
@@ -444,9 +465,18 @@ export class EnterpriseChatView {
     const crop = !windowDialog && coveredLeft
       ? Math.min(contentBounds.width, Math.max(0, Math.round((bounds.x + coveredLeft) * zoom) - x))
       : 0
-    this.view.setBounds(windowDialog ? { x: 0, y: 0, width, height } : {
+    const guestBounds = windowDialog ? { x: 0, y: 0, width, height } : {
       ...contentBounds, x: x + crop, width: contentBounds.width - crop
-    })
+    }
+    this.view.setBounds(guestBounds)
+    const hint = this.presentation.railHint
+    const frontBounds = hosted ? this.hostedApp.visibleView()?.getBounds() : this.state.phase === 'ready' ? guestBounds : undefined
+    const hintBounds = hint && windowBounds(hint.bounds, zoom, width, height)
+    if (hint && hintBounds && frontBounds && intersectsHint(hintBounds, frontBounds)) {
+      this.railTooltip.present(this.owner, hint, hintBounds, this.presentation, zoom)
+    } else {
+      this.railTooltip.hide()
+    }
     // The host card is drawn by the desktop skin; the native view must not
     // paint square corners over it. Dialogs fill the window and stay square.
     const radius = this.presentation.radius ?? 0
@@ -558,7 +588,10 @@ export class EnterpriseChatView {
           if (target) {
             const account = this.enterprise.snapshot()
             if (owner && !owner.isDestroyed() && this.presentation?.visible && !this.presentation.settings && !this.presentation.backdrop &&
-                this.state.phase === 'ready' && account.connected && account.connectionKey === key) this.hostedApp.open(owner, target)
+                this.state.phase === 'ready' && account.connected && account.connectionKey === key) {
+              this.dismissRailHint()
+              this.hostedApp.open(owner, target)
+            }
             return { action: 'deny' }
           }
           if (/^https?:\/\//u.test(url)) void shell.openExternal(url).catch(() => this.note('[enterprise-chat] external_link_failed'))
@@ -601,6 +634,7 @@ export class EnterpriseChatView {
         })
         view.webContents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
           if (isMainFrame && !isInPlace && generation === this.generation && this.view === view) {
+            this.dismissRailHint()
             this.modalOpen = false
             this.workspaceDockPath = undefined
             this.dialogViewport = undefined
@@ -609,6 +643,7 @@ export class EnterpriseChatView {
         })
         view.webContents.on('did-navigate-in-page', (_event, _url, isMainFrame) => {
           if (isMainFrame && generation === this.generation && this.view === view) {
+            this.dismissRailHint()
             if (!this.onWorkspace()) {
               this.noteDocumentLeftWorkspace()
               return
@@ -810,6 +845,8 @@ export class EnterpriseChatView {
   }
 
   private clear(): void {
+    this.dismissRailHint()
+    this.railTooltip.dispose()
     this.webCredential = undefined
     this.backdrop.clear()
     this.settingsView?.dispose()
@@ -850,5 +887,9 @@ export class EnterpriseChatView {
     this.state = { phase: 'idle' }
   }
 
-  dispose(): void { this.unsubscribe(); this.clear() }
+  dispose(): void {
+    this.unsubscribe()
+    this.removeHintListeners?.()
+    this.clear()
+  }
 }

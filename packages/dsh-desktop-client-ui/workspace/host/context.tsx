@@ -19,12 +19,10 @@ export type WorkspaceProps = {
   path: string
   navigate: (href: string) => void
   host: WorkspaceHost
-  entries?: readonly WorkspaceEntry[]
 }
-export type WorkspaceEntry = { id: string; label: string; description?: string; glyph: ReactNode; open: () => void }
 const Context = createContext<(WorkspaceProps & { portal: HTMLElement }) | null>(null)
 
-export function WorkspaceProvider({ path, navigate, host, entries, children }: WorkspaceProps & { children: ReactNode }) {
+export function WorkspaceProvider({ path, navigate, host, children }: WorkspaceProps & { children: ReactNode }) {
   const [portal, setPortal] = useState<HTMLElement | null>(null)
   const owner = useId()
   useLayoutEffect(() => {
@@ -35,7 +33,7 @@ export function WorkspaceProvider({ path, navigate, host, entries, children }: W
     setPortal(target)
     return () => target.remove()
   }, [owner])
-  const value = useMemo(() => portal && ({ path, navigate, host, entries, portal }), [path, navigate, host, entries, portal])
+  const value = useMemo(() => portal && ({ path, navigate, host, portal }), [path, navigate, host, portal])
   if (!value) return null
   return <Context.Provider value={value}>
     <DirectionProvider locale={host.locale || 'zh-CN'}>

@@ -1,5 +1,5 @@
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-settings-general/lib/client.js b/node_modules/@deepseek-ai/dsh-client-ui-settings-general/lib/client.js
-index a71fc13..b52f1fe 100644
+index a71fc13..54c6f23 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-settings-general/lib/client.js
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-settings-general/lib/client.js
 @@ -63,7 +63,7 @@ window.__ModuleLoader__.load({
@@ -195,15 +195,48 @@ index a71fc13..b52f1fe 100644
  			const onboardingStep = requestedOnboarding !== void 0 ? onboardingSteps.find((step) => step.id === requestedOnboarding) : onboardingActive ? onboardingSteps.find((step) => !completedOnboarding.has(step.id)) : void 0;
  			(0, react.useEffect)(() => {
  				if (onboardingActive) return;
-@@ -446,6 +511,7 @@ window.__ModuleLoader__.load({
- 							}
- 						}, { fallback: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Tooltip, {
+@@ -428,24 +493,27 @@ window.__ModuleLoader__.load({
+ 			if (connectionState === "connecting" || holdConnecting) connectionIndicator = "connecting";
+ 			else if (connectionState === "disconnected") connectionIndicator = "disconnected";
+ 			else if (showRecovery) connectionIndicator = "recovered";
++			const launcherProps = {
++				wide,
++				settingsOpen: open,
++				openSettings: actions.open,
++				...shortcut?.keys.length ? { settingsShortcut: {
++					keys: shortcut.keys,
++					aria: shortcut.aria
++				} } : {},
++				openOnboarding: (id) => {
++					close();
++					setRequestedOnboarding(id);
++				}
++			};
+ 			return (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
+ 				(0, react_jsx_runtime.jsxs)("div", {
+ 					className: clsx(SettingsRoot_module_css_default.triggerRow, !wide && SettingsRoot_module_css_default.railRow),
+ 					children: [
+-						renderSlot("settings.launcher", {
+-							wide,
+-							settingsOpen: open,
+-							openSettings: actions.open,
+-							...shortcut?.keys.length ? { settingsShortcut: {
+-								keys: shortcut.keys,
+-								aria: shortcut.aria
+-							} } : {},
+-							openOnboarding: (id) => {
+-								close();
+-								setRequestedOnboarding(id);
+-							}
+-						}, { fallback: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Tooltip, {
++						renderSlot("settings.workspace.account", launcherProps),
++						renderSlot("settings.launcher", launcherProps, { fallback: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Tooltip, {
  							disabled: open,
 +							side: "top",
  							label: t("trigger"),
  							shortcutKeys: shortcut?.keys,
  							children: (0, react_jsx_runtime.jsx)("button", {
-@@ -479,8 +545,10 @@ window.__ModuleLoader__.load({
+@@ -479,8 +547,10 @@ window.__ModuleLoader__.load({
  						})
  					]
  				}),
@@ -215,7 +248,7 @@ index a71fc13..b52f1fe 100644
  					renderSlot,
  					activeId,
  					onSelect: actions.select,
-@@ -632,10 +700,11 @@ window.__ModuleLoader__.load({
+@@ -632,10 +702,11 @@ window.__ModuleLoader__.load({
  		* @param props - composed slot props (contract/slots.ts).
  		* @returns the section element tree.
  		*/
@@ -229,7 +262,7 @@ index a71fc13..b52f1fe 100644
  			});
  		}
  		//#endregion
-@@ -687,7 +756,7 @@ window.__ModuleLoader__.load({
+@@ -687,7 +758,7 @@ window.__ModuleLoader__.load({
  		* @param props - accepted preference, writer and localized copy.
  		* @returns the General Settings row.
  		*/
@@ -238,7 +271,7 @@ index a71fc13..b52f1fe 100644
  			const enabled = useDeveloperTools((value) => value);
  			const [busy, setBusy] = (0, react.useState)(false);
  			const [failed, setFailed] = (0, react.useState)(false);
-@@ -706,7 +775,7 @@ window.__ModuleLoader__.load({
+@@ -706,7 +777,7 @@ window.__ModuleLoader__.load({
  						role: "alert",
  						children: t("developerTools.error")
  					})
@@ -247,7 +280,7 @@ index a71fc13..b52f1fe 100644
  					checked: enabled,
  					disabled: busy,
  					label: t("developerTools.title"),
-@@ -1075,7 +1144,20 @@ window.__ModuleLoader__.load({
+@@ -1075,7 +1146,20 @@ window.__ModuleLoader__.load({
  		* section, each once its slot declaration is on the ledger.
  		* @param ctx - client root context.
  		*/
@@ -268,7 +301,7 @@ index a71fc13..b52f1fe 100644
  			ctx.slots.inject("settings.general.item", () => ctx.slots.register({
  				name: "settings.general.item",
  				id: "developer-tools",
-@@ -1133,6 +1215,7 @@ window.__ModuleLoader__.load({
+@@ -1133,6 +1217,7 @@ window.__ModuleLoader__.load({
  				},
  				hooks: {
  					shortcuts: ctx.shortcuts.catalog,
@@ -276,7 +309,15 @@ index a71fc13..b52f1fe 100644
  					desktopUpdate: desktopUpdate.store,
  					connectionState: connection.state,
  					sections: {
-@@ -1243,6 +1326,9 @@ window.__ModuleLoader__.load({
+@@ -1235,6 +1320,7 @@ window.__ModuleLoader__.load({
+ 					locale: NS,
+ 					store: shellStore,
+ 					children: {
++						"settings.workspace.account": { kind: "single", scope: "root" },
+ 						"settings.launcher": {
+ 							kind: "single",
+ 							scope: "root"
+@@ -1243,6 +1329,9 @@ window.__ModuleLoader__.load({
  							kind: "single",
  							scope: "root"
  						},
@@ -286,7 +327,7 @@ index a71fc13..b52f1fe 100644
  						"settings.header": {
  							kind: "single",
  							scope: "root"
-@@ -1295,8 +1381,9 @@ window.__ModuleLoader__.load({
+@@ -1295,8 +1384,9 @@ window.__ModuleLoader__.load({
  				id: "general",
  				order: 0,
  				label: () => t("general.nav"),
@@ -318,7 +359,7 @@ index 6a66973..519c56a 100644
  //# sourceMappingURL=GeneralSection.d.ts.map
 \ No newline at end of file
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-settings-general/lib/types/client/shell-contract.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-settings-general/lib/types/client/shell-contract.d.ts
-index fe02ea2..f7ae81e 100644
+index fe02ea2..fefa2d1 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-settings-general/lib/types/client/shell-contract.d.ts
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-settings-general/lib/types/client/shell-contract.d.ts
 @@ -36,6 +36,8 @@ export type SettingsRootInjected = {
@@ -337,5 +378,5 @@ index fe02ea2..f7ae81e 100644
 -export type SettingsRootComponentProps = PropsRuntime<'sidebar.settings'> & PropsRenderSlots<'settings.launcher' | 'settings.trigger' | 'settings.header' | 'settings.action' | 'settings.close' | 'settings.section' | 'settings.onboarding'> & InjectFace<SettingsRootInjected> & PropsLocale<'settings'> & PropsStore<ReturnType<typeof createSettingsShellStore>>;
 -//# sourceMappingURL=shell-contract.d.ts.map
 \ No newline at end of file
-+export type SettingsRootComponentProps = PropsRuntime<'sidebar.settings'> & PropsRenderSlots<'settings.controls' | 'settings.navigation' | 'settings.actions.layout' | 'settings.launcher' | 'settings.trigger' | 'settings.header' | 'settings.action' | 'settings.close' | 'settings.section' | 'settings.onboarding'> & InjectFace<SettingsRootInjected> & PropsLocale<'settings'> & PropsStore<ReturnType<typeof createSettingsShellStore>>;
++export type SettingsRootComponentProps = PropsRuntime<'sidebar.settings'> & PropsRenderSlots<'settings.controls' | 'settings.navigation' | 'settings.actions.layout' | 'settings.workspace.account' | 'settings.launcher' | 'settings.trigger' | 'settings.header' | 'settings.action' | 'settings.close' | 'settings.section' | 'settings.onboarding'> & InjectFace<SettingsRootInjected> & PropsLocale<'settings'> & PropsStore<ReturnType<typeof createSettingsShellStore>>;
 +//# sourceMappingURL=shell-contract.d.ts.map

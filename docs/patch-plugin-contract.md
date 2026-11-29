@@ -97,7 +97,7 @@ Bot 模式通过 `shell.overlay` 在可见的 `.bt-side-top > .bt-brand` 或 `.b
 
 ## 2. Slot 契约包含布局与生命周期
 
-桌面 `desktop.mode.content` 保持 Work 渲染树挂载一次。右侧面板沿用 Harness 的覆盖式定位，宿主网格把右栏锚点留在内容区右边缘，工作区宽度独立于右栏。布局补丁传入面板和拖拽手柄共用的实际宽度，未注册桌面 slot 的 Harness 继续使用上游分栏。聊天视图由原生 WebContentsView 承载。宿主侧栏的菜单和提示优先放入侧栏可用空间，空间不足时原生视图临时收窄。
+桌面 `desktop.mode.content` 保持 Work 渲染树挂载一次。工作台把展开的原生 Work 右栏放入扩展区，正文和右栏通过 CSS subgrid 共用外壳的列边界。布局接缝传入 Harness 的右栏宽度和拖拽手柄，经典桌面沿用原有布局。聊天视图由原生 WebContentsView 承载。宿主侧栏的菜单和提示优先放入侧栏可用空间，空间不足时原生视图临时收窄。
 
 桌面设置与消息打开时，主进程将当前可见的企业网页（包含独立应用视图）的画面合成到宿主遮罩下，再隐藏原生视图。备份画面只在宿主隔离上下文中短暂保留，关闭弹窗、文档切换或退出账号时清理。捕获不可用时仍显示弹窗，关闭后恢复原视图。弹窗内的企业设置使用独立的原生视图，复用当前账号的隔离浏览器会话、设置路由白名单与就绪报告。设置加载失败和重试由该视图处理。企业后台网页的路由、滚动和输入状态继续由原文档持有。此调整属于窗口展示阶段，复用既有客户端 slot 和可信主窗口 presentation IPC。
 
@@ -466,13 +466,13 @@ AI 对话中的添加和 `/` 指令共用原生候选列表。桌面样式为该
 
 ### 工作台对话历史（Harness 0.2.1-rc.2）
 
-AI 对话通过 `sidebar.content` 复用新会话操作与 `sidebar.workspaces`，底部账号菜单仅在工作台首页挂载。`renderNewSession` 可接收渲染函数，让 Board UI 按钮使用 Harness 的原始文案、快捷键与会话导航，缺少自定义渲染时回退为原按钮。工作区及本地会话由原列表提供。企业对话通过 `sidebar.workspaces.collection` 在账号连接时追加，搜索时与本地结果合并。`sidebar.workspaces.search` 是仅在 AI 对话展开侧栏消费的根作用域单占用插槽。Board UI 渲染独占一行的快速搜索，Harness 仍管理查询、快捷键、结果与搜索焦点。工作区标题行保留视图选项和添加工作区入口。工作区与会话行菜单保留原有操作和定位，通过表面标记使用 Board UI 的配色、圆角和动效。上游提供侧栏操作和搜索渲染及菜单表面配置后可移除对应的兼容接缝。
+AI 对话通过 `sidebar.content` 复用新会话操作与 `sidebar.workspaces`，账号菜单位于左侧功能导航底部。`renderNewSession` 可接收渲染函数，让 Board UI 按钮使用 Harness 的原始文案、快捷键与会话导航，缺少自定义渲染时回退为原按钮。工作区及本地会话由原列表提供。企业对话通过 `sidebar.workspaces.collection` 在账号连接时追加，搜索时与本地结果合并。`sidebar.workspaces.search` 是仅在 AI 对话展开侧栏消费的根作用域单占用插槽。Board UI 渲染独占一行的快速搜索，Harness 仍管理查询、快捷键、结果与搜索焦点。工作区标题行保留视图选项和添加工作区入口。工作区与会话行菜单保留原有操作和定位，通过表面标记使用 Board UI 的配色、圆角和动效。上游提供侧栏操作和搜索渲染及菜单表面配置后可移除对应的兼容接缝。
 
 Work 右栏由原生 `rightbar` 插槽及会话布局服务管理。普通展开占用独立列，折叠、拖宽和全屏沿用原生状态。`dsh-client-ui-conversation@0.2.1-rc.2` 提供单占用会话插槽 `conversation.session.header.toolbar`，将会话标题、模式和操作移入 Work 顶部工具栏，「对话／轨迹」保留在内容区。没有桌面挂载点时使用原生行。上游提供等价标题行位置配置后可移除该补丁段。顶部模式切换与经典界面共用新会话判定，Work 在本地提交后隐藏，企业 Chat 根据导航和 landing 状态隐藏。
 
 Work 的「轨迹」视图以 `DefaultConversationViews` 实际渲染的视图 ID 为准。会话补丁将该 ID 标在视图容器，Work 样式据此隐藏同一滚动区的输入栏，切回「对话」时恢复可见性。编辑器保持挂载，保留草稿和附件。上游提供等价的视图标记或输入栏可见性配置后移除该兼容段。回归见 `test/workspace-conversation.test.mjs`。
 
-`shell.overlay` 在 `/chat` 的窗口工具栏中挂载 Board UI Segment，默认显示工作。切换聊天沿用企业账号提示和原生内容区，回到工作时保留会话。快捷问题继续使用 `conversation.hero.brand.title`。空白工作会话的欢迎区与输入区居中成组排列，工作区及模式控件在输入框上方，PPT、Word 和 Excel 模板沿用输入区下方的原有挂载点。已开始的会话继续使用原有的底部输入区。此调整只改变现有客户端 UI 挂载，沿用当前 Profile、模块解析与企业登录桥。
+`desktop.mode.content` 在 `/chat` 的对话卡片顶部居中显示聊天／工作切换器，默认显示工作。居中宽度跟随当前卡片，企业聊天原生视图从切换器下方开始绘制。切换聊天沿用企业账号提示和原生内容区，回到工作时保留会话。快捷问题继续使用 `conversation.hero.brand.title`。该标题上方展示轨道和角色动画，使用透明背景，并遵循系统的减少动态效果设置。空白工作会话的欢迎区与输入区居中成组排列，工作区及模式控件在输入框上方，PPT、Word 和 Excel 模板沿用输入区下方的原有挂载点。已开始的会话继续使用原有的底部输入区。此调整只改变现有客户端 UI 挂载，沿用当前 Profile、模块解析与企业登录桥。
 
 `dsh-client-ui-sidebar` 和 `dsh-client-ui-workspace` 的补丁分发侧栏内容与搜索触发器接缝。上游提供等价的侧栏呈现与搜索定制后移除对应补丁段。回归见 `test/desktop-modes-ui.test.mjs` 和 `test/workspace-chrome.test.mjs`。
 
@@ -480,23 +480,25 @@ Work 的「轨迹」视图以 `DefaultConversationViews` 实际渲染的视图 I
 
 ### 桌面工作台外壳与页面
 
-`dsh-desktop-client-ui` 在 `shell.overlay` 提供 48px 工具栏、文字侧栏与 60px 快捷栏，在 `desktop.mode.content` 渲染总览与工作空间。工作台激活时让出 Harness 原有侧栏轨道，返回桌面会话和插件时恢复该轨道。侧栏按钮、快捷键及工作区右栏共用同一个窗口状态。工作台颜色随 Harness 活动主题变化，文字使用随包提供的 Inter 和系统中文字体。
+`dsh-desktop-client-ui` 在 `shell.overlay` 提供 48px 工具栏、文字侧栏与 60px 快捷栏，在 `desktop.mode.content` 渲染 AI 对话与工作空间。工作台激活时让出 Harness 原有侧栏轨道，返回桌面会话和插件时恢复该轨道。左上角按钮与快捷键共同控制功能入口的宽度，工作区的右栏由当前功能控制。工作台颜色随 Harness 活动主题变化，文字使用随包提供的 Inter 和系统中文字体。
 
 `desktop.mode.content` 将上游 `CenterColumn`、`RightbarColumn` 和原生定位的拖拽手柄作为 `fallback` 提供给宿主。工作台路由打开时使用新版内容区，返回经典界面时渲染同一份原生内容，避免经典右侧继续受工作台容器与右栏定位影响。此接缝只覆盖右侧内容区，左侧沿用现有侧栏贡献项。
 
-有工作台资源的页面从总览路由启动。客户端挂载后，通过 HTML 中已加载的工作台样式显示加载层，等同源 `/desktop-workspace/workspace-chrome.js` 可用后再呈现新版外壳。导入失败保留原始错误并提供进入原生桌面内容的入口。资源仍由当前宿主提供，普通 Profile 和 Safe Mode 的模块解析、HTML 引导及 bootstrap 顺序保持原样。行为回归见 `test/desktop-modes-ui.test.mjs`。
+桌面从 `/chat` 的「工作」新会话启动，旧路径 `/` 也会进入 AI 对话。客户端挂载后，通过 HTML 中已加载的工作台样式显示加载层，等同源 `/desktop-workspace/workspace-chrome.js` 可用后再呈现新版外壳。导入失败保留原始错误并提供进入原生桌面内容的入口。资源仍由当前宿主提供，普通 Profile 和 Safe Mode 的模块解析、HTML 引导及 bootstrap 顺序保持原样。行为回归见 `test/desktop-modes-ui.test.mjs`。
 
 `workspace/pages.tsx` 及同目录组件是页面的源码。`npm run workspace:prepare` 用 esbuild 拆分页面，编译 Tailwind 4、CSS Modules 和界面素材，写到受控的 `dsh-web-frontend/dist/desktop-workspace`。页面的 React、ReactDOM、JSX runtime 都从已激活的 Harness 客户端加载器取得。HTML 仅增加样式链接，原有 bootstrap 顺序与授权入口继续生效。拖拽、图表、图标、动效和无障碍控件依赖用于编译原型对应的交互组件，安装包仅分发构建后的浏览器代码与素材。字体与组件来源见 `packages/dsh-desktop-client-ui/workspace/NOTICE.md`。
 
-工作台路由保存在当前窗口。右上角设置按钮直接打开设置弹窗的「常规」分区，保留当前页面。首页和 AI 对话展开时共用同一个侧栏轨道宽度，顶栏分隔线与轨道末端对齐。会话、模型目录、企业账号、设置和插件安装状态仍由对应服务持有。通过原生入口打开已注册的看板、图像和代码工作区时消费 `main` 的实际 key，多代理使用 `bot-return` 公布的 surface 与 actions。客户端收到插件注册、卸载或切换时重新同步侧栏与正文。离开页面释放 portal、监听器和订阅。模型和企业服务不可用时保留配置与重试入口。
+工作台路由保存在当前窗口。导航顶部显示品牌，收窄后将鼠标悬停或键盘焦点移到功能图标即可查看本地化名称。底部账号菜单提供设置入口。顶栏保留导航开关以及当前功能贡献的操作和扩展栏开关。会话、模型目录、企业账号、设置和插件安装状态仍由对应服务持有。通过原生入口打开已注册的看板、图像和代码工作区时消费 `main` 的实际 key，多代理使用 `bot-return` 公布的 surface 与 actions。该入口可用时紧随「AI 对话」，展示欢迎区的橙色动态角色。客户端收到插件注册、卸载或切换时重新同步侧栏与正文。离开页面释放 portal、监听器和订阅。模型和企业服务不可用时保留配置与重试入口。
 
-`dsh-client-ui-sidebar@0.2.1-rc.2` 的 `sidebar.content` 接缝转交原生侧栏的面板目录、图标渲染和打开动作。桌面在客户端 UI 挂载阶段将仍具有 `main` 入口的菜单贡献项同步到新版侧栏与首页「打开工作空间」。插件管理和自动化任务只出现在侧栏。活动面板卸载时返回总览。该接缝只读取活动客户端注册，沿用原有 Profile、包解析和启动流程。上游开放对应目录后可移除此补丁。行为回归见 `test/desktop-modes-ui.test.mjs`、`test/desktop-workspace-pages.test.mjs` 和 `test/workspace-chrome.test.mjs`。
+`dsh-client-ui-sidebar@0.2.1-rc.2` 的 `sidebar.content` 接缝转交原生侧栏的面板目录、图标渲染和打开动作。桌面在客户端 UI 挂载阶段将仍具有 `main` 入口的菜单贡献项同步到新版侧栏。活动面板卸载时返回 AI 对话。该接缝只读取活动客户端注册，沿用原有 Profile、包解析和启动流程。上游开放对应目录后可移除此补丁。行为回归见 `test/desktop-modes-ui.test.mjs`、`test/desktop-workspace-pages.test.mjs` 和 `test/workspace-chrome.test.mjs`。
 
-AI 对话通过 `sidebar.content.renderSettings` 保留设置组件的挂载，隐藏侧栏触发器。工具栏通过现有事件打开设置，弹框仍由同一设置组件挂载到 `body`。行为回归覆盖展开和收起侧栏时打开「常规」并返回原对话。
+收起侧栏时，功能名称在图标右侧浮出。Harness Tooltip 在宿主页面绘制提示。遇到绘制在宿主之上的企业 WebContentsView 时，宿主按同一坐标在鼠标可穿透的子窗口中显示名称，正文保留原位置和宽度。`dsh-client-ui-primitives@0.2.1-rc.2` 的类型补丁允许无快捷键的提示传入带标记的标签元素，运行时沿用原 Tooltip。上游开放标签元素类型或气泡标记后可移除这项类型补丁。回归见 `test/workspace-chrome.test.mjs` 和 `test/desktop-modes-ui.test.mjs`。
 
-首页保留横幅的「开始对话」作为 AI 对话的快捷入口。插件卡片通过独立的 Cordis 注入作用域从当前 Profile 的 `remote.pluginInventory` 读取简介，由 Harness 语言服务解析。目录服务不可用时继续展示页面和卡片标题。注册者标识可匹配包名时直接使用，旧版四个工作空间用已知注册 ID 关联包名。元数据刷新、连接重建和语言切换会更新简介，缺失简介时卡片仅展示标题。
+AI 对话通过 `sidebar.content.renderSettings` 保留设置组件的挂载，全局侧栏底部承载账号入口。账号菜单打开设置时，弹框由同一设置组件挂载到 `body`。行为回归覆盖展开和收起侧栏时打开「常规」并返回原对话。
 
-工作台正文与插件可直接消费 Harness 活动主题的 CSS 变量。背景使用 `--dsw-alias-bg-base`，主次文字使用 `--dsw-alias-label-primary`、`--dsw-alias-label-secondary`，选中态使用 `--dsw-alias-state-business-primary`。桌面文字栈通过 `--dsh-font-family-text-default` 提供本地 Inter、苹方和微软雅黑。
+桌面生成的 HTML 以 `<meta name="dsh-initial-session" content="new">` 声明启动策略。`dsh-client-ui-workspace@0.2.1-rc.2` 在原有会话列表和工作区列表就绪后，沿用上次所选会话的工作区或最近的工作区，以原生新建操作打开独立会话。首次使用时由 Harness 初始化默认工作区。已存的历史、草稿和子代理会话仍可从原入口打开。工作台服务按同一标记处理窗口的初始选择。上游支持配置启动会话后移除该版本补丁中的启动策略；回归见 `test/workspace-initial-session.test.mjs`。
+
+工作台外壳使用 Harness 活动主题的 CSS 变量。功能导航和列表共用 `--dsw-alias-bg-module-platform`，正文和上方的标题栏共用 `--dsw-alias-bg-layer-1`。订阅等企业模块在独立的 WebContentsView 中渲染，宿主将同一底色传给模块，深色模式下正文的 `main` 从外层继承它。多代理协作可以定制消息的 `--dsw-alias-bg-base`。主次文字使用 `--dsw-alias-label-primary`、`--dsw-alias-label-secondary`，选中态使用 `--dsw-alias-state-business-primary`。桌面文字栈通过 `--dsh-font-family-text-default` 提供本地 Inter、苹方和微软雅黑。
 
 | 工作区 | 宿主集成 |
 | --- | --- |
@@ -505,12 +507,14 @@ AI 对话通过 `sidebar.content.renderSettings` 保留设置组件的挂载，�
 | 任务看板 | `main` 面板 `super-kanban` |
 | 多代理协作 | `sidebar.footer.action` 的 `bot-return` 提供 surface 与切换方法，正文复用 Work 会话 |
 
-工作台挂载时，`body[data-dsh-workspace-scene]` 标记所有由该外壳管理的页面，`data-dsh-workspace-density` 取 `expanded` 或 `compact`，`data-dsh-workspace-native` 标记有专用工作区集成的业务区。`main` 注册只选择中央内容，插件管理、自动化任务和普通面板保留桌面导航。接管左侧布局的插件在自身界面挂载时声明对应样式，将 `--dsh-workspace-track` 设为 `0px` 并让出桌面目录。顶栏仍按工作台侧栏的标准宽度对齐。插件可读取 density 管理自己的侧栏，或使用 scene 判断外壳是否存在并收起重复的悬浮入口。切回原桌面会移除这些标记，插件可恢复原有入口。
+桌面工作台按左、中、右布局。左侧的 `shell.overlay` 持续挂载功能导航和账号入口。每次打开工作台，功能入口以 60px 图标栏显示，展开后宽 150px。两种宽度下，右侧紧邻同底色的停靠列表时都显示宽 0.5px、不透明度 60% 的竖线，两端分别对齐品牌区域的上沿和账号设置按钮的下沿。1× 显示器用 1 个物理像素和 30% 不透明度呈现相同的视觉重量。直接相邻的正文或浮动抽屉通过自身底色区分。左上角按钮和快捷键只切换全局功能入口的宽度，由 `data-dsh-workspace-nav-density`（`expanded` 或 `compact`）标记，切换页面时保留该选择。中间由当前功能管理正文和内部导航。已发布的任务看板与多代理协作分别依赖旧标记 `data-dsh-workspace-density=expanded` 启用项目导航和对齐聊天列表，宿主在这两个页面保留该标记。代码工作台使用插件自己的仓库栏开关，并随内容区可用宽度切换列表或抽屉视图。AI 对话与上述四个插件的内部列表和全局入口共用侧栏底色，正文背景延续至窗口标题栏。停靠列表通过 CSS 锚点标出标题栏内两种底色的交界。AI 对话的「新会话」、搜索和会话列表属于中间功能区，「聊天／工作」位于对话正文顶部，按正文宽度居中。
 
-总览式侧栏及收起后的快捷栏在底部提供 `[data-workspace-account-slot]`。工作台挂载、切换或离开该位置时通过 `luokui:workspace-account-slot-ready` 同步席位。`settings.launcher` 的桌面账号贡献项通过 React portal 将唯一触发器放入该位置，继续使用原生设置动作和账号状态。席位卸载后触发器回到原侧栏。
+右侧展示当前功能实际打开的扩展。原生 Work 的文件、预览等扩展复用 Harness rightbar 及拖拽手柄。当前会话打开停靠面板时，外壳为它分配列宽，对话正文随之调整。正文与扩展区的可用总宽小于 640px 时，扩展面板从正文右侧覆盖显示，左侧的导航和会话列表仍可操作。面板全屏范围限于对话正文和扩展区。插件和模板在自己的页面中管理检查器、图库等面板，可通过 `[data-workspace-right-sidebar-slot]` 将开关放到顶栏。企业页面和嵌入应用在自己的 WebContentsView 中管理扩展，宿主按可用内容区的实际边界呈现它们。切换功能或关闭扩展后，正文使用释放出的空间。
+
+展开和收起的功能侧栏都在底部提供 `[data-workspace-account-slot]`，位置变化时派发 `luokui:workspace-account-slot-ready`。原生设置组件通过独立的 `settings.workspace.account` 将设置动作提供给工作台账号菜单，菜单通过 React portal 挂载到侧栏底部。经典侧栏通过 `settings.launcher` 显示同一账号菜单。多代理协作可以接管经典入口以调用原生模型设置和引导，两种侧栏布局下工作台都只挂载一个账号按钮。上游提供独立的工作台账号入口后可移除这一接缝。
 
 账号菜单打开时刷新余额等账号状态。头像只在显示身份变化时读取详细资料，并让菜单与触发器共享图片失败回退。回归见 `test/desktop-settings-view.test.mjs`。
 
 工作台账号菜单和对话模板的「添加」菜单共用弹层样式和 150ms 动效。Harness `dsh-web-frontend@0.2.1-rc.2` 自带的共享 `Menu` 在关闭时立即卸载。构建时为实际运行的共享组件接入可选的 `animatePresence`，关闭时立即停止交互，等 CSS 退场动画结束后移除弹层。上游提供退场生命周期后可移除此接缝。
 
-右侧有上下文面板的工作区将唯一开关挂到 `[data-workspace-right-sidebar-slot]`。宿主在挂载和卸载时于 `document` 派发 `luokui:workspace-right-sidebar-slot-ready`，插件重新查找当前插槽并在离开时清理。宿主组件样式限制在工作台页面、工作台 portal 和该插槽中，CSS Modules 具有 `dsh_workspace_` 前缀；外部插件的弹窗与菜单可继续使用自己的样式。
+右侧有上下文面板的工作区将唯一开关挂到 `[data-workspace-right-sidebar-slot]`。插件给按钮添加 `data-workspace-right-sidebar-toggle` 后，宿主将其 SVG 显示为与原生 Work 右栏一致的 15px 轮廓图标，展开状态、提示和点击行为由插件管理。宿主在挂载和卸载时于 `document` 派发 `luokui:workspace-right-sidebar-slot-ready`，插件重新查找当前插槽并在离开时清理。宿主组件样式限制在工作台页面、工作台 portal 和该插槽中，CSS Modules 具有 `dsh_workspace_` 前缀；外部插件的弹窗与菜单可继续使用自己的样式。

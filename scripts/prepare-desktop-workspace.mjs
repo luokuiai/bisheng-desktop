@@ -127,7 +127,7 @@ try {
     const previous = await readFile(entry, 'utf8')
     const html = previous.replace(/<!-- workspace-styles -->[\s\S]*?<!-- end-workspace-styles -->\n?/u, '')
     if (!html.includes('</head>')) throw new Error('Harness HTML has no head for the workspace styles')
-    const next = html.replace('</head>', `<!-- workspace-styles -->\n${links}\n<!-- end-workspace-styles -->\n</head>`)
+    const next = html.replace('</head>', `<!-- workspace-styles -->\n<meta name="dsh-initial-session" content="new">\n${links}\n<!-- end-workspace-styles -->\n</head>`)
     await publishWorkspace(prepared, published, path.join(cache, 'desktop-workspace'), scratch)
     if (next !== previous) {
       const nextHtml = path.join(scratch, 'index.html')

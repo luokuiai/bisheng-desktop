@@ -3,7 +3,6 @@ import { usePageText } from "@/host/context"
 export { ChatSidebar } from './chat-sidebar'
 import { lazy, Suspense, useEffect, useRef } from 'react'
 import { WorkspaceProvider, type WorkspaceProps } from './host/context'
-import Home from './app/page'
 import Link from './host/link'
 import { PageBoundary } from './host/page-boundary'
 import { useWorkspaceUrl } from './host/navigation'
@@ -11,7 +10,6 @@ import { adminSections } from './components/workspace/admin/admin-data'
 import { useWorkspace } from './host/context'
 
 const pages = {
-  '/': Home,
   '/components': lazy(() => import('./app/components/page')),
   '/lab': lazy(() => import('./app/lab/page')),
   '/charts': lazy(() => import('./app/charts/page')),
@@ -60,11 +58,10 @@ function PageContent() {
       event.preventDefault()
       navigate(href)
     }}>
-    <PageBoundary key={url.pathname} message={t('pageFailed')} actionLabel={url.pathname === '/' ? t('openChat') : t('returnHome')}
-      onReturn={() => navigate(url.pathname === '/' ? '/chat' : '/')}>
+    <PageBoundary key={url.pathname} message={t('pageFailed')} actionLabel={t('openChat')} onReturn={() => navigate('/chat')}>
       <Suspense fallback={<p role="status" className="px-6 py-5 text-body-regular text-text-secondary">{t('loadingWorkspace')}</p>}>
         {Page ? <Page key={url.pathname} /> : admin ? <Admin section={admin.id} /> : template ? <Template slug={template} /> :
-          <main className="grid gap-3 p-6"><h1 className="text-title-2-semibold">{t('missingPage')}</h1><Link href="/">{t('returnHome')}</Link></main>}
+          <main className="grid gap-3 p-6"><h1 className="text-title-2-semibold">{t('missingPage')}</h1><Link href="/chat">{t('openChat')}</Link></main>}
       </Suspense>
     </PageBoundary>
   </div>

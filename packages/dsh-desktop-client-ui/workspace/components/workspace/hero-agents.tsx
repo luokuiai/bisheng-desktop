@@ -2,26 +2,32 @@
 
 import { AgentAvatar } from "@/components/application/agent-avatar/agent-avatar";
 import { INITIAL_AGENTS } from "@/components/application/multi-agent-chat/data";
-import { cx } from "@/utils/cx";
 
+const orangeActor = { agent: INITIAL_AGENTS[1], size: 90, position: { insetInlineStart: "6%", bottom: "18%" } };
 const avatars = [
-  { index: 1, size: 90, position: "start-[6%] bottom-[18%]" },
-  { index: 3, size: 154, position: "start-[28%] top-[16%]" },
-  { index: 2, size: 109, position: "end-[5%] bottom-[13%]" },
+  orangeActor,
+  { agent: INITIAL_AGENTS[3], size: 154, position: { insetInlineStart: "28%", top: "16%" } },
+  { agent: INITIAL_AGENTS[2], size: 109, position: { insetInlineEnd: "5%", bottom: "13%" } },
 ] as const;
+
+export function MultiAgentNavIcon() {
+  return (
+    <span aria-hidden="true" className="dshWorkspaceMultiAgentIcon">
+      <AgentAvatar config={orangeActor.agent.avatar} size={20} artworkSize={orangeActor.size} />
+    </span>
+  );
+}
 
 export function HeroAgents() {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 end-0 hidden w-[49%] overflow-hidden sm:block">
-      <div className="workspace-orbit absolute inset-0" />
-      <div className="absolute start-[8%] top-[22%] size-1.5 rounded-full bg-accent-300" />
-      <div className="absolute end-[15%] top-[20%] size-2 rounded-full bg-accent-300" />
-      <div className="absolute end-[28%] bottom-[20%] size-1.5 rounded-full bg-accent-400" />
-      {avatars.map(({ index, size, position }) => (
-        <div key={index} className={cx("absolute", position)}>
-          <AgentAvatar config={INITIAL_AGENTS[index].avatar} size={size} />
-        </div>
+    <span aria-hidden="true" className="dshWorkspaceHeroAgents" data-variant="standalone">
+      <span className="dshWorkspaceHeroOrbit" />
+      <span className="dshWorkspaceHeroStars"><i /><i /><i /></span>
+      {avatars.map(({ agent, size, position }) => (
+        <span key={agent.id} className="dshWorkspaceHeroActor" style={{ ...position, width: `calc(${size} * var(--dsh-hero-unit))` }}>
+          <AgentAvatar config={agent.avatar} size={size} />
+        </span>
       ))}
-    </div>
+    </span>
   );
 }
