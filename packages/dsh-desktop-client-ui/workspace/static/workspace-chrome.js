@@ -184,36 +184,43 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
       if (document.documentElement.dataset.platform === 'darwin') return
       const header = headerRef.current
       if (!header) return
+      // The measured drag hole is an enhancement for real Chromium pages; the
+      // settings-preview tests mount the chrome with a minimal DOM stub.
+      if (typeof MutationObserver !== 'function' || typeof document.querySelector !== 'function') return
+      const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (callback) => setTimeout(callback, 16)
+      const caf = typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : clearTimeout
       let frame = 0
       let attempts = 0
       const timers = new Set()
       let observed = null
-      const resize = new ResizeObserver(() => schedule())
+      // jsdom and older harness pages have no ResizeObserver; the measured hole
+      // is an enhancement, so degrade to the mutation/resize triggers instead.
+      const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => schedule()) : null
       const update = () => {
         frame = 0
         const segment = document.querySelector('.dshChatSegment')
         if (!segment) {
-          if (observed) { resize.unobserve(observed); observed = null }
+          if (observed) { resize?.unobserve(observed); observed = null }
           header.style.removeProperty('--dsh-mode-hole-left')
           header.style.removeProperty('--dsh-mode-hole-width')
           // The picker is mounted by the client plugin after the chrome; keep
           // sampling frames for a while instead of depending on a later event.
-          if (attempts++ < 600) frame = requestAnimationFrame(update)
+          if (attempts++ < 600) frame = raf(update)
           return
         }
         attempts = 0
         if (observed !== segment) {
-          if (observed) resize.unobserve(observed)
+          if (observed) resize?.unobserve(observed)
           observed = segment
-          resize.observe(segment)
+          resize?.observe(segment)
           const card = segment.closest('#dsh-panel-chat, #dsh-panel-work')
-          if (card) resize.observe(card)
+          if (card) resize?.observe(card)
         }
         const rect = segment.getBoundingClientRect()
         header.style.setProperty('--dsh-mode-hole-left', `${Math.round(rect.left)}px`)
         header.style.setProperty('--dsh-mode-hole-width', `${Math.round(rect.width)}px`)
       }
-      const schedule = () => { if (!frame) frame = requestAnimationFrame(update) }
+      const schedule = () => { if (!frame) frame = raf(update) }
       // The sidebar animates for a few hundred milliseconds; sample again after
       // the transition so the hole lands exactly under the switch.
       const scheduleBurst = () => {
@@ -225,14 +232,14 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
       }
       update()
       scheduleBurst()
-      resize.observe(document.documentElement)
+      resize?.observe(document.documentElement)
       const scene = new MutationObserver(scheduleBurst)
       scene.observe(document.body, { attributes: true, attributeFilter: ['data-dsh-workspace-scene', 'data-dsh-workspace-nav-density', 'data-dsh-workspace-density'] })
       window.addEventListener('resize', scheduleBurst)
       return () => {
-        if (frame) cancelAnimationFrame(frame)
+        if (frame) caf(frame)
         for (const timer of timers) clearTimeout(timer)
-        resize.disconnect()
+        resize?.disconnect()
         scene.disconnect()
         window.removeEventListener('resize', scheduleBurst)
       }
