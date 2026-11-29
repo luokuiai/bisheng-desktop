@@ -24,7 +24,7 @@ Harness 0.2.0-rc.2 的 `dsh-client-ui-input-trigger` 将 pointer hover 与 keybo
 
 `conversation.chat.runningStatus` 是会话作用域的单占用插槽，只在会话运行期间挂载。它从 `RunningStatus` 接收格式化后的实际用时和上游默认内容，保留上游的计时、停止清理与无障碍通知。桌面仅在 `/chat` 的原生工作界面挂载 Board UI 的 `AgentThinking`，资源未就绪及其他界面使用默认内容。减少动态效果时保留静态状态提示。上游提供等价渲染接缝后可移除此插槽补丁。
 
-Work 输入框保持 52px 的胶囊高度，多行草稿沿用原生编辑区的内部滚动。流光裁剪层与胶囊同高，宿主在装饰子树覆盖 Harness 的圆角形状变量，使裁剪轮廓和 Board UI 的 SVG 轨迹一致。`scripts/verify-composer-menu-bounds.mjs` 使用实际主题样式验证长草稿的滚动、按钮对齐和流光边界。
+Work 输入框从 52px 起随草稿增长，超过 8 个显示行时在编辑区内滚动。输入框和流光轨迹均使用固定 24px 圆角，宿主在装饰子树覆盖 Harness 的圆角形状变量，使裁剪轮廓和 Board UI 的 SVG 轨迹一致。`scripts/verify-composer-menu-bounds.mjs` 使用实际主题样式验证长草稿的滚动、按钮对齐和流光边界。
 
 Word、Excel 和 PPT 通过 `conversation.input.accessory` 显示已选模板。插件标记缩略图边框，Work 胶囊将该边框宽度限制为 56px，使 16:9 预览能放进输入区的 36px 内容高度。Electron 回归覆盖选中、移除和多行输入。
 
@@ -63,6 +63,8 @@ ds-bot 0.3.9 在 Bot 模式折叠 Harness 侧栏，并把自己的固定侧栏�
 macOS 上，桌面 UI 读取 ds-bot 0.3.10 在 `sidebar.workspaces` 当前贡献项上提供的侧栏状态和动作。按钮和配置的侧栏快捷键切换 `open` 与 `rail`，旧 `hidden` 偏好迁移为 `rail`。宽度不足时借用 Bot 自有抽屉。窄栏保留原插件渲染的 Bot 图标和操作。普通窗口把开关放在系统红绿灯旁，并隐藏标题栏的新会话按钮。全屏把开关放在侧栏顶部。插件卸载或未提供这一接口时，由原侧栏提供开关。
 
 窄栏通过插件已有的 `.bt-rail-top` 按「返回、新建、搜索」排列顶部操作，新建和搜索调用同一贡献项中的 `openNewChat` 和 `openPalette`。顶部操作实际挂载后隐藏底部重复的新建按钮。工作区行菜单的对齐由 `dsh-client-ui-workspace@0.2.1-rc.2` 的补丁设为末端，使菜单从触发按钮向侧栏内部展开。该版本没有用于配置工作区行菜单对齐的 slot。上游提供相同对齐行为后可移除该补丁段。
+
+新版工作区的标题栏按钮及侧栏快捷键在 Bot 路由上继续切换桌面主导航的图标栏和完整目录。Team 会话栏仍由插件管理。macOS 上的标题栏浮层高于 Team 侧栏延伸到标题栏的背景。
 
 ### Bot 的主菜单入口
 

@@ -18,11 +18,11 @@ try {
   const pluginSurfaces = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/workspace-plugin-surfaces.css'), 'utf8')
   const contentMotion = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/workspace-content-motion.css'), 'utf8')
   const sidebarFixture = join(temporary, 'sidebar.html')
-  await writeFile(sidebarFixture, `<!doctype html><html><head><style>
+  await writeFile(sidebarFixture, `<!doctype html><html data-platform="darwin"><head><style>
     ${chrome}\n${pluginSurfaces}
     html,body{margin:0;height:100%}
-    body[data-dsh-workspace-scene]{--dsw-alias-bg-layer-1:#fff;--dsw-alias-bg-module-platform:#e8ebef;--dsh-workspace-motion:280ms ease-in-out}
-    body[data-theme=dark]{--dsw-alias-bg-layer-1:#202124;--dsw-alias-bg-module-platform:#303439}
+    body[data-dsh-workspace-scene]{--dsw-alias-bg-layer-1:#fff;--dsw-alias-bg-module-platform:#e8ebef;--dsw-alias-label-secondary:#333;--dsh-workspace-motion:280ms ease-in-out}
+    body[data-theme=dark]{--dsw-alias-bg-layer-1:#202124;--dsw-alias-bg-module-platform:#303439;--dsw-alias-label-secondary:#ddd}
     .pI_x6G_frame{display:grid;position:relative;height:100%;grid-template-rows:minmax(0,1fr) auto}
     .fixture-grid-edge{position:absolute;grid-area:1/content-start/2/main;inset:0}
     .fixture-embedded{grid-area:1/content-start/2/main}
@@ -30,13 +30,15 @@ try {
     .fixture-embedded aside{width:260px}
     body:not([data-dsh-workspace-scene=chat]) .pI_x6G_sidebarCol{display:none}
     .bt-leftcol{position:fixed;width:260px;overflow:hidden}
-    [data-shell-overlay]{display:contents}
+    [data-dsh-workspace-native=agents] > .bt-leftcol{z-index:25}
+    :where([data-shell-overlay]){position:absolute;inset:0;z-index:20;pointer-events:none}
+    body:not([data-dsh-workspace-native=agents]) .dshWorkspaceToolbar{display:none}
   </style></head><body data-dsh-workspace-scene="chat" data-dsh-workspace-nav-density="expanded">
     <div class="pI_x6G_frame">
       <aside class="pI_x6G_sidebarCol"><div data-dsh-sidebar-root></div></aside>
       <div class="fixture-grid-edge"></div>
       <div class="fixture-embedded"></div>
-      <div data-shell-overlay><aside class="dshWorkspaceDirectory" aria-hidden="false"></aside><aside class="dshWorkspaceRail" aria-hidden="true"></aside></div>
+      <div data-shell-overlay><header class="dshWorkspaceToolbar"><button class="dshWorkspaceTool" type="button" data-workspace-sidebar-toggle aria-label="Toggle sidebar"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 5h6v6H5z"/></svg></button></header><aside class="dshWorkspaceDirectory" aria-hidden="false"></aside><aside class="dshWorkspaceRail" aria-hidden="true"></aside></div>
     </div>
     <aside class="bt-leftcol" data-left="open"><div class="bt-side"></div></aside>
     <script>
@@ -90,6 +92,10 @@ try {
       window.dockBounds = () => {
         const { left, right } = dock.getBoundingClientRect()
         return { left: Math.round(left), right: Math.round(right) }
+      }
+      window.captionIconCenter = () => {
+        const { left, top, width, height } = document.querySelector('[data-workspace-sidebar-toggle] svg').getBoundingClientRect()
+        return { x: Math.floor(left + width / 2), y: Math.floor(top + height / 2) }
       }
     </script></body></html>`)
   await build({ stdin: { contents: `
@@ -148,6 +154,15 @@ try {
             await run('finishSidebarTransition()')
           }
         }
+        await run('beginSidebarTransition("compact"); finishSidebarTransition()')
+        const icon = await run('captionIconCenter()')
+        const compactDock = await run('dockBounds()')
+        assert.ok(icon.x > compactDock.left && icon.x < compactDock.right, 'The dock caption fill must overlap the test point')
+        const iconPixel = await pixel(icon.x, icon.y)
+        await run('document.querySelector("[data-workspace-sidebar-toggle]").style.opacity = "0"; nextPaint()')
+        assert.notDeepEqual(iconPixel, await pixel(icon.x, icon.y), 'The Team caption button must paint above the dock in ' + theme)
+        await run('document.querySelector("[data-workspace-sidebar-toggle]").style.removeProperty("opacity"); nextPaint()')
+        await run('beginSidebarTransition("expanded"); finishSidebarTransition()')
         const dockAtRest = await run('dockBounds()')
         for (const leaving of [false,true]) {
           await run('beginDockSlide(' + leaving + ')')

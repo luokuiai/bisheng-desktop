@@ -298,11 +298,11 @@ body[data-dsh-workspace-scene=chat] .uV2eYG_promptRow {
   box-sizing: border-box;
   position: relative;
   width: 100%;
-  block-size: 52px;
+  min-block-size: 52px;
   flex-shrink: 0;
   padding: 8px 52px;
   align-items: center;
-  border-radius: 999px;
+  border-radius: 24px;
   corner-shape: round;
   background: var(--dsh-work-surface);
   box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2), 0 1px 2px var(--dsw-alias-border-l1);
@@ -316,7 +316,12 @@ body[data-dsh-workspace-scene=chat] .dshWorkComposerLoader {
 body[data-dsh-workspace-scene=chat] .uV2eYG_promptRow:focus-within { outline: 1px solid var(--dsw-alias-border-l2); }
 body[data-dsh-workspace-scene=chat] .uV2eYG_promptRow > .uV2eYG_accessory { padding: 0; }
 body[data-dsh-workspace-scene=chat] .uV2eYG_promptRow > .uV2eYG_accessory .dsh-template-thumb { width: 56px; }
-body[data-dsh-workspace-scene=chat] .uV2eYG_promptRow > .uV2eYG_scroll { max-block-size: 100%; }
+body[data-dsh-workspace-scene=chat] .uV2eYG_promptRow > .uV2eYG_scroll {
+  font-size: 14px;
+  line-height: 24px;
+  max-block-size: calc(8lh + 12px);
+  overscroll-behavior-y: contain;
+}
 body[data-dsh-workspace-scene=chat] .uV2eYG_input,
 body[data-dsh-workspace-scene=chat] .uV2eYG_hero .uV2eYG_input { padding: 6px 4px; min-height: 36px; font-size: 14px; line-height: 24px; }
 body[data-dsh-workspace-scene=chat] .uV2eYG_placeholder { top: 6px; left: 4px; font-size: 14px; line-height: 24px; }
@@ -329,7 +334,7 @@ body[data-dsh-workspace-scene=chat] .uV2eYG_primary,
 body[data-dsh-workspace-scene=chat] .uV2eYG_add {
   position: absolute;
   position-anchor: --dsh-work-prompt;
-  top: calc(anchor(top) + 8px);
+  top: calc(anchor(center) - 18px);
   width: 36px; height: 36px;
   transform: none;
   z-index: 1;
