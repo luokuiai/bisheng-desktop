@@ -181,7 +181,7 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
     // rect onto the in-toolbar hole that carves the drag region out of the way.
     const headerRef = React.useRef(null)
     React.useLayoutEffect(() => {
-      if (document.documentElement.dataset.platform === 'darwin') return
+      if (scene !== 'chat') return
       const header = headerRef.current
       if (!header) return
       // The measured drag hole is an enhancement for real Chromium pages; the
@@ -233,17 +233,17 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
       update()
       scheduleBurst()
       resize?.observe(document.documentElement)
-      const scene = new MutationObserver(scheduleBurst)
-      scene.observe(document.body, { attributes: true, attributeFilter: ['data-dsh-workspace-scene', 'data-dsh-workspace-nav-density', 'data-dsh-workspace-density'] })
+      const layoutObserver = new MutationObserver(scheduleBurst)
+      layoutObserver.observe(document.body, { attributes: true, attributeFilter: ['data-dsh-workspace-nav-density', 'data-dsh-workspace-density'] })
       window.addEventListener('resize', scheduleBurst)
       return () => {
         if (frame) caf(frame)
         for (const timer of timers) clearTimeout(timer)
         resize?.disconnect()
-        scene.disconnect()
+        layoutObserver.disconnect()
         window.removeEventListener('resize', scheduleBurst)
       }
-    }, [])
+    }, [scene])
     const navigate = navigation.navigate
     const openRemote = moduleId => navigation.openRemoteModule?.(moduleId)
     const tool = (icon, label, activate, extra = {}) => h('button', {
@@ -251,7 +251,7 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
     }, h(Icon, { name: icon }))
     return h(React.Fragment, null,
       h('header', { ref: headerRef, className: 'dshWorkspaceToolbar', 'aria-label': t('toolbar') },
-        h('span', { className: 'dshModeDragHole', 'aria-hidden': 'true' }),
+        scene === 'chat' && h('span', { className: 'dshModeDragHole', 'aria-hidden': 'true' }),
         h('div', { className: 'dshWorkspaceToolbarStart' },
           tool('sidebar', t(compact ? 'expand' : 'collapse'), toggle, {
             ref: toggleRef, 'aria-expanded': !compact, 'data-workspace-sidebar-toggle': '',

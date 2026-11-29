@@ -57,19 +57,19 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-chat:not([hidden]) {
 /* Windows: the switch sits in the caption row so the chat card starts at the
    window edge. The strip stays click-through (only the switch takes input) and
    paints above the toolbar, which keeps its own buttons reachable. */
-html[data-windows-titlebar] body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
+html:is([data-windows-titlebar], [data-platform=darwin]) body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
   top: calc(anchor(top) - var(--dsh-workspace-bar));
   height: var(--dsh-workspace-bar);
   /* Above the shell overlay layer (z-index 20) that hosts the toolbar and its
      session title row, otherwise that row swallows the switch's clicks. */
   z-index: 30;
 }
-html[data-windows-titlebar][data-dsh-modal-open] .dshWorkspaceModePicker { display: none; }
+html:is([data-windows-titlebar], [data-platform=darwin])[data-dsh-modal-open] .dshWorkspaceModePicker { display: none; }
 /* The switch sits above the toolbar but outside its drag region, so a real
    mouse press started a window drag instead of a click. Carve a matching hole
    in the drag region from inside the toolbar; the switch itself stays the
    element that receives the press. */
-html[data-windows-titlebar] body[data-dsh-workspace-scene=chat] .dshModeDragHole {
+html:is([data-windows-titlebar], [data-platform=darwin]) body[data-dsh-workspace-scene=chat] .dshModeDragHole {
   display: block;
   position: absolute;
   top: 0;
@@ -82,6 +82,9 @@ html[data-windows-titlebar] body[data-dsh-workspace-scene=chat] .dshModeDragHole
 .dshModes:has(> .dshWorkspaceModePicker) #dsh-panel-work > .pI_x6G_centerCol {
   box-sizing: border-box;
   padding-block-start: var(--dsh-mode-header-height);
+}
+html[data-platform=darwin] .dshModes:has(> .dshWorkspaceModePicker) #dsh-panel-work > .pI_x6G_centerCol {
+  padding-block-start: 0;
 }
 .pI_x6G_frame[data-rightbar-fullscreen] .dshModes:has(> #dsh-panel-work:not([hidden])) > .dshWorkspaceModePicker {
   display: none;

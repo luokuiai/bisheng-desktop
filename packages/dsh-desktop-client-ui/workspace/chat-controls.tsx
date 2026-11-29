@@ -136,9 +136,9 @@ export function ChatSearch({ caption, label, clearLabel, placeholder, expanded, 
           aria-expanded={false}
           title={caption}
           onClick={open}
-          className="dshChatSearchTrigger flex size-9 cursor-pointer items-center justify-center rounded-full bg-background-tertiary-default text-foreground-icon-secondary transition-colors duration-150 hover:bg-background-tertiary-hover/55"
+          className="dshChatSearchTrigger flex size-9 cursor-pointer items-center justify-center rounded-full bg-transparent text-foreground-icon-secondary"
         >
-          <RiSearchLine className="size-5" aria-hidden />
+          <RiSearchLine className="size-4 shrink-0" aria-hidden />
         </button>}
   </div>
 }
