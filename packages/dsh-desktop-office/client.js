@@ -223,7 +223,7 @@ window.__ModuleLoader__.load({ id: 'dsh-desktop-office', factory: require => {
     const item = state.templates.find(item => item.id === state.selectedTemplateId && item.mode === state.mode)
     if (session?.blank !== true || !item) return null
     return h('div', { className: 'dso-selected', 'data-office-selected': item.id },
-      h('span', { className: 'dso-selected-frame' }, h('button', { type: 'button', className: 'dso-selected-preview', 'aria-label': `${t('preview')} ${titleOf(item, t)}`, onClick: () => setOpened(true) }, h(Thumbnail, { item })),
+      h('span', { className: 'dso-selected-frame dsh-template-thumb' }, h('button', { type: 'button', className: 'dso-selected-preview', 'aria-label': `${t('preview')} ${titleOf(item, t)}`, onClick: () => setOpened(true) }, h(Thumbnail, { item })),
       h('button', { type: 'button', className: 'dso-selected-remove', disabled: state.busy, 'aria-label': t('remove'), onClick: () => store.mutate(sessionId, 'deselect', {}) }, '×')),
       opened ? h(Preview, { item, store, sessionId, t, close: () => setOpened(false), busy: state.busy }) : null)
   }

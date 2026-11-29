@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { RiChatNewLine, RiSearchLine } from '@remixicon/react'
 import { Button } from '@/components/base/buttons/button'
@@ -57,6 +57,7 @@ type ChatSearchProps = {
   label: string
   clearLabel: string
   placeholder: string
+  triggerIcon: ReactNode
   expanded: boolean
   shortcut?: string
   query: string
@@ -67,7 +68,7 @@ type ChatSearchProps = {
   onChange: (query: string) => void
 }
 
-export function ChatSearch({ caption, label, clearLabel, placeholder, expanded, shortcut, query, maxLength, inputRef, onOpen, onClose, onChange }: ChatSearchProps) {
+export function ChatSearch({ caption, label, clearLabel, placeholder, triggerIcon, expanded, shortcut, query, maxLength, inputRef, onOpen, onClose, onChange }: ChatSearchProps) {
   const restoreFocus = useRef(false)
   // The host owns `expanded`, but older sidebar seats keep it true after a
   // close request; local state makes blur/✕ collapse immediately either way.
@@ -92,14 +93,15 @@ export function ChatSearch({ caption, label, clearLabel, placeholder, expanded, 
     if (!active) return
     const handle = (event: FocusEvent) => {
       const root = rootRef.current
-      if (!root) return
+      if (!root || !(event.target instanceof Node) || !root.contains(event.target)) return
       const next = event.relatedTarget
       if (next instanceof Node && root.contains(next)) return
-      close()
+      setClosedLocally(true)
+      onClose()
     }
-    document.addEventListener('focusout', handle)
-    return () => document.removeEventListener('focusout', handle)
-  }, [active])
+    document.addEventListener('focusout', handle, true)
+    return () => document.removeEventListener('focusout', handle, true)
+  }, [active, onClose])
   return <div
     ref={rootRef}
     className={`dshSettingsControl dshChatSearch${active ? '' : ' dshChatSearchCompact'}`}
@@ -136,9 +138,9 @@ export function ChatSearch({ caption, label, clearLabel, placeholder, expanded, 
           aria-expanded={false}
           title={caption}
           onClick={open}
-          className="dshChatSearchTrigger flex size-9 cursor-pointer items-center justify-center rounded-full bg-transparent text-foreground-icon-secondary"
+          className="dshChatSearchTrigger"
         >
-          <RiSearchLine className="size-4 shrink-0" aria-hidden />
+          {triggerIcon}
         </button>}
   </div>
 }

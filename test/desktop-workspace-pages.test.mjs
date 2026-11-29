@@ -55,7 +55,8 @@ it('keeps quick-search shortcut metadata and restores focus after closing the fi
     const [query, setQuery] = React.useState('')
     return React.createElement(ChatSearch, {
       caption: 'Quick search', label: 'Search conversations', clearLabel: 'Clear',
-      placeholder: 'Search…', expanded, shortcut: 'Meta+K', query, maxLength: 64,
+      placeholder: 'Search…', triggerIcon: React.createElement('svg', { 'aria-hidden': true }),
+      expanded, shortcut: 'Meta+K', query, maxLength: 64,
       inputRef: null, onOpen: () => setExpanded(true),
       onClose: () => { setExpanded(false); setQuery('') }, onChange: setQuery
     })
@@ -64,6 +65,7 @@ it('keeps quick-search shortcut metadata and restores focus after closing the fi
   // The collapsed state is an icon button; the caption only names it.
   const trigger = container.querySelector('button.dshChatSearchTrigger')
   expect(trigger.textContent).toBe('')
+  expect(trigger.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
   expect(trigger.getAttribute('aria-label')).toBe('Search conversations')
   expect(trigger.getAttribute('title')).toBe('Quick search')
   expect(trigger.getAttribute('aria-keyshortcuts')).toBe('Meta+K')
@@ -72,6 +74,14 @@ it('keeps quick-search shortcut metadata and restores focus after closing the fi
   expect(document.activeElement).toBe(input)
   await act(async () => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
   expect(document.activeElement).toBe(container.querySelector('button.dshChatSearchTrigger'))
+
+  await act(async () => container.querySelector('button.dshChatSearchTrigger').click())
+  const next = document.createElement('button')
+  container.append(next)
+  await act(async () => next.focus())
+  expect(container.querySelector('.dshChatSearchPill')).toBeNull()
+  expect(document.activeElement).toBe(next)
+  next.remove()
 })
 
 it('omits AI activity from the shared workspace sidebar', async () => {

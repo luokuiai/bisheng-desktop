@@ -102,12 +102,14 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
     return h('aside', {
       ref: navigationRef(navRef, inactive), className: compact ? 'dshWorkspaceRail' : 'dshWorkspaceDirectory',
       'aria-hidden': inactive || undefined
-    }, h('nav', { 'aria-label': compact ? t('quickNavigation') : t('navigation') },
-      h('div', { className: 'dshWorkspaceNavBrand' },
-        h('img', { src: mark, alt: compact ? 'LUOKUI-AI' : '' }), !compact && h('strong', null, 'LUOKUI-AI')),
-      destinations.map(destination => h(RouteButton, {
-        key: destination.id, destination, active: destination.id === activeId, t, navigate, openRemote, compact, inactive
-      }))))
+    },
+      h('nav', { 'aria-label': compact ? t('quickNavigation') : t('navigation') },
+        h('div', { className: 'dshWorkspaceNavBrand' },
+          h('img', { src: mark, alt: compact ? 'LUOKUI-AI' : '' }), !compact && h('strong', null, 'LUOKUI-AI')),
+        destinations.map(destination => h(RouteButton, {
+          key: destination.id, destination, active: destination.id === activeId, t, navigate, openRemote, compact, inactive
+        }))),
+      !inactive && h('div', { id: 'dsh-workspace-safe-mode-seat', 'data-compact': String(Boolean(compact)) }))
   }
 
   return function WorkspaceChrome({ path, native = false, navigation, shortcuts, t }) {

@@ -62,7 +62,7 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 			"retryButton": "_2S_x-q_retryButton",
 			"selection": "_2S_x-q_selection",
 			"selectionFrame": "_2S_x-q_selectionFrame",
-			"selectionPreview": "_2S_x-q_selectionPreview",
+			"selectionPreview": "_2S_x-q_selectionPreview dsh-template-thumb",
 			"selectionRemove": "_2S_x-q_selectionRemove",
 			"templateCard": "_2S_x-q_templateCard",
 			"templateError": "_2S_x-q_templateError",

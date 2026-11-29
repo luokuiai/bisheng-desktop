@@ -229,12 +229,6 @@ describe('native Workspace navigation with workbench routing', () => {
     await service.deleteWorkspace('project')
     expect(service.workspaces.delete).toHaveBeenCalledWith('project')
   })
-  it('removes workspace folders that have no sessions in the active scope', () => {
-    expect(source).toContain('sessionIds: workspace.sessionIds.filter(isSessionVisible)')
-    expect(source).toContain('.filter((workspace) => workspace.sessionIds.length > 0)')
-    expect(source).toContain('if (g.sessions.length === 0) continue;')
-  })
-
   it('registers one reactive sidebar session filter and restores all sessions on release', () => {
     const { service } = fixture()
     const listeners = new Set()

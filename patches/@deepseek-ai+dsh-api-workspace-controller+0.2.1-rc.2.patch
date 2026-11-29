@@ -1,0 +1,24 @@
+diff --git a/node_modules/@deepseek-ai/dsh-api-workspace-controller/lib/index.js b/node_modules/@deepseek-ai/dsh-api-workspace-controller/lib/index.js
+--- a/node_modules/@deepseek-ai/dsh-api-workspace-controller/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-api-workspace-controller/lib/index.js
+@@ -637,7 +637,7 @@
+ 	}
+ 	directory = validateDocumentsDirectory(directory, platform);
+ 	signal.throwIfAborted();
+-	return paths.join(directory, "deepseek-harness", DEFAULT_WORKSPACE_DIRECTORY);
++	return paths.join(directory, "luokuiai-eai", DEFAULT_WORKSPACE_DIRECTORY);
+ }
+ //#endregion
+ //#region lib/types/index.js
+diff --git a/node_modules/@deepseek-ai/dsh-api-workspace-controller/lib/types/default-directory.js b/node_modules/@deepseek-ai/dsh-api-workspace-controller/lib/types/default-directory.js
+--- a/node_modules/@deepseek-ai/dsh-api-workspace-controller/lib/types/default-directory.js
++++ b/node_modules/@deepseek-ai/dsh-api-workspace-controller/lib/types/default-directory.js
+@@ -60,6 +60,6 @@
+     }
+     directory = validateDocumentsDirectory(directory, platform);
+     signal.throwIfAborted();
+-    return paths.join(directory, 'deepseek-harness', DEFAULT_WORKSPACE_DIRECTORY);
++    return paths.join(directory, 'luokuiai-eai', DEFAULT_WORKSPACE_DIRECTORY);
+ }
+ //# sourceMappingURL=default-directory.js.map
+\ No newline at end of file
