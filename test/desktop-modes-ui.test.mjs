@@ -623,7 +623,10 @@ it('tracks registered panels, localized names and active routes in the global si
   expect(side()).toBeNull()
 })
 
-it.each(['before', 'after'])('puts the available multi-agent action second when it registers %s other plugins', async order => {
+it.each([
+  { order: 'before', locale: 'zh', chatLabel: 'AI 对话' },
+  { order: 'after', locale: 'en', chatLabel: 'AI chat' }
+])('puts Bot second when it registers $order other plugins ($locale)', async ({ order, locale, chatLabel }) => {
   const view = await mount(false, {}, false, undefined, false, {
     workspaceRoutes: true, renderWorkspace: true, localized: true,
     chatControls: {
@@ -631,7 +634,7 @@ it.each(['before', 'after'])('puts the available multi-agent action second when 
       MultiAgentNavIcon: () => React.createElement('canvas', { 'data-test-agent-avatar': '' })
     }
   })
-  await view.locale('zh')
+  await view.locale(locale)
   const activeNav = () => container.querySelector('.dshWorkspaceRail:not([inert]), .dshWorkspaceDirectory:not([inert])')
   const routes = () => [...activeNav().querySelectorAll('[data-workspace-route]')].map(button => button.dataset.workspaceRoute)
   const botRoute = '/multi-agent-chat'
@@ -657,9 +660,9 @@ it.each(['before', 'after'])('puts the available multi-agent action second when 
       await act(async () => container.querySelector('[data-workspace-sidebar-toggle]').click())
     }
     expect(routes()).toEqual(['/chat', botRoute, '/plugins', '/project-board'])
-    expect(activeNav().querySelector('[data-workspace-route="/chat"]').getAttribute('aria-label')).toBe('AI 对话')
-    expect(botButton().getAttribute('aria-label')).toBe('多代理协作')
-    expect(botButton().textContent).toBe(density === 'expanded' ? '多代理协作' : '')
+    expect(activeNav().querySelector('[data-workspace-route="/chat"]').getAttribute('aria-label')).toBe(chatLabel)
+    expect(botButton().getAttribute('aria-label')).toBe('Bot')
+    expect(botButton().textContent).toBe(density === 'expanded' ? 'Bot' : '')
     expect(avatars()).toHaveLength(1)
     expect(botButton().contains(avatars()[0])).toBe(true)
     await act(async () => botButton().click())
@@ -1783,8 +1786,8 @@ it('moves a compatible DS Bot return action into primary navigation and releases
   }
   const uninstall = await ui.footerAction({ id: 'bot-return', order: -300, inject: () => ({ hooks: { surface }, actions: { setSurface } }) }, NativeBotReturn)
   expect(rows()).toEqual(['new', 'plugins', 'bot-return', 'more'])
-  expect(entry().textContent).toBe('多代理协作')
-  expect(entry().getAttribute('aria-label')).toBe('多代理协作')
+  expect(entry().textContent).toBe('Bot')
+  expect(entry().getAttribute('aria-label')).toBe('Bot')
   expect(footer.textContent).toBe('Bot account')
   await act(async () => entry().click())
   expect(setSurface).toHaveBeenCalledTimes(1)
@@ -1817,7 +1820,7 @@ it('appends DS Bot to sortable navigation and restores its saved position', asyn
   expect(directNavigation()).toEqual(['plugins', 'web:page-1', 'web:page-2', 'bot-return', 'more'])
   await navigationMenu('Reorder navigation')
   expect(orderedNavigation()).toEqual(['web:page-1', 'web:page-2', 'bot-return'])
-  await act(async () => document.querySelector('[aria-label="Move up: Multi-Agent Collaboration"]').click())
+  await act(async () => document.querySelector('[aria-label="Move up: Bot"]').click())
   expect(orderedNavigation()).toEqual(['web:page-1', 'bot-return', 'web:page-2'])
   await dialogButton('Save')
   expect(directNavigation()).toEqual(['plugins', 'web:page-1', 'bot-return', 'web:page-2', 'more'])
@@ -1862,7 +1865,7 @@ it('returns from the Bot header and removes only the recognized switch from keyb
   expect(back().closest('.bt-brand')).not.toBeNull()
   expect(back().textContent).toBe('Back')
   expect(back().getAttribute('aria-label')).toBe('Back to classic Agent')
-  expect(back().nextElementSibling?.textContent).toBe('Multi-Agent Collaboration')
+  expect(back().nextElementSibling?.textContent).toBe('Bot')
   expect(old.disabled).toBe(true)
   expect(old.hasAttribute('data-dsh-bot-menu-hidden')).toBe(true)
   expect(beforeOld.hasAttribute('data-dsh-bot-menu-hidden')).toBe(true)
