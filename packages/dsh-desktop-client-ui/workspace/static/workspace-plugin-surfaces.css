@@ -1,0 +1,123 @@
+/* The installed plugins own the controls, breakpoints and widths inside these
+   surfaces. Match their outer navigation and content edges to the routed shell. */
+body[data-dsh-workspace-native=code] .cwl-embedded .cwl-page {
+  --cwl-nav-track: var(--cwl-nav-width);
+  background: var(--dsh-workspace-main-surface);
+}
+body[data-dsh-workspace-native=code] .cwl-embedded .cwl-columns {
+  padding: 0;
+}
+body[data-dsh-workspace-native=code] .cwl-embedded .cwl-projects {
+  anchor-name: --dsh-workspace-list;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--dsh-workspace-sidebar-surface);
+}
+body[data-dsh-workspace-native=code] .cwl-embedded .cwl-conversation {
+  border-radius: 0;
+  background: var(--dsh-workspace-main-surface);
+}
+body[data-dsh-workspace-native=code] .cwl-native [data-conversation-content] {
+  background: var(--dsh-workspace-main-surface);
+}
+body[data-dsh-workspace-native=code] .cwl-native [data-content-phase=active] [data-composer-seat] {
+  /* Match the native sticky composer's fade to the conversation behind it. */
+  background: linear-gradient(to bottom, transparent, var(--dsh-workspace-main-surface) 36px);
+}
+@container cwl-workspace (width < 1024px) {
+  body[data-dsh-workspace-native=code] .cwl-embedded .cwl-projects {
+    inset-block: 0;
+    inset-inline-start: 0;
+  }
+  body[data-dsh-workspace-native=code] .cwl-embedded .cwl-page:not([data-mobile-nav=true]) .cwl-projects {
+    anchor-name: none;
+  }
+}
+
+body[data-dsh-workspace-native=image] .dig-body > .dig-project-nav {
+  anchor-name: --dsh-workspace-list;
+  padding: 0;
+  background: var(--dsh-workspace-sidebar-surface);
+}
+body[data-dsh-workspace-native=image] .dig-project-nav > .dig-project-surface {
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--dsh-workspace-sidebar-surface);
+}
+body[data-dsh-workspace-native=image] .dig-page .dig-studio {
+  padding: 0;
+  background: var(--dsh-workspace-main-surface);
+}
+body[data-dsh-workspace-native=image] .dig-studio > .dig-center {
+  border-radius: 0;
+  background: var(--dsh-workspace-main-surface);
+}
+
+body[data-dsh-workspace-native=board][data-dsh-workspace-density=expanded] .sk-workspace-layout > [data-luokui-board-nav] {
+  anchor-name: --dsh-workspace-list;
+  background: var(--dsh-workspace-sidebar-surface);
+}
+body[data-dsh-workspace-native=board] .sk-workspace-layout > [data-luokui-board-nav] > div {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--dsh-workspace-sidebar-surface);
+}
+body[data-dsh-workspace-native=board] .sk-workspace-layout > .sk-page,
+body[data-dsh-workspace-native=board] [data-luokui-board] [dir] > main {
+  background: var(--dsh-workspace-main-surface);
+}
+
+/* Team portals its sidebar to body. Its drawer is a separate, floating surface;
+   only a docked column extends the sidebar colour into the window caption. */
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] {
+  --bt-workspace-left-inset: 0px;
+  --bt-workspace-right-inset: 0px;
+}
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-leftcol:is([data-left=open], [data-left=rail]) {
+  bottom: 0;
+  padding: 0 !important;
+  border: 0;
+  border-radius: 0;
+  background: var(--dsh-workspace-sidebar-surface) !important;
+  box-shadow: none;
+}
+body[data-dsh-workspace-native=agents] > .bt-leftcol:is([data-left=open], [data-left=rail]):not([data-leaving], [aria-hidden=true], [hidden]) {
+  anchor-name: --dsh-workspace-list;
+}
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-leftcol:is([data-left=open], [data-left=rail]) > .bt-side {
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none !important;
+  background: var(--dsh-workspace-sidebar-surface) !important;
+}
+body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-leftcol[data-left=open] > .bt-leftcol-grip {
+  right: -4px;
+}
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents][data-dsh-workspace-density=expanded] [data-dsh-team-workspace] [data-dsh-team-chat]:has(.bt-head):not([hidden]) {
+  margin-block: 0;
+  margin-left: max(0px, var(--bt-team-left-room, 0px) - var(--dsh-plugin-rail-inset, 0px)) !important;
+  border-radius: 0 !important;
+  background: var(--dsh-workspace-main-surface) !important;
+}
+body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] [data-dsh-team-chat] [data-slot="main.conversation"] > * {
+  border-radius: 0;
+}
+body[data-dsh-workspace-native=agents] [data-dsh-team-chat] header:has(.bt-head)::before {
+  background-image: linear-gradient(to bottom, var(--dsh-workspace-main-surface), transparent);
+}
+body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] .dshModes {
+  background: var(--dsh-workspace-main-surface) !important;
+}
+body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-panel {
+  background: var(--dsh-workspace-main-surface);
+  max-inline-size: calc(100% - var(--dsh-workspace-nav-width));
+}

@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
     Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' })
 
     const React = require('react')
-    const { Menu, MenuItemButton, Modal, Button, ReferenceIconRegular, IconPanelLeftOutlineRegular, IconNewChatOutlineRegular, IconSearchOutlineRegular, IconUsersOutlineRegular, IconChevronLeftOutlineRegular } = require('@deepseek-ai/dsh-client-ui-primitives')
+    const { Menu, MenuItemButton, Modal, Button, Tooltip, ReferenceIconRegular, IconPanelLeftOutlineRegular, IconNewChatOutlineRegular, IconSearchOutlineRegular, IconUsersOutlineRegular, IconChevronLeftOutlineRegular } = require('@deepseek-ai/dsh-client-ui-primitives')
 
     // luokui-ui:list-section:start
     /** A host can inject its own React runtime (including classic script loaders). */
@@ -57,8 +57,136 @@ window.__ModuleLoader__.load({
       return BishengMark({ ...props, dark })
     }
 
-    function ConversationBrandTitle({ navigation, t }) {
+    function WorkConversationPart({ component, t, ...props }) {
+      const [source, setSource] = React.useState(null)
+      const [attempt, setAttempt] = React.useState(0)
+      React.useEffect(() => {
+        let current = true
+        import('/desktop-workspace/work-conversation.js')
+          .then(module => { if (current) setSource(module) })
+          .catch(() => { if (current) setSource(false) })
+        return () => { current = false }
+      }, [attempt])
+      if (source === false) return React.createElement('button', { type: 'button', onClick: () => setAttempt(value => value + 1) }, t('workspaceRetry'))
+      return source && React.createElement(source[component], { ...props, t, React, Menu, createPortal: require('react-dom').createPortal })
+    }
+
+    function WorkSpeechAction(props) {
+      const onChatPage = React.useSyncExternalStore(props.navigation.subscribe, () => props.navigation.snapshot().workspacePath === '/chat')
+      if (!onChatPage || !window.speechSynthesis) return null
+      return React.createElement(WorkConversationPart, { ...props, component: 'WorkSpeech' })
+    }
+
+    async function bindWorkspaceHost() {
+      const runtime = await import('/desktop-workspace/host-runtime.js')
+      runtime.bindHost(require)
+    }
+
+    let chatControlsRequest
+    function useChatControls(enabled) {
+      const [controls, setControls] = React.useState(null)
+      React.useEffect(() => {
+        if (!enabled || controls) return
+        let current = true
+        chatControlsRequest ??= bindWorkspaceHost().then(() => import('/desktop-workspace/chat-controls.js')).catch(error => {
+          chatControlsRequest = undefined
+          console.warn('[desktop-workspace] Could not load chat controls', error)
+          return null
+        })
+        chatControlsRequest.then(value => { if (current) setControls(value) })
+        return () => { current = false }
+      }, [enabled, controls])
+      return controls
+    }
+
+    function MultiAgentNavigationGlyph() {
+      const controls = useChatControls(true)
+      return controls?.MultiAgentNavIcon
+        ? React.createElement(controls.MultiAgentNavIcon)
+        : React.createElement(IconUsersOutlineRegular, { size: 16 })
+    }
+
+    function WorkThinkingStatus({ navigation, elapsedLabel, fallback, t }) {
+      const inWork = React.useSyncExternalStore(navigation.subscribe, () => navigation.snapshot().workspacePath === '/chat')
+      const controls = useChatControls(inWork)
+      if (!inWork || !controls) return fallback
+      return React.createElement(controls.ChatThinking, { label: t('workThinking'), elapsedLabel })
+    }
+
+    function WorkComposerDecoration({ navigation, running }) {
+      const inWork = React.useSyncExternalStore(navigation.subscribe, () => navigation.snapshot().workspacePath === '/chat')
+      const controls = useChatControls(inWork)
+      return inWork && controls ? React.createElement(controls.ChatComposerLoader, { running }) : null
+    }
+
+    let workModelPickerRequest
+    function WorkModelPickerSeat({ navigation, fallback, t, ...props }) {
+      const inWork = React.useSyncExternalStore(navigation.subscribe, () => navigation.snapshot().workspacePath === '/chat')
+      const [Picker, setPicker] = React.useState(null)
+      React.useEffect(() => {
+        if (!inWork || Picker) return
+        let active = true
+        workModelPickerRequest ??= bindWorkspaceHost().then(() => import('/desktop-workspace/work-model-picker.js')).catch(error => {
+          workModelPickerRequest = undefined
+          console.warn('[desktop-workspace] Could not load the Work model picker', error)
+          return null
+        })
+        void workModelPickerRequest.then(module => { if (active && module) setPicker(() => module.WorkModelPicker) })
+        return () => { active = false }
+      }, [inWork, Picker])
+      if (!inWork) return fallback
+      const groups = props.groups.filter(group => !group.id?.startsWith('local-') ||
+        !group.models.some(model => model.id === 'default' && model.name === 'CLI default'))
+      const hasAgentRoutes = groups.length !== props.groups.length
+      if (Picker && (hasAgentRoutes || groups.some(group => group.models.length > 0))) {
+        return React.createElement(Picker, {
+          ...props, groups, enterpriseModelsLabel: t('workEnterpriseModels'),
+          title: t('workModelPickerTitle'), searchActionLabel: t('workModelSearch'), closeSearchLabel: t('workModelSearchClose')
+        })
+      }
+      return hasAgentRoutes ? null : fallback
+    }
+
+    function ChatSidebarContent({ navigation, defaultContent, renderContent, renderNewSession, renderWorkspaces, renderSettings, panels, renderPanelIcon, selectPanel }) {
+      const isChat = React.useSyncExternalStore(navigation.subscribe, () => navigation.snapshot().workspacePath === '/chat')
+      const controls = useChatControls(isChat)
+      React.useLayoutEffect(() => {
+        navigation.setWorkspacePanelSource(panels, renderPanelIcon, selectPanel)
+      }, [navigation, panels, renderPanelIcon, selectPanel])
+      return isChat ? renderContent(React.createElement(React.Fragment, null,
+        React.createElement('div', { className: 'dshChatSidebarNew' },
+          renderNewSession(controls ? props => React.createElement(controls.ChatNewSession, props) : undefined)),
+        React.createElement('div', { className: 'dshChatWorkspaceList' }, renderWorkspaces()),
+        React.createElement('div', { hidden: true }, renderSettings?.()))) : defaultContent
+    }
+
+    function ChatSidebarSearch({ fallback, t, ...props }) {
+      const controls = useChatControls(true)
+      return controls ? React.createElement(controls.ChatSearch, { ...props, caption: t('quickSearch') }) : fallback
+    }
+
+    function subscribeWorkspaceToolbar(listener) {
+      document.addEventListener('luokui:workspace-right-sidebar-slot-ready', listener)
+      return () => document.removeEventListener('luokui:workspace-right-sidebar-slot-ready', listener)
+    }
+
+    function workspaceSessionToolbar() {
+      return document.querySelector('[data-workspace-session-toolbar]')
+    }
+
+    function WorkSessionToolbar({ row }) {
+      const toolbar = React.useSyncExternalStore(subscribeWorkspaceToolbar, workspaceSessionToolbar)
+      return toolbar ? require('react-dom').createPortal(row, toolbar) : row
+    }
+
+    function ConversationBrandTitle({ navigation, services, t }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
+      const showArt = state.workspacePath === '/chat' && state.mode === 'work' && !state.panelOpen && Boolean(services)
+      const controls = useChatControls(showArt)
+      if (state.workspacePath === '/chat' && services) return React.createElement(WorkConversationPart, {
+        component: 'WorkWelcome', services, t, title: state.navigation?.branding?.welcomeMessage,
+        HeroAgents: showArt ? controls?.HeroAgents : undefined
+      })
       return React.createElement('span', { 'data-dsh-welcome-title': true }, state.navigation?.branding?.welcomeMessage || t('welcomeMessage'))
     }
 
@@ -309,11 +437,85 @@ window.__ModuleLoader__.load({
       zh: { expand: '展开侧栏', collapse: '收起侧栏', create: '新建', search: '搜索' },
       en: { expand: 'Expand sidebar', collapse: 'Collapse sidebar', create: 'New…', search: 'Search' }
     }
+    const WORK_CONVERSATION_COPY = {
+      zh: {
+        workWelcome: '有什么可以帮你？',
+        quickSearch: '快速搜索',
+        workThinking: '思考中',
+        workEnterpriseModels: '企业模型',
+        workModelPickerTitle: '模型选择',
+        workModelSearch: '搜索',
+        workModelSearchClose: '关闭搜索',
+        workIntro: '对话使用已配置的模型。历史记录保存在当前工作区。',
+        workAsk1: '介绍这个工作台能做什么',
+        workAsk2: '用三句话写一份产品更新',
+        workAsk3: '给排程应用取五个名字',
+        workSelectFolder: '请先选择工作区。',
+        workDraft: '请先发送或清空当前草稿。',
+        workHistory: '会话历史',
+        workOpenHistory: '打开会话历史',
+        workCloseHistory: '收起会话历史',
+        workRecent: '最近',
+        workHistoryEmpty: '你发起的对话会显示在这里。',
+        workRename: '重命名',
+        workMarkRead: '标为已读',
+        workMarkUnread: '标为未读',
+        workDelete: '删除对话',
+        workExport: '导出对话',
+        workExportAll: '导出会话历史',
+        workCopy: '复制对话',
+        workCopied: '已复制',
+        workActions: '更多对话操作',
+        workLocal: '当前工作区',
+        workRenameTitle: '对话标题',
+        workSave: '保存',
+        workFailed: '操作失败，请重试。',
+        workSpeak: '朗读回复',
+        workStopSpeech: '停止朗读',
+        workAccount: '账户设置'
+      },
+      en: {
+        workWelcome: 'How can I help?',
+        quickSearch: 'Quick search',
+        workThinking: 'Thinking',
+        workEnterpriseModels: 'Enterprise models',
+        workModelPickerTitle: 'Model selection',
+        workModelSearch: 'Search',
+        workModelSearchClose: 'Close search',
+        workIntro: 'Chat with your configured model. History is saved in this workspace.',
+        workAsk1: 'What can this workspace do?',
+        workAsk2: 'Write a product update in three sentences',
+        workAsk3: 'Suggest five names for a scheduling app',
+        workSelectFolder: 'Choose a workspace first.',
+        workDraft: 'Send or clear your current draft first.',
+        workHistory: 'Chat history',
+        workOpenHistory: 'Open chat history',
+        workCloseHistory: 'Collapse chat history',
+        workRecent: 'Recent',
+        workHistoryEmpty: 'Your conversations will appear here.',
+        workRename: 'Rename',
+        workMarkRead: 'Mark as read',
+        workMarkUnread: 'Mark as unread',
+        workDelete: 'Delete conversation',
+        workExport: 'Export conversation',
+        workExportAll: 'Export chat history',
+        workCopy: 'Copy conversation',
+        workCopied: 'Copied',
+        workActions: 'More conversation actions',
+        workLocal: 'Current workspace',
+        workRenameTitle: 'Conversation title',
+        workSave: 'Save',
+        workFailed: 'Action failed. Try again.',
+        workSpeak: 'Read response aloud',
+        workStopSpeech: 'Stop reading',
+        workAccount: 'Account settings'
+      }
+    }
     const MODES_COPY = {
-      zh: { welcomeMessage: '来一起创造', welcome: '欢迎来到', newConversation: '新建对话', navigation: '导航', moreNavigation: '更多', recent: '对话', projects: '工作区', all: '所有会话', results: '搜索结果', cloud: '云端聊天', local: '本地工作', recentEmpty: '暂无最近会话', recentSearchEmpty: '当前列表没有匹配的会话', chat: '聊天', work: '工作', label: '聊天与工作', loading: '正在连接企业聊天…', error: '企业聊天连接失败，请重试', retry: '重新连接', refresh: '刷新聊天记录', historyLoading: '正在加载聊天记录…', historyError: '加载失败，点击重试', empty: '暂无聊天记录', more: '加载更多', newChat: '新聊天', signIn: '登录企业账号', signInTitle: '登录后使用聊天', signInDescription: '聊天由企业平台提供。登录后，即可使用平台中的模型和对话记录。', continueWork: '继续使用工作', close: '关闭', justNow: '刚刚',
+      zh: { ...WORK_CONVERSATION_COPY.zh,  workspaceImagePrompt: '请生成图像：{prompt}', workspaceAgentsUnavailable: '请先在插件管理中启用多代理协作。', workspaceLoading: '正在打开工作台…', workspaceFailed: '工作台页面加载失败。', workspaceRetry: '重新加载', welcomeMessage: '来一起创造', welcome: '欢迎来到', newConversation: '新建对话', navigation: '导航', moreNavigation: '更多', recent: '对话', projects: '工作区', all: '所有会话', results: '搜索结果', cloud: '云端聊天', local: '本地工作', recentEmpty: '暂无最近会话', recentSearchEmpty: '当前列表没有匹配的会话', chat: '聊天', work: '工作', label: '聊天与工作', loading: '正在连接企业聊天…', error: '企业聊天连接失败，请重试', retry: '重新连接', refresh: '刷新聊天记录', historyLoading: '正在加载聊天记录…', historyError: '加载失败，点击重试', empty: '暂无聊天记录', more: '加载更多', newChat: '新聊天', signIn: '登录企业账号', signInTitle: '登录后使用聊天', signInDescription: '聊天由企业平台提供。登录后，即可使用平台中的模型和对话记录。', continueWork: '继续使用工作', close: '关闭', justNow: '刚刚',
         reorderNavigation: '调整顺序', navigationOrderDescription: '拖动调整顺序，前 5 个显示在侧栏，其余放入“更多”。也可以使用上移、下移按钮。', navigationMoveUp: '上移', navigationMoveDown: '下移', navigationDirect: '侧栏', navigationOverflow: '更多', navigationOrderSave: '保存', navigationOrderCancel: '取消', navigationOrderError: '保存顺序失败，请重试。',
         multiAgentCollaboration: '多代理协作', botBack: '返回', botBackToAgent: '返回经典 Agent 界面', hostedAppBack: '返回应用中心', hostedAppBackToSquare: '返回应用广场', hostedAppLoading: '正在打开应用…', hostedAppError: '应用加载失败。', hostedAppActionError: '操作失败，请重试。', hostedAppRetry: '重试' },
-      en: { welcomeMessage: "Let's Create Together", welcome: 'Welcome', newConversation: 'New conversation', navigation: 'Navigation', moreNavigation: 'More', recent: 'Conversations', projects: 'Workspaces', all: 'All conversations', results: 'Search results', cloud: 'Cloud chat', local: 'Local work', recentEmpty: 'No recent conversations', recentSearchEmpty: 'No matches in the current list', chat: 'Chat', work: 'Work', label: 'Chat and Work', loading: 'Connecting to enterprise Chat…', error: 'Could not connect to enterprise Chat. Try again.', retry: 'Reconnect', refresh: 'Refresh Chat history', historyLoading: 'Loading history…', historyError: 'Loading failed. Retry', empty: 'No chats yet', more: 'Load more', newChat: 'New chat', signIn: 'Sign in to your enterprise account', signInTitle: 'Sign in to use Chat', signInDescription: 'Chat is provided by your enterprise platform. Sign in to use its models and conversations.', continueWork: 'Continue in Work', close: 'Close', justNow: 'Now',
+      en: { ...WORK_CONVERSATION_COPY.en,  workspaceImagePrompt: 'Generate an image: {prompt}', workspaceAgentsUnavailable: 'Enable the agent team in Plugins first.', workspaceLoading: 'Opening workspace…', workspaceFailed: 'Could not load the workspace.', workspaceRetry: 'Reload', welcomeMessage: "Let's Create Together", welcome: 'Welcome', newConversation: 'New conversation', navigation: 'Navigation', moreNavigation: 'More', recent: 'Conversations', projects: 'Workspaces', all: 'All conversations', results: 'Search results', cloud: 'Cloud chat', local: 'Local work', recentEmpty: 'No recent conversations', recentSearchEmpty: 'No matches in the current list', chat: 'Chat', work: 'Work', label: 'Chat and Work', loading: 'Connecting to enterprise Chat…', error: 'Could not connect to enterprise Chat. Try again.', retry: 'Reconnect', refresh: 'Refresh Chat history', historyLoading: 'Loading history…', historyError: 'Loading failed. Retry', empty: 'No chats yet', more: 'Load more', newChat: 'New chat', signIn: 'Sign in to your enterprise account', signInTitle: 'Sign in to use Chat', signInDescription: 'Chat is provided by your enterprise platform. Sign in to use its models and conversations.', continueWork: 'Continue in Work', close: 'Close', justNow: 'Now',
         reorderNavigation: 'Reorder navigation', navigationOrderDescription: 'Drag to reorder. The first 5 appear in the sidebar; the rest appear under More. You can also use the Move up and Move down buttons.', navigationMoveUp: 'Move up', navigationMoveDown: 'Move down', navigationDirect: 'Sidebar', navigationOverflow: 'More', navigationOrderSave: 'Save', navigationOrderCancel: 'Cancel', navigationOrderError: 'Could not save the order. Try again.',
         multiAgentCollaboration: 'Multi-Agent Collaboration', botBack: 'Back', botBackToAgent: 'Back to classic Agent', hostedAppBack: 'Back to App Center', hostedAppBackToSquare: 'Back to Discover', hostedAppLoading: 'Opening app…', hostedAppError: 'Could not load the app.', hostedAppActionError: 'The action failed. Try again.', hostedAppRetry: 'Retry' }
     }
@@ -330,7 +532,7 @@ window.__ModuleLoader__.load({
     // apart from a real color; the probe never renders, so the sentinel is never seen.
     const PALETTE_FALLBACK = [1, 2, 3]
 
-    function samplePalette() {
+    function samplePalette(useWorkspaceSurface) {
       if (!document.body) return undefined
       const probe = document.createElement('span')
       probe.setAttribute('aria-hidden', 'true')
@@ -343,11 +545,11 @@ window.__ModuleLoader__.load({
           if (channels.length < 3 || PALETTE_FALLBACK.every((channel, index) => channel === channels[index])) return undefined
           return channels
         }
-        const surface = read(PALETTE_TOKENS.surface)
+        const surface = read(useWorkspaceSurface ? '--dsh-workspace-main-surface' : PALETTE_TOKENS.surface)
         if (!surface) return undefined
         const palette = {}
         for (const [role, token] of Object.entries(PALETTE_TOKENS)) {
-          const channels = read(token)
+          const channels = role === 'surface' ? surface : read(token)
           if (!channels) return undefined
           // Translucent host tokens (borders, hover fills) are flattened over the surface they sit on.
           const alpha = channels.length > 3 ? channels[3] : 1
@@ -361,32 +563,230 @@ window.__ModuleLoader__.load({
 
     let sampledPalette
     /**
-     * The palette only moves with the theme, so a successful probe is kept per theme rather than run
-     * per frame; a probe that found no tokens yet (theme styles still loading) is tried again next time.
+     * Reuse the sampled palette while the theme and surface stay the same.
+     * If the theme styles are still loading, retry on the next presentation.
      */
-    function hostPalette() {
+    function hostPalette(useWorkspaceSurface) {
       const theme = document.body?.hasAttribute('data-ds-dark-theme') ? 'dark' : 'light'
-      if (sampledPalette?.theme !== theme) {
-        const value = samplePalette()
-        sampledPalette = value ? { theme, value } : undefined
+      if (sampledPalette?.theme !== theme || sampledPalette.useWorkspaceSurface !== useWorkspaceSurface) {
+        const value = samplePalette(useWorkspaceSurface)
+        sampledPalette = value ? { theme, useWorkspaceSurface, value } : undefined
         return value
       }
       return sampledPalette.value
     }
 
     /** One renderer-owned mode/history controller shared by the content and sidebar slots. */
+    async function loadWorkspacePages() {
+      await bindWorkspaceHost()
+      return import('/desktop-workspace/pages.js')
+    }
+
+    function WorkspaceView({ navigation, path, t }) {
+      const [result, setResult] = React.useState(null)
+      const [attempt, retry] = React.useReducer(number => number + 1, 0)
+      React.useEffect(() => {
+        let active = true
+        setResult(null)
+        loadWorkspacePages().then(module => {
+          if (!active) return
+          navigation.registerPageLocale(module.pagesMessages)
+          setResult({ Page: module.WorkspacePages })
+        }).catch(error => {
+          console.error('[desktop-workspace] Loading pages failed', error)
+          if (active) setResult({ failed: true })
+        })
+        return () => { active = false }
+      }, [attempt])
+      return React.createElement('section', { className: 'dshWorkspacePages', 'data-workspace-path': path },
+        result?.Page ? React.createElement(result.Page, { path, navigate: navigation.navigate, host: navigation.host }) :
+          React.createElement('div', { role: 'status', className: 'dshWorkspaceLoadState' },
+            t(result?.failed ? 'workspaceFailed' : 'workspaceLoading'),
+            result?.failed && React.createElement('button', { type: 'button', onClick: retry }, t('workspaceRetry'))))
+    }
+
+    const workspacePanels = { '/plugins': 'plugins', '/ai-chat': 'code-workbench-layout', '/ai-image-generation': 'copylee-image-gen.paintings', '/project-board': 'super-kanban' }
+    const workspacePanelRoutes = new Map(Object.entries(workspacePanels).map(([path, id]) => [id, path]))
+    const workspacePanelPath = id => workspacePanelRoutes.get(id) ?? '/panel/' + encodeURIComponent(id)
+    const workspaceRemoteIds = new Set(['knowledge', 'channel', 'apps', 'capabilities', 'skills', 'square'])
+    const remoteModuleAliases = { capabilities: 'skills', skills: 'capabilities' }
+    const workspaceDestinations = new Set(['chat', 'plugins', 'knowledge', 'channel', 'apps', 'capabilities', 'skills', 'square', 'lab', 'components', 'charts', 'icons', 'templates', 'admin', 'model', 'harness'])
     function createChatNavigation(ctx) {
-      let value = { mode: 'work', connected: false, phase: 'idle', epoch: undefined, items: [], page: 0, hasMore: false, historyPhase: 'idle', settingsOpen: false, signInPromptOpen: false, approvalsOpen: false, accountDialogOpen: false, settingsSurface: undefined, pageId: undefined, navigation: undefined, workLanding: false, nativeWork: true, panelOpen: false, activePanelId: null }
+      let value = { mode: 'work', connected: false, phase: 'idle', epoch: undefined, items: [], page: 0, hasMore: false, historyPhase: 'idle', settingsOpen: false, signInPromptOpen: false, approvalsOpen: false, accountDialogOpen: false, settingsSurface: undefined, pageId: undefined, remotePageId: undefined, navigation: undefined, workLanding: false, nativeWork: true, panelOpen: false, activePanelId: null }
+      const enabled = typeof document !== 'undefined' && Boolean(document.querySelector?.('link[href="/desktop-workspace/workspace.css"]'))
+      const trail = []
+      value.workspacePath = enabled ? '/chat' : undefined
+      value.workspaceEntries = []
       const listeners = new Set()
       let active = false, revision = 0, historyRequest = 0, historyDirty = false
+      let pendingRemoteId
+      let resumeChatAfterSignIn = false
       const publish = (patch) => { value = { ...value, ...patch }; listeners.forEach(fn => fn()) }
+      const hasPanel = id => ctx.slots.entries('main').some(entry => entry.options.key === id)
+      const currentBot = () => readBotReturn(createBotNavigation(ctx.slots).snapshot())
+      let panelSource, iconRenderer, selectWorkspacePanel, botAction
+      function WorkspacePanelIcon({ id }) {
+        return iconRenderer?.(id) ?? React.createElement(NavigationIcon, { id: 'apps' })
+      }
+      const openWorkspacePanel = id => {
+        if (!panelSource?.some(panel => panel.id === id) || !hasPanel(id)) return
+        routeRevision++
+        resumeChatAfterSignIn = false
+        leaveBot()
+        publish({ workspacePath: workspacePanelPath(id), workspaceNative: true, mode: 'work', pageId: undefined, remotePageId: undefined, signInPromptOpen: false })
+        selectWorkspacePanel(id)
+      }
+      const syncWorkspaceEntries = () => {
+        const panels = new Set(ctx.slots.entries('main').map(entry => entry.options.key))
+        const menu = (panelSource ?? []).filter(({ id }) => panels.has(id))
+        const entries = menu.map(({ id, label }) => ({
+          id: `panel:${id}`, kind: 'panel', panelId: id, label,
+          route: workspacePanelPath(id),
+          glyph: React.createElement(WorkspacePanelIcon, { id }),
+          open: () => openWorkspacePanel(id)
+        }))
+        if (botAction) entries.unshift({
+          id: BOT_RETURN_ID, kind: 'local', route: '/multi-agent-chat',
+          label: ctx.locale.bind(MODES_NS)('multiAgentCollaboration'),
+          renderGlyph: visible => visible ? React.createElement(MultiAgentNavigationGlyph) : null,
+          open: () => currentBot()?.open()
+        })
+        if (entries.length === value.workspaceEntries.length && entries.every((entry, index) =>
+          entry.id === value.workspaceEntries[index].id && entry.label === value.workspaceEntries[index].label)) return
+        publish({ workspaceEntries: entries })
+      }
+      const setWorkspacePanelSource = (panels, renderPanelIcon, selectPanel) => {
+        if (!enabled || !panels || !renderPanelIcon || !selectPanel) return
+        iconRenderer = renderPanelIcon
+        selectWorkspacePanel = selectPanel
+        if (panelSource === panels) return
+        panelSource = panels
+        syncWorkspaceEntries()
+      }
+      let workbenches, routeRevision = 0
+      const isNativeBot = () => value.workspaceNative && value.workspacePath === '/multi-agent-chat'
+      const leaveBot = () => {
+        if (isNativeBot()) currentBot()?.back()
+      }
+      const closePanel = () => {
+        if (ctx.layout.panelInfo.getSnapshot().activePanelId !== null) ctx.layout.selectPanel(null)
+      }
+      const openDesktop = () => {
+        routeRevision++
+        resumeChatAfterSignIn = false
+        leaveBot()
+        closePanel()
+        publish({ workspacePath: undefined, workspaceNative: false, mode: 'work', pageId: undefined, remotePageId: undefined })
+      }
+      const showEnterprisePage = id => {
+        // The current Apps document is already behind its hosted child.
+        if (value.hostedApp && id === 'apps' && /^\/apps\/?$/u.test(value.path ?? '')) {
+          return window.dshEnterpriseChat.closeHostedApp()
+        }
+        return window.dshEnterpriseChat.openPage(id)
+      }
+      /**
+       * Open an enterprise module inside the workspace chrome. Unlike the
+       * legacy chat-mode page switch, `workspacePath` stays set so the flat
+       * menu and toolbar remain mounted while the native view fills the
+       * content seat.
+       */
+      const openRemoteModule = async (id) => {
+        if (!workspaceRemoteIds.has(id)) return
+        resumeChatAfterSignIn = false
+        if (!value.connected) { publish({ signInPromptOpen: true }); return }
+        const authorized = value.navigation?.entries.find(entry => entry.id === id || entry.id === remoteModuleAliases[id])
+        // A missing report means the enterprise document has not loaded yet.
+        // Show the scene so the host can connect and finish on `applyState`.
+        if (value.navigation !== undefined && !authorized) return
+        const moduleId = authorized?.id ?? id
+        const request = ++routeRevision
+        leaveBot()
+        ctx.layout.selectPanel(null)
+        publish({
+          mode: 'chat', workspacePath: '/' + moduleId, workspaceNative: false,
+          pageId: moduleId, remotePageId: moduleId, signInPromptOpen: false
+        })
+        if (!authorized) { pendingRemoteId = id; return }
+        pendingRemoteId = undefined
+        const epoch = value.epoch
+        try {
+          await showEnterprisePage(moduleId)
+        } catch {
+          if (!active || request !== routeRevision || epoch !== value.epoch || value.remotePageId !== moduleId) return
+          publish({ workspacePath: '/chat', mode: 'work', remotePageId: undefined, pageId: undefined })
+          void readHostState()
+        }
+      }
+      const navigate = (path, remember = true, afterOpen) => {
+        if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) return
+        const url = new URL(path, 'https://workspace.invalid')
+        if (url.origin !== 'https://workspace.invalid') return
+        const target = url.pathname === '/' ? '/chat' : url.pathname
+        if (target === '/settings') return host.openCapability('settings')
+        if (target === '/ai-profile') return host.openCapability('usage')
+        if (!workspaceDestinations.has(target.split('/')[1])) return
+        if (workspaceRemoteIds.has(target.slice(1))) return openRemoteModule(target.slice(1))
+        const request = ++routeRevision
+        const preview = url.searchParams.get('preview') === '1'
+        resumeChatAfterSignIn = false
+        const panel = !preview && workspacePanels[target]
+        const nativePanel = Boolean(panel && hasPanel(panel))
+        const workspacePath = nativePanel || target === '/chat' ? target : path
+        const previous = value.workspacePath
+        if (remember && previous && previous !== workspacePath && workspaceDestinations.has(previous.split(/[/?#]/u, 2)[1])) {
+          trail.push(previous)
+        }
+        leaveBot()
+        ctx.layout.selectPanel(nativePanel ? panel : null)
+        publish({ workspacePath, workspaceNative: nativePanel, mode: 'work', pageId: undefined, remotePageId: undefined, signInPromptOpen: false })
+        if (target === '/chat' && workbenches && !value.nativeWork) {
+          const leaving = workbenches.leave()
+          // Workbench persistence may fail. Keep the original workspace available for retry.
+          return leaving.then(() => {
+            if (active && request === routeRevision && value.workspacePath === workspacePath) return afterOpen?.()
+          }, error => {
+            if (!active || request !== routeRevision || value.workspacePath !== workspacePath) return
+            openDesktop()
+            workbenches?.run(Promise.reject(error))
+          })
+        }
+        return afterOpen?.()
+      }
+      const pageNamespace = 'desktop.workspacePages'
+      let pageLocaleMounted = false
+      const registerPageLocale = messages => {
+        if (pageLocaleMounted || !messages) return
+        ctx.effect(() => ctx.locale.register(pageNamespace, messages), 'desktop workspace: page locale')
+        pageLocaleMounted = true
+      }
+      const host = {
+        t: (...args) => ctx.locale.bind(pageNamespace)(...args),
+        get locale() { return ctx.locale.getSnapshot().active },
+        setTheme(mode) { if (mode === 'light' || mode === 'dark') ctx.theme.setTheme(mode) },
+        async getModelStatus(signal) { return (await import('/desktop-workspace/workspace-host.js')).getModelStatus(ctx, signal) },
+        async listTasks(signal) { return (await import('/desktop-workspace/workspace-host.js')).listTasks(ctx, signal) },
+        openTask(id) { return navigate('/chat', true, () => ctx.uiWorkspace.openSession(id)) },
+        openCapability(name) {
+          const sections = { settings: 'general', usage: 'enterprise-account', model: 'models' }
+          if (Object.hasOwn(sections, name)) {
+            window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: sections[name] } }))
+          }
+        }
+      }
       const select = (mode) => {
         if (mode === 'chat' && !value.connected) {
+          resumeChatAfterSignIn = value.workspacePath === '/chat'
           publish({ signInPromptOpen: true })
           return false
         }
+        const workspacePath = value.workspacePath ? '/chat' : undefined
         const dismissApp = mode === 'work' && value.mode !== 'work' && value.hostedApp
-        publish({ mode, pageId: undefined, signInPromptOpen: false })
+        routeRevision++
+        leaveBot()
+        if (value.workspaceNative && mode === 'chat') closePanel()
+        resumeChatAfterSignIn = false
+        publish({ mode, workspacePath, workspaceNative: false, pageId: undefined, remotePageId: undefined, signInPromptOpen: false })
         if (dismissApp) void window.dshEnterpriseChat.closeHostedApp(false).catch(() => { if (active) void readHostState() })
         return true
       }
@@ -424,10 +824,10 @@ publish({ items: [...new Map(items.map(item => [item.id, item])).values()], page
       })
       const open = async (id) => {
         if (!select('chat')) return
-        const epoch = value.epoch
+        const request = routeRevision, epoch = value.epoch
         try {
           await window.dshEnterpriseChat.open(id)
-          if (active && epoch === value.epoch) { publish({ conversationId: id }); void refreshHistory() }
+          if (active && request === routeRevision && epoch === value.epoch) { publish({ conversationId: id }); void refreshHistory() }
         }
         catch { if (active && epoch === value.epoch) void readHostState() }
       }
@@ -436,18 +836,34 @@ publish({ items: [...new Map(items.map(item => [item.id, item])).values()], page
       const applyState = (next, refresh = false) => {
         const identityChanged = next.epoch !== value.epoch
         const signedIn = next.connected && !value.connected
+        const resumeChat = signedIn && value.workspacePath === '/chat' && resumeChatAfterSignIn
+        if (resumeChat) resumeChatAfterSignIn = false
         const conversationChanged = next.conversationId !== value.conversationId
         const becameReady = next.phase === 'ready' && value.phase !== 'ready'
         const clearHistory = identityChanged || !next.connected
+        const remotePageId = value.remotePageId && next.connected && !identityChanged &&
+          (next.navigation ? next.navigation.entries.some(entry =>
+            entry.id === value.remotePageId || entry.id === remoteModuleAliases[value.remotePageId]) : true)
+          ? value.remotePageId : undefined
+        const remoteLost = value.remotePageId !== undefined && remotePageId === undefined
 if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
         publish({
           ...next,
+          remotePageId,
+          ...(remoteLost ? { workspacePath: '/chat', workspaceNative: false } : {}),
           hostedApp: next.connected ? next.hostedApp : undefined,
           ...(clearHistory ? { items: [], page: 0, hasMore: false, historyPhase: 'idle' } : {}),
           signInPromptOpen: next.connected ? false : value.signInPromptOpen,
           pageId: next.navigation?.entries.find(entry => entry.active)?.id,
-          mode: next.connected ? signedIn ? 'chat' : value.mode : 'work'
+          mode: next.connected && !remoteLost ? resumeChat || signedIn && !value.workspacePath ? 'chat' : value.mode : 'work'
         })
+        if (pendingRemoteId !== undefined && next.navigation !== undefined) {
+          const id = pendingRemoteId
+          pendingRemoteId = undefined
+          const authorized = next.navigation.entries.find(entry => entry.id === id || entry.id === remoteModuleAliases[id])
+          if (remotePageId === id && authorized) void openRemoteModule(authorized.id)
+        }
+        if (!next.connected) pendingRemoteId = undefined
         if (signedIn) window.dispatchEvent(new CustomEvent('dsh-desktop:close-settings'))
         if (next.connected && next.phase === 'ready' && (refresh || identityChanged || signedIn || conversationChanged || becameReady)) void refreshHistory()
       }
@@ -471,42 +887,45 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
       return {
         snapshot: () => value,
         subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn) },
-        select, open, refreshHistory, deletion,
+        select, open, refreshHistory, deletion, navigate, openDesktop, openRemoteModule, host, registerPageLocale, setWorkspacePanelSource, workspaceEnabled: enabled,
+        canGoBack: () => trail.length > 0,
+        goBack() { navigate(trail.pop() || '/chat', false) },
         requestDelete(id, title, epoch) {
           if (value.connected && epoch === value.epoch && value.items.some(item => item.id === id)) deletion.request(id, title, epoch)
         },
         bindWorkbench(service) {
+          workbenches = service
           const sync = () => {
             const snapshot = service.getSnapshot()
             publish({ nativeWork: snapshot.enabled === false || snapshot.state.active == null })
           }
           const unsubscribe = service.subscribe(sync)
           sync()
-          return () => { unsubscribe(); publish({ nativeWork: true }) }
+          return () => { unsubscribe(); workbenches = undefined; publish({ nativeWork: true }) }
         },
-        dismissSignIn() { publish({ signInPromptOpen: false }) },
+        dismissSignIn() { resumeChatAfterSignIn = false; publish({ signInPromptOpen: false }) },
         signIn() {
           publish({ signInPromptOpen: false })
           window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: 'enterprise-account' } }))
         },
         async openPage(id) {
           if (!value.connected || !value.navigation?.entries.some(entry => entry.id === id)) return
-          const hostedApp = value.hostedApp
-          const returningToDirectory = hostedApp && id === 'apps' && /^\/apps\/?$/u.test(value.path ?? '')
+          if (value.workspacePath) return openRemoteModule(id)
+          leaveBot()
           ctx.layout.selectPanel(null)
-          publish({ mode: 'chat', pageId: id })
+          publish({ mode: 'chat', workspacePath: undefined, workspaceNative: false, pageId: id })
           const epoch = value.epoch
-          try {
-            // Apps already owns the document behind an app launched from the center.
-            if (returningToDirectory) await window.dshEnterpriseChat.closeHostedApp()
-            else await window.dshEnterpriseChat.openPage(id)
-          }
+          try { await showEnterprisePage(id) }
           catch { if (active && epoch === value.epoch) void readHostState() }
         },
+        openRemoteModule,
         choose(mode) {
+          const inChatWorkspace = value.workspacePath === '/chat'
+          if (inChatWorkspace && mode === value.mode) return true
+          const currentChat = value.conversationId
           if (!select(mode)) return false
-          if (mode === 'chat' && value.conversationId !== 'new') void open('new')
-          if (mode === 'work' && (!value.workLanding || value.panelOpen)) ctx.uiWorkspace.startSession()
+          if (mode === 'chat' && !(inChatWorkspace ? currentChat : value.conversationId === 'new')) void open('new')
+          if (mode === 'work' && !inChatWorkspace && (!value.workLanding || value.panelOpen)) ctx.uiWorkspace.startSession()
           return true
         },
         start() {
@@ -519,7 +938,7 @@ const hasNavigationHandler = typeof ctx.uiWorkspace.registerNavigationHandler ==
 const disposeNavigation = hasNavigationHandler
   ? ctx.uiWorkspace.registerNavigationHandler((intent, workspaceId) => {
     if (intent === 'new' && workspaceId === undefined && value.mode === 'chat') { void open('new'); return true }
-    select('work')
+    if (!value.workspacePath || value.mode === 'chat') select('work')
   })
   : () => {}
 // This host never notifies session opens. A history click still replaces
@@ -558,11 +977,57 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           }
           const panel = () => {
             const { activePanelId } = ctx.layout.panelInfo.getSnapshot()
+            // The layout subscription also fires when unrelated layout state changes.
+            if (value.activePanelId === activePanelId) return
             const panelOpen = activePanelId !== null
+            // A plugin can select a detail panel without publishing a menu row.
+            // Keep it inside the current shell, including before menu discovery finishes.
+            const route = value.workspacePath && panelOpen ? workspacePanelPath(activePanelId) : undefined
+            if (panelOpen) leaveBot()
             if (panelOpen && value.mode !== 'work') select('work')
-            publish({ panelOpen, activePanelId })
+            const leavingPanel = value.workspaceNative && !panelOpen && value.activePanelId && value.workspacePath !== '/multi-agent-chat'
+            publish({ panelOpen, activePanelId, remotePageId: undefined, ...(route ? { workspacePath: route, workspaceNative: true } :
+              leavingPanel ? { workspacePath: '/chat', workspaceNative: false } : panelOpen ? { workspacePath: undefined, workspaceNative: false } : {}) })
           }
           const unsubscribe = ctx.layout.panelInfo.subscribe(panel)
+          let stopBot = () => {}, stopBotSlots = () => {}
+          let stopMainSlots = () => {}, stopWorkspaceLocale = () => {}
+          if (enabled) {
+            stopMainSlots = ctx.slots.subscribe('main', () => {
+              syncWorkspaceEntries()
+              if (value.workspaceNative && value.activePanelId && !hasPanel(value.activePanelId)) closePanel()
+            })
+            stopWorkspaceLocale = ctx.locale.subscribe(syncWorkspaceEntries)
+            const source = createBotNavigation(ctx.slots)
+            let entry
+            const attachBot = () => {
+              const next = source.snapshot()
+              if (entry === next) return
+              stopBot(); stopBot = () => {}; entry = next
+              const bot = readBotReturn(entry)
+              botAction = bot
+              syncWorkspaceEntries()
+              if (!bot) {
+                if (isNativeBot()) publish({ workspacePath: '/chat', workspaceNative: false })
+                return
+              }
+              const syncSurface = () => {
+                if (bot.snapshot() === 'bot') {
+                  closePanel()
+                  publish({ mode: 'work', workspacePath: '/multi-agent-chat', workspaceNative: true, pageId: undefined, remotePageId: undefined })
+                } else if (isNativeBot()) {
+                  publish({ workspacePath: '/chat', workspaceNative: false })
+                }
+              }
+              // Discovery can finish after a user has opened a page. A restored
+              // plugin surface must not replace that page or its active panel.
+              if (bot.snapshot() === 'bot' && !isNativeBot()) bot.back()
+              else syncSurface()
+              stopBot = bot.subscribe(syncSurface)
+            }
+            stopBotSlots = source.subscribe(attachBot)
+            attachBot()
+          }
           const unsubscribeSessions = ctx.sessions.list.subscribe(workState)
           const unsubscribeChat = window.dshEnterpriseChat?.subscribe?.((next) => {
             revision++
@@ -578,7 +1043,8 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           document.addEventListener('visibilitychange', visibility)
           void sync()
           return () => {
-active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); unsubscribeSessions(); unsubscribeWork(); unsubscribeChat?.()
+            active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); unsubscribeSessions(); unsubscribeWork(); unsubscribeChat?.()
+            stopBot(); stopBotSlots(); stopMainSlots(); stopWorkspaceLocale()
             window.removeEventListener('dsh-desktop:enterprise-account-changed', account)
             disposeNavigation()
             if (revealWorkSession && ctx.uiWorkspace.openSession === revealWorkSession) ctx.uiWorkspace.openSession = originalOpenSession
@@ -593,7 +1059,7 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
       }
     }
     /** Cloud rows use the same title reveal speed and geometry as Harness sessions. */
-    function CloudHistoryRow({ item, selected, navigation, t, deleteText }) {
+    function CloudHistoryRow({ item, selected, navigation, t, deleteText, workspace }) {
       const [menuOpen, setMenuOpen] = React.useState(false)
       const title = React.useRef(null)
       const frame = React.useRef(0)
@@ -630,6 +1096,7 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
         React.createElement('time', { dateTime: new Date(item.updatedAt).toISOString() }, historyTime(item.updatedAt, t))),
         React.createElement(Menu, {
           open: menuOpen, onClose: () => setMenuOpen(false), portal: true, align: 'end', autoFocus: true, dense: true,
+          animatePresence: workspace, listClassName: workspace ? 'dshWorkspacePopup' : undefined,
           anchor: React.createElement('button', { type: 'button', className: 'dshCloudHistoryActions', 'aria-label': deleteText('actions'), 'aria-haspopup': 'menu', 'aria-expanded': menuOpen, onClick: () => setMenuOpen(open => !open) }, '⋯')
         }, React.createElement(MenuItemButton, {
           danger: true, onSelect: () => {
@@ -649,10 +1116,13 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
       const local = items.map(item => ({ ...item, key: `work:${item.id}`, kind: 'work' }))
       const cloud = archivedOnly ? [] : state.items.filter(item => (item.title || t('newChat')).toLocaleLowerCase().includes(search))
         .map(item => ({ ...item, key: `chat:${item.id}`, kind: 'chat', updatedAt: Date.parse(item.updatedAt) || 0 }))
-      const rows = [...local, ...cloud].sort((a, b) => Number(!!b.blank) - Number(!!a.blank) || Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt || a.key.localeCompare(b.key))
+      const grouped = state.workspacePath === '/chat' && mode === 'projects'
+      const rows = (grouped ? cloud : [...local, ...cloud]).sort((a, b) => Number(!!b.blank) - Number(!!a.blank) || Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt || a.key.localeCompare(b.key))
+      const renderLocal = item => React.createElement('div', { key: item.key, 'data-history-kind': 'work' }, item.render(state.mode === 'work'))
       return React.createElement('div', { className: 'dshSharedCollection', 'data-mode': state.mode },
         projects(state.mode === 'work', hiddenWorkspaceId),
-        React.createElement(ListSection, {
+        grouped && local.map(renderLocal),
+        (!grouped || state.connected) && React.createElement(ListSection, {
           className: 'dshRecentHistory',
           'aria-label': t(mode === 'projects' ? 'recent' : mode === 'search' ? 'results' : 'all'),
           headingClassName: 'dshHistoryHeading',
@@ -663,8 +1133,8 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
             rows.length === 0 && !resultsPending && React.createElement('div', { className: 'dshHistoryNotice' }, t(search ? 'recentSearchEmpty' : 'recentEmpty')),
             state.hasMore && !archivedOnly && React.createElement('button', { type: 'button', className: 'dshHistoryNotice', disabled: state.historyPhase === 'loading', onClick: () => navigation.refreshHistory(true) }, t('more')))
         }, rows.map(item => item.kind === 'work'
-          ? React.createElement('div', { key: item.key, 'data-history-kind': 'work' }, item.render(state.mode === 'work'))
-          : React.createElement(CloudHistoryRow, { key: item.key, item, selected: state.mode === 'chat' && !state.pageId && state.conversationId === item.id, navigation, t, deleteText }))))
+          ? renderLocal(item)
+          : React.createElement(CloudHistoryRow, { key: item.key, item, selected: state.mode === 'chat' && !state.pageId && state.conversationId === item.id, navigation, t, deleteText, workspace: state.workspacePath === '/chat' }))))
     }
     function historyTime(date, t) {
       const time = new Date(date).getTime()
@@ -689,15 +1159,16 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
       const verticalOffsetProperty = '--dsh-sidebar-overlay-offset-y'
       const offsets = new Map()
       let bounds
-      let modalOpen = false
-      let floatingRight = 0
+      let modals = []
+      let placement = { right: 0, railHint: undefined }
       let disposed = false
       let scheduled = false
-      const readModal = () => [...document.querySelectorAll(dialogSelector)].some(dialog =>
+      const readModals = () => [...document.querySelectorAll(dialogSelector)].filter(dialog =>
         dialog.checkVisibility({ checkVisibilityCSS: true }) &&
         (dialog.getAttribute('aria-modal') === 'true' || dialog.matches(`:modal, ${botDialog}`)))
       const fit = () => {
         let right = bounds?.x ?? 0
+        let railHint
         const floating = bounds ? [...document.querySelectorAll(floatingSelector)] : []
         for (const element of offsets.keys()) {
           if (floating.includes(element)) continue
@@ -709,6 +1180,21 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
         for (const element of floating) {
           if (!offsets.has(element)) sizes.observe(element)
           const previous = offsets.get(element) ?? { x: 0, y: 0 }
+          // The global rail hint is painted above an overlapping native view.
+          // Leave its anchor position and the document's viewport intact.
+          const label = element.querySelector('[data-workspace-rail-hint]')
+          if (label) {
+            offsets.set(element, previous)
+            if (element.checkVisibility({ checkVisibilityCSS: true })) {
+              const rect = element.getBoundingClientRect()
+              const text = label.textContent.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 120)
+              if (text && rect.width > 0 && rect.width <= 512 && rect.height > 0 && rect.height <= 64 && rect.right > bounds.x &&
+                  rect.bottom > bounds.y && rect.top < bounds.y + bounds.height) {
+                railHint = { text, bounds: { x: Math.max(0, rect.x), y: Math.max(0, rect.y), width: rect.width, height: rect.height } }
+              }
+            }
+            continue
+          }
           let offset = 0
           let offsetY = 0
           if (element.checkVisibility({ checkVisibilityCSS: true })) {
@@ -748,15 +1234,16 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
           }
           offsets.set(element, { x: offset, y: offsetY })
         }
-        return right
+        return { right, railHint }
       }
       const refresh = () => {
         if (disposed) return
-        const open = readModal()
-        const right = fit()
-        if (open === modalOpen && right === floatingRight) return
-        modalOpen = open
-        floatingRight = right
+        const open = readModals()
+        const next = fit()
+        const modalsChanged = open.length !== modals.length || open.some((dialog, index) => dialog !== modals[index])
+        if (!modalsChanged && next.right === placement.right && JSON.stringify(next.railHint) === JSON.stringify(placement.railHint)) return
+        modals = open
+        placement = next
         report()
       }
       const schedule = () => {
@@ -776,13 +1263,16 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
         attributeFilter: ['role', 'aria-modal', 'open', 'hidden', 'style', 'class']
       })
       document.addEventListener('visibilitychange', schedule)
-      modalOpen = readModal()
+      modals = readModals()
       return {
-        isModalOpen: () => modalOpen,
+        isModalOpen(surface) {
+          const owner = surface?.closest?.(dialogSelector)
+          return modals.some(dialog => dialog !== owner)
+        },
         fitBeside(nextBounds) {
           bounds = nextBounds
-          floatingRight = fit()
-          return floatingRight
+          placement = fit()
+          return placement
         },
         dispose() {
           disposed = true
@@ -901,18 +1391,67 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
         typeof actions.openNewChat === 'function' && typeof actions.openPalette === 'function' && React.createElement(BotRailActions, { actions, t }))
     }
 
+    function ModeTabs({ mode, select, t, onAnimate }) {
+      const tabs = React.useRef({})
+      const keyDown = event => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+        event.preventDefault()
+        onAnimate?.(false)
+        const next = event.key === 'Home' ? 'chat' : event.key === 'End' ? 'work' : mode === 'chat' ? 'work' : 'chat'
+        if (select(next)) tabs.current[next]?.focus()
+      }
+      return React.createElement('div', { role: 'tablist', 'aria-label': t('label'), className: 'dshModesTabs', onKeyDown: keyDown },
+        ...['chat', 'work'].map(key => React.createElement('button', {
+          key, id: `dsh-mode-${key}`, type: 'button', role: 'tab', 'aria-selected': mode === key,
+          'aria-controls': `dsh-panel-${key}`, tabIndex: mode === key ? 0 : -1,
+          ref: node => { tabs.current[key] = node },
+          onClick: event => { onAnimate?.(event.detail > 0 && key === 'work'); select(key) }
+        }, t(key))))
+    }
+
+    function WorkspaceModePicker({ mode, select, t }) {
+      const controls = useChatControls(true)
+      return controls
+        ? React.createElement(controls.ChatSegment, { label: t('label'), chat: t('chat'), work: t('work'), mode, onChange: select })
+        : React.createElement(ModeTabs, { mode, select, t })
+    }
+
+    function canPickMode(state) {
+      return state.mode === 'chat'
+        ? !state.hostedApp && !state.pageId && state.conversationId === 'new' && state.landing !== false
+        : state.nativeWork && state.workLanding && !state.panelOpen
+    }
+
+    function DesktopModeSeat({ navigation, fallback, ...props }) {
+      const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
+      React.useEffect(() => navigation.start(), [navigation])
+      if (navigation.workspaceEnabled && !state.workspacePath && fallback !== undefined) return fallback
+      return React.createElement(DesktopModes, { navigation, ...props })
+    }
+
     function DesktopModes({ work, rightbarWidth, resizeHandle, navigation, t, locale, slots, shortcuts, botSidebarText }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
       const { mode, settingsOpen, settingsSurface } = state
+      const inChatWorkspace = state.workspacePath === '/chat'
+      const nativeWorkDock = inChatWorkspace && mode === 'work' && state.nativeWork && !state.panelOpen
+      const showWorkspaceModePicker = inChatWorkspace && canPickMode(state)
+      const modePicker = React.useRef(null)
+      const nativeChat = mode === 'chat' && (!state.workspacePath || inChatWorkspace)
+      const workspaceView = Boolean(state.workspacePath && !inChatWorkspace && !state.remotePageId && !state.workspaceNative && !state.panelOpen)
       const workspaceDockOpen = mode === 'chat' && state.phase === 'ready' && state.workspaceDockOpen === true
-      React.useEffect(() => navigation.start(), [navigation])
       const panel = React.useRef(null)
+      const remoteSeat = React.useRef(null)
       const hostedSeat = React.useRef(null)
       const [animateWork, setAnimateWork] = React.useState(false)
-      const tabs = React.useRef({})
       const surfaceOpen = settingsOpen || state.approvalsOpen || state.accountDialogOpen
-      const hostedApp = mode === 'chat' && !surfaceOpen ? state.hostedApp : undefined
+      const hostedApp = mode === 'chat' ? state.hostedApp : undefined
       const hostedAppSlug = hostedApp?.slug
+      React.useLayoutEffect(() => {
+        const frame = nativeWorkDock && panel.current?.closest('.pI_x6G_frame')
+        if (!frame) return
+        frame.style.setProperty('--dsh-workspace-dock-preference', `${rightbarWidth ?? 0}px`)
+        return () => frame.style.removeProperty('--dsh-workspace-dock-preference')
+      }, [nativeWorkDock, rightbarWidth])
       React.useEffect(() => {
         const bridge = window.dshEnterpriseChat
         if (!bridge) return
@@ -930,10 +1469,11 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
           if (botSidebar !== observedBotSidebar) {
             botSidebarState.disconnect()
             observedBotSidebar = botSidebar
-            if (botSidebar) botSidebarState.observe(botSidebar, { attributes: true, attributeFilter: ['data-left', 'data-leaving', 'aria-hidden', 'hidden'] })
+            if (botSidebar) botSidebarState.observe(botSidebar, { attributes: true, attributeFilter: ['data-left', 'data-leaving', 'aria-hidden', 'hidden', 'class', 'style'] })
           }
-          const botSidebarMode = botSidebar?.matches(':not([data-leaving]):not([aria-hidden="true"]):not([hidden])')
-            ? botSidebar.dataset.left : undefined
+          // A compact-aware plugin may retain its expanded layout box offscreen.
+          const botSidebarMode = botSidebar?.matches(':not([data-leaving]):not([aria-hidden="true"]):not([hidden])') &&
+            botSidebar.checkVisibility({ checkVisibilityCSS: true }) ? botSidebar.dataset.left : undefined
           const botSidebarDocked = botSidebarMode === 'open' || botSidebarMode === 'rail'
           if (modes) {
             // Both tabs follow the outer rail's visual edge, including its
@@ -955,12 +1495,12 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
               else modes.style.removeProperty('--dsh-plugin-rail-inset')
             }
           }
-          const rect = panel.current?.getBoundingClientRect()
+          const rect = (state.remotePageId ? remoteSeat.current : panel.current)?.getBoundingClientRect()
           if (!rect) return
           const sidebar = document.querySelector('[data-dsh-sidebar-root]')
           // The preview overlays the grid. Crop the native view behind it without
           // changing the remote page's layout width or moving the Work panel.
-          const preview = shellFrame?.hasAttribute('data-dsh-sidebar-preview') && sidebar?.closest('.pI_x6G_sidebarCol')
+          const preview = !inChatWorkspace && shellFrame?.hasAttribute('data-dsh-sidebar-preview') && sidebar?.closest('.pI_x6G_sidebarCol')
           const previewRight = preview ? preview.getBoundingClientRect().right + 6 : 0
           const sidebarRight = !preview && sidebar?.checkVisibility({ checkVisibilityCSS: true }) ? sidebar.getBoundingClientRect().right : 0
           // DS Bot folds the shell sidebar and portals its fixed-left replacement
@@ -979,33 +1519,47 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
           // Keep the title beside the native controls instead of adding a row.
           const baseX = chrome && chrome.bottom > rect.y && chrome.left < rect.right
             ? Math.max(contentLeft, chrome.right) : contentLeft
-          const y = rect.y
-          const remote = surfaceOpen && state.settingsProtocolVersion === 1 && settingsSurface
+          // The native enterprise view paints above HTML, so start it below the host's mode switch.
+          const pickerBottom = nativeChat && modePicker.current ? modePicker.current.getBoundingClientRect().bottom : rect.y
+          const y = Math.max(rect.y, pickerBottom)
+          const height = Math.max(0, rect.height - (y - rect.y))
+          const modalPresent = surfaceOpen || Boolean(document.querySelector('[data-dsh-settings-overlay], .dshApprovalsDialog, .dshAccountDialog'))
+          const remote = modalPresent && state.settingsProtocolVersion === 1 && settingsSurface
           const safeModePageOpen = document.documentElement.hasAttribute('data-dsh-safe-mode-page')
-          const hostOverlayOpen = overlays.isModalOpen() || appRoot?.inert || document.documentElement.hasAttribute('data-dsh-about-open')
-          const palette = hostPalette()
-          const modesStyle = modes && typeof getComputedStyle === 'function' ? getComputedStyle(modes) : undefined
+          const hostOverlayOpen = overlays.isModalOpen(remote?.element) || appRoot?.inert || document.documentElement.hasAttribute('data-dsh-about-open')
+          const workspaceCard = inChatWorkspace && nativeChat && !remote
+          const remotePage = mode === 'chat' && Boolean(state.remotePageId)
+          const palette = hostPalette(workspaceCard || (remotePage && !remote))
+          const card = workspaceCard ? panel.current : modes
+          const cardStyle = card && typeof getComputedStyle === 'function' ? getComputedStyle(card) : undefined
           // Keep the native view inside the skin card's inner corners.
-          const radius = !workspaceDockOpen && modesStyle
-            ? Math.max(0, Math.round((Number.parseFloat(modesStyle.borderTopLeftRadius) || 0) - (Number.parseFloat(modesStyle.borderTopWidth) || 0)))
+          const radius = (workspaceCard || !workspaceDockOpen) && cardStyle
+            ? Math.max(0, Math.round((Number.parseFloat(cardStyle.borderTopLeftRadius) || 0) - (Number.parseFloat(cardStyle.borderTopWidth) || 0)))
             : 0
-          const chatVisible = mode === 'chat' && !surfaceOpen && !safeModePageOpen && !hostOverlayOpen && botSidebarMode !== 'drawer'
+          const chatVisible = nativeChat && !modalPresent && !safeModePageOpen && !hostOverlayOpen && botSidebarMode !== 'drawer'
+          const remotePageVisible = remotePage && !modalPresent && !safeModePageOpen && !hostOverlayOpen && botSidebarMode !== 'drawer'
           const settingsVisible = remote && !hostOverlayOpen && state.connected && remote.bounds.width > 0 && remote.bounds.height > 0
           const wideSidebar = chatVisible && document.querySelector('[data-dsh-sidebar-root][data-dsh-sidebar-wide="true"]')?.getBoundingClientRect()
-          const overlayBounds = settingsVisible ? remote.bounds : chatVisible ? { x: Math.max(baseX, previewRight), y, height: rect.height, wideSidebar } : undefined
-          const floatingRight = overlays.fitBeside(overlayBounds)
+          const overlayBounds = settingsVisible ? remote.bounds
+            : chatVisible ? { x: Math.max(baseX, previewRight), y, height, wideSidebar }
+              : remotePageVisible ? { x: rect.x, y, height } : undefined
+          const { right: floatingRight, railHint } = overlays.fitBeside(overlayBounds)
           const visibleLeft = Math.min(rect.right, Math.max(baseX, previewRight, floatingRight))
           const x = preview ? baseX : visibleLeft
           const remoteBounds = remote && { ...remote.bounds, x: Math.max(remote.bounds.x, floatingRight),
             width: Math.max(0, remote.bounds.width - Math.max(0, floatingRight - remote.bounds.x)) }
-          const hostedRect = chatVisible ? hostedSeat.current?.getBoundingClientRect() : undefined
-          if (hostedRect) panel.current.style.setProperty('--dsh-hosted-start-offset', `${visibleLeft - rect.x}px`)
+          const hostedRect = chatVisible || remotePageVisible ? hostedSeat.current?.getBoundingClientRect() : undefined
+          const hostedOffsetTarget = state.remotePageId ? remoteSeat.current : panel.current
+          if (hostedRect && hostedOffsetTarget) hostedOffsetTarget.style.setProperty('--dsh-hosted-start-offset', `${visibleLeft - rect.x}px`)
           void bridge.present({
-            visible: remote ? settingsVisible && remoteBounds.width > 0 : chatVisible,
+            visible: remote ? settingsVisible && remoteBounds.width > 0 : remotePageVisible || chatVisible,
+            ...(railHint ? { railHint } : {}),
+            ...(modalPresent && !safeModePageOpen && (nativeChat || remotePage) ? { backdrop: true } : {}),
             ...(remote ? { settings: remote.section } : {}),
             ...(palette ? { palette } : {}),
+            ...(workspaceCard ? { workspaceCard } : {}),
             radius,
-            bounds: remote ? remoteBounds : { x, y, width: Math.max(0, rect.right - x), height: Math.max(0, rect.height) },
+            bounds: remote ? remoteBounds : { x, y, width: Math.max(0, rect.right - x), height },
             ...(!remote && preview && visibleLeft > x ? { coveredLeft: visibleLeft - x } : {}),
             ...(hostedRect ? { hostedAppBounds: { x: visibleLeft, y: hostedRect.y, width: Math.max(0, hostedRect.right - visibleLeft), height: Math.max(0, hostedRect.height) } } : {}),
             theme: document.body.hasAttribute('data-ds-dark-theme') ? 'dark' : 'light',
@@ -1018,7 +1572,12 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
         if (appRoot) interaction.observe(appRoot, { attributes: true, attributeFilter: ['inert'] })
         // About covers Chat and remote settings. The recovery page covers Chat only.
         interaction.observe(document.documentElement, { attributes: true, attributeFilter: ['data-dsh-about-open', 'data-dsh-safe-mode-page'] })
-        const resize = new ResizeObserver(present)
+        const resize = new ResizeObserver(entries => {
+          const workArea = nativeWorkDock && entries.find(entry => entry.target === modes)
+          // Inline-size containment would disable this element's column subgrid.
+          if (workArea) modes.toggleAttribute('data-workspace-narrow-dock', workArea.contentRect.width < 640)
+          present()
+        })
         const followRailMotion = () => {
           if (railFrame !== null) return
           railFrame = requestAnimationFrame(() => {
@@ -1071,6 +1630,8 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
         syncRails()
         if (modes) resize.observe(modes)
         if (panel.current) resize.observe(panel.current)
+        if (modePicker.current) resize.observe(modePicker.current)
+        if (remoteSeat.current) resize.observe(remoteSeat.current)
         if (hostedSeat.current) resize.observe(hostedSeat.current)
         const sidebar = document.querySelector('[data-dsh-sidebar-root]')
         if (sidebar) {
@@ -1089,38 +1650,32 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
         const shellFrame = frame?.closest('.pI_x6G_frame') ?? frame
         if (shellFrame) chromeLayout.observe(shellFrame, { childList: true, attributes: true, attributeFilter: ['data-sidebar-collapsed', 'data-dsh-sidebar-preview'] })
         chromeLayout.observe(document.body, { childList: true })
-        const theme = new MutationObserver(present)
-        theme.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
+        const presentationStyle = new MutationObserver(present)
+        presentationStyle.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme', 'data-dsh-workspace-nav-density', 'data-dsh-workspace-native'] })
         const overlays = observeHostOverlays(present)
         const unsubscribeLocale = locale.subscribe(present)
         window.addEventListener('resize', present)
         present()
         return () => {
+          modes?.removeAttribute('data-workspace-narrow-dock')
           railMount.disconnect()
           sidebarPreviewColumn?.removeEventListener('transitionrun', onPreviewMotion)
           for (const rail of rails) observeRailMotion(rail, false)
           if (railFrame !== null) cancelAnimationFrame(railFrame)
           modes?.removeAttribute('data-dsh-plugin-rail-inset')
           if (railInset) modes?.style.removeProperty('--dsh-plugin-rail-inset')
-          overlays.dispose(); interaction.disconnect(); resize.disconnect(); botSidebarState.disconnect(); chromeLayout.disconnect(); theme.disconnect(); unsubscribeLocale(); window.removeEventListener('resize', present)
+          overlays.dispose(); interaction.disconnect(); resize.disconnect(); botSidebarState.disconnect(); chromeLayout.disconnect(); presentationStyle.disconnect(); unsubscribeLocale(); window.removeEventListener('resize', present)
         }
-      }, [mode, surfaceOpen, hostedAppSlug, settingsSurface, state.connected, state.settingsProtocolVersion, workspaceDockOpen, locale])
+      }, [mode, state.workspacePath, state.remotePageId, surfaceOpen, hostedAppSlug, settingsSurface, state.connected, state.settingsProtocolVersion, workspaceDockOpen, showWorkspaceModePicker, nativeWorkDock, locale])
       React.useEffect(() => () => {
         void window.dshEnterpriseChat?.present({ visible: false, bounds: { x: 0, y: 48, width: 0, height: 0 }, theme: 'light' }).catch(() => {})
       }, [])
-      const showModePicker = !settingsOpen && (mode === 'chat'
-        ? !state.hostedApp && !state.pageId && state.conversationId === 'new' && state.landing !== false
-        : state.nativeWork && state.workLanding && !state.panelOpen)
-      const select = navigation.choose
-      const keyDown = (event) => {
-        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
-        event.preventDefault()
-        setAnimateWork(false)
-        const next = event.key === 'Home' ? 'chat' : event.key === 'End' ? 'work' : mode === 'chat' ? 'work' : 'chat'
-        if (select(next)) tabs.current[next]?.focus()
-      }
-      return React.createElement('div', { className: 'dshModes', 'data-dsh-workspace-dock': workspaceDockOpen ? '' : undefined },
-        document.documentElement.dataset.platform === 'darwin' && slots.entriesOfSlot &&
+      const showLegacyModePicker = !state.workspacePath && !settingsOpen && canPickMode(state)
+      return React.createElement('div', {
+        className: 'dshModes', 'data-dsh-workspace-dock': workspaceDockOpen ? '' : undefined,
+        'data-workspace-native-dock': nativeWorkDock ? '' : undefined
+      },
+        !state.workspacePath && document.documentElement.dataset.platform === 'darwin' && slots.entriesOfSlot &&
           React.createElement(BotSidebarToggle, { slots, shortcuts, t: botSidebarText }),
         state.signInPromptOpen && React.createElement(Modal, {
           open: true, title: t('signInTitle'), closeLabel: t('close'), onClose: navigation.dismissSignIn,
@@ -1128,14 +1683,20 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
             React.createElement(Button, { type: 'button', variant: 'outline', onClick: navigation.dismissSignIn }, t('continueWork')),
             React.createElement(Button, { type: 'button', variant: 'primary', onClick: navigation.signIn }, t('signIn')))
         }, React.createElement('p', { className: 'dshChatSignInDescription' }, t('signInDescription'))),
-        showModePicker && React.createElement('header', { className: 'dshModesHeader' },
-          React.createElement('div', { role: 'tablist', 'aria-label': t('label'), className: 'dshModesTabs', onKeyDown: keyDown },
-            ...['chat', 'work'].map((key) => React.createElement('button', { key, id: `dsh-mode-${key}`, type: 'button', role: 'tab', 'aria-selected': mode === key, 'aria-controls': `dsh-panel-${key}`, tabIndex: mode === key ? 0 : -1, ref: (node) => { tabs.current[key] = node }, onClick: (event) => { setAnimateWork(event.detail > 0 && key === 'work'); select(key) } }, t(key))))),
-        React.createElement('section', { id: 'dsh-panel-work', role: 'tabpanel', 'aria-label': t('work'), hidden: mode !== 'work', className: 'dshModeBody dshWorkContent', 'data-reveal-controls': animateWork, onTransitionEnd: event => { if (event.propertyName === 'clip-path') setAnimateWork(false) }, style: { '--dsh-work-rightbar-width': `${rightbarWidth ?? 0}px` } }, work, resizeHandle),
-        React.createElement('section', { ref: panel, id: 'dsh-panel-chat', role: 'tabpanel', 'aria-label': t('chat'), hidden: mode !== 'chat', className: 'dshModeBody' },
-          hostedApp ? React.createElement(HostedAppContent, { key: hostedAppSlug, app: hostedApp, seat: hostedSeat, sourcePath: state.path, t }) : React.createElement('div', { className: 'dshChatStatus', role: 'status' },
+        showLegacyModePicker && React.createElement('header', { className: 'dshModesHeader' },
+          React.createElement(ModeTabs, { mode, select: navigation.choose, t, onAnimate: setAnimateWork })),
+        React.createElement('section', { id: 'dsh-panel-work', role: 'tabpanel', 'aria-label': t('work'), hidden: workspaceView || Boolean(state.remotePageId) || nativeChat, className: 'dshModeBody dshWorkContent', 'data-reveal-controls': animateWork, onTransitionEnd: event => { if (event.propertyName === 'clip-path') setAnimateWork(false) }, style: { '--dsh-work-rightbar-width': `${rightbarWidth ?? 0}px` } }, work, resizeHandle),
+        workspaceView && React.createElement(WorkspaceView, { navigation, path: state.workspacePath, t }),
+        state.remotePageId && React.createElement('section', {
+          ref: remoteSeat, id: 'dsh-panel-remote', role: 'tabpanel', 'aria-label': t('chat'),
+          className: 'dshModeBody dshRemoteContent', 'data-dsh-remote-module': state.remotePageId
+        }, hostedApp ? React.createElement(HostedAppContent, { key: hostedAppSlug, app: hostedApp, seat: hostedSeat, sourcePath: state.path, t }) : null),
+        React.createElement('section', { ref: panel, id: 'dsh-panel-chat', role: 'tabpanel', 'aria-label': t('chat'), hidden: !nativeChat, className: 'dshModeBody' },
+          hostedApp && !state.remotePageId ? React.createElement(HostedAppContent, { key: hostedAppSlug, app: hostedApp, seat: hostedSeat, sourcePath: state.path, t }) : React.createElement('div', { className: 'dshChatStatus', role: 'status' },
             React.createElement('p', null, state.phase === 'error' ? t('error') : state.phase === 'ready' ? '' : t('loading')),
-            state.connected && state.phase === 'error' && React.createElement('button', { type: 'button', onClick: () => { void window.dshEnterpriseChat.retry().catch(() => {}) } }, t('retry')))))
+            state.connected && state.phase === 'error' && React.createElement('button', { type: 'button', onClick: () => { void window.dshEnterpriseChat.retry().catch(() => {}) } }, t('retry')))),
+        showWorkspaceModePicker && React.createElement('div', { ref: modePicker, className: 'dshWorkspaceModePicker' },
+          React.createElement(WorkspaceModePicker, { mode, select: navigation.choose, t })))
     }
     const NAV_ICON_PATHS = {
       new: 'M12 20H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7M16 16v6m-3-3h6M7 8h10M7 12h5',
@@ -1410,6 +1971,61 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
       error && React.createElement('p', { role: 'alert' }, error))
     }
 
+    const WORKSPACE_CHROME_NS = 'desktop.workspaceChrome'
+    const WORKSPACE_CHROME_COPY = {
+      zh: {
+        chat: 'AI 对话', 'multi-agent-chat': '多代理协作', 'ai-chat': '代码工作台',
+        'ai-image-generation': '图像生成', 'project-board': '任务看板',
+        plugins: '插件', knowledge: '知识空间', channel: '订阅', apps: '应用', skills: '工具与技能', square: '发现广场',
+        lab: '组件实验室', charts: '数据图表', icons: '图标库', templates: '整页模板', admin: 'AI 管理后台',
+        components: 'AI 组件目录', settings: '设置', model: '模型连接', harness: '任务执行台',
+        'templates/dashboard': '通用仪表盘', 'templates/marketing': '营销分析', 'templates/finance': '财务分析',
+        'templates/hr': '人力资源', 'templates/medical-profile': '健康档案',
+        toolbar: '桌面窗口工具栏', expand: '展开导航栏', collapse: '收起导航栏', workspace: '工作台',
+        navigation: '工作台导航', quickNavigation: '工作台快捷导航', spaces: '工作空间',
+        dark: '切换深色模式', light: '切换浅色模式', native: '桌面会话与插件', unavailable: '工作台导航加载失败',
+        loading: '正在打开工作台…'
+      },
+      en: {
+        chat: 'AI chat', 'multi-agent-chat': 'Multi-agent chat', 'ai-chat': 'Code workspace',
+        'ai-image-generation': 'Image generation', 'project-board': 'Task board',
+        plugins: 'Plugins', knowledge: 'Knowledge', channel: 'Subscriptions', apps: 'Apps', skills: 'Tools and skills', square: 'Discover',
+        lab: 'Component lab', charts: 'Charts', icons: 'Icons', templates: 'Page templates', admin: 'AI administration',
+        components: 'AI components', settings: 'Settings', model: 'Model connection', harness: 'Task console',
+        'templates/dashboard': 'Dashboard', 'templates/marketing': 'Marketing analytics', 'templates/finance': 'Financial analytics',
+        'templates/hr': 'Human resources', 'templates/medical-profile': 'Health profile',
+        toolbar: 'Desktop toolbar', expand: 'Expand navigation', collapse: 'Collapse navigation', workspace: 'Workspace',
+        navigation: 'Workspace navigation', quickNavigation: 'Quick navigation', spaces: 'Workspace',
+        dark: 'Switch to dark mode', light: 'Switch to light mode', native: 'Desktop sessions and plugins', unavailable: 'Workspace navigation could not load',
+        loading: 'Opening workspace…'
+      }
+    }
+
+    function WorkspaceChromeMount({ navigation, shortcuts, t }) {
+      const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
+      const { workspacePath, workspaceNative } = state
+      const [result, setResult] = React.useState(null)
+      React.useEffect(() => {
+        let active = true
+        import('/desktop-workspace/workspace-chrome.js').then(module => {
+          if (active) setResult({ Chrome: module.createWorkspaceChrome(React, { Tooltip }) })
+        }).catch(error => {
+          console.error('[desktop-workspace] Loading navigation failed', error)
+          if (active) setResult({ failed: true })
+        })
+        return () => { active = false }
+      }, [])
+      if (!workspacePath) return null
+      if (!result || result.failed) {
+        return React.createElement('div', { className: 'dshWorkspaceStartup' },
+          React.createElement('p', { role: result?.failed ? 'alert' : 'status' }, t(result?.failed ? 'unavailable' : 'loading')),
+          result?.failed && React.createElement(Button, { type: 'button', onClick: navigation.openDesktop }, t('native')))
+      }
+      return React.createElement(result.Chrome, {
+        path: workspacePath.split(/[?#]/u, 1)[0], native: workspaceNative === true, navigation, shortcuts, t
+      })
+    }
+
     function PrimaryNavigation({ wide, renderAction, panels, selectPanel, renderPanelIcon, navigation, botNavigation, t }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
       const { entry: botEntry, action: botAction } = useBotReturn(botNavigation)
@@ -1496,9 +2112,20 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
     }
     // Work overlays use viewport coordinates. Isolate stacking while keeping
     // their fixed-position containing block attached to the viewport.
-    function installDesktopModes(ctx) {
+    function installDesktopModes(ctx, services) {
       const navigation = createChatNavigation(ctx)
       const botNavigation = createBotNavigation(ctx.slots)
+      const workspaceEnabled = Boolean(navigation.snapshot().workspacePath)
+      if (workspaceEnabled) {
+        ctx.effect(() => ctx.locale.register(WORKSPACE_CHROME_NS, WORKSPACE_CHROME_COPY))
+        ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+          name: 'shell.overlay', id: 'desktop-workspace-chrome', locale: WORKSPACE_CHROME_NS,
+          inject: () => ({
+            navigation, shortcuts: ctx.get?.('shortcuts'),
+            t: ctx.locale.bind(WORKSPACE_CHROME_NS)
+          })
+        }, WorkspaceChromeMount))
+      }
       ctx.effect(() => () => navigation.deletion.dispose())
       ctx.effect(() => ctx.locale.register(MODES_NS, MODES_COPY), 'desktop: Chat and Work locale')
       ctx.effect(() => ctx.locale.register(BOT_SIDEBAR_NS, BOT_SIDEBAR_COPY))
@@ -1575,14 +2202,13 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
           .dshWorkContent>.pI_x6G_handle[data-side=rightbar]{grid-area:auto;right:calc(var(--dsh-work-rightbar-width) - 4px);margin-left:0}
           .dshModesHeader + .dshWorkContent > [data-rightbar-col] { margin-block-start: calc(-1 * var(--dsh-mode-header-height)); }
           .dshModesHeader + .dshWorkContent > .pI_x6G_handle[data-side=rightbar] { top: calc(-1 * var(--dsh-mode-header-height)); }
-          .dshWorkContent [data-sidebar-right-panel] { overflow: visible; }
-          .dshWorkContent [data-sidebar-right-panel] [data-dockkit-host="dock"][data-dockkit-column="0"],
-          .dshWorkContent [data-sidebar-right-panel] [data-dockkit-empty] {
+          body:not([data-dsh-workspace-scene=chat]) .dshWorkContent [data-sidebar-right-panel] { overflow: visible; }
+          body:not([data-dsh-workspace-scene=chat]) .dshWorkContent [data-sidebar-right-panel] :is([data-dockkit-host="dock"][data-dockkit-column="0"], [data-dockkit-empty]) {
             box-shadow: -3px 0 10px rgb(0 0 0 / 0.08), -12px 0 30px -10px rgb(0 0 0 / 0.16);
             border-start-start-radius: var(--dsk-card-radius);
             border-end-start-radius: var(--dsk-card-radius);
           }
-          .dshWorkContent [data-sidebar-right-panel] [data-dockkit-host="dock"][data-dockkit-column="0"] > [data-dockkit-pane] {
+          body:not([data-dsh-workspace-scene=chat]) .dshWorkContent [data-sidebar-right-panel] [data-dockkit-host="dock"][data-dockkit-column="0"] > [data-dockkit-pane] {
             border-inline-start: 0;
             border-start-start-radius: inherit;
             border-end-start-radius: inherit;
@@ -1590,16 +2216,16 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
           html[data-platform="darwin"] .dshWorkContent [data-sidebar-right-panel] :is([data-dockkit-host="dock"], [data-dockkit-empty]),
           html[data-platform="darwin"] .dshWorkContent > .pI_x6G_handle[data-side=rightbar] { -webkit-app-region: no-drag; }
           @media (prefers-reduced-motion: no-preference) {
-            .dshWorkContent [data-sidebar-right-panel] :is([data-dockkit-host="dock"], [data-dockkit-empty], [data-dockkit-divider]) {
+            body:not([data-dsh-workspace-scene=chat]) .dshWorkContent [data-sidebar-right-panel] :is([data-dockkit-host="dock"], [data-dockkit-empty], [data-dockkit-divider]) {
               transition: transform 220ms cubic-bezier(.25,.75,.25,1), visibility 0s linear 220ms;
             }
-            .dshWorkContent [data-sidebar-right-panel][data-sidebar-right-open] :is([data-dockkit-host="dock"], [data-dockkit-empty], [data-dockkit-divider]) { transition-delay: 0s; }
+            body:not([data-dsh-workspace-scene=chat]) .dshWorkContent [data-sidebar-right-panel][data-sidebar-right-open] :is([data-dockkit-host="dock"], [data-dockkit-empty], [data-dockkit-divider]) { transition-delay: 0s; }
             @starting-style {
-              .dshWorkContent [data-sidebar-right-panel][data-sidebar-right-open] :is([data-dockkit-host="dock"], [data-dockkit-empty], [data-dockkit-divider]) {
+              body:not([data-dsh-workspace-scene=chat]) .dshWorkContent [data-sidebar-right-panel][data-sidebar-right-open] :is([data-dockkit-host="dock"], [data-dockkit-empty], [data-dockkit-divider]) {
                 transform: translateX(calc(var(--dsh-sidebar-width) + 24px));
               }
             }
-            .dshWorkContent [data-sidebar-right-panel]:not([data-sidebar-right-open]) :is([data-dockkit-host="dock"], [data-dockkit-empty], [data-dockkit-divider]) {
+            body:not([data-dsh-workspace-scene=chat]) .dshWorkContent [data-sidebar-right-panel]:not([data-sidebar-right-open]) :is([data-dockkit-host="dock"], [data-dockkit-empty], [data-dockkit-divider]) {
               transform: translateX(calc(var(--dsh-sidebar-width) + 24px));
             }
           }
@@ -1629,8 +2255,26 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
         return () => style.remove()
       })
       ctx.slots.inject('sidebar.primaryNavigation', () => ctx.slots.register({ name: 'sidebar.primaryNavigation', id: 'desktop-primary-navigation', inject: () => ({ navigation, botNavigation, t: ctx.locale.bind(MODES_NS) }) }, PrimaryNavigation))
+      ctx.slots.inject('sidebar.content', () => ctx.slots.register({ name: 'sidebar.content', id: 'desktop-chat-sidebar', inject: () => ({ navigation }) }, ChatSidebarContent))
+      ctx.slots.inject('sidebar.workspaces.search', () => ctx.slots.register({
+        name: 'sidebar.workspaces.search', id: 'desktop-chat-search', locale: MODES_NS
+      }, ChatSidebarSearch))
+      ctx.slots.inject('conversation.chat.runningStatus', () => ctx.slots.register({
+        name: 'conversation.chat.runningStatus', id: 'desktop-work-thinking',
+        inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS) })
+      }, WorkThinkingStatus))
+      ctx.slots.inject('conversation.input.decoration', () => ctx.slots.register({
+        name: 'conversation.input.decoration', id: 'desktop-work-composer-decoration', inject: () => ({ navigation })
+      }, WorkComposerDecoration))
+      ctx.slots.inject('conversation.input.model.picker', () => ctx.slots.register({
+        name: 'conversation.input.model.picker', id: 'desktop-work-model-picker',
+        inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS) })
+      }, WorkModelPickerSeat))
+      ctx.slots.inject('conversation.session.header.toolbar', () => ctx.slots.register({
+        name: 'conversation.session.header.toolbar', id: 'desktop-work-session-toolbar'
+      }, WorkSessionToolbar))
       ctx.slots.inject('sidebar.workspaces.title', () => ctx.slots.register({ name: 'sidebar.workspaces.title', inject: () => ({ t: ctx.locale.bind(MODES_NS) }) }, ({ flat, t }) => t(flat ? 'all' : 'projects')))
-      ctx.slots.inject('desktop.mode.content', () => ctx.slots.register({ name: 'desktop.mode.content', id: 'desktop-chat-work', inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS), locale: ctx.locale, slots: ctx.slots, shortcuts: ctx.get?.('shortcuts'), botSidebarText: ctx.locale.bind(BOT_SIDEBAR_NS) }) }, DesktopModes))
+      ctx.slots.inject('desktop.mode.content', () => ctx.slots.register({ name: 'desktop.mode.content', id: 'desktop-chat-work', inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS), locale: ctx.locale, slots: ctx.slots, shortcuts: ctx.get?.('shortcuts'), botSidebarText: ctx.locale.bind(BOT_SIDEBAR_NS) }) }, DesktopModeSeat))
       ctx.slots.inject('sidebar.workspaces.collection', () => ctx.slots.register({ name: 'sidebar.workspaces.collection', id: 'desktop-shared-collection', inject: () => ({ navigation, botNavigation, t: ctx.locale.bind(MODES_NS), deleteText: ctx.locale.bind(CLOUD_DELETE_NS) }) }, SharedCollection))
       return navigation
     }
@@ -2145,11 +2789,11 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
       }
       /* With the sidebar collapsed, reserve the caption vertically rather than
          pushing a whole native conversation to the right of its opener. */
-      html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"] .pI_x6G_frame:has(> [data-shell-leading])
+      html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene]) .pI_x6G_frame:has(> [data-shell-leading])
       .dshModes:not(:has(> .dshModesHeader, > [data-dsh-bot-sidebar-toggle])) > #dsh-panel-chat {
         margin-block-start: var(--dsh-frame-top-clearance, 48px);
       }
-      html[data-platform="darwin"]:not([data-fullscreen="true"]) body[data-dsh-desktop-ui="dsh"]
+      html[data-platform="darwin"]:not([data-fullscreen="true"]) body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene])
       .pI_x6G_frame [data-dsh-sidebar-root] {
         padding-block-start: var(--dsk-shell-top);
       }
@@ -2240,7 +2884,7 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
       .pI_x6G_frame:not([data-sidebar-collapsed]) > .pI_x6G_sidebarCol {
         position: relative;
       }
-      html[data-platform="darwin"]:not([data-fullscreen="true"]) body[data-dsh-desktop-ui="dsh"]
+      html[data-platform="darwin"]:not([data-fullscreen="true"]) body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene])
       .pI_x6G_frame:not([data-sidebar-collapsed]) > .pI_x6G_sidebarCol::before {
         content: "";
         position: absolute;
@@ -2404,7 +3048,7 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
         flex: 1 1 0;
         min-height: 0;
       }
-      body[data-dsh-desktop-ui="dsh"] .pI_x6G_centerCol {
+      body[data-dsh-desktop-ui="dsh"] .dshModes .pI_x6G_centerCol {
         background: var(--dsk-content-surface);
         border: 0;
         border-radius: var(--dsk-card-radius);
@@ -2427,7 +3071,7 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
         overflow: hidden;
       }
       html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]
-      :is(.pI_x6G_frame > .pI_x6G_centerCol, .dshModes) {
+      .dshModes {
         position: relative;
         z-index: 1;
       }
@@ -2437,7 +3081,7 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
         border-radius: 0;
         box-shadow: none;
       }
-      body[data-dsh-desktop-ui="dsh"] .dshModes .pI_x6G_centerCol {
+      body[data-dsh-desktop-ui="dsh"]:not(:where([data-dsh-workspace-scene=chat])) .dshModes .pI_x6G_centerCol {
         background: transparent;
         border: 0;
         border-radius: 0;
@@ -2684,6 +3328,16 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
         subscribe: listener => ctx.on('theme/change', listener),
         snapshot: () => ctx.theme.getTheme().active.colorScheme
       }
+      if (typeof document !== 'undefined' && document.querySelector?.('link[href="/desktop-workspace/workspace.css"]')) {
+        ctx.effect(() => {
+          const root = document.documentElement
+          const before = root.classList.contains('dark')
+          const sync = () => root.classList.toggle('dark', themeStore.snapshot() === 'dark')
+          sync()
+          const off = themeStore.subscribe(sync)
+          return () => { off(); root.classList.toggle('dark', before) }
+        }, 'desktop workspace: mirror the active Harness palette')
+      }
       // Ship the card shell as the default UI: tokens stack over the active
       // palette through the theme registry, and the stylesheet is owned here.
       if (typeof ctx.inject === 'function') {
@@ -2734,7 +3388,14 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
         name: 'shell.overlay', id: 'desktop-delete-session-dialog', locale: DELETE_SESSION_NS,
         inject: () => ({ deletion, t: deletionText })
       }, DeleteSessionDialog))
-      const navigation = installDesktopModes(ctx)
+      const services = {
+        sessions: ctx.sessions, workspace: ctx.uiWorkspace, deletion,
+        // These optional services belong to the Work view. Other slot occupants
+        // (including the enterprise deletion dialog) can activate independently.
+        get workspaces() { return ctx.get?.('workspaces')?.list },
+        getInput: scope => ctx.get?.('conversation')?.input.for(scope)
+      }
+      const navigation = installDesktopModes(ctx, services)
       installWorkCompletionNotifications(ctx, navigation)
       if (typeof ctx.inject === 'function') ctx.inject(['desktopWorkbenches'], scoped => {
         scoped.effect(() => navigation.bindWorkbench(scoped.desktopWorkbenches))
@@ -2796,14 +3457,14 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
           [data-dsh-preset-actions] { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-left:auto; }
           [data-dsh-preset-actions] button { white-space:nowrap; }
           [data-dsh-preset-search] { margin-bottom:16px; }
-          [data-dsh-preset-search] input[type=search] {
+          [data-dsh-preset-search] input[type=search]:not(.dshSettingsControl *) {
             box-sizing:border-box; width:100%; min-width:0; height:36px;
             border:1px solid var(--dsw-alias-border-l2); border-radius:10px;
             background:var(--dsw-alias-bg-module-platform); color:var(--dsw-alias-label-primary);
             padding:0 12px; font:inherit; font-size:13px;
           }
-          [data-dsh-preset-search] input[type=search]::placeholder { color:var(--dsw-alias-label-caption); }
-          [data-dsh-preset-search] input[type=search]:focus-visible {
+          [data-dsh-preset-search] input[type=search]:not(.dshSettingsControl *)::placeholder { color:var(--dsw-alias-label-caption); }
+          [data-dsh-preset-search] input[type=search]:not(.dshSettingsControl *):focus-visible {
             outline:2px solid var(--dsw-alias-state-business-primary); outline-offset:2px;
             background:var(--dsw-alias-bg-base);
           }
@@ -2853,7 +3514,11 @@ active = false; deletion.reset(); revision++; historyRequest++; unsubscribe(); u
           })
         )
       )
-      ctx.slots.inject('conversation.hero.brand.title', () => ctx.slots.register({ name: 'conversation.hero.brand.title', inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS) }) }, ConversationBrandTitle))
+      ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({
+        name: 'conversation.chat.assistant-actions', id: 'desktop-read-response',
+        inject: sessionId => ({ sessionId, navigation, services, t: ctx.locale.bind(MODES_NS) })
+      }, WorkSpeechAction))
+      ctx.slots.inject('conversation.hero.brand.title', () => ctx.slots.register({ name: 'conversation.hero.brand.title', inject: () => ({ navigation, services, t: ctx.locale.bind(MODES_NS) }) }, ConversationBrandTitle))
       ctx.slots.inject('sidebar.right.tab.document.unpreviewable', () =>
         ctx.slots.register({
           name: 'sidebar.right.tab.document.unpreviewable',

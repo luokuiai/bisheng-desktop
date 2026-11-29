@@ -24,6 +24,7 @@ function workspaceRoute(resolveByPath) {
   apply({
     sessionProjections: { register() {} },
     inject(services, callback) {
+      if (services.length === 1 && services[0] === 'systemPrompt') return
       expect(services).toEqual(['connection', 'workspaceRegistry'])
       callback({ workspaceRegistry: { resolveByPath }, logger: { warn },
         connection: { fetch: { register(value) { route = value } } } })

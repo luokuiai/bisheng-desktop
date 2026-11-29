@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { mkdtemp, readFile, rm, writeFile, mkdir } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, rm, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { build } from 'esbuild'
@@ -20,10 +20,17 @@ const region = (source, name) => {
 }
 try {
   const trigger = await readFile(join(process.env.DSH_MENU_SOURCE ?? root, 'node_modules/@deepseek-ai/dsh-client-ui-input-trigger/lib/client.js'), 'utf8')
+  const commands = await readFile(join(root, 'node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js'), 'utf8')
   const primitives = await readFile(join(root, 'node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/index.js'), 'utf8')
+  const workspace = join(root, 'packages/dsh-desktop-client-ui/workspace')
+  const prepared = join(root, 'node_modules/@deepseek-ai/dsh-web-frontend/dist/desktop-workspace')
+  await Promise.all(['workspace.css', 'workspace-chrome.css', 'work-conversation.css'].map(file => cp(join(prepared, file), join(temporary, file))))
   const styleStart = trigger.indexOf('\t\tconst css = ')
   const styleEnd = trigger.indexOf('//#endregion', styleStart)
   assert.ok(styleStart >= 0 && styleEnd > styleStart)
+  const commandStyleStart = commands.indexOf('\t\tconst css = ')
+  const commandStyleEnd = commands.indexOf('//#endregion', commandStyleStart)
+  assert.ok(commandStyleStart >= 0 && commandStyleEnd > commandStyleStart)
   await build({ stdin: { resolveDir: root, loader: 'jsx', contents: `
     import * as react from 'react'
     import React from 'react'
@@ -32,13 +39,21 @@ try {
     import { jsx, jsxs } from 'react/jsx-runtime'
     import { createRoot } from 'react-dom/client'
     import { createPortal, flushSync } from 'react-dom'
+    import { RadioDot } from '@/components/base/radio/radio'
     import css$14 from './node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/MenuSurface.module.css'
     const clsx = (...values) => values.filter(Boolean).join(' ')
     ${['overlay-top-margin', 'useAnchoredMaxHeight', 'MenuSurface'].map(name => region(primitives, name)).join('\n')}
-    const _deepseek_ai_dsh_client_ui_primitives = { MenuSurface, useAnchoredMaxHeight }
+    const _deepseek_ai_dsh_client_ui_primitives = { MenuSurface, useAnchoredMaxHeight, observeStickyMenuGroups() {} }
     ${trigger.slice(styleStart, styleEnd)}
     ${region(trigger, 'core/menu')}
     ${region(trigger, 'client/MenuView')}
+    const CommandPopup = (() => {
+      ${commands.slice(commandStyleStart, commandStyleEnd)}
+      ${region(commands, 'client/option-groups')}
+      ${region(commands, 'client/popup')}
+      ${region(commands, 'client/PopupSelectView')}
+      return PopupSelectView
+    })()
     window.addEventListener('error', event => console.error(JSON.stringify(window.scenario) + ' ' + event.error?.stack))
     const root = createRoot(document.getElementById('root'))
     const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
@@ -119,7 +134,34 @@ try {
       result.lastVisible = rowVisible(rows[rows.length - 1])
       return result
     }
-  ` }, bundle: true, outfile: join(temporary, 'renderer.js'), loader: { '.css': 'local-css' }, define: { 'process.env.NODE_ENV': '"production"' } })
+    window.checkWorkspaceMenus = async () => {
+      flushSync(() => root.render(null))
+      document.body.dataset.dshWorkspaceScene = 'chat'
+      const options = [{ id: 'word', label: 'Word', detail: 'Create a document' }]
+      const snapshot = { open: true, status: 'ready', command: 'skills', options, search: '', searchLabels: null,
+        active: 0, confirming: null, error: null, submitting: false }
+      const popup = { state: { subscribe: () => () => {}, getSnapshot: () => snapshot } }
+      flushSync(() => root.render(<section className="work">
+        <div className="dshWorkspacePortal"><RadioDot className="dshModelPickerRadio" selected /></div>
+        <div className="submenu-anchor"><CommandPopup popup={popup} t={key => key} /></div>
+      </section>))
+      await settle()
+      const card = document.querySelector('[data-dsh-command-popup]')
+      const search = card.querySelector('input')
+      const radio = document.querySelector('.dshModelPickerRadio')
+      const marker = radio.lastElementChild
+      const cardStyle = getComputedStyle(card)
+      return {
+        menuWidth: card.offsetWidth, radius: cardStyle.borderRadius, animation: cardStyle.animationName,
+        material: cardStyle.getPropertyValue('--dsw-menu-backdrop-filter').trim(),
+        focused: document.activeElement === search, searchShape: getComputedStyle(search).cornerShape,
+        rowFont: getComputedStyle(card.querySelector('[role=option]')).fontSize,
+        radioShapes: [...radio.children].map(layer => getComputedStyle(layer).cornerShape),
+        radioSize: radio.offsetWidth, markerTop: marker.offsetTop, markerLeft: marker.offsetLeft
+      }
+    }
+  ` }, bundle: true, outfile: join(temporary, 'renderer.js'), alias: { '@': workspace },
+    loader: { '.css': 'local-css' }, define: { 'process.env.NODE_ENV': '"production"' } })
   await writeFile(join(temporary, 'index.html'), `<!doctype html><html data-platform="win32"><head><link rel="stylesheet" href="renderer.css"><style>
     html,body,#root{margin:0;width:100%;height:100%;font-family:sans-serif}
     :root{--dsw-alias-label-primary:#202020;--dsw-specific-menu:#fafafa;--dsw-menu-surface-fill:#fafafa;--dsw-alias-border-l1:#ddd;--dsw-radius-lg:14px;--dsw-radius-md:8px}
@@ -132,7 +174,10 @@ try {
     .anchor{position:absolute;height:0;inset:0 0 auto}.card textarea{box-sizing:border-box;width:100%;height:78px;font-size:var(--fixture-font)}
     #add{display:block;width:30px;height:30px;margin-top:8px}
     [data-trigger-menu] [role=option]{font-size:var(--fixture-font);line-height:1.55}
-  </style></head><body><div id="root"></div><script src="renderer.js"></script></body></html>`)
+    body[data-dsh-workspace-scene=chat] *{corner-shape:superellipse(1.5)}
+    .submenu-anchor{position:absolute;bottom:70px;inset-inline:28px;height:0}
+  </style><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="workspace-chrome.css"><link rel="stylesheet" href="work-conversation.css">
+  </head><body><div id="root"></div><script src="renderer.js"></script></body></html>`)
   const entry = join(temporary, 'main.cjs')
   await writeFile(entry, `
     const assert = require('node:assert/strict')
@@ -162,6 +207,12 @@ try {
       const failures = results.filter(r => r.fontSize !== r.font || !r.fits || !r.firstVisible || !r.lastVisible || !r.keyboardLast || !r.keyboardFirst || !r.resized.fits || !r.grown.fits || !r.grown.firstVisible || !r.grown.lastVisible || r.picked !== 0 || r.draft !== 'Preserved draft')
       console.log(JSON.stringify({ platform: process.platform, scenarios: results.length, failures: failures.length, example: failures[0] }))
       assert.equal(failures.length, 0, 'Menu and every scroll destination fit the actual clipping boundary')
+      window.setSize(1280, 900)
+      window.webContents.setZoomFactor(1)
+      const workspace = await window.webContents.executeJavaScript('window.checkWorkspaceMenus()')
+      assert.deepEqual(workspace, { menuWidth: 361, radius: '16px', animation: 'dsh-workspace-popup-enter',
+        material: 'none', focused: true, searchShape: 'round', rowFont: '14px',
+        radioShapes: ['round', 'round', 'round'], radioSize: 14, markerTop: 5, markerLeft: 5 })
       window.destroy(); app.exit(0)
     }).catch(error => { console.error(error); app.exit(1) })
   `)

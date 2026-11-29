@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest'
 
 const html = readFileSync(new URL('../build/splash.html', import.meta.url), 'utf8')
 
-function page(locale, systemLanguage, theme = 'light') {
+function page(locale, systemLanguage, theme = 'light', stage) {
   const query = new URLSearchParams({ theme })
   if (locale !== undefined) query.set('locale', locale)
+  if (stage) query.set('stage', stage)
   return new JSDOM(html, {
     url: `file:///desktop/splash.html?${query}`,
     runScripts: 'dangerously',
@@ -54,8 +55,21 @@ describe('startup splash language', () => {
     } finally { dom.window.close() }
   })
 
+  it.each([['zh', '钥匙串'], ['en', 'Keychain']])('shows a localized %s prompt only for saved credential recovery', (locale, label) => {
+    const dom = page(locale, 'zh-CN', 'light', 'keychain')
+    try { expect(dom.window.document.getElementById('status').textContent).toContain(label) }
+    finally { dom.window.close() }
+  })
+
   it('passes the active Desktop locale from the splash navigation entry', () => {
     const main = readFileSync(new URL('../src/main/index.ts', import.meta.url), 'utf8')
     expect(/loadDesktopResource\(window, desktopResourcePath\('splash\.html'\),\s*\{\s*query:\s*\{[^}]*locale:\s*harnessLocale\(\)/u.test(main)).toBe(true)
+  })
+
+  it('registers the synchronous storage handler before any startup window can load', () => {
+    const main = readFileSync(new URL('../src/main/index.ts', import.meta.url), 'utf8')
+    const bootstrap = main.slice(main.indexOf('async function bootstrap()'))
+    expect(main).toMatch(/function registerHarnessHandlers\(\)[\s\S]*?ipcMain\.on\('dsh:storage-load-sync'/u)
+    expect(bootstrap).toMatch(/registerHarnessHandlers\(\)\s+createWindow\(\)\s+try\s*\{\s*enterpriseDesktop = await startEnterpriseDesktop/u)
   })
 })

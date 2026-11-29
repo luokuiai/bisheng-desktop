@@ -164,6 +164,7 @@ import { registerDesktopNotificationBridge } from './desktop-notification'
 import { configureNotificationIdentity } from './notification-identity'
 import {
   raiseWindowWithoutStealingFocus,
+  restoreMaximizedWindowOnFirstPaint,
   type WindowFocusIntent
 } from './window-raise'
 import {
@@ -234,6 +235,8 @@ const PLUGIN_RECOVERY_ACTIONS = new Set<PluginRecoveryAction>([
   'market-upgrade',
   'market-remove'
 ])
+
+const MOBILE_INTERNET_MODE_ENABLED = false
 
 let mainWindow: BrowserWindow | undefined
 let mobileWindow: BrowserWindow | undefined
@@ -1055,7 +1058,7 @@ function createWindow(): BrowserWindow {
   }
   windowStateManager.track(window)
   if (windowStateManager.getState().isMaximized) {
-    window.maximize()
+    restoreMaximizedWindowOnFirstPaint(window)
   }
   window.on('close', (event) => {
     desktopStorageManager?.flushSync()
@@ -1157,14 +1160,14 @@ async function openHarness(
 
 }
 
-async function showSplash(): Promise<void> {
+async function showSplash(stage?: 'keychain'): Promise<void> {
   if (quitting || gpuFallbackRelaunching) return
   clearProfileBootConfirmation()
   const window = mainWindow && !mainWindow.isDestroyed() ? mainWindow : createWindow()
   const navigationVersion = ++mainWindowNavigationVersion
   window.webContents.stop()
   const loaded = await loadDesktopResource(window, desktopResourcePath('splash.html'), {
-    query: { theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light', locale: harnessLocale() }
+    query: { theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light', locale: harnessLocale(), ...(stage ? { stage } : {}) }
   })
   if (!loaded) return
   if (quitting || gpuFallbackRelaunching || window.isDestroyed() || navigationVersion !== mainWindowNavigationVersion) return
@@ -3360,8 +3363,19 @@ async function showMobilePairing(): Promise<void> {
     return
   }
 
-  if (!snapshot.pairingUrl && !snapshot.tunnelActive && !snapshot.connected) {
+  if (MOBILE_INTERNET_MODE_ENABLED && !snapshot.pairingUrl && !snapshot.tunnelActive && !snapshot.connected) {
     snapshot = await mobileBridge.toggleTunnel(true)
+  }
+
+  if (!MOBILE_INTERNET_MODE_ENABLED && !snapshot.pairingUrl && !snapshot.connected) {
+    const options: MessageBoxOptions = {
+      type: 'warning',
+      message: zh ? '未找到可用于配对的局域网地址。' : 'No local network address is available for pairing.',
+      detail: zh ? '请将电脑和移动设备连接到同一个 Wi‑Fi 后重试。' : 'Connect the computer and phone to the same Wi-Fi and try again.',
+      buttons: [zh ? '确定' : 'OK']
+    }
+    await (mainWindow ? dialog.showMessageBox(mainWindow, options) : dialog.showMessageBox(options))
+    return
   }
 
   if (mobileWindow && !mobileWindow.isDestroyed()) mobileWindow.destroy()
@@ -3408,7 +3422,6 @@ async function bootstrap(): Promise<void> {
       console.warn(`[desktop-storage] error during ${context}:`, error)
     }
   })
-  createWindow()
   runtime = new HarnessRuntime({
     // A packaged app's stdout may be a closed pipe; only mirror logs in development.
     echoLogs: !app.isPackaged,
@@ -3458,6 +3471,8 @@ async function bootstrap(): Promise<void> {
       }
     }
   })
+  registerHarnessHandlers()
+  createWindow()
   try {
     enterpriseDesktop = await startEnterpriseDesktop({
       desktopVersion: app.getVersion(),
@@ -3469,6 +3484,7 @@ async function bootstrap(): Promise<void> {
       },
       userDataPath: app.getPath('userData'),
       safeStorage,
+      ...(process.platform === 'darwin' ? { macKeychain: safeStorage, beforeKeychainAccess: () => showSplash('keychain') } : {}),
       fetchImpl: createElectronEnterpriseFetch(net.fetch.bind(net)),
       allowInsecureLoopback: allowInsecureEnterpriseLoopback(),
       note: (line) => runtime.note(line)
@@ -3479,7 +3495,6 @@ async function bootstrap(): Promise<void> {
   }
   if (enterpriseDesktop) enterpriseChat = new EnterpriseChatView(enterpriseDesktop, (line) => runtime.note(line), () => mainWindow)
   app.once('before-quit', () => enterpriseChat?.dispose())
-  registerHarnessHandlers()
   mobileBridge = new LanMobileBridge({
     harnessUrl: () => runtime.snapshot().url,
     harnessAuthToken: () => runtime.snapshot().authToken,
@@ -3489,6 +3504,7 @@ async function bootstrap(): Promise<void> {
       dark: dshBrandLogoPath('dark')
     },
     appIconPath: desktopIconPath(),
+    internetModeEnabled: MOBILE_INTERNET_MODE_ENABLED,
     cloudflaredCacheDir: join(app.getPath('userData'), 'bin'),
     forceCloudflareFailure: process.env.DSH_TUNNEL_FORCE_PINGGY === '1',
     tunnelLog: (message) => console.warn(message),

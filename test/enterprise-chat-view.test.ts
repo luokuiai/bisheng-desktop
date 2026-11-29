@@ -1,15 +1,33 @@
 import { EventEmitter } from 'node:events'
 import { shell } from 'electron'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EnterpriseChatView } from '../src/main/enterprise/chat-view'
 import { EnterprisePlatformError } from '../src/main/enterprise/enterprise-request'
 import { parseChatPresentation } from '../src/shared/enterprise-chat-view'
 import { parseWebSession } from '../src/main/enterprise/web-session'
 
 const fake = vi.hoisted(() => ({ views: [] as any[], sessions: [] as any[], hangLoads: false, loadFailures: 0, loadErrorCode: 'ERR_CONNECTION_RESET', emitCloseAsGone: false, loadLanding: undefined as string | undefined }))
+const tooltip = vi.hoisted(() => ({
+  create: vi.fn(), ignoreMouse: vi.fn(), paint: vi.fn(async (_script: string) => {}), setBounds: vi.fn(),
+  zoom: vi.fn(), show: vi.fn(), hide: vi.fn(), destroy: vi.fn(), load: vi.fn(async (_url: string) => {})
+}))
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events')
   return {
+    BrowserWindow: class extends EventEmitter {
+      private visible = false
+      private destroyed = false
+      constructor(options: Electron.BrowserWindowConstructorOptions) { super(); tooltip.create(options) }
+      webContents = { setWindowOpenHandler: vi.fn(), executeJavaScript: tooltip.paint, setZoomFactor: tooltip.zoom }
+      isVisible = () => this.visible
+      isDestroyed = () => this.destroyed
+      loadURL = tooltip.load
+      setBounds = tooltip.setBounds
+      setIgnoreMouseEvents = tooltip.ignoreMouse
+      showInactive() { this.visible = true; tooltip.show() }
+      hide() { this.visible = false; tooltip.hide() }
+      destroy() { this.destroyed = true; tooltip.destroy(); this.emit('closed') }
+    },
     session: { fromPartition: () => {
       const isolated = { webRequest: { onBeforeRequest: vi.fn(), onBeforeSendHeaders: vi.fn(), onCompleted: vi.fn() }, fetch: vi.fn(async (url: string) => url.endsWith('usage-summary') || url.endsWith('quota/effective') ? usageResponse(url) : ({ ok: true, json: async () => ({ data: [{ chat_id: 'cloud-a', name: 'Cloud A', flow_type: 15, update_time: '2026-10-16' }] }) })), cookies: { set: vi.fn(async () => {}) }, clearStorageData: vi.fn(async () => {}), closeAllConnections: vi.fn(async () => {}), setPermissionRequestHandler: vi.fn(), setPermissionCheckHandler: vi.fn() }
       fake.sessions.push(isolated)
@@ -20,17 +38,23 @@ vi.mock('electron', async () => {
       webContents: any
       setBounds = vi.fn()
       setVisible = vi.fn()
+      getBounds = () => this.setBounds.mock.lastCall?.[0]
+      getVisible = () => this.setVisible.mock.lastCall?.[0]
       setBackgroundColor = vi.fn()
       setBorderRadius = vi.fn()
       constructor(public options: any) {
         let url = ''
         this.webContents = Object.assign(new EventEmitter(), { id: fake.views.length + 100, session: options.webPreferences.session, isDestroyed: () => false, setWindowOpenHandler: vi.fn(), focus: vi.fn(), send: vi.fn(), mainFrame: {}, getURL: () => url, getZoomFactor: () => 1, close: vi.fn(() => { if (fake.emitCloseAsGone) { const contents = this.webContents; setTimeout(() => contents.emit('render-process-gone'), 0) } }), executeJavaScript: vi.fn(async () => {}), insertCSS: vi.fn(async () => 'key'), loadURL: vi.fn(async (next: string) => {
+          this.webContents.emit('did-start-navigation', {}, next, false, true)
           if (fake.hangLoads) return await new Promise<void>(() => {})
           if (fake.loadFailures > 0) { fake.loadFailures -= 1; throw Object.assign(new Error('load failed'), { code: fake.loadErrorCode }) }
           url = fake.loadLanding ?? next
           this.webContents.emit('did-navigate', {}, url, 200, 'OK')
           this.webContents.emit('did-finish-load')
-        }) })
+        }), navigateInPage: (next: string) => {
+          url = next
+          this.webContents.emit('did-navigate-in-page', {}, url, true)
+        }, capturePage: vi.fn(async () => ({ isEmpty: () => false, resize: () => ({ toDataURL: () => 'data:image/png;base64,fixture' }) })) })
         fake.views.push(this)
       }
     }
@@ -46,7 +70,7 @@ function fixture() {
   let state = { connected: true, connectionKey: 'tenant-a' }
   let change: (state: any) => void = () => {}
   const enterprise = { snapshot: () => state, subscribe: (listener: typeof change) => { change = listener; return vi.fn() }, webSession: vi.fn(async () => ({ base: 'https://enterprise.example', cookie: 'test-cookie', cookieName: 'bs_credits_3007', connectionKey: 'tenant-a', expiresAt: Date.now() + 300_000 })) }
-  const owner: any = Object.assign(new EventEmitter(), { isDestroyed: () => false, getContentSize: () => [1100, 800], contentView: { addChildView: vi.fn(), removeChildView: vi.fn() }, webContents: Object.assign(new EventEmitter(), { send: vi.fn(), focus: vi.fn(), getZoomFactor: () => 1 }) })
+  const owner: any = Object.assign(new EventEmitter(), { isDestroyed: () => false, getContentSize: () => [1100, 800], contentView: { addChildView: vi.fn(), removeChildView: vi.fn() }, webContents: Object.assign(new EventEmitter(), { mainFrame: {}, send: vi.fn(), focus: vi.fn(), getZoomFactor: () => 1, getURL: () => 'http://localhost:12345/', executeJavaScriptInIsolatedWorld: vi.fn(async () => true) }) })
   const host = new EnterpriseChatView(enterprise as any, vi.fn())
   return { host, owner, enterprise, change: (next: typeof state) => { state = next; change(next) } }
 }
@@ -54,6 +78,139 @@ function fixture() {
 const hostedAppUrl = 'https://enterprise.example/apps/writing-assistant/'
 const hostedAppBounds = { x: 32, y: 104, width: 1068, height: 652 }
 type PopupHandler = Parameters<Electron.WebContents['setWindowOpenHandler']>[0]
+
+describe('native navigation tooltip', () => {
+  const railHint = { text: '应用广场', bounds: { x: 58, y: 130, width: 74, height: 26 } }
+  const remote = { ...presentation, bounds: { x: 60, y: 48, width: 980, height: 720 } }
+  function connectedOwner() {
+    const f = fixture()
+    Object.assign(f.owner, { getContentBounds: () => ({ x: -300, y: 24, width: 1100, height: 800 }), isVisible: () => true, isMinimized: () => false, isFocused: () => true })
+    return f
+  }
+  beforeEach(() => { for (const spy of Object.values(tooltip)) spy.mockClear() })
+
+  it('validates bounded single-line labels and their viewport bounds', () => {
+    expect(parseChatPresentation({ ...remote, railHint }).railHint).toEqual(railHint)
+    for (const hint of [
+      null, { ...railHint, text: 'a\nb' }, { ...railHint, text: 'x'.repeat(121) },
+      ...[{ width: 0 }, { width: 513 }, { height: 65 }, { x: -1 }, { y: Infinity }].map(change => ({ ...railHint, bounds: { ...railHint.bounds, ...change } }))
+    ]) expect(() => parseChatPresentation({ ...remote, railHint: hint })).toThrow()
+  })
+
+  it('paints only in a local mouse-transparent child where a visible native view overlaps, respecting host zoom and screen origin', async () => {
+    const f = connectedOwner()
+    try {
+      f.owner.webContents.getZoomFactor = () => 1.5
+      f.host.present(f.owner, remote)
+      await flush()
+      f.host.present(f.owner, { ...remote, railHint: { ...railHint, bounds: { ...railHint.bounds, x: 1, width: 20 } } })
+      expect(tooltip.create).not.toHaveBeenCalled()
+      const view = fake.views[0]
+      f.host.present(f.owner, { ...remote, railHint })
+      await flush()
+      expect(tooltip.create).toHaveBeenCalledWith(expect.objectContaining({ parent: f.owner, focusable: false, show: false, transparent: true }))
+      expect(tooltip.ignoreMouse).toHaveBeenCalledWith(true)
+      expect(tooltip.zoom).toHaveBeenCalledWith(1.5)
+      expect(tooltip.setBounds).toHaveBeenCalledWith({ x: -213, y: 219, width: 111, height: 39 })
+      expect(tooltip.show).toHaveBeenCalledOnce()
+      expect(tooltip.paint).toHaveBeenCalledWith(expect.stringContaining(railHint.text))
+      expect(view.webContents.executeJavaScript.mock.calls.flat().join(' ')).not.toContain(railHint.text)
+      f.host.present(f.owner, { ...remote, railHint })
+      await flush()
+      expect(tooltip.paint).toHaveBeenCalledTimes(1)
+      f.host.present(f.owner, remote)
+      expect(tooltip.hide).toHaveBeenCalledOnce()
+      f.host.present(f.owner, { ...remote, railHint })
+      f.owner.emit('hide')
+      await flush()
+      expect(tooltip.show).toHaveBeenCalledTimes(1)
+    } finally { f.host.dispose() }
+    expect(tooltip.destroy).toHaveBeenCalledOnce()
+  })
+
+  it('follows the visible hosted application, clearing stale labels on close, settings, or document navigation', async () => {
+    const f = connectedOwner()
+    try {
+      const popup = await prepareHostedPopup(f)
+      popup(popupDetails(hostedAppUrl))
+      await flush()
+      const app = { ...remote, hostedAppBounds: { ...hostedAppBounds, x: 240 }, railHint }
+      f.host.present(f.owner, app)
+      expect(tooltip.create).not.toHaveBeenCalled()
+      f.host.present(f.owner, { ...app, hostedAppBounds })
+      await flush()
+      expect(tooltip.show).toHaveBeenCalledOnce()
+      f.host.closeHostedApp(false)
+      expect(tooltip.hide).toHaveBeenCalledOnce()
+      await flush()
+      expect(tooltip.show).toHaveBeenCalledTimes(1)
+      f.host.present(f.owner, { ...remote, railHint })
+      await flush()
+      f.host.present(f.owner, { ...remote, railHint, settings: 'notifications' })
+      expect(tooltip.hide).toHaveBeenCalledTimes(2)
+      f.host.present(f.owner, { ...remote, railHint })
+      await flush()
+      fake.views[0].webContents.navigateInPage('https://enterprise.example/workspace/square')
+      expect(tooltip.hide).toHaveBeenCalledTimes(3)
+    } finally { f.host.dispose() }
+  })
+
+  it('drops a first hover that ends before the tooltip document has loaded, then reuses it for the current label', async () => {
+    const f = connectedOwner()
+    let loaded: () => void = () => { throw new Error('Tooltip did not start loading') }
+    tooltip.load.mockReturnValueOnce(new Promise<void>(resolve => { loaded = resolve }))
+    try {
+      f.host.present(f.owner, remote)
+      await flush()
+      f.host.present(f.owner, { ...remote, railHint })
+      f.host.present(f.owner, remote)
+      loaded()
+      await flush()
+      expect(tooltip.show).not.toHaveBeenCalled()
+      expect(tooltip.paint).not.toHaveBeenCalled()
+      f.host.present(f.owner, { ...remote, railHint: { ...railHint, text: '下一项' } })
+      await flush()
+      expect(tooltip.create).toHaveBeenCalledTimes(1)
+      expect(tooltip.show).toHaveBeenCalledOnce()
+      expect(tooltip.paint).toHaveBeenCalledWith(expect.stringContaining('下一项'))
+    } finally { f.host.dispose() }
+  })
+
+  it('keeps late presentations hidden after native window blur and rechecks focus after painting', async () => {
+    const f = connectedOwner()
+    let focused = true
+    f.owner.isFocused = () => focused
+    try {
+      f.host.present(f.owner, remote)
+      await flush()
+      const hovered = { ...remote, railHint }
+      f.host.present(f.owner, hovered)
+      await flush()
+      expect(tooltip.show).toHaveBeenCalledTimes(1)
+      focused = false
+      f.owner.emit('blur')
+      f.host.present(f.owner, hovered)
+      await flush()
+      expect(tooltip.hide).toHaveBeenCalledTimes(1)
+      expect(tooltip.paint).toHaveBeenCalledTimes(1)
+      expect(tooltip.show).toHaveBeenCalledTimes(1)
+
+      focused = true
+      let finishPaint: () => void = () => { throw new Error('Tooltip has not painted') }
+      tooltip.paint.mockImplementationOnce(() => new Promise<void>(resolve => { finishPaint = resolve }))
+      f.host.present(f.owner, hovered)
+      await flush()
+      focused = false
+      finishPaint()
+      await flush()
+      expect(tooltip.show).toHaveBeenCalledTimes(1)
+      focused = true
+      f.host.present(f.owner, hovered)
+      await flush()
+      expect(tooltip.show).toHaveBeenCalledTimes(2)
+    } finally { f.host.dispose() }
+  })
+})
 
 async function prepareHostedPopup(f: ReturnType<typeof fixture>, path = '/workspace/apps'): Promise<PopupHandler> {
   f.host.present(f.owner, presentation)
@@ -91,10 +248,16 @@ describe('enterprise hosted app popup', () => {
       expect(hosted.setBounds).toHaveBeenLastCalledWith(hostedAppBounds)
       expect(hosted.setVisible).toHaveBeenLastCalledWith(true)
       expect(chat.setVisible).toHaveBeenLastCalledWith(false)
+      f.host.present(f.owner, { ...presentation, visible: false, backdrop: true })
+      await flush()
+      expect(hosted.webContents.capturePage).toHaveBeenCalledOnce()
+      expect(chat.webContents.capturePage).not.toHaveBeenCalled()
+      expect(hosted.setVisible).toHaveBeenLastCalledWith(false)
       f.host.present(f.owner, { ...presentation, visible: false })
       expect(hosted.setVisible).toHaveBeenLastCalledWith(false)
       f.host.present(f.owner, { ...presentation, hostedAppBounds })
       expect(hosted.setVisible).toHaveBeenLastCalledWith(true)
+      expect(hosted.webContents.loadURL).toHaveBeenCalledOnce()
 
       f.host.closeHostedApp()
       await flush()
@@ -388,6 +551,7 @@ describe('enterprise Chat host boundary', () => {
     }
     expect(parseChatPresentation({ ...presentation, radius: 23 }).radius).toBe(23)
     expect(parseChatPresentation(presentation).radius).toBeUndefined()
+    expect(() => parseChatPresentation({ ...presentation, workspaceCard: 'true' })).toThrow('workspace card')
   })
 
   it('rounds the native view to the host card radius and leaves plain layouts square', async () => {
@@ -613,21 +777,22 @@ it('delivers the host palette to module pages, backs the view with it, and rejec
     }
     f.host.present(f.owner, { ...presentation, palette })
     await flush()
-    const view = fake.views[0], wc = view.webContents
+    const view = fake.views[0]
     // Chat routes keep their own deployed theme, so their backing is unchanged.
     expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#141416')
     f.host.present(f.owner, { ...presentation, palette, settings: 'desktop-usage' })
     await flush()
+    const settings = fake.views[1], wc = settings.webContents
     expect(wc.executeJavaScript).toHaveBeenCalledWith(expect.stringContaining('--bg-page:44 44 46'))
     expect(wc.executeJavaScript).toHaveBeenCalledWith(expect.stringContaining('--text-1:249 250 251'))
     // The module page paints the host surface, so the view backs it with the same color.
-    expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#2c2c2e')
+    expect(settings.setBackgroundColor).toHaveBeenLastCalledWith('#2c2c2e')
     // Approvals open in a Modal on the same layer-2 surface; its pages take the same backing.
     for (const section of ['my-tasks', 'my-requests', 'notifications'] as const) {
       f.host.present(f.owner, { ...presentation, palette, settings: section })
       await flush()
       expect(wc.loadURL).toHaveBeenLastCalledWith(`https://enterprise.example/workspace/settings/${section}?dshSettings=1&embed=dsh&dshTheme=dark`)
-      expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#2c2c2e')
+      expect(settings.setBackgroundColor).toHaveBeenLastCalledWith('#2c2c2e')
     }
     for (const invalid of [{ ...palette, surface: [44, 44] }, { ...palette, surface: [44, 44, 256] }, { ...palette, raised: ['53', 54, 56] }, { ...palette, strong: undefined }, { ...palette, composer: [1, 2] }, { ...palette, composer: [0, 0, 256] }, { ...palette, composer: ['40', 41, 45] }, 'dark']) {
       expect(() => f.host.present(f.owner, { ...presentation, palette: invalid })).toThrow('Invalid Chat palette.')
@@ -692,15 +857,20 @@ it('retries a stalled first document load and exposes Reconnect only after the a
   } finally { host.dispose(); f.host.dispose(); vi.useRealTimers() }
 })
 
-it('opens content-only settings, waits for the current main frame and restores the previous page', async () => {
+it('opens content-only settings in the same session without navigating the previous page', async () => {
   const f = fixture()
   try {
     f.host.present(f.owner, presentation)
     await flush()
     await f.host.open('new')
-    const view = fake.views[0], wc = view.webContents
-    f.host.present(f.owner, { ...presentation, settings: 'desktop-usage' })
+    const background = fake.views[0]
+    f.host.present(f.owner, { ...presentation, backdrop: true, settings: 'desktop-usage' })
     await flush()
+    const view = fake.views[1], wc = view.webContents
+    expect(wc.session).toBe(background.webContents.session)
+    expect(background.webContents.capturePage).toHaveBeenCalledOnce()
+    expect(background.setVisible).toHaveBeenLastCalledWith(false)
+    expect(f.host.snapshot().conversationId).toBe('new')
     expect(wc.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/settings/desktop-usage?dshSettings=1&embed=dsh&dshTheme=dark')
     expect(view.setVisible).toHaveBeenLastCalledWith(false)
     const report = (frame: unknown, section: string, path = '/workspace/settings/desktop-usage') => wc.emit('ipc-message', { senderFrame: frame }, 'enterprise-chat:settings-ready', { section, path })
@@ -715,12 +885,73 @@ it('opens content-only settings, waits for the current main frame and restores t
     expect(f.owner.webContents.send).toHaveBeenLastCalledWith('enterprise-chat:close-settings')
     f.host.present(f.owner, { ...presentation, visible: false })
     await flush()
-    expect(wc.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/c/new?embed=dsh&dshTheme=dark')
     f.host.present(f.owner, presentation)
-    expect(view.setVisible).toHaveBeenLastCalledWith(true)
-    expect(fake.views).toHaveLength(1)
+    expect(background.setVisible).toHaveBeenLastCalledWith(true)
+    expect(background.webContents.loadURL).toHaveBeenCalledTimes(2)
+    expect(background.webContents.getURL()).toContain('/workspace/c/new')
+    expect(background.webContents.close).not.toHaveBeenCalled()
+    expect(wc.close).toHaveBeenCalledOnce()
     expect(f.host.snapshot().settingsSection).toBeUndefined()
   } finally { f.host.dispose() }
+})
+
+it.each(['/workspace/c/new', '/workspace/knowledge', '/workspace/apps'])('keeps %s mounted across a local settings dialog', async path => {
+  const f = fixture()
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const background = fake.views[0]
+    await background.webContents.loadURL(`https://enterprise.example${path}`)
+    const paint = f.owner.webContents.executeJavaScriptInIsolatedWorld
+    let finishPaint: (result: boolean) => void = () => {}
+    paint.mockImplementationOnce(() => new Promise<boolean>(resolve => { finishPaint = resolve }))
+    const covered = { ...presentation, visible: false, backdrop: true }
+    f.host.present(f.owner, covered)
+    f.host.present(f.owner, covered)
+    await flush()
+    expect(background.setVisible).toHaveBeenLastCalledWith(true)
+    expect(background.webContents.capturePage).toHaveBeenCalledOnce()
+    finishPaint(true)
+    await flush()
+    expect(background.setVisible).toHaveBeenLastCalledWith(false)
+    f.host.present(f.owner, presentation)
+    expect(background.setVisible).toHaveBeenLastCalledWith(true)
+    expect(paint).toHaveBeenCalledTimes(2)
+    expect(fake.views).toHaveLength(1)
+    expect(background.webContents.loadURL).toHaveBeenCalledTimes(2)
+    expect(background.webContents.getURL()).toBe(`https://enterprise.example${path}`)
+  } finally { f.host.dispose() }
+})
+
+it.each(['close', 'logout', 'timeout'])('discards a delayed settings backdrop on %s', async action => {
+  vi.useFakeTimers()
+  const f = fixture()
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const background = fake.views[0]
+    const capture = background.webContents.capturePage
+    const image = await capture()
+    let finishCapture: (value: typeof image) => void = () => {}
+    capture.mockReturnValueOnce(new Promise(resolve => { finishCapture = resolve }))
+    f.host.present(f.owner, { ...presentation, visible: false, backdrop: true })
+    if (action === 'close') f.host.present(f.owner, presentation)
+    else if (action === 'logout') f.change({ connected: false, connectionKey: 'tenant-a' })
+    else {
+      await elapse(300)
+      expect(background.setVisible).toHaveBeenLastCalledWith(false)
+    }
+    finishCapture(image)
+    await flush()
+    expect(f.owner.webContents.executeJavaScriptInIsolatedWorld).not.toHaveBeenCalled()
+    if (action !== 'logout') {
+      f.host.present(f.owner, presentation)
+      expect(background.setVisible).toHaveBeenLastCalledWith(true)
+      expect(background.webContents.loadURL).toHaveBeenCalledOnce()
+    } else {
+      expect(background.webContents.close).toHaveBeenCalledOnce()
+    }
+  } finally { f.host.dispose(); vi.useRealTimers() }
 })
 
 it('restricts settings navigation and rejects stale readiness after an identity change', async () => {
@@ -731,7 +962,7 @@ it('restricts settings navigation and rejects stale readiness after an identity 
   try {
     f.host.present(f.owner, { ...presentation, settings: 'desktop-usage' })
     await flush()
-    const wc = fake.views[0].webContents
+    const wc = fake.views[1].webContents
     expect(wc.loadURL).toHaveBeenLastCalledWith(expect.stringContaining('/workspace/settings/desktop-usage?dshSettings=1'))
     f.change({ connected: false, connectionKey: 'tenant-a' })
     wc.emit('ipc-message', { senderFrame: wc.mainFrame }, 'enterprise-chat:settings-ready', { section: 'desktop-usage', path: '/workspace/settings/desktop-usage' })
@@ -740,12 +971,57 @@ it('restricts settings navigation and rejects stale readiness after an identity 
   } finally { f.host.dispose() }
 })
 
+it('loads approvals directly and requires a ready report before showing it', async () => {
+  vi.useFakeTimers()
+  const f = fixture()
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const approvalsPath = '/workspace/settings/my-tasks'
+    const approvalsURL = `https://enterprise.example${approvalsPath}?dshSettings=1&embed=dsh&dshTheme=dark`
+    f.host.present(f.owner, { ...presentation, settings: 'my-tasks' })
+    await flush()
+    const view = fake.views[1], contents = view.webContents
+    expect(contents.loadURL).toHaveBeenCalledTimes(1)
+    expect(view.setVisible).toHaveBeenLastCalledWith(false)
+    expect(contents.loadURL).toHaveBeenLastCalledWith(approvalsURL)
+    expect(fake.views[0].webContents.loadURL).toHaveBeenCalledOnce()
+    expect(f.host.snapshot().settingsReady).toBe(false)
+    contents.emit('ipc-message', { senderFrame: contents.mainFrame }, 'enterprise-chat:settings-ready', { section: 'my-tasks', path: approvalsPath })
+    expect(f.host.snapshot()).toMatchObject({ settingsSection: 'my-tasks', settingsReady: true })
+    expect(view.setVisible).toHaveBeenLastCalledWith(true)
+    await elapse(45_000)
+    expect(contents.loadURL).toHaveBeenCalledOnce()
+    expect(f.host.snapshot().settingsFailure).toBeUndefined()
+  } finally { f.host.dispose(); vi.useRealTimers() }
+})
+
+it('ignores an old section report and honors the current ready report', async () => {
+  vi.useFakeTimers()
+  const f = fixture()
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    f.host.present(f.owner, { ...presentation, settings: 'my-tasks' })
+    await flush()
+    const contents = fake.views[1].webContents
+    f.host.present(f.owner, { ...presentation, settings: 'my-requests' })
+    await flush()
+    contents.emit('ipc-message', { senderFrame: contents.mainFrame }, 'enterprise-chat:settings-ready', { section: 'my-tasks', path: '/workspace/settings/my-tasks' })
+    expect(f.host.snapshot().settingsReady).toBe(false)
+    contents.emit('ipc-message', { senderFrame: contents.mainFrame }, 'enterprise-chat:settings-ready', { section: 'my-requests', path: '/workspace/settings/my-requests' })
+    await elapse(45_000)
+    expect(contents.loadURL).toHaveBeenCalledTimes(2)
+    expect(f.host.snapshot()).toMatchObject({ settingsSection: 'my-requests', settingsReady: true })
+  } finally { f.host.dispose(); vi.useRealTimers() }
+})
+
 it('hides settings when the ready document navigates away and requires a new report after reload', async () => {
   const f = fixture()
   try {
     f.host.present(f.owner, { ...presentation, settings: 'desktop-usage' })
     await flush()
-    const view = fake.views[0], wc = view.webContents
+    const view = fake.views[1], wc = view.webContents
     wc.focus = vi.fn()
     const ready = () => wc.emit('ipc-message', { senderFrame: wc.mainFrame }, 'enterprise-chat:settings-ready', { section: 'desktop-usage', path: '/workspace/settings/desktop-usage' })
     expect(f.host.snapshot().settingsProtocolVersion).toBe(1)
@@ -774,20 +1050,25 @@ it('leaves failed remote settings without blocking the original conversation', a
     await flush()
     await f.host.open('new')
     const view = fake.views[0]
-    view.webContents.loadURL.mockRejectedValueOnce(Object.assign(new Error('Settings unavailable'), { code: 'ERR_CONNECTION_RESET' }))
+    fake.loadFailures = 1
     f.host.present(f.owner, { ...presentation, settings: 'desktop-usage' })
     await flush()
     expect(f.host.snapshot().settingsFailure).toBe('load')
+    expect(f.host.snapshot().conversationId).toBe('new')
     expect(view.setVisible).toHaveBeenLastCalledWith(false)
+    f.host.retry()
+    await flush()
+    expect(fake.views[1].webContents.loadURL).toHaveBeenCalledTimes(2)
     f.host.present(f.owner, presentation)
     await flush()
     expect(f.host.snapshot().phase).toBe('ready')
     expect(f.host.snapshot().settingsSection).toBeUndefined()
     expect(view.setVisible).toHaveBeenLastCalledWith(true)
+    expect(view.webContents.loadURL).toHaveBeenCalledTimes(2)
   } finally { f.host.dispose() }
 })
 
-it('pushes hidden account changes even before a Chat owner exists', async () => {
+it('loads workspace navigation for a hidden Chat surface and releases it on logout', async () => {
   const f = fixture()
   let window = undefined as typeof f.owner | undefined
   const host = new EnterpriseChatView(f.enterprise as any, vi.fn(), () => window)
@@ -799,13 +1080,18 @@ it('pushes hidden account changes even before a Chat owner exists', async () => 
     expect(window.webContents.send).toHaveBeenLastCalledWith('enterprise-chat:changed', expect.objectContaining({ connected: true, phase: 'idle' }))
     expect(f.enterprise.webSession).not.toHaveBeenCalled()
     host.present(window, { ...presentation, visible: false })
+    await flush()
+    // The workspace menu needs the document's navigation report even while
+    // the native Chat view is hidden behind a local page.
+    expect(f.enterprise.webSession).toHaveBeenCalledTimes(1)
+    expect(fake.views).toHaveLength(1)
     window.webContents.send.mockClear()
     f.change({ connected: true, connectionKey: 'tenant-b' })
-    expect(window.webContents.send).toHaveBeenLastCalledWith('enterprise-chat:changed', expect.objectContaining({ connected: true, phase: 'idle' }))
-    expect(f.enterprise.webSession).not.toHaveBeenCalled()
+    await flush()
+    expect(window.webContents.send).toHaveBeenLastCalledWith('enterprise-chat:changed', expect.objectContaining({ connected: true }))
+    expect(f.enterprise.webSession).toHaveBeenCalledTimes(2)
     f.change({ connected: false, connectionKey: 'tenant-b' })
     expect(window.webContents.send).toHaveBeenLastCalledWith('enterprise-chat:changed', expect.objectContaining({ connected: false }))
-    expect(fake.views).toHaveLength(0)
   } finally { host.dispose(); f.host.dispose() }
 })
 
@@ -853,13 +1139,48 @@ it.each(['/workspace/c/new', '/workspace/capabilities', '/workspace/skills', '/w
   } finally { f.host.dispose() }
 })
 
+it.each(['light', 'dark'] as const)('uses the workspace surface on %s Chat routes and restores it after a modal', async theme => {
+  const f = fixture()
+  try {
+    const palette = {
+      surface: [44, 45, 46], raised: [53, 54, 56], strong: [97, 102, 107],
+      labelPrimary: [249, 250, 251], labelSecondary: [207, 211, 214], labelTertiary: [173, 178, 184],
+      borderBase: [71, 71, 73], borderDeep: [85, 85, 87]
+    }
+    const card = { ...presentation, theme, palette, radius: 24, workspaceCard: true }
+    f.host.present(f.owner, card)
+    await flush()
+    const view = fake.views[0]
+    const contents = view.webContents
+    const chatStyle = '.dsh-web-chat{--bg-page:44 45 46;background-color:rgb(var(--bg-page))}'
+    const lastThemeScript = () => contents.executeJavaScript.mock.calls.findLast(([script]: [string]) => script.includes('dsh-host-palette'))?.[0]
+    await contents.loadURL('https://enterprise.example/workspace/c/new')
+    expect(view.setBorderRadius).toHaveBeenLastCalledWith(24)
+    expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#2c2d2e')
+    expect(lastThemeScript()).toContain(chatStyle)
+    const modal = (open: boolean) => contents.emit('ipc-message', { senderFrame: contents.mainFrame }, 'enterprise-chat:modal', { open, path: '/workspace/c/new' })
+    modal(true)
+    expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#00000000')
+    expect(view.setBorderRadius).toHaveBeenLastCalledWith(0)
+    modal(false)
+    expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#2c2d2e')
+    expect(view.setBorderRadius).toHaveBeenLastCalledWith(24)
+    contents.navigateInPage('https://enterprise.example/workspace/knowledge')
+    expect(lastThemeScript()).not.toContain(chatStyle)
+    contents.navigateInPage('https://enterprise.example/workspace/c/new')
+    f.host.present(f.owner, { ...card, workspaceCard: false })
+    expect(lastThemeScript()).not.toContain(chatStyle)
+    expect(view.setBackgroundColor).toHaveBeenLastCalledWith(theme === 'dark' ? '#141416' : '#ffffff')
+  } finally { f.host.dispose() }
+})
+
 it('retains host-owned settings bounds when an embedded settings page reports a modal', async () => {
   const f = fixture()
   try {
     const region = { x: 380, y: 100, width: 600, height: 600 }
     f.host.present(f.owner, { ...presentation, bounds: region, settings: 'desktop-usage' })
     await flush()
-    const view = fake.views[0], wc = view.webContents
+    const view = fake.views[1], wc = view.webContents
     wc.emit('ipc-message', { senderFrame: wc.mainFrame }, 'enterprise-chat:modal', { open: true, path: '/workspace/settings/desktop-usage' })
     expect(view.setBounds).toHaveBeenLastCalledWith(region)
     expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#141416')
@@ -932,6 +1253,24 @@ it('refreshes tools only after a current account browser completes an availabili
 const usageTotals = { message_count: 2, input_tokens: 10, output_tokens: 5, total_tokens: 15, missing_usage_count: 0 }
 const usageSummary = { start_at: '2026-10-28T00:00:00+08:00', end_at: '2026-10-28T12:00:00+08:00', timezone: 'Asia/Shanghai', granularity: 'day', totals: usageTotals, points: [] }
 const usageResponse = (url: string) => new Response(JSON.stringify({ status_code: 200, data: url.endsWith('usage-summary') ? usageSummary : [{ resource_type: 'knowledge_space_file', user_used: 0.1, effective: -1 }] }))
+
+it('discards the account avatar when the enterprise identity changes during the profile read', async () => {
+  const f = fixture()
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    let finishUserInfo: (response: Response) => void = () => {}
+    const userInfo = new Promise<Response>(resolve => { finishUserInfo = resolve })
+    fake.sessions[0].fetch.mockImplementation((url: string) =>
+      url.endsWith('/api/v1/user/info') ? userInfo : Promise.resolve(new Response('', { status: 500 })))
+    const pending = f.host.profile()
+    await flush()
+    expect(fake.sessions[0].fetch).toHaveBeenCalledWith('https://enterprise.example/api/v1/user/info', expect.any(Object))
+    f.change({ connected: true, connectionKey: 'tenant-b' })
+    finishUserInfo(new Response(JSON.stringify({ status_code: 200, data: { avatar: '/avatar/previous.png' } })))
+    await expect(pending).resolves.toBeNull()
+  } finally { f.host.dispose() }
+})
 
 it.each(['summary', 'storage'])('preserves the other usage section when %s fails', async failed => {
   const f = fixture()

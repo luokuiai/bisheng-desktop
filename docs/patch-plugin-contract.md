@@ -18,11 +18,25 @@ Harness 0.2.0-rc.2 的 `dsh-client-ui-input-trigger` 将 pointer hover 与 keybo
 
 变更在依赖安装时由 patch-package 重放，类型声明同步；行为回归见 `test/input-trigger-scroll.test.mjs`，覆盖部分可见行悬停、手动滚动后的结果刷新、键盘循环及鼠标转键盘操作。上游提供同等输入来源区分与列表内滚动后删除本地兼容变更，并保留行为回归。此修复只影响原生 Work 候选菜单，网页 Chat 使用自己的菜单实现。
 
+### Work 输入区动效与菜单外观（Harness 0.2.1-rc.2）
+
+`conversation.input.decoration` 是会话作用域的单占用插槽，位于原生编辑器的胶囊内。它接收 `InputBar` 已订阅的运行状态，工作界面用 Board UI 的 `ComposerLoader` 绘制边缘流光。装饰层不接收指针或键盘输入。Todo 面板保持现有投影、收起状态和进度文案，通过保留折叠内容的 DOM 支持双向展开动画，收起时隐藏可访问树中的列表。动效参考插件仓库 `develop` 的代码工作台。
+
+`conversation.chat.runningStatus` 是会话作用域的单占用插槽，只在会话运行期间挂载。它从 `RunningStatus` 接收格式化后的实际用时和上游默认内容，保留上游的计时、停止清理与无障碍通知。桌面仅在 `/chat` 的原生工作界面挂载 Board UI 的 `AgentThinking`，资源未就绪及其他界面使用默认内容。减少动态效果时保留静态状态提示。上游提供等价渲染接缝后可移除此插槽补丁。
+
+`conversation.input.model.picker` 是会话作用域的单占用插槽。Work 从宿主已有 `/desktop-workspace` 资源加载 `luokuiai/luokuiai-ui` 的 `main` 提交 `602bde4` 中移植的 Board UI `ModelPicker`，使用原组件的服务商图标栏、模型单选列表、搜索和推理等级弹层。弹层标题使用本地化的「模型选择」，含当前模型的辅助说明用于触发按钮。模型目录和推理等级由原生 `ModelSelect` 注入，推理滑块在操作结束时提交所选等级。企业模型沿用账号页的 `服务商 / 模型` 展示约定，在第一个带空格的分隔符处分组，保留模型名内部的路径。无服务商前缀的条目归入「企业模型」。Work 按 Agent Team 的 `local-` 路由前缀与 `default` / `CLI default` 目录条目识别并隐藏 CLI 代理路由。选择动作提交原生目录的路由和模型 ID。其他界面使用上游选择器。Work 仅在原目录没有 CLI 代理路由时允许使用上游选择器作为回退。上游提供等价的选择器接缝后移除此处 slot 补丁。行为回归见 `test/workspace-conversation.test.mjs`。
+
+权限、工作区和预设菜单继续由各自的上游组件管理。会话与工作区行菜单在 AI 对话中向侧栏内展开，移出时保持定位，仍支持选中项、点击外部或按 Esc 关闭。工作区视图选项沿用原分组、排序、筛选动作，以局部样式标记共享 Board UI 的菜单外观。改动在客户端模块执行阶段生效，复用现有资源入口和 React 实例。上游能配置对应菜单行为与样式，或提供 Todo 展开行为后，可移除相应补丁。相关回归位于 `test/workspace-conversation.test.mjs`、`test/desktop-modes-ui.test.mjs` 与 `test/workspace-chrome.test.mjs`。
+
 ### 原生语言同步（Harness 0.2.0-rc.2，2026-10-20）
 
 直接消费上游 `dsh-client-locale` 的 `__DSH_LOCALE__.read()/onChange(active)` 接口，不新增补丁、插件或语言偏好副本。preload 只暴露读取系统语言与上报活动语言两项能力；main 复用可信主窗口与主 frame 校验，并仅接受 `zh` / `en`。初始化返回系统语言顺序与 `preference: null`，持久偏好由 Harness 已有 configForms 从当前 Profile 提供；Client 初始化后立即上报解析值，后续通过上游 locale/change 上报。main 在内存保留该值供手机桥及原生文案使用，尚未激活 Client 的启动/恢复页面保留现有回退。此改动不参与 Profile 组合、包解析或客户端加载图。
 
 手机桌面配对页的已认证 `/desktop/status` 响应携带当前语言，页面沿用现有轮询检测变化并重新请求 HTML；连接模式切换期间延后刷新，不重建手机桥、隧道、配对 token 或 PIN。旧客户端忽略新增响应字段。原账号菜单继续由官方 slot 和 Harness locale 控制；preload 仅同步未加载账号插件时的既有手机按钮，不新增 DOM 入口。网页自身语言机制不受影响。
+
+### Work 助手身份
+
+`dsh-desktop-client-ui` 的服务端入口通过 `system-prompt/assemble` 将 Work 会话的默认身份段落替换为 LUOKUI-AI 的身份与能力说明。身份提示要求模型用自己的措辞直接说明产品身份，即使用户根据工具、技能或知识库的前缀追问身份也是如此。标准预设中包含模型 ID 的默认开场替换为能力描述。开发说明中的框架与界面名称替换为桌面运行时及 LUOKUI-AI 界面，保留实际路径、URL 和操作说明。对应的上下文快照使用宿主名称，使 `refreshContext` 在发送时继续使用本步骤组装的内容。普通 Profile 和 Safe Mode 共用该宿主入口。企业「聊天」的身份由网页后端管理。回归见 `test/assistant-identity.test.mjs` 和 `test/assistant-identity-runtime.test.ts`，覆盖身份提示的组装以及模型推理和答复的持久化。
 
 ### Work 工具消息的名称与模型身份（Harness 0.2.1-rc.2，2026-10-27）
 
@@ -83,7 +97,9 @@ Bot 模式通过 `shell.overlay` 在可见的 `.bt-side-top > .bt-brand` 或 `.b
 
 ## 2. Slot 契约包含布局与生命周期
 
-桌面 `desktop.mode.content` 保持 Work 渲染树挂载一次。右侧面板沿用 Harness 的覆盖式定位，宿主网格把右栏锚点留在内容区右边缘，工作区宽度独立于右栏。布局补丁传入面板和拖拽手柄共用的实际宽度，未注册桌面 slot 的 Harness 继续使用上游分栏。聊天视图由原生 WebContentsView 承载。宿主侧栏的菜单和提示优先放入侧栏可用空间，空间不足时原生视图临时收窄。宿主模态弹窗继续独占内容区，关闭后按当前布局恢复。
+桌面 `desktop.mode.content` 保持 Work 渲染树挂载一次。工作台把展开的原生 Work 右栏放入扩展区，正文和右栏通过 CSS subgrid 共用外壳的列边界。布局接缝传入 Harness 的右栏宽度和拖拽手柄，经典桌面沿用原有布局。聊天视图由原生 WebContentsView 承载。宿主侧栏的菜单和提示优先放入侧栏可用空间，空间不足时原生视图临时收窄。
+
+桌面设置与消息打开时，主进程将当前可见的企业网页（包含独立应用视图）的画面合成到宿主遮罩下，再隐藏原生视图。备份画面只在宿主隔离上下文中短暂保留，关闭弹窗、文档切换或退出账号时清理。捕获不可用时仍显示弹窗，关闭后恢复原视图。弹窗内的企业设置使用独立的原生视图，复用当前账号的隔离浏览器会话、设置路由白名单与就绪报告。设置加载失败和重试由该视图处理。企业后台网页的路由、滚动和输入状态继续由原文档持有。此调整属于窗口展示阶段，复用既有客户端 slot 和可信主窗口 presentation IPC。
 
 macOS 折叠侧栏的悬浮预览脱离网格。Chat 宿主保留原始内容坐标和尺寸，单独报告左侧覆盖宽度。主进程裁去对应的原生视图区域，保证侧栏可点击，嵌入页面保持原始布局宽度。无模式切换栏时，宿主拖拽条只覆盖 Work 的顶部空白区，Chat 和知识空间等嵌入页面自行管理顶部控件的点击。
 
@@ -163,11 +179,33 @@ PR #357 展示了两种应区别处理的变化：
 
 这些是设计选择示例，不表示所提新扩展 API 已存在。本文是开发与评审约束；当前尚无自动 slot 契约门禁。
 
+### 桌面设置弹窗
+
+`dsh-client-ui-settings-general@0.2.1-rc.2` 的现有补丁为弹窗、遮罩、导航项和标题栏暴露样式标记，并用当前导航项文案显示常规标题。主页账号菜单中的设置和消息由 `dsh-desktop-settings` 应用共同的双栏样式和入场动画。`settings.general.layout` 给已有设置项分组，每项贡献只渲染一次。Harness 设置的焦点、关闭和快捷键继续由 Harness 管理。
+
+`settings.actions.layout` 按贡献 ID 隐藏「打开配置文件」`open-document`，其余标题栏操作仍按原顺序渲染。
+
+普通模式和安全模式的 Desktop 启动配置禁用 `session-log-deepseek` 与 `ui-settings-session-log`。因此旧 Profile 曾启用上传时，官方模型请求也会停止附带 Session Log。启动配置保留用户偏好文件、会话和手动导出能力。此规则在 Profile 组合阶段生效，验证见 `test/host-disabled-plugins.test.ts`。
+
+BoardUI 的设置原型、桌面设置与消息共用 `CloseButton`，用显式 `corner-shape: round` 覆盖 Harness 的全局超椭圆形状。Harness 内置 Modal 由预打包的前端共享模块提供，不开放独立的关闭按钮 slot。`scripts/prepare-reference-icons.mjs` 在固定版本的共享模块中给默认关闭按钮补 `data-dsh-modal-close`，由桌面 `host.css` 应用圆形样式。构建只增加样式标记，保留原有事件和焦点管理。回归见 `test/frontend-reference-icons.test.mjs`，上游提供稳定标记后移除这段投影。
+
+`settings.controls` 是可选的 single/root slot。设置外壳把组件传给当前分区、常规设置项和插件页签，每个功能仍持有选项、校验和写入动作。桌面通过同源 `/desktop-workspace/settings-controls.js` 加载 BoardUI 的下拉框、开关、输入框和按钮。下拉浮层留在设置弹框的焦点边界内，可以越过弹框边缘展开。导航和内容列各自保留圆角与滚动边界。企业账号、模型目录、企业插件市场、工作台设置和 Agent 预设工具栏按需消费同一组控件。Harness 侧接缝由 `0.2.1-rc.2` 版本补丁重放。组件资源随现有工作台资产构建并装入安装包，缺失时使用原控件。这里改的是客户端渲染，不改变普通 Profile 和 Safe Mode 的包解析规则。Harness 提供等价组件覆盖接口后移除对应补丁。回归见 `test/desktop-settings-view.test.mjs`、`test/enterprise-insecure-confirm-view.test.mjs`、`test/model-settings-render.test.mjs`、`test/enterprise-market-view.test.mjs`、`test/workbench-settings-locale.test.mjs` 和 `test/preset-toolbar.test.mjs`。
+
+插件页签、添加模型和 Agent 预设指南复用 BoardUI Tabs。页签容器保留已访问插件的状态和原有禁用条件。内置生图和插件安装管理使用同一组按钮及开关，生图保留原表单的保存行为，回归见 `test/image-generation-settings-ui.test.mjs`。
+
+独立的插件管理页通过 `dsh-client-ui-plugin-manager@0.2.1-rc.2` 的 `plugins.controls` slot 复用同一套 BoardUI 控件。添加插件及其菜单触发器、刷新和详情操作沿用原有回调、键盘交互及禁用条件，插件包和条目开关继续由管理页维护状态。资源不可用时回退到 Harness 控件。上游开放等价的组件覆盖接口后移除该接缝，行为回归见 `test/plugin-manager-controls.test.mjs`。
+
+插件详情页的标题区在 macOS 可拖动窗口。Board UI 开关在可见的外层标签上使用 Harness 的 `data-window-drag-recall`，让整个开关轨道都能接收点击。详情页回归覆盖开关的拖拽排除标记、企业插件启停回调与受控状态更新。
+
+设置与消息在进场和退场使用 BoardUI 的 300ms 缩放、淡入淡出与模糊曲线，遵循减少动态效果偏好。退场期间保留当前分区和焦点边界，停止弹窗内容交互并撤回原生视图，动画结束后才恢复背景。AI 接入和消息的原生视图在进场动画结束或取消后读取实际坐标。常规页隐藏 `current-version`，复用 Harness 外观卡片及其主题偏好，桌面通过常规项标记约束卡片的列宽和高度。回归见 `test/desktop-settings-view.test.mjs`。Harness 提供等价生命周期接缝后移除对应补丁。
+
 ### Agent preset configuration tooltips (Harness 0.2.1-rc.2, 2026-10-27)
 
 The preset configuration button renders the existing Harness `Tooltip` with `portal: true`, top placement and end alignment. The bubble belongs to the body overlay layer and uses the primitive's viewport fitting, theme tokens and hover/focus lifecycle. The previous absolutely positioned `data-tip` pseudo-element belonged to the card inside the settings scroll container, which clipped the English label at the right edge. Its attribute and CSS rules are removed together.
 
 The button keeps its accessible name, configuration action and viewer focus-return reference. The roster, settings slots, import/export and preset selection retain their existing ownership. The installed agent-preset renderer owns this button and exposes no tooltip configuration slot, so the direct component change is recorded in its existing versioned install replay file. Remove this change when Harness provides equivalent portal rendering for this action.
+
+Agent 预设工具栏只提供本地导入，版本补丁不再添加 Awesome preset 外链入口。上游提供可配置的导入工具栏后可移除对应结构补丁。`test/preset-toolbar.test.mjs` 覆盖中英文界面、Board UI 与回退控件的导入动作和搜索。
 
 `node scripts/verify-agent-settings-tooltips.mjs` renders the installed section and Tooltip in an isolated native Electron window. It covers English/Chinese, light/dark theme tokens, two window widths, three zoom levels, scroll, hover/focus, click dispatch, dismissal and unmount cleanup. Remote data and unrelated dialogs use fixture stubs; real-account desktop acceptance remains a separate check.
 
@@ -293,6 +331,8 @@ Work 知识空间引用在原生输入的 `plain` 和 `claimed` 两个可编辑�
 
 加载阶段：企业插件仍从经校验的企业 generation 读取入口，并以该包解析客户端和 bundle；普通 Profile 不新增企业持久投影，Safe Mode 不加载此来源。实例激活失败保留原始诊断并走已有更新回退。Manager 必须保留来源报告的 `applied`，不能套用普通 Profile 的 `no-hmr`；来源清单不返回目录、配置或凭据。
 
+Harness 收到已连接的企业账号状态时，立即在后台校验市场授权并恢复已启用的插件。账号状态读取不等待插件加载。现有 60 秒轮询继续校验授权和重试，重叠的恢复任务合并。菜单仍由实际激活的插件注册。回归覆盖登录状态触发、并发状态读取、已安装 generation 恢复与账号断开。
+
 企业工作台仍通过 Broker 获取并核验临时 `.tgz`，安装改为 `pluginManager.installBundle`，启停与卸载使用既有 Manager 路径。临时文件保持到整个操作结束，再释放。回移植 upstream V0.13.0 的 `expectedName` / `expectedVersion` / `replace` 接口形态与 verified backend 能力声明：安装后端在发布前校验包身份，Manager 在接受 bundle 前再次核对；不支持或拒绝校验时不得退回普通 pnpm。页面区分已应用、待重启、覆盖、失败及取消，不能把退出码 0 当成激活成功。
 
 升级到 upstream V0.13.0 时，用上游 verified-install 实现替换这部分回移植，保留企业授权来源接缝，除非上游已提供等价的账号范围生命周期 API。不得直接删除企业目录、授权与凭据撤销边界。企业旧 ZIP/npm 包和账号安装记录不迁移格式；本改动统一管理接口，不合并授权存储与普通 Profile 存储。
@@ -327,6 +367,8 @@ upstream V0.13.0 本身没有企业授权层，合并不会自动替代此接缝
 回归覆盖菜单插入、真实 ReferenceChip 渲染、草稿持久化、未知枚举拒绝、原 file/session/纯文字草稿兼容及资源序列化。使用局部真实运行时代码的组件验证与完整账号验收分别登记。
 
 实际加载补充：Harness web-frontend 把 primitives 预编译进共享模块，插件 require 与原生引用消费的是该共享模块。`scripts/prepare-reference-icons.mjs` 在安装、开发、构建和测试前从上述唯一图标定义生成对应分支；按公开 `ReferenceIconRegular` 导出定位实现，发现压缩符号并保留内置 session/file/folder 分支，生成区域可重复覆盖。版本或结构变化时构建失败，入口带内容摘要刷新缓存。生成内容留在依赖分发目录，Git 维护生成器和原定义。上游共享前端支持这些类型后一起移除生成步骤。
+
+`dsh-web-frontend@0.2.1-rc.2` 的加载页在语言插件初始化前显示。桌面使用同一构建步骤把启动字标和加载提示改为「LUOKUI-AI」与「正在加载插件…」。该投影只改宿主安装目录中共享入口的两条文案，沿用原脚本与加载顺序。普通 Profile 和 Safe Mode 共用此资源。版本或文案接缝不匹配时构建报告失败。上游提供启动字标和语言配置后移除投影。回归见 `test/frontend-reference-icons.test.mjs`。
 
 `test/frontend-reference-icons.test.mjs` 执行完整前端入口及 vendor 依赖，捕获传给 Harness loader 的真实 staticModules，并用其中的 React 与 ReferenceIconRegular 渲染五类图标，覆盖实际运行包与库文件不同步的回归。
 
@@ -410,8 +452,69 @@ Windows installed-package and real-account acceptance remain separate checks.
 
 行为覆盖在 `test/input-trigger-bounds.test.mjs` 和 `test/input-trigger-scroll.test.mjs`；真实 Electron 入口为 `node scripts/verify-composer-menu-bounds.mjs`。上游菜单提供同等动态裁切布局后移除此兼容段并保留回归，验收证据见 [本轮记录](status/composer-menu-bounds-20261030.md)。
 
+AI 对话中的添加和 `/` 指令共用原生候选列表。桌面样式为该列表应用与多代理协作添加菜单一致的宽度、圆角、行样式和 150ms 动效。`dsh-client-ui-input-trigger` 补丁提供按触发类型的样式标记。关闭时仅为退场保留上一帧列表，停用其交互，动画结束即卸载。没有退场动画时立即卸载，重新打开会取消待执行的卸载。定位使用输入框锚点的尺寸，避免缩放动画影响可见边界。输入框重新获得焦点时，若草稿仍是同一版本，保留手动打开的菜单状态，使触发器能正确显示为已展开并再次点击关闭。上游提供同等标记、退场生命周期和触发器状态同步时移除对应补丁段。
+
+`dsh-client-ui-commands` 在候选生成阶段按桌面的 AI 对话场景移除权限与模型两项，输入框下方提供对应选择器。技能等指令的二级选择器由上游控制器管理，兼容补丁在弹层和描述上提供稳定标记，复用 Board UI 添加菜单的尺寸、表面、候选行和进场动画。改动发生在现有客户端模块执行与渲染阶段，普通 Profile 与 Safe Mode 沿用各自的模块解析基准。测试见 `test/work-command-menu.test.mjs`。上游提供按场景配置候选和选择器外观的接口后移除此补丁。
+
+桌面 Work 的添加菜单和二级选择器使用原生悬停提示展示选项名称和完整说明。提示仅由候选行提供，测试见 `test/input-trigger-scroll.test.mjs` 和 `test/work-command-menu.test.mjs`。上游提供等效提示后移除对应兼容段。
+
 ### 会话搜索空态归属（Harness 0.2.1-rc.2，2026-11-02）
 
 `sidebar.workspaces.collection` 的搜索贡献项拥有合并后列表的空态。搜索组件通过可选 owner 字段 `searchPending` 传递本地历史搜索进度；桌面贡献项按本地与云端结果总数、搜索进度和云端首屏加载状态决定空态。上游原有“无匹配会话”随默认结果行一起放入 slot fallback，保留无贡献项时的独立搜索体验。搜索加载提示、结果数量上限提示与远程搜索生命周期继续由搜索组件管理。
 
 本次直接修正已有搜索组件与共享列表的渲染条件，发行安装使用现有 `dsh-client-ui-workspace@0.2.1-rc.2` 重放文件保存修改；宿主改动位于 `packages/dsh-desktop-client-ui/client.js`。当前 single/root slot 的挂载次数、筛选范围、归档和行操作保持原契约。上游提供等价的完整搜索列表组合协议后迁移并移除该兼容段。行为回归见 `test/session-search-recovery.test.mjs`，macOS 原生组件验证见 `scripts/verify-session-search-empty.mjs`；目录与搜索接口使用隔离数据。
+
+### 工作台对话历史（Harness 0.2.1-rc.2）
+
+AI 对话通过 `sidebar.content` 复用新会话操作与 `sidebar.workspaces`，账号菜单位于左侧功能导航底部。`renderNewSession` 可接收渲染函数，让 Board UI 按钮使用 Harness 的原始文案、快捷键与会话导航，缺少自定义渲染时回退为原按钮。工作区及本地会话由原列表提供。企业对话通过 `sidebar.workspaces.collection` 在账号连接时追加，搜索时与本地结果合并。`sidebar.workspaces.search` 是仅在 AI 对话展开侧栏消费的根作用域单占用插槽。Board UI 渲染独占一行的快速搜索，Harness 仍管理查询、快捷键、结果与搜索焦点。工作区标题行保留视图选项和添加工作区入口。工作区与会话行菜单保留原有操作和定位，通过表面标记使用 Board UI 的配色、圆角和动效。上游提供侧栏操作和搜索渲染及菜单表面配置后可移除对应的兼容接缝。
+
+Work 右栏由原生 `rightbar` 插槽及会话布局服务管理。普通展开占用独立列，折叠、拖宽和全屏沿用原生状态。`dsh-client-ui-conversation@0.2.1-rc.2` 提供单占用会话插槽 `conversation.session.header.toolbar`，将会话标题、模式和操作移入 Work 顶部工具栏，「对话／轨迹」保留在内容区。没有桌面挂载点时使用原生行。上游提供等价标题行位置配置后可移除该补丁段。顶部模式切换与经典界面共用新会话判定，Work 在本地提交后隐藏，企业 Chat 根据导航和 landing 状态隐藏。
+
+Work 的「轨迹」视图以 `DefaultConversationViews` 实际渲染的视图 ID 为准。会话补丁将该 ID 标在视图容器，Work 样式据此隐藏同一滚动区的输入栏，切回「对话」时恢复可见性。编辑器保持挂载，保留草稿和附件。上游提供等价的视图标记或输入栏可见性配置后移除该兼容段。回归见 `test/workspace-conversation.test.mjs`。
+
+`desktop.mode.content` 在 `/chat` 的对话卡片顶部居中显示聊天／工作切换器，默认显示工作。居中宽度跟随当前卡片，企业聊天原生视图从切换器下方开始绘制。切换聊天沿用企业账号提示和原生内容区，回到工作时保留会话。快捷问题继续使用 `conversation.hero.brand.title`。该标题上方展示轨道和角色动画，使用透明背景，并遵循系统的减少动态效果设置。空白工作会话的欢迎区与输入区居中成组排列，工作区及模式控件在输入框上方，PPT、Word 和 Excel 模板沿用输入区下方的原有挂载点。已开始的会话继续使用原有的底部输入区。此调整只改变现有客户端 UI 挂载，沿用当前 Profile、模块解析与企业登录桥。
+
+`dsh-client-ui-sidebar` 和 `dsh-client-ui-workspace` 的补丁分发侧栏内容与搜索触发器接缝。上游提供等价的侧栏呈现与搜索定制后移除对应补丁段。回归见 `test/desktop-modes-ui.test.mjs` 和 `test/workspace-chrome.test.mjs`。
+
+原生侧栏的已读状态属于 workspace 查看偏好，已有 collection slot 只在侧栏渲染其子树时传递该状态。现有 `dsh-client-ui-workspace` 补丁在 `uiWorkspace.readStatus` 提供同一份快照、订阅及单会话更新，使右侧历史与原生列表共用持久化。上游公开等价服务后移除这段兼容代码。会话录入、恢复、导出和宽窄视口回归见 `test/workspace-conversation.test.mjs`。
+
+### 桌面工作台外壳与页面
+
+`dsh-desktop-client-ui` 在 `shell.overlay` 提供 48px 工具栏、文字侧栏与 60px 快捷栏，在 `desktop.mode.content` 渲染 AI 对话与工作空间。工作台激活时让出 Harness 原有侧栏轨道，返回桌面会话和插件时恢复该轨道。左上角按钮与快捷键共同控制功能入口的宽度，工作区的右栏由当前功能控制。工作台颜色随 Harness 活动主题变化，文字使用随包提供的 Inter 和系统中文字体。
+
+`desktop.mode.content` 将上游 `CenterColumn`、`RightbarColumn` 和原生定位的拖拽手柄作为 `fallback` 提供给宿主。工作台路由打开时使用新版内容区，返回经典界面时渲染同一份原生内容，避免经典右侧继续受工作台容器与右栏定位影响。此接缝只覆盖右侧内容区，左侧沿用现有侧栏贡献项。
+
+桌面从 `/chat` 的「工作」新会话启动，旧路径 `/` 也会进入 AI 对话。客户端挂载后，通过 HTML 中已加载的工作台样式显示加载层，等同源 `/desktop-workspace/workspace-chrome.js` 可用后再呈现新版外壳。导入失败保留原始错误并提供进入原生桌面内容的入口。资源仍由当前宿主提供，普通 Profile 和 Safe Mode 的模块解析、HTML 引导及 bootstrap 顺序保持原样。行为回归见 `test/desktop-modes-ui.test.mjs`。
+
+`workspace/pages.tsx` 及同目录组件是页面的源码。`npm run workspace:prepare` 用 esbuild 拆分页面，编译 Tailwind 4、CSS Modules 和界面素材，写到受控的 `dsh-web-frontend/dist/desktop-workspace`。页面的 React、ReactDOM、JSX runtime 都从已激活的 Harness 客户端加载器取得。HTML 仅增加样式链接，原有 bootstrap 顺序与授权入口继续生效。拖拽、图表、图标、动效和无障碍控件依赖用于编译原型对应的交互组件，安装包仅分发构建后的浏览器代码与素材。字体与组件来源见 `packages/dsh-desktop-client-ui/workspace/NOTICE.md`。
+
+工作台路由保存在当前窗口。导航顶部显示品牌，收窄后将鼠标悬停或键盘焦点移到功能图标即可查看本地化名称。底部账号菜单提供设置入口。顶栏保留导航开关以及当前功能贡献的操作和扩展栏开关。会话、模型目录、企业账号、设置和插件安装状态仍由对应服务持有。通过原生入口打开已注册的看板、图像和代码工作区时消费 `main` 的实际 key，多代理使用 `bot-return` 公布的 surface 与 actions。该入口可用时紧随「AI 对话」，展示欢迎区的橙色动态角色。客户端收到插件注册、卸载或切换时重新同步侧栏与正文。离开页面释放 portal、监听器和订阅。模型和企业服务不可用时保留配置与重试入口。
+
+`dsh-client-ui-sidebar@0.2.1-rc.2` 的 `sidebar.content` 接缝转交原生侧栏的面板目录、图标渲染和打开动作。桌面在客户端 UI 挂载阶段将仍具有 `main` 入口的菜单贡献项同步到新版侧栏。活动面板卸载时返回 AI 对话。该接缝只读取活动客户端注册，沿用原有 Profile、包解析和启动流程。上游开放对应目录后可移除此补丁。行为回归见 `test/desktop-modes-ui.test.mjs`、`test/desktop-workspace-pages.test.mjs` 和 `test/workspace-chrome.test.mjs`。
+
+收起侧栏时，功能名称在图标右侧浮出。Harness Tooltip 在宿主页面绘制提示。遇到绘制在宿主之上的企业 WebContentsView 时，宿主按同一坐标在鼠标可穿透的子窗口中显示名称，正文保留原位置和宽度。`dsh-client-ui-primitives@0.2.1-rc.2` 的类型补丁允许无快捷键的提示传入带标记的标签元素，运行时沿用原 Tooltip。上游开放标签元素类型或气泡标记后可移除这项类型补丁。回归见 `test/workspace-chrome.test.mjs` 和 `test/desktop-modes-ui.test.mjs`。
+
+AI 对话通过 `sidebar.content.renderSettings` 保留设置组件的挂载，全局侧栏底部承载账号入口。账号菜单打开设置时，弹框由同一设置组件挂载到 `body`。行为回归覆盖展开和收起侧栏时打开「常规」并返回原对话。
+
+桌面生成的 HTML 以 `<meta name="dsh-initial-session" content="new">` 声明启动策略。`dsh-client-ui-workspace@0.2.1-rc.2` 在原有会话列表和工作区列表就绪后，沿用上次所选会话的工作区或最近的工作区，以原生新建操作打开独立会话。首次使用时由 Harness 初始化默认工作区。已存的历史、草稿和子代理会话仍可从原入口打开。工作台服务按同一标记处理窗口的初始选择。上游支持配置启动会话后移除该版本补丁中的启动策略；回归见 `test/workspace-initial-session.test.mjs`。
+
+工作台外壳使用 Harness 活动主题的 CSS 变量。功能导航和列表共用 `--dsw-alias-bg-module-platform`，正文和上方的标题栏共用 `--dsw-alias-bg-layer-1`。订阅等企业模块在独立的 WebContentsView 中渲染，宿主将同一底色传给模块，深色模式下正文的 `main` 从外层继承它。多代理协作可以定制消息的 `--dsw-alias-bg-base`。主次文字使用 `--dsw-alias-label-primary`、`--dsw-alias-label-secondary`，选中态使用 `--dsw-alias-state-business-primary`。桌面文字栈通过 `--dsh-font-family-text-default` 提供本地 Inter、苹方和微软雅黑。
+
+| 工作区 | 宿主集成 |
+| --- | --- |
+| 代码工作台 | `main` 面板 `code-workbench-layout` |
+| 图像生成 | `main` 面板 `copylee-image-gen.paintings` |
+| 任务看板 | `main` 面板 `super-kanban` |
+| 多代理协作 | `sidebar.footer.action` 的 `bot-return` 提供 surface 与切换方法，正文复用 Work 会话 |
+
+桌面工作台按左、中、右布局。左侧的 `shell.overlay` 持续挂载功能导航和账号入口。每次打开工作台，功能入口以 60px 图标栏显示，展开后宽 150px。两种宽度下，右侧紧邻同底色的停靠列表时都显示宽 0.5px、不透明度 60% 的竖线，两端分别对齐品牌区域的上沿和账号设置按钮的下沿。1× 显示器用 1 个物理像素和 30% 不透明度呈现相同的视觉重量。直接相邻的正文或浮动抽屉通过自身底色区分。左上角按钮和快捷键只切换全局功能入口的宽度，由 `data-dsh-workspace-nav-density`（`expanded` 或 `compact`）标记，切换页面时保留该选择。中间由当前功能管理正文和内部导航。已发布的任务看板与多代理协作分别依赖旧标记 `data-dsh-workspace-density=expanded` 启用项目导航和对齐聊天列表，宿主在这两个页面保留该标记。代码工作台使用插件自己的仓库栏开关，并随内容区可用宽度切换列表或抽屉视图。AI 对话与上述四个插件的内部列表和全局入口共用侧栏底色，正文背景延续至窗口标题栏。停靠列表通过 CSS 锚点标出标题栏内两种底色的交界。AI 对话的「新会话」、搜索和会话列表属于中间功能区，「聊天／工作」位于对话正文顶部，按正文宽度居中。
+
+右侧展示当前功能实际打开的扩展。原生 Work 的文件、预览等扩展复用 Harness rightbar 及拖拽手柄。当前会话打开停靠面板时，外壳为它分配列宽，对话正文随之调整。正文与扩展区的可用总宽小于 640px 时，扩展面板从正文右侧覆盖显示，左侧的导航和会话列表仍可操作。面板全屏范围限于对话正文和扩展区。插件和模板在自己的页面中管理检查器、图库等面板，可通过 `[data-workspace-right-sidebar-slot]` 将开关放到顶栏。企业页面和嵌入应用在自己的 WebContentsView 中管理扩展，宿主按可用内容区的实际边界呈现它们。切换功能或关闭扩展后，正文使用释放出的空间。
+
+展开和收起的功能侧栏都在底部提供 `[data-workspace-account-slot]`，位置变化时派发 `luokui:workspace-account-slot-ready`。原生设置组件通过独立的 `settings.workspace.account` 将设置动作提供给工作台账号菜单，菜单通过 React portal 挂载到侧栏底部。经典侧栏通过 `settings.launcher` 显示同一账号菜单。多代理协作可以接管经典入口以调用原生模型设置和引导，两种侧栏布局下工作台都只挂载一个账号按钮。上游提供独立的工作台账号入口后可移除这一接缝。
+
+账号菜单打开时刷新余额等账号状态。头像只在显示身份变化时读取详细资料，并让菜单与触发器共享图片失败回退。回归见 `test/desktop-settings-view.test.mjs`。
+
+工作台账号菜单和对话模板的「添加」菜单共用弹层样式和 150ms 动效。Harness `dsh-web-frontend@0.2.1-rc.2` 自带的共享 `Menu` 在关闭时立即卸载。构建时为实际运行的共享组件接入可选的 `animatePresence`，关闭时立即停止交互，等 CSS 退场动画结束后移除弹层。上游提供退场生命周期后可移除此接缝。
+
+右侧有上下文面板的工作区将唯一开关挂到 `[data-workspace-right-sidebar-slot]`。插件给按钮添加 `data-workspace-right-sidebar-toggle` 后，宿主将其 SVG 显示为与原生 Work 右栏一致的 15px 轮廓图标，展开状态、提示和点击行为由插件管理。宿主在挂载和卸载时于 `document` 派发 `luokui:workspace-right-sidebar-slot-ready`，插件重新查找当前插槽并在离开时清理。宿主组件样式限制在工作台页面、工作台 portal 和该插槽中，CSS Modules 具有 `dsh_workspace_` 前缀；外部插件的弹窗与菜单可继续使用自己的样式。

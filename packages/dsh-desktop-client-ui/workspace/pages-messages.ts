@@ -1,0 +1,36 @@
+const copy = {
+  loadingWorkspace: ['正在打开工作区…', 'Opening workspace…'],
+  pageFailed: ['无法加载此工作区页面。', 'Could not load this workspace page.'],
+  missingPage: ['找不到此工作区页面', 'Workspace page not found'],
+  openError: ['无法打开工作区', 'Could not open the workspace'],
+  modelConnection: ['模型连接', 'Model connection'],
+  modelStatus: ['模型连接状态', 'Model connection status'],
+  modelReadError: ['无法读取模型配置', 'Could not read model settings'],
+  checkingModel: ['正在检查模型配置…', 'Checking model configuration…'],
+  modelConfigured: ['已配置', 'Configured'],
+  modelService: ['模型服务', 'Model service'],
+  modelMissing: ['尚未配置模型。', 'No model configured.'],
+  model: ['模型', 'Model'],
+  recheck: ['重新检查', 'Check again'],
+  configureModel: ['配置模型', 'Configure model'],
+  openChat: ['打开对话', 'Open chat'],
+  taskConsole: ['任务执行台', 'Task console'],
+  refresh: ['刷新', 'Refresh'],
+  workspaceTasks: ['工作区任务', 'Workspace tasks'],
+  enterChat: ['进入 AI 对话', 'Open AI chat'],
+  filterTasks: ['筛选任务', 'Filter tasks'],
+  titleFilter: ['按会话标题筛选', 'Filter by session title'],
+  taskConnectionError: ['连接中断，请稍后重试。', 'Connection interrupted. Please try again.'],
+  openTaskError: ['无法打开任务', 'Could not open task'],
+  loadingTasks: ['正在读取工作区任务…', 'Loading workspace tasks…'],
+  noMatches: ['没有匹配的会话。', 'No matching sessions.'],
+  noTasks: ['还没有任务。', 'No tasks yet.'],
+  running: ['运行中', 'Running'],
+  idle: ['空闲', 'Idle'],
+} as const
+
+export type PageMessage = keyof typeof copy
+export const pagesMessages = {
+  zh: Object.fromEntries(Object.entries(copy).map(([key, value]) => [key, value[0]])),
+  en: Object.fromEntries(Object.entries(copy).map(([key, value]) => [key, value[1]])),
+}

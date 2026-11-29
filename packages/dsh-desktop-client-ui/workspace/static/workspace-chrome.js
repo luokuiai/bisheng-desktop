@@ -1,0 +1,203 @@
+// The titlebar is loaded independently of the heavier page catalogue. The two
+// surfaces share Harness's React instance and navigation controller.
+const localEntries = [
+  { id: '/chat', kind: 'local', route: '/chat', icon: 'chat' }
+]
+// The original platform menu keeps its published order. Entries are emitted
+// only after the enterprise document authorizes them for the current account.
+const remoteEntries = [
+  { moduleIds: ['knowledge'], icon: 'knowledge' },
+  { moduleIds: ['channel'], icon: 'channel' },
+  { moduleIds: ['apps'], icon: 'apps' },
+  // 1.2.0 reports the tools-and-skills page as `capabilities`; keep the older
+  // `skills` identity as an alias so both platform revisions use one menu item.
+  { moduleIds: ['capabilities', 'skills'], icon: 'skills', labelKey: 'skills' },
+  { moduleIds: ['square'], icon: 'square' }
+]
+const pageSidebars = new Set(['/components'])
+const nativeSurfaces = new Map([
+  ['/ai-chat', 'code'], ['/ai-image-generation', 'image'], ['/project-board', 'board'], ['/multi-agent-chat', 'agents']
+])
+
+export function workspaceScene(path) {
+  if (path === '/chat') return 'chat'
+  return pageSidebars.has(path) || path.startsWith('/templates/') ? 'page' : 'workspace'
+}
+
+export function sidebarShortcut(event, binding, macos) {
+  if (event.defaultPrevented || event.isComposing) return false
+  if (event.code === 'Backslash' && !event.altKey && !event.shiftKey &&
+    event.metaKey === macos && event.ctrlKey === !macos) return true
+  return binding?.code === event.code &&
+    ['control', 'meta', 'alt', 'shift'].every((name, i) =>
+      binding.modifiers.includes(name) === [event.ctrlKey, event.metaKey, event.altKey, event.shiftKey][i])
+}
+
+const pageKey = path => path.startsWith('/admin/') ? 'admin' : path.slice(1)
+const activeRoute = (path, dest) => path === dest || path.startsWith(dest + '/')
+const mark = '/desktop-workspace/luokui-ai-logo.png'
+const iconFile = '/desktop-workspace/workspace-icons.svg'
+const EMPTY_STATE = {}
+const EMPTY_SUBSCRIBE = () => () => {}
+const EMPTY_SNAPSHOT = () => EMPTY_STATE
+
+/**
+ * One flat destination list for the whole shell. New workbench entries come
+ * first, then the native plugin panel and the authorized enterprise modules.
+ * The caller renders this list as-is: no group headings and no replacement of
+ * either set by the other.
+ */
+export function buildDestinations({ entries = [], workspaceEntries = [] } = {}) {
+  const destinations = localEntries.map(entry => ({ ...entry }))
+  destinations.push(...workspaceEntries)
+  for (const { moduleIds, icon, labelKey } of remoteEntries) {
+    const entry = moduleIds.map(moduleId => entries.find(item => item?.id === moduleId)).find(Boolean)
+    // An absent report is not authorization. Remote menus appear only after
+    // the connected enterprise document publishes the current account's list.
+    if (!entry) continue
+    const moduleId = entry.id
+    destinations.push({
+      id: 'remote:' + moduleId, kind: 'remote', moduleId, icon, labelKey,
+      route: '/' + moduleId, label: entry.label
+    })
+  }
+  return destinations
+}
+
+export function createWorkspaceChrome(React, { Tooltip } = {}) {
+  const h = React.createElement
+
+  function Icon({ name }) {
+    return h('svg', { 'aria-hidden': true, viewBox: '0 0 24 24', fill: 'currentColor', focusable: false },
+      h('use', { href: iconFile + '#' + name }))
+  }
+
+  function RouteButton({ destination, active, t, navigate, openRemote, compact, inactive }) {
+    const label = destination.label || t(destination.labelKey || pageKey(destination.route))
+    const dest = destination.route
+    const open = destination.open ?? (() => destination.kind === 'remote'
+      ? (openRemote ? openRemote(destination.moduleId) : navigate(dest))
+      : navigate(dest))
+    const withHint = compact && Tooltip
+    const button = h('button', {
+      type: 'button', className: 'dshWorkspaceRoute', 'data-workspace-route': dest,
+      'data-workspace-kind': destination.kind,
+      title: withHint ? undefined : label, 'aria-label': label, 'aria-current': active ? 'page' : undefined,
+      onClick: open
+    }, destination.renderGlyph ? destination.renderGlyph(!inactive) : destination.glyph ?? h(Icon, { name: destination.icon }),
+      !compact && h('span', null, label))
+    return withHint ? h(Tooltip, {
+      label: h('span', { 'data-workspace-rail-hint': '' }, label), side: 'right', portal: true, disabled: inactive
+    }, button) : button
+  }
+
+  // The Harness host and template builds can use different React majors.
+  // Set the native boolean attribute directly so hidden controls are inert in both.
+  const navigationRef = (ref, inactive) => node => {
+    if (ref) ref.current = node
+    node?.toggleAttribute('inert', inactive)
+  }
+
+  function DirectoryNav({ compact, destinations, activeId, t, navigate, openRemote, navRef, inactive }) {
+    return h('aside', {
+      ref: navigationRef(navRef, inactive), className: compact ? 'dshWorkspaceRail' : 'dshWorkspaceDirectory',
+      'aria-hidden': inactive || undefined
+    }, h('nav', { 'aria-label': compact ? t('quickNavigation') : t('navigation') },
+      h('div', { className: 'dshWorkspaceNavBrand' },
+        h('img', { src: mark, alt: compact ? 'LUOKUI-AI' : '' }), !compact && h('strong', null, 'LUOKUI-AI')),
+      destinations.map(destination => h(RouteButton, {
+        key: destination.id, destination, active: destination.id === activeId, t, navigate, openRemote, compact, inactive
+      }))))
+  }
+
+  return function WorkspaceChrome({ path, native = false, navigation, shortcuts, t }) {
+    const [compact, setCompact] = React.useState(true)
+    const state = React.useSyncExternalStore(navigation.subscribe ?? EMPTY_SUBSCRIBE, navigation.snapshot ?? EMPTY_SNAPSHOT)
+    const destinations = buildDestinations({
+      entries: state.connected ? state.navigation?.entries : undefined,
+      workspaceEntries: state.workspaceEntries
+    })
+    const activeId = (state.remotePageId && 'remote:' + state.remotePageId) ||
+      (state.mode === 'work' && state.activePanelId &&
+        destinations.find(destination => destination.panelId === state.activePanelId)?.id) ||
+      destinations.find(destination => destination.kind !== 'remote' && activeRoute(path, destination.route))?.id
+    const toggleRef = React.useRef(null)
+    const navRef = React.useRef(null)
+    const railRef = React.useRef(null)
+    const scene = native ? 'workspace' : workspaceScene(path)
+    const surface = native ? nativeSurfaces.get(path) : undefined
+    const sessionToolbar = scene === 'chat' && state.mode === 'work' && state.nativeWork && !state.panelOpen
+    const accountPlacement = compact ? 'compact' : 'expanded'
+    const toggle = () => {
+      if ((compact ? railRef.current : navRef.current)?.contains(document.activeElement)) {
+        toggleRef.current?.focus({ preventScroll: true })
+      }
+      setCompact(value => !value)
+    }
+    React.useLayoutEffect(() => {
+      const body = document.body
+      body.dataset.dshWorkspaceScene = scene
+      if (surface) body.dataset.dshWorkspaceNative = surface
+      // Published board and team clients require this value to expose and align
+      // their content sidebars. Code Workbench owns its toggle when it is absent.
+      if (surface === 'board' || surface === 'agents') body.dataset.dshWorkspaceDensity = 'expanded'
+      return () => {
+        delete body.dataset.dshWorkspaceScene
+        delete body.dataset.dshWorkspaceNative
+        delete body.dataset.dshWorkspaceDensity
+      }
+    }, [scene, surface])
+    React.useLayoutEffect(() => {
+      document.body.dataset.dshWorkspaceNavDensity = compact ? 'compact' : 'expanded'
+      return () => { delete document.body.dataset.dshWorkspaceNavDensity }
+    }, [compact])
+    React.useLayoutEffect(() => {
+      // Templates portal their right-side history or inspector control into
+      // this seat. Notify on both edges, including a switch back to native UI.
+      const signal = () => document.dispatchEvent(new Event('luokui:workspace-right-sidebar-slot-ready'))
+      signal()
+      return () => queueMicrotask(signal)
+    }, [sessionToolbar])
+    React.useLayoutEffect(() => {
+      const signal = () => document.dispatchEvent(new Event('luokui:workspace-account-slot-ready'))
+      signal()
+      return () => queueMicrotask(signal)
+    }, [accountPlacement])
+    React.useEffect(() => {
+      const macos = document.documentElement.dataset.platform === 'darwin'
+      const handle = event => {
+        if (event.target?.closest?.('.xterm') || document.querySelector('[aria-modal="true"], dialog:modal, #root[inert]')) return
+        const binding = shortcuts?.catalog.getSnapshot().find(row => row.id === 'sidebar.left.toggle')?.binding
+        if (!sidebarShortcut(event, binding, macos)) return
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        if (!event.repeat) toggle()
+      }
+      window.addEventListener('keydown', handle, true)
+      return () => window.removeEventListener('keydown', handle, true)
+    }, [compact, shortcuts])
+    const navigate = navigation.navigate
+    const openRemote = moduleId => navigation.openRemoteModule?.(moduleId)
+    const tool = (icon, label, activate, extra = {}) => h('button', {
+      type: 'button', className: 'dshWorkspaceTool', 'aria-label': label, title: label, onClick: activate, ...extra
+    }, h(Icon, { name: icon }))
+    return h(React.Fragment, null,
+      h('header', { className: 'dshWorkspaceToolbar', 'aria-label': t('toolbar') },
+        h('div', { className: 'dshWorkspaceToolbarStart' },
+          tool('sidebar', t(compact ? 'expand' : 'collapse'), toggle, {
+            ref: toggleRef, 'aria-expanded': !compact, 'data-workspace-sidebar-toggle': '',
+            onMouseDown: event => {
+              if (event.button === 0 && document.activeElement?.matches('textarea,input,[contenteditable="true"]')) event.preventDefault()
+            }
+          }),
+          path.startsWith('/templates/') && tool('templates', t('templates'), () => navigate('/templates'))),
+        h('div', { className: 'dshWorkspaceToolbarEnd' },
+          sessionToolbar && h('div', { 'data-workspace-session-toolbar': '' }),
+          h('div', { className: 'dshWorkspaceTools' },
+            h('span', { 'data-workspace-actions-slot': '', className: 'dshWorkspacePortal dshWorkspaceActions' }),
+            h('span', { 'data-workspace-right-sidebar-slot': '' })))),
+      h(DirectoryNav, { compact: true, destinations, activeId, t, navigate, openRemote, navRef: railRef, inactive: !compact }),
+      h(DirectoryNav, { destinations, activeId, t, navigate, openRemote, navRef, inactive: compact }),
+      h('div', { className: 'dshWorkspaceAccount', 'data-workspace-account-slot': accountPlacement }))
+  }
+}

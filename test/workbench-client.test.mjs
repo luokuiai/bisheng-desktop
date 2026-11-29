@@ -8,7 +8,9 @@ import { emptyState } from '../packages/dsh-desktop-workbenches/state.mjs'
 const Service = { tracker: Symbol('service-tracker') }
 let sidebarWide = false
 let sidebarCollapsed = false
+let startsWithNewSession = false
 const document = { querySelector(selector) {
+  if (selector === 'meta[name="dsh-initial-session"][content="new"]') return startsWithNewSession ? {} : null
   if (selector === '[data-dsh-sidebar-root]') return sidebarWide ? { getAttribute: name => name === 'data-dsh-sidebar-wide' ? 'true' : null } : null
   if (selector === '[data-sidebar-collapsed]') return sidebarCollapsed ? {} : null
   return null
@@ -169,7 +171,7 @@ function sidebarSwitcher({ pinned = [], active = null, title = '工作台', work
   return { render, find, service, selectPanel: id => { activePanelId = id } }
 }
 
-afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); sidebarWide = false; sidebarCollapsed = false; sessionStorage.clear() })
+afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); sidebarWide = false; sidebarCollapsed = false; startsWithNewSession = false; sessionStorage.clear() })
 
 function deferred() {
   let resolve
@@ -695,6 +697,7 @@ describe('desktop workbench client navigation', () => {
   })
 
   it.each([false, true])('shows cached discovery before online refresh settles (failure=%s), with one concurrent bootstrap', async failure => {
+    startsWithNewSession = true
     const base = await fixture(boundState())
     base.service.dispose()
     let settleOnline
@@ -837,7 +840,30 @@ describe('desktop workbench client navigation', () => {
     expect(service.getSnapshot().catalog.some(entry => entry.catalogId === 'owner/new')).toBe(true)
   })
 
-  it('restores the market after a renderer reload and clears the marker after leaving it', async () => {
+  it.each([false, true])('keeps the desktop new session selected while restoring workbench data (previous market=%s)', async marketOpen => {
+    startsWithNewSession = true
+    if (marketOpen) sessionStorage.setItem('dsh-desktop-workbenches.market-open.v1', 'true')
+    const persisted = { ...boundState(), active: 'writer', pinned: ['writer', 'research'], favorites: ['research'] }
+    const { service, ctx, saved, externalUpdate } = await fixture(persisted)
+    try {
+      expect(service.getSnapshot()).toMatchObject({ ready: true, marketOpen: false, state: { ...persisted, active: null } })
+      expect(saved().state).toEqual(persisted)
+      expect(ctx.layout.selectPanel).not.toHaveBeenCalled()
+      expect(ctx.uiWorkspace.openSession).not.toHaveBeenCalled()
+      expect(ctx.sessions.create).not.toHaveBeenCalled()
+
+      service.showMarket()
+      expect(ctx.layout.selectPanel).toHaveBeenLastCalledWith('desktop-workbenches')
+      await service.open('research')
+      expect(service.getSnapshot()).toMatchObject({ marketOpen: false, state: { active: 'research' } })
+      expect(ctx.uiWorkspace.openSession).toHaveBeenLastCalledWith('research-1')
+      externalUpdate({ ...persisted, notes: { research: 'Updated in another window' } })
+      await service.load()
+      expect(service.state).toMatchObject({ active: 'research', notes: { research: 'Updated in another window' } })
+    } finally { service.dispose() }
+  })
+
+  it('restores the market after a classic renderer reload and clears the marker after leaving it', async () => {
     const first = await fixture(boundState())
     first.service.showMarket()
     await first.service.catalogRefresh
