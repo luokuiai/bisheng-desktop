@@ -186,7 +186,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     uiWorkspace: { openWorkspace: navigationOptions.openWorkspace, openSession: navigationOptions.openSession, registerNavigationHandler: (fn) => { navigate = fn; return () => {} }, startSession: uiWorkspaceStart },
     sessions: { binding: id => id === 'draft' ? { session: liveSession } : undefined, list: { getSnapshot: () => sessionList, subscribe: fn => { sessionListeners.add(fn); return () => sessionListeners.delete(fn) } } },
     layout: { selectPanel: setPanel, panelInfo: { getSnapshot: () => panelState, subscribe: fn => { panelListeners.add(fn); return () => panelListeners.delete(fn) } } },
-    locale: { register: (ns, copy) => dictionaries.set(ns, copy), bind: ns => key => navigationOptions.localized || key.startsWith('hostedApp') || key.startsWith('navigation') || key === 'reorderNavigation' || key === 'multiAgentCollaboration' ? dictionaries.get(ns)?.[activeLocale]?.[key] : key, getSnapshot: () => ({ active: activeLocale }), subscribe: fn => { localeListeners.add(fn); return () => localeListeners.delete(fn) }, resolveText: text => typeof text === 'string' ? text : text[activeLocale] ?? text.en },
+    locale: { register: (ns, copy) => dictionaries.set(ns, copy), bind: ns => key => navigationOptions.localized || key.startsWith('hostedApp') || key.startsWith('hostedFile') || key.startsWith('navigation') || key === 'reorderNavigation' || key === 'multiAgentCollaboration' ? dictionaries.get(ns)?.[activeLocale]?.[key] : key, getSnapshot: () => ({ active: activeLocale }), subscribe: fn => { localeListeners.add(fn); return () => localeListeners.delete(fn) }, resolveText: text => typeof text === 'string' ? text : text[activeLocale] ?? text.en },
     effect(fn) { const dispose = fn(); if (typeof dispose === 'function') disposers.push(dispose) },
     slots: {
       inject(name, fn) { if ([footerSlot, 'shell.overlay', 'desktop.mode.content', 'sidebar.content', 'sidebar.workspaces.collection', 'sidebar.primaryNavigation', 'conversation.session.header.toolbar', 'conversation.input.model.picker', 'conversation.hero.brand.title'].includes(name)) return fn() },
@@ -2213,6 +2213,24 @@ it('reserves the hosted app toolbar, yields to host overlays and returns to the 
     expect(bridge.present.mock.lastCall[0]).not.toHaveProperty('hostedAppBounds')
     expect(ui.draft()).toBe(draft)
   } finally { geometry.mockRestore(); sidebar.remove() }
+})
+
+it('labels the embedded knowledge file preview for the file it opened', async () => {
+  const ui = await mount(true)
+  const bridge = window.dshEnterpriseChat
+  await ui.navigation([{ id: 'knowledge', label: 'Knowledge', path: '/knowledge', primary: true, active: true }], '/knowledge')
+  await ui.pushState({ path: '/knowledge/space/3', hostedApp: { kind: 'knowledge-file', slug: 'file-42', phase: 'loading' } })
+  const chat = container.querySelector('#dsh-panel-chat')
+  expect(chat.querySelector('header button').textContent).toBe('Back to knowledge space')
+  expect(chat.querySelector('[role=status]').textContent).toBe('Opening file…')
+  await ui.pushState({ hostedApp: { kind: 'knowledge-file', slug: 'file-42', phase: 'error' } })
+  expect(chat.querySelector('[role=alert]').textContent).toBe('Could not load the file.')
+  await ui.locale('zh')
+  await ui.pushState({ hostedApp: { kind: 'knowledge-file', slug: 'file-42', phase: 'error' } })
+  expect(chat.querySelector('header button').textContent).toBe('返回知识空间')
+  expect(chat.querySelector('[role=alert]').textContent).toBe('文件加载失败。')
+  await act(async () => chat.querySelector('header button').click())
+  expect(bridge.closeHostedApp).toHaveBeenCalled()
 })
 
 it('reserves a sliding Bot sidebar only while the plugin presents it', async () => {
