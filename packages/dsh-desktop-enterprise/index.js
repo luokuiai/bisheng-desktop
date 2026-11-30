@@ -433,6 +433,7 @@ export function apply(ctx) {
   if (llm && broker) {
     const handle = startEnterpriseLlm(ctx, llm, broker)
     ingestEnterpriseState = handle.ingest
+    ctx.provide?.('desktopEnterpriseModelDefaults', { resolve: handle.resolveDefault })
     if (typeof ctx.effect === 'function') {
       ctx.effect(() => handle.dispose, 'dsh-desktop-enterprise: poll broker state')
     }
@@ -556,6 +557,11 @@ function startEnterpriseLlm(ctx, llm, broker) {
   }
   void poll()
   return {
+    resolveDefault(configured) {
+      if (stopped || !latest.connected || !modelsAvailable || !registration) return undefined
+      if (configured.provider === BISHENG_PROVIDER_ROUTE && models.some(model => model.id === configured.model)) return configured
+      return { provider: BISHENG_PROVIDER_ROUTE, model: models[0].id }
+    },
     ingest(state) {
       if (stopped) return
       try {

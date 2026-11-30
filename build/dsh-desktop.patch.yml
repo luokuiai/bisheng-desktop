@@ -28,6 +28,10 @@
 - id: ui-settings-session-log
   disabled: true
 
+- id: llm
+  config:
+    blockedProviderPrefixes: ['local-']
+
 - insert:
     - id: dsh-desktop-client-ui
       name: dsh-desktop-client-ui
