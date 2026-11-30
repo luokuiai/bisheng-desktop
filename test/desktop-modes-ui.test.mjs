@@ -806,7 +806,7 @@ it('keeps the native dock and draft mounted while left navigation, the right con
   await view.navigation([{ id: 'apps', label: 'Apps', path: '/apps' }], '/')
   await act(async () => view.controller.navigate('/chat'))
   expect(nativeDock()).toBe(true)
-  const toolbar = frame.querySelector('[data-workspace-session-toolbar]')
+  const workPanel = frame.querySelector('#dsh-panel-work')
   let workWidth = 640
   modes.getBoundingClientRect = () => new DOMRect(200, 48, workWidth, 700)
   const narrowDock = () => modes.hasAttribute('data-workspace-narrow-dock')
@@ -814,10 +814,10 @@ it('keeps the native dock and draft mounted while left navigation, the right con
   expect(narrowDock()).toBe(false)
   expect(frame.querySelectorAll('[data-sidebar-right-expand]')).toHaveLength(1)
   expect(frame.style.getPropertyValue('--dsh-workspace-dock-preference')).toBe('420px')
-  await act(async () => toolbar.querySelector('[data-sidebar-right-expand]').click())
+  await act(async () => workPanel.querySelector('[data-sidebar-right-expand]').click())
   expect(frame.hasAttribute('data-rightbar-collapsed')).toBe(false)
   expect(dock.querySelector('[data-sidebar-right-open]')).not.toBeNull()
-  expect(toolbar.querySelector('[data-sidebar-right-expand]')).toBeNull()
+  expect(workPanel.querySelector('[data-sidebar-right-expand]')).toBeNull()
   const close = dock.querySelector('button')
   close.focus()
   for (const width of [639, 640, 580]) {
@@ -852,7 +852,21 @@ it('keeps the native dock and draft mounted while left navigation, the right con
   expect(frame.style.getPropertyValue('--dsh-workspace-dock-preference')).toBe('')
 })
 
-it('moves the session actions into the Work toolbar and restores them when leaving', async () => {
+it('keeps the session actions inside the Work panel instead of the caption toolbar', async () => {
+  const action = vi.fn()
+  const view = await mount(false, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true, sessionToolbar: action })
+  const inlineAction = () => container.querySelector('#dsh-panel-work [data-test-session-action]')
+  expect(container.querySelector('[data-workspace-session-toolbar]')).toBeNull()
+  expect(inlineAction()?.textContent).toBe('Session action')
+  await act(async () => inlineAction().click())
+  expect(action).toHaveBeenCalledOnce()
+  await act(async () => view.controller.navigate('/model'))
+  expect(container.querySelector('[data-workspace-session-toolbar]')).toBeNull()
+  expect(inlineAction()?.textContent).toBe('Session action')
+})
+
+it('portals the session actions into the macOS caption toolbar', async () => {
+  document.documentElement.dataset.platform = 'darwin'
   const action = vi.fn()
   const view = await mount(false, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true, sessionToolbar: action })
   const inlineAction = () => container.querySelector('#dsh-panel-work [data-test-session-action]')

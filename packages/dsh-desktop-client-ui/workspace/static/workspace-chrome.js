@@ -129,7 +129,10 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
     const railRef = React.useRef(null)
     const scene = native ? 'workspace' : workspaceScene(path)
     const surface = native ? nativeSurfaces.get(path) : undefined
-    const sessionToolbar = scene === 'chat' && state.mode === 'work' && state.nativeWork && !state.panelOpen
+    // Only the macOS caption hosts the conversation header. Windows keeps it in
+    // the chat card so the AI chat top stays under the caption row.
+    const captionSessionToolbar = document.documentElement.dataset.platform === 'darwin'
+    const sessionToolbar = captionSessionToolbar && scene === 'chat' && state.mode === 'work' && state.nativeWork && !state.panelOpen
     const accountPlacement = compact ? 'compact' : 'expanded'
     const toggle = () => {
       if ((compact ? railRef.current : navRef.current)?.contains(document.activeElement)) {
@@ -182,12 +185,13 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
       setCompact(false)
       requestAnimationFrame(() => toggleRef.current?.focus({ preventScroll: true }))
     }), [])
-    // The Chat/Work switch paints above the caption toolbar but lives outside its
+    // macOS lifts the Chat/Work switch above the caption toolbar but outside its
     // drag region, so a real press would start a window drag. Mirror the switch
     // rect onto the in-toolbar hole that carves the drag region out of the way.
+    // Windows keeps the switch in the card content, so it needs no hole.
     const headerRef = React.useRef(null)
     React.useLayoutEffect(() => {
-      if (scene !== 'chat') return
+      if (scene !== 'chat' || !captionSessionToolbar) return
       const header = headerRef.current
       if (!header) return
       // The measured drag hole is an enhancement for real Chromium pages; the

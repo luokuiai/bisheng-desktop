@@ -57,22 +57,23 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-chat:not([hidden]) {
 /* The macOS caption supplies the drag area behind this full-width layout box.
    The measured hole and the switch itself exclude only the visible control. */
 html[data-platform=darwin] .dshModes > .dshWorkspaceModePicker { -webkit-app-region: initial; }
-/* Windows: the switch sits in the caption row so the chat card starts at the
+/* macOS: the switch sits in the caption row so the chat card starts at the
    window edge. The strip stays click-through (only the switch takes input) and
-   paints above the toolbar, which keeps its own buttons reachable. */
-html:is([data-windows-titlebar], [data-platform=darwin]) body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
+   paints above the toolbar, which keeps its own buttons reachable. Windows keeps
+   both the switch and the conversation header inside the card. */
+html[data-platform=darwin] body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
   top: calc(anchor(top) - var(--dsh-workspace-bar));
   height: var(--dsh-workspace-bar);
   /* Above the shell overlay layer (z-index 20) that hosts the toolbar and its
      session title row, otherwise that row swallows the switch's clicks. */
   z-index: 30;
 }
-html:is([data-windows-titlebar], [data-platform=darwin])[data-dsh-modal-open] .dshWorkspaceModePicker { display: none; }
+html[data-platform=darwin][data-dsh-modal-open] .dshWorkspaceModePicker { display: none; }
 /* The switch sits above the toolbar but outside its drag region, so a real
    mouse press started a window drag instead of a click. Carve a matching hole
    in the drag region from inside the toolbar; the switch itself stays the
    element that receives the press. */
-html:is([data-windows-titlebar], [data-platform=darwin]) body[data-dsh-workspace-scene=chat] .dshModeDragHole {
+html[data-platform=darwin] body[data-dsh-workspace-scene=chat] .dshModeDragHole {
   display: block;
   position: absolute;
   top: 0;
@@ -82,6 +83,8 @@ html:is([data-windows-titlebar], [data-platform=darwin]) body[data-dsh-workspace
   pointer-events: none;
   -webkit-app-region: no-drag;
 }
+/* Windows keeps the switch in the conversation card; the native chat view is
+   already presented below it (client.js uses the picker's bottom edge). */
 .dshModes:has(> .dshWorkspaceModePicker) #dsh-panel-work > .pI_x6G_centerCol {
   box-sizing: border-box;
   padding-block-start: var(--dsh-mode-header-height);
@@ -97,6 +100,23 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-work > [data-rightbar-col] {
   z-index: 2;
   margin-block: 0;
   anchor-name: --dsh-workspace-dock;
+}
+/* Windows keeps the collapsed right-panel control in the same seat as the
+   panel's own collapse control (the top-right strip of the card), so toggling
+   the panel does not move the button. The strip places its controls 10px below
+   the card top and 6px from its trailing edge; the conversation header is the
+   containing block and starts one switch band below the card. */
+html[data-windows-titlebar] body[data-dsh-workspace-scene=chat]
+.dshModes:has(> .dshWorkspaceModePicker) #dsh-panel-work:has([data-conversation-header-corner] [data-sidebar-right-expand]) {
+  position: relative;
+}
+html[data-windows-titlebar] body[data-dsh-workspace-scene=chat]
+.dshModes:has(> .dshWorkspaceModePicker) #dsh-panel-work [data-conversation-header-corner]:has([data-sidebar-right-expand]) {
+  position: absolute;
+  inset-block-start: calc(10px - var(--dsh-mode-header-height));
+  inset-inline-end: 6px;
+  z-index: 3;
+  margin: 0;
 }
 body[data-dsh-workspace-scene=chat] .dshModes[data-workspace-native-dock] #dsh-panel-work > [data-rightbar-col] {
   grid-column: extension / end;
