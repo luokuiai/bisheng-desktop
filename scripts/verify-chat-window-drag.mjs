@@ -37,6 +37,19 @@ try {
         '<main class="dsh-chat-surface"><header class="dsh-chat-header"><div class="dsh-chat-header-row"><div class="dsh-chat-title">Chat title</div><button id="action"><span>Action</span></button><a id="link" href="#details">Link</a><input id="input" aria-label="Title"></div><div class="dsh-chat-section-row">Conversation</div></header><article id="message">Drag the blank title bar to move this window.<div id="more"><span role="button" tabindex="0">Role button</span><select><option>Option</option></select><textarea></textarea><span contenteditable="true">Editable</span></div></article></main><section id="work"><header class="dsh-chat-header">Work header</header></section><div id="portal">Portal menu</div>'
       ))
       await view.webContents.insertCSS(chatLayoutCss('darwin'))
+      await view.webContents.executeJavaScript(\`
+        document.documentElement.dataset.bishengSurface = 'desktop'
+        document.documentElement.dataset.dshPage = 'square'
+        document.body.insertAdjacentHTML('afterbegin', '<div id="dsh-module-caption-drag" hidden aria-hidden="true"></div><div id="root"><button id="module-button">Module tab</button><input id="module-search" aria-label="Search"></div>')
+        const caption = document.getElementById('dsh-module-caption-drag')
+        if (getComputedStyle(caption).webkitAppRegion !== 'drag' || caption.getBoundingClientRect().height !== 50) throw new Error('Module caption must own the 50px drag strip')
+        for (const id of ['module-button', 'module-search']) {
+          if (getComputedStyle(document.getElementById(id)).webkitAppRegion !== 'no-drag') throw new Error('Module caption control must remain interactive')
+        }
+        document.getElementById('root').remove()
+        caption.remove()
+        delete document.documentElement.dataset.dshPage
+      \`)
       await view.webContents.executeJavaScript(
         'window.clicks = 0; document.querySelector("#action").addEventListener("click", () => { window.clicks++; document.querySelector("#message").firstChild.textContent = "Action clicked " + window.clicks + " times"; console.log("ACTION_CLICK " + window.clicks) })'
       )

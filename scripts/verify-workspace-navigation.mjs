@@ -15,11 +15,12 @@ try {
   const styles = source.match(/function installDesktopModes\(ctx(?:, services)?\)[\s\S]*?style\.textContent = `([\s\S]*?)`/)
   assert.ok(styles, 'Desktop mode stylesheet is available')
   const chrome = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css'), 'utf8')
+  const conversation = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/work-conversation.css'), 'utf8')
   const pluginSurfaces = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/workspace-plugin-surfaces.css'), 'utf8')
   const contentMotion = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/workspace-content-motion.css'), 'utf8')
   const sidebarFixture = join(temporary, 'sidebar.html')
   await writeFile(sidebarFixture, `<!doctype html><html data-platform="darwin"><head><style>
-    ${chrome}\n${pluginSurfaces}
+    ${chrome}\n${pluginSurfaces}\n${conversation}
     html,body{margin:0;height:100%}
     body[data-dsh-workspace-scene]{--dsw-alias-bg-layer-1:#fff;--dsw-alias-bg-module-platform:#e8ebef;--dsw-alias-label-secondary:#333;--dsh-workspace-motion:280ms ease-in-out}
     body[data-theme=dark]{--dsw-alias-bg-layer-1:#202124;--dsw-alias-bg-module-platform:#303439;--dsw-alias-label-secondary:#ddd}
@@ -179,6 +180,23 @@ try {
         }
       }
       console.log('Checked ' + sidebarFrames + ' rendered sidebar transition frames')
+      const workCaption = await run(
+        '(() => { document.body.dataset.dshWorkspaceScene = "chat"; delete document.body.dataset.dshWorkspaceNative;' +
+        'const toolbar = document.querySelector(".dshWorkspaceToolbar"); toolbar.insertAdjacentHTML("afterbegin", "<span class=dshModeDragHole></span><div data-workspace-session-toolbar><button>Inspector</button></div>");' +
+        'toolbar.insertAdjacentHTML("afterend", "<div class=dshModes><div class=dshWorkspaceModePicker><span class=dshChatSegment><button>Work</button></span></div></div>");' +
+        'return [toolbar, toolbar.querySelector(".dshModeDragHole"), toolbar.querySelector("[data-workspace-session-toolbar]"), toolbar.querySelector("[data-workspace-session-toolbar] button"), document.querySelector(".dshWorkspaceModePicker"), document.querySelector(".dshChatSegment")].map(e => getComputedStyle(e).webkitAppRegion) })()')
+      assert.deepEqual(workCaption, ['drag', 'no-drag', 'none', 'no-drag', 'none', 'no-drag'], 'Only the visible Work caption controls exclude drag input')
+      const pluginCaption = await run(
+        '(() => { document.body.dataset.dshWorkspaceScene = "workspace";' +
+        'const modes = document.querySelector(".dshModes"); modes.innerHTML = "<section id=dsh-panel-work class=dshWorkContent><span class=dshWorkspacePageDrag></span><button>Plugin Action</button><input aria-label=Search></section>";' +
+        'return [document.querySelector(".dshWorkspaceToolbar"), modes.querySelector("span"), modes.querySelector("button"), modes.querySelector("input")].map(e => getComputedStyle(e).webkitAppRegion) })()')
+      assert.deepEqual(pluginCaption, ['none', 'drag', 'no-drag', 'no-drag'], 'Lifted plugins keep a native drag area and interaction with their own controls')
+      const remoteCaption = await run(
+        '(() => { document.body.dataset.dshDesktopUi = "dsh"; document.body.dataset.dshWorkspaceScene = "workspace";' +
+        'const modes = document.querySelector(".dshModes"); modes.innerHTML = "<section class=dshRemoteContent></section>";' +
+        'const toolbar = document.querySelector(".dshWorkspaceToolbar"); const regions = () => [getComputedStyle(modes).marginBlockStart, getComputedStyle(toolbar).webkitAppRegion];' +
+        'const windowed = regions(); document.documentElement.dataset.fullscreen = "true"; return [windowed, regions()] })()')
+      assert.deepEqual(remoteCaption, [['-50px', 'drag'], ['-40px', 'drag']], 'Remote modules occupy their own caption without an extra host row')
       await win.loadFile(${JSON.stringify(join(temporary, 'host.html'))})
       win.show()
       win.focus()

@@ -320,6 +320,31 @@ html[data-platform=darwin]:not([data-fullscreen=true]) .dshWorkspaceToolbar {
 }
 html[data-platform=darwin] body[data-dsh-workspace-scene=workspace]:has(.dshModes > :is(.dshRemoteContent, #dsh-panel-work:not([hidden]))) .dshWorkspaceToolbar {
   pointer-events: none;
+}
+html[data-platform=darwin] body[data-dsh-workspace-scene=workspace]:has(.dshRemoteContent) .dshWorkspaceToolbar {
+  width: var(--dsh-workspace-nav-width);
+  padding-inline-end: 0;
+}
+html[data-platform=darwin] body[data-dsh-workspace-scene=workspace]:has(#dsh-panel-work:not([hidden])) .dshWorkspaceToolbar {
+  -webkit-app-region: initial;
+}
+/* The embedded view owns the button while the collapsed rail ends before it. */
+html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-scene=workspace][data-dsh-workspace-nav-density=compact]:has([data-dsh-guest-navigation-toggle]) [data-workspace-sidebar-toggle] {
+  visibility: hidden;
+}
+/* The drag strip precedes the lifted page's controls in the native hit-test order. */
+.dshWorkspacePageDrag { display: none; }
+html[data-platform=darwin]:not([data-fullscreen=true], [data-dsh-modal-open])
+body[data-dsh-workspace-scene=workspace] .dshWorkContent:not([hidden]) > .dshWorkspacePageDrag {
+  display: block;
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--dsh-workspace-bar);
+  pointer-events: none;
+  -webkit-app-region: drag;
+}
+html[data-platform=darwin] body[data-dsh-workspace-scene=workspace] .dshWorkContent
+:is(button, a[href], input, textarea, select, [role=button], [role=link], [role=tab], [role=menuitem], [contenteditable]:not([contenteditable=false]), [tabindex]:not([tabindex='-1'])) {
   -webkit-app-region: no-drag;
 }
 html[data-platform=darwin] body:has(.dshModes > .dshWorkspaceModePicker) .dshWorkspaceToolbar {
@@ -327,12 +352,12 @@ html[data-platform=darwin] body:has(.dshModes > .dshWorkspaceModePicker) .dshWor
 }
 html[data-platform=darwin] .dshWorkspaceToolbar :is(button, a[href], input, select, textarea, [role=button], [role=menuitem], [contenteditable=true]) {
   pointer-events: auto;
+  -webkit-app-region: no-drag;
 }
 html[data-platform=darwin] body[data-dsh-workspace-scene=workspace] .dshWorkContent :is(
   [data-plugin-panel] > header[data-window-drag], [data-testid=task-manager-page] .t-XoWW_pageHeading, .dshWbMarketHeader
 ) {
   min-block-size: var(--dsh-workspace-bar);
-  -webkit-app-region: no-drag;
 }
 html[data-platform=darwin] body[data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-panel] > header[data-window-drag] {
   padding-block-start: 9px;
@@ -366,7 +391,8 @@ body[data-dsh-workspace-scene=chat] .pI_x6G_frame:not([data-rightbar-fullscreen]
   min-inline-size: max(30px, calc(var(--dsh-workspace-nav-width) + var(--dsh-workspace-context-width) - var(--dsh-toolbar-start)));
   transition: min-inline-size var(--dsh-workspace-motion);
 }
-[data-workspace-session-toolbar] { flex: 1; min-width: 0; -webkit-app-region: no-drag; }
+[data-workspace-session-toolbar] { flex: 1; min-width: 0; }
+html:not([data-platform=darwin]) [data-workspace-session-toolbar] { -webkit-app-region: no-drag; }
 [data-workspace-session-toolbar] .wSkVaW_titleRow { padding-inline-start: 0; }
 [data-workspace-session-toolbar] .wSkVaW_headerCorner { margin-inline-end: 0; }
 .dshWorkspaceTools { gap: 5px; margin-inline-start: auto; }

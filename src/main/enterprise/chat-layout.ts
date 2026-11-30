@@ -136,6 +136,42 @@ export function chatLayoutCss(platform: NodeJS.Platform): string {
 
 const MACOS_CHAT_LAYOUT_CSS = `
 .dsh-chat-surface .dsh-chat-header { -webkit-app-region: drag; }
+/* Embedded modules paint the caption themselves. The strip has no pointer
+   overlay, while their own controls carve out native click regions. */
+#dsh-module-caption-drag { display: none; }
+html[data-bisheng-surface="desktop"][data-dsh-page]:not([data-dsh-page="settings"]):not(:has(dialog[open], [aria-modal="true"])) #dsh-module-caption-drag {
+  display: block;
+  position: fixed;
+  inset: 0 0 auto;
+  block-size: 50px;
+  pointer-events: none;
+  -webkit-app-region: drag;
+}
+html[data-bisheng-surface="desktop"][data-dsh-page] #root :is(
+  button, a[href], input, textarea, select, [role="button"], [role="link"], [role="tab"], [role="menuitem"],
+  [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])
+) { -webkit-app-region: no-drag; }
+#dsh-module-navigation-toggle { display: none; }
+html[data-bisheng-surface="desktop"][data-dsh-page]:not([data-dsh-page="settings"]):not(:has(dialog[open], [aria-modal="true"])) #dsh-module-navigation-toggle:not([hidden]) {
+  position: fixed;
+  inset: 10px auto auto 10px;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 29px;
+  border: 0;
+  border-radius: 7px;
+  padding: 0;
+  background: transparent;
+  color: rgb(var(--text-2));
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+#dsh-module-navigation-toggle:hover { background: rgb(var(--fill-2)); }
+html:has(> body > #dsh-module-navigation-toggle:not([hidden])) .dsh-web-chat :is(
+  header:has(> [data-module-home-title]), .luokui-app-catalog-heading
+) { padding-inline-start: max(var(--dsh-module-gutter), 48px); }
 html[data-bisheng-surface="desktop"] .dsh-web-chat :has(> header > [data-module-home-title]) {
   padding-block-start: 0;
 }
@@ -144,7 +180,6 @@ html[data-bisheng-surface="desktop"] .dsh-web-chat :is(header:has(> [data-module
   min-block-size: 50px;
   align-items: center;
   padding-block: 0;
-  -webkit-app-region: no-drag;
 }
 html[data-bisheng-surface="desktop"] .luokui-app-catalog-heading-copy { padding-block-start: 0; }
 html[data-bisheng-surface="desktop"][data-dsh-page="square"] .dsh-web-chat [class~="pt-[18px]"]:has(> div [role="radiogroup"]),
@@ -153,6 +188,5 @@ html[data-bisheng-surface="desktop"][data-dsh-page="square"] .dsh-web-chat [clas
   min-block-size: 50px;
   padding-block: 0;
   align-items: center;
-  -webkit-app-region: no-drag;
 }
 `

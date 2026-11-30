@@ -500,6 +500,8 @@ export class EnterpriseChatView {
       })
     }
     const pathname = new URL(this.view.webContents.getURL() || 'about:blank').pathname
+    this.view.webContents.send('enterprise-chat:navigation-toggle',
+      this.canExpandWorkspaceNavigation(pathname) ? this.presentation.locale ?? 'en' : null)
     const surface = new RegExp(MODULE_ROUTE_PATTERN, 'u').test(pathname)
       ? this.presentation.palette?.surface
       : this.workspaceChatSurface(pathname)
@@ -528,6 +530,14 @@ export class EnterpriseChatView {
   private workspaceChatSurface(pathname: string) {
     const presentation = this.presentation
     if (presentation?.workspaceCard && CHAT_ROUTE.test(pathname)) return presentation.palette?.surface
+  }
+
+  private canExpandWorkspaceNavigation(pathname: string): boolean {
+    const p = this.presentation
+    return process.platform === 'darwin' && this.state.phase === 'ready' && !!p?.workspaceModule &&
+      p.visible && p.showNavigationToggle === true && !p.backdrop && !p.settings && !this.modalOpen &&
+      !this.hostedApp.snapshot() && new RegExp(MODULE_ROUTE_PATTERN, 'u').test(pathname) &&
+      !pathname.startsWith('/workspace/settings')
   }
 
   /** Theme reaches the document on every presentation, load and in-page route change. */
@@ -633,6 +643,13 @@ export class EnterpriseChatView {
           if (!input || typeof input !== 'object') return
           const report = input as Record<string, unknown>
           if (report.path !== url.pathname) return
+          if (channel === 'enterprise-chat:expand-workspace-navigation') {
+            const owner = this.owner
+            if (!owner || owner.isDestroyed() || !this.canExpandWorkspaceNavigation(url.pathname)) return
+            owner.webContents.focus()
+            owner.webContents.send(channel)
+            return
+          }
           if (channel === 'enterprise-chat:workspace-dock') {
             if (!/^\/workspace\/c\/[a-zA-Z0-9_-]+$/u.test(url.pathname) || typeof report.open !== 'boolean') return
             const next = report.open ? url.pathname : undefined

@@ -1564,9 +1564,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             observedLeading = leading
             if (leading) resize.observe(leading)
           }
-          const macCaption = document.documentElement.dataset.platform === 'darwin'
-          const captionToggle = state.remotePageId && macCaption ? document.querySelector('[data-workspace-sidebar-toggle]') : null
-          const chrome = (captionToggle ?? leading)?.getBoundingClientRect()
+          const chrome = leading?.getBoundingClientRect()
           // Keep the title beside the native controls instead of adding a row.
           const baseX = chrome && chrome.bottom > rect.y && chrome.left < rect.right
             ? Math.max(contentLeft, chrome.right) : contentLeft
@@ -1605,6 +1603,9 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           void bridge.present({
             visible: remote ? settingsVisible && remoteBounds.width > 0 : remotePageVisible || chatVisible,
             ...(state.remotePageId ? { workspaceModule: state.remotePageId } : {}),
+            ...(remotePageVisible && document.documentElement.dataset.platform === 'darwin' &&
+              document.documentElement.dataset.fullscreen !== 'true' && document.body.dataset.dshWorkspaceNavDensity === 'compact'
+              ? { showNavigationToggle: true } : {}),
             ...(railHint ? { railHint } : {}),
             ...(modalPresent && !safeModePageOpen && (nativeChat || remotePage) ? { backdrop: true } : {}),
             ...(remote ? { settings: remote.section } : {}),
@@ -1623,7 +1624,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         const interaction = new MutationObserver(present)
         if (appRoot) interaction.observe(appRoot, { attributes: true, attributeFilter: ['inert'] })
         // About covers Chat and remote settings. The recovery page covers Chat only.
-        interaction.observe(document.documentElement, { attributes: true, attributeFilter: ['data-dsh-about-open', 'data-dsh-safe-mode-page'] })
+        interaction.observe(document.documentElement, { attributes: true, attributeFilter: ['data-dsh-about-open', 'data-dsh-safe-mode-page', 'data-fullscreen'] })
         const resize = new ResizeObserver(entries => {
           const workArea = nativeWorkDock && entries.find(entry => entry.target === modes)
           // Inline-size containment would disable this element's column subgrid.
@@ -1737,11 +1738,13 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         }, React.createElement('p', { className: 'dshChatSignInDescription' }, t('signInDescription'))),
         showLegacyModePicker && React.createElement('header', { className: 'dshModesHeader' },
           React.createElement(ModeTabs, { mode, select: navigation.choose, t, onAnimate: setAnimateWork })),
-        React.createElement('section', { ref: workSeat, id: 'dsh-panel-work', role: 'tabpanel', 'aria-label': t('work'), hidden: !workVisible, className: 'dshModeBody dshWorkContent', 'data-reveal-controls': animateWork, onTransitionEnd: event => { if (event.propertyName === 'clip-path') setAnimateWork(false) }, style: { '--dsh-work-rightbar-width': `${rightbarWidth ?? 0}px` } }, work, resizeHandle),
+        React.createElement('section', { ref: workSeat, id: 'dsh-panel-work', role: 'tabpanel', 'aria-label': t('work'), hidden: !workVisible, className: 'dshModeBody dshWorkContent', 'data-reveal-controls': animateWork, onTransitionEnd: event => { if (event.propertyName === 'clip-path') setAnimateWork(false) }, style: { '--dsh-work-rightbar-width': `${rightbarWidth ?? 0}px` } },
+          React.createElement('span', { className: 'dshWorkspacePageDrag', 'aria-hidden': true }), work, resizeHandle),
         workspaceView && React.createElement(WorkspaceView, { navigation, path: state.workspacePath, arrival, t }),
         state.remotePageId && React.createElement('section', {
           ref: remoteSeat, id: 'dsh-panel-remote', role: 'tabpanel', 'aria-label': t('chat'),
-          className: 'dshModeBody dshRemoteContent', 'data-dsh-remote-module': state.remotePageId
+          className: 'dshModeBody dshRemoteContent', 'data-dsh-remote-module': state.remotePageId,
+          'data-dsh-guest-navigation-toggle': state.phase === 'ready' && !hostedApp ? '' : undefined
         }, hostedApp ? React.createElement(HostedAppContent, { key: hostedAppSlug, app: hostedApp, seat: hostedSeat, sourcePath: state.path, t }) : null),
         React.createElement('section', { ref: panel, id: 'dsh-panel-chat', role: 'tabpanel', 'aria-label': t('chat'), hidden: !nativeChat, className: 'dshModeBody' },
           hostedApp && !state.remotePageId ? React.createElement(HostedAppContent, { key: hostedAppSlug, app: hostedApp, seat: hostedSeat, sourcePath: state.path, t }) : React.createElement('div', { className: 'dshChatStatus', role: 'status' },

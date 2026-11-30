@@ -154,12 +154,16 @@ body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-panel {
 .sk-workspace-layout main { padding-inline-start: 8px; }
 
 /* Keep the original plugin controls and their menu anchors in the caption. */
+/* The code workbench root is a keyboard focus target for the entire pane.
+   Its focusability must not subtract the entire pane from native dragging. */
+html[data-platform=darwin] body[data-dsh-workspace-native=code] .dshWorkContent .cwl-embedded[role=region] {
+  -webkit-app-region: initial;
+}
 html[data-platform=darwin] body[data-dsh-workspace-native] :is(
   .cwl-conversation-header, .dig-studio-crumb, .dig-wall-head, .bt-head
 ) {
   box-sizing: border-box;
   min-block-size: var(--dsh-workspace-bar);
-  -webkit-app-region: no-drag;
 }
 html[data-platform=darwin] body[data-dsh-workspace-native] :is(.dig-studio-crumb, .cwl-conversation-header) {
   padding-block: 0;
@@ -174,7 +178,6 @@ html[data-platform=darwin] body[data-dsh-workspace-native=board] .sk-workspace-l
   order: -1;
   align-items: center;
   min-block-size: var(--dsh-workspace-bar);
-  -webkit-app-region: no-drag;
 }
 /* The project lists still begin below the macOS window controls. */
 html[data-platform=darwin] body[data-dsh-workspace-native] :is(
