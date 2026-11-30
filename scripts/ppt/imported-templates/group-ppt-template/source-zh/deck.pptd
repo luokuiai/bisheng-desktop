@@ -1,5 +1,5 @@
 version: v2
-title: 集团PPT模板
+title: "贵州高速集团PPT模板（第七版）"
 size:
   - 935.375
   - 538.625
@@ -45,4 +45,4 @@ pages:
   - pages/page-22.page
 template:
   id: dsh-group-ppt-template
-  name: 集团PPT模板
+  name: "贵州高速集团PPT模板（第七版）"
