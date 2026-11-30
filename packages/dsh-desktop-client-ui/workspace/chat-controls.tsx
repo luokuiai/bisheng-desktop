@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { RiChatNewLine, RiSearchLine } from '@remixicon/react'
 import { Button } from '@/components/base/buttons/button'
 import { CloseButton } from '@/components/base/buttons/close-button'
@@ -7,6 +7,7 @@ import { InputBase } from '@/components/base/input/input'
 import { SegmentedControl, SegmentedControlItem } from '@/components/base/segmented-control/segmented-control'
 import { AgentThinking } from '@/components/application/agent-thinking/agent-thinking'
 import { ComposerLoader } from '@/components/application/composer-loader/composer-loader'
+import { observeWorkComposerMenu } from './work-composer-menu'
 
 export { HeroAgents, MultiAgentNavIcon } from '@/components/workspace/hero-agents'
 
@@ -152,7 +153,42 @@ export function ChatThinking({ label, elapsedLabel }: { label: string; elapsedLa
 }
 
 export function ChatComposerLoader({ running }: { running: boolean }) {
-  return <div className="dshSettingsControl dshWorkComposerLoader" aria-hidden="true">
+  const decoration = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const prompt = decoration.current?.closest<HTMLElement>('.uV2eYG_promptRow')
+    if (!prompt) return
+    const card = prompt.closest<HTMLElement>('[data-composer-card]')
+    const disposeMenu = card && observeWorkComposerMenu(card)
+    let width = -1
+    const measure = () => {
+      const input = prompt.querySelector<HTMLElement>('.uV2eYG_input')
+      if (!input) return
+      // Measure at the one-row width so widening the editor cannot undo the switch.
+      prompt.removeAttribute('data-dsh-multiline')
+      const style = getComputedStyle(input)
+      const singleLine = parseFloat(style.lineHeight) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+      prompt.toggleAttribute('data-dsh-multiline', input.getBoundingClientRect().height > singleLine + 1)
+    }
+    const resize = new ResizeObserver(([entry]) => {
+      const nextWidth = entry?.borderBoxSize[0]?.inlineSize
+      if (nextWidth === undefined || nextWidth === width) return
+      width = nextWidth
+      measure()
+    })
+    resize.observe(prompt, { box: 'border-box' })
+    const mutations = new MutationObserver(measure)
+    mutations.observe(prompt, { childList: true, characterData: true, subtree: true })
+    document.fonts.addEventListener('loadingdone', measure)
+    measure()
+    return () => {
+      disposeMenu?.()
+      resize.disconnect()
+      mutations.disconnect()
+      document.fonts.removeEventListener('loadingdone', measure)
+      prompt.removeAttribute('data-dsh-multiline')
+    }
+  }, [])
+  return <div ref={decoration} className="dshSettingsControl dshWorkComposerLoader" aria-hidden="true">
     <ComposerLoader active={running} radius={24} surface={false} className="h-full">{null}</ComposerLoader>
   </div>
 }

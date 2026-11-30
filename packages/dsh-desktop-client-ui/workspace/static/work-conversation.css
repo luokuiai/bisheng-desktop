@@ -185,6 +185,7 @@ body[data-dsh-workspace-scene=chat] .wSkVaW_composerHero {
   gap: 2px;
 }
 body[data-dsh-workspace-scene=chat] .wSkVaW_root[data-phase=active] .wSkVaW_composerSeat {
+  --dsh-composer-card-max-width: var(--dsh-chat-content-width);
   padding-bottom: 8px;
   background: linear-gradient(transparent, var(--dsh-work-paper) 20px);
 }
@@ -316,6 +317,9 @@ body[data-dsh-workspace-scene=chat] .dshWorkComposerLoader {
   inset: 0;
   pointer-events: none;
 }
+body[data-dsh-workspace-scene=chat] .uV2eYG_promptRow[data-dsh-multiline] {
+  padding: 8px 12px 48px;
+}
 body[data-dsh-workspace-scene=chat] .uV2eYG_promptRow:focus-within { outline: 1px solid var(--dsw-alias-border-l2); }
 body[data-dsh-workspace-scene=chat] .uV2eYG_promptRow > .uV2eYG_accessory { padding: 0; }
 body[data-dsh-workspace-scene=chat] .uV2eYG_promptRow > .uV2eYG_accessory .dsh-template-thumb { width: 56px; }
@@ -337,7 +341,7 @@ body[data-dsh-workspace-scene=chat] .uV2eYG_primary,
 body[data-dsh-workspace-scene=chat] .uV2eYG_add {
   position: absolute;
   position-anchor: --dsh-work-prompt;
-  top: calc(anchor(center) - 18px);
+  top: calc(anchor(bottom) - 44px);
   width: 36px; height: 36px;
   transform: none;
   z-index: 1;
@@ -356,6 +360,18 @@ body[data-dsh-workspace-scene=chat] .uV2eYG_add[aria-expanded=true] svg { rotate
 body[data-dsh-workspace-scene=chat] :is([data-trigger-menu="/"], [data-dsh-command-popup]) {
   inset-inline: 8px auto;
   width: min(361px, calc(100% - 16px));
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-work-menu-side] {
+  max-height: min(400px, var(--dsh-work-menu-height)) !important;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-work-menu-side=bottom]:is([data-trigger-menu], [data-dsh-command-popup]) {
+  top: var(--dsh-work-menu-edge);
+  bottom: auto;
+  transform-origin: top left;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-work-menu-side=bottom]:is([data-trigger-menu], [data-dsh-command-popup]):dir(rtl) { transform-origin: top right; }
+body[data-dsh-workspace-scene=chat] [data-dsh-work-menu-side=top] {
+  bottom: calc(100% - var(--dsh-work-menu-edge));
 }
 body[data-dsh-workspace-scene=chat] :is([data-trigger-menu], [data-dsh-command-popup], .dshWorkPicker) {
   --dsw-menu-surface-fill: transparent;

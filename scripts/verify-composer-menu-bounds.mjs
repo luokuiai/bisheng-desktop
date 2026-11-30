@@ -205,12 +205,13 @@ try {
         const bounds = prompt.getBoundingClientRect()
         const scrollBounds = scroll.getBoundingClientRect()
         const lastLine = scroll.querySelector('p:last-child').getBoundingClientRect()
-        const controlsAligned = ['.uV2eYG_add', '.uV2eYG_primary'].every(selector => {
+        const controlsAtBottom = ['.uV2eYG_add', '.uV2eYG_primary'].every(selector => {
           const button = document.querySelector(selector).getBoundingClientRect()
-          return Math.abs(button.top + button.height / 2 - (bounds.top + bounds.height / 2)) < 1
+          return Math.abs(bounds.bottom - button.bottom - 8) < 1
         })
         results.push({
-          lines, running, width: bounds.width, height: bounds.height, controlsAligned,
+          lines, running, width: bounds.width, height: bounds.height, controlsAtBottom,
+          fullWidthEditor: scrollBounds.left - bounds.left === 12,
           scrolled: scroll.scrollTop > 0, lastLineVisible: lastLine.bottom <= scrollBounds.bottom,
           radius: getComputedStyle(prompt).borderRadius,
           shape: getComputedStyle(prompt).cornerShape,
@@ -220,7 +221,60 @@ try {
           strokeRadius: Number(stroke.getAttribute('rx'))
         })
       }
+      const editor = document.querySelector('.uV2eYG_input')
+      const prompt = editor.closest('.uV2eYG_promptRow')
+      // This draft wraps beside the controls but fits in the widened editor.
+      // Repeated layout measurements must keep the expanded state stable.
+      const sample = document.createElement('p')
+      sample.textContent = 'M'.repeat(34)
+      editor.replaceChildren(sample)
+      await settle()
+      const wrapped = prompt.hasAttribute('data-dsh-multiline')
+      sample.textContent = 'Short draft'
+      await settle()
+      const compactAgain = !prompt.hasAttribute('data-dsh-multiline')
+      if (!wrapped || !compactAgain) throw new Error('Natural wrapping must expand the composer and a short draft must collapse it')
       return results
+    }
+    window.checkWorkMenuAnchor = async () => {
+      document.body.dataset.dshWorkspaceScene = 'chat'
+      const render = (top, submenu = false) => flushSync(() => root.render(<div id="dsh-panel-work" style={{ position: 'fixed', inset: '0', overflow: 'hidden' }}>
+        <div className="wSkVaW_root" data-phase="active">
+          <div className="wSkVaW_composerSeat" style={{ '--dsh-chat-content-width': '640px' }}>
+            <div className="uV2eYG_card" data-composer-card="" style={{ position: 'absolute', top, left: 12 }}>
+              <div className="uV2eYG_overlayAnchor">
+                <div {...(submenu ? { 'data-dsh-command-popup': '' } : { 'data-trigger-menu': '/' })}
+                  className={submenu ? 'mufS8W_card' : '_3e4SsG_menu'} style={{ height: 390 }}>Menu</div>
+              </div>
+              <div className="uV2eYG_promptRow">
+                <ChatComposerLoader running={false} />
+                <div className="uV2eYG_scroll"><div className="uV2eYG_input" contentEditable>
+                  <p>First line</p><p>Second line</p>
+                </div></div>
+              </div>
+              <button className="uV2eYG_add" aria-expanded={!submenu}>＋</button>
+            </div>
+          </div>
+        </div>
+      </div>))
+      const measure = () => {
+        const menu = document.querySelector('[data-dsh-work-menu-side]')
+        const side = menu?.dataset.dshWorkMenuSide
+        const bounds = menu?.getBoundingClientRect()
+        const button = document.querySelector('.uV2eYG_add').getBoundingClientRect()
+        const gap = !bounds ? null : side === 'bottom' ? bounds.top - button.bottom : button.top - bounds.bottom
+        return { side, gap: Math.round(gap ?? -1), fits: bounds?.top >= 0 && bounds?.bottom <= innerHeight,
+          width: document.querySelector('[data-composer-card]').getBoundingClientRect().width }
+      }
+      render(420)
+      await settle()
+      const below = measure()
+      render(420, true)
+      await settle()
+      const submenu = measure()
+      render(innerHeight - 126)
+      await settle()
+      return { below, submenu, above: measure() }
     }
     window.checkComposerTemplates = async () => {
       document.body.dataset.dshWorkspaceScene = 'chat'
@@ -256,6 +310,7 @@ try {
         const render = multiline => flushSync(() => root.render(<div id="dsh-panel-work">
           <div className="uV2eYG_card" style={{ width: 480 }}>
             <div className="uV2eYG_promptRow">
+              <ChatComposerLoader running={false} />
               <div className="uV2eYG_accessory"><div data-slot=""><Accessory {...props} /></div></div>
               <div className="uV2eYG_scroll"><div className="uV2eYG_grow">
                 <div className="uV2eYG_input" contentEditable>{multiline ? <><p>First line</p><p>Second line</p></> : null}</div>
@@ -289,12 +344,14 @@ try {
         const removeBounds = remove.getBoundingClientRect()
         const canRemove = remove.contains(document.elementFromPoint(removeBounds.x + removeBounds.width / 2, removeBounds.y + removeBounds.height / 2))
         render(true)
+        await settle()
         const expanded = height()
         remove.click()
         await settle()
         const cleared = !document.querySelector('.dsh-template-thumb')
         const expandedClear = height()
         render(false)
+        await settle()
         results.push({ format, before, selected, aligned, canRemove, cleared, after: height(), expanded, expandedClear })
         flushSync(() => root.render(null))
         disposers.forEach(dispose => dispose?.())
@@ -434,13 +491,19 @@ try {
       window.webContents.setZoomFactor(1)
       const composerLight = await window.webContents.executeJavaScript('window.checkComposerLight()')
       assert.deepEqual(composerLight, [[1, false], [2, true], [8, true], [9, true], [24, false]].map(([lines, running]) => {
-        const height = 24 * Math.min(lines, 8) + 28
-        return { lines, running, width: 480, height, controlsAligned: true, scrolled: lines > 8, lastLineVisible: true,
+        const height = 24 * Math.min(lines, 8) + 28 + (lines > 1 ? 40 : 0)
+        return { lines, running, width: 480, height, controlsAtBottom: true, fullWidthEditor: lines > 1, scrolled: lines > 8, lastLineVisible: true,
           radius: '24px', shape: 'round', clipShape: 'round', clipOverflow: 'hidden', clipHeight: height, strokeRadius: 24 }
-      }), 'Drafts grow through eight lines and then scroll, with a fixed radius and aligned controls')
+      }), 'Drafts grow through eight lines and then scroll, with a fixed radius and controls anchored to the bottom')
+      const workAnchor = await window.webContents.executeJavaScript('window.checkWorkMenuAnchor()')
+      assert.deepEqual(workAnchor, {
+        below: { side: 'bottom', gap: 8, fits: true, width: 640 },
+        submenu: { side: 'bottom', gap: 8, fits: true, width: 640 },
+        above: { side: 'top', gap: 8, fits: true, width: 640 }
+      }, 'The active composer fills the text column and its menus stay next to the add button')
       const templates = await window.webContents.executeJavaScript('window.checkComposerTemplates()')
       assert.deepEqual(templates, ['word', 'excel', 'ppt'].map(format => ({
-        format, before: 52, selected: 52, aligned: true, canRemove: true, cleared: true, after: 52, expanded: 76, expandedClear: 76
+        format, before: 52, selected: 52, aligned: true, canRemove: true, cleared: true, after: 52, expanded: 116, expandedClear: 116
       })), 'Template selection preserves composer sizing for both single-line and multiline drafts')
       const workspace = await window.webContents.executeJavaScript('window.checkWorkspaceMenus()')
       assert.deepEqual(workspace, { menuWidth: 361, radius: '16px', animation: 'dsh-workspace-popup-enter',

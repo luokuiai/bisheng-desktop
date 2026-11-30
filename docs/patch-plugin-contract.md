@@ -24,7 +24,7 @@ Harness 0.2.0-rc.2 的 `dsh-client-ui-input-trigger` 将 pointer hover 与 keybo
 
 `conversation.chat.runningStatus` 是会话作用域的单占用插槽，只在会话运行期间挂载。它从 `RunningStatus` 接收格式化后的实际用时和上游默认内容，保留上游的计时、停止清理与无障碍通知。桌面仅在 `/chat` 的原生工作界面挂载 Board UI 的 `AgentThinking`，资源未就绪及其他界面使用默认内容。减少动态效果时保留静态状态提示。上游提供等价渲染接缝后可移除此插槽补丁。
 
-Work 输入框从 52px 起随草稿增长，超过 8 个显示行时在编辑区内滚动。输入框和流光轨迹均使用固定 24px 圆角，宿主在装饰子树覆盖 Harness 的圆角形状变量，使裁剪轮廓和 Board UI 的 SVG 轨迹一致。`scripts/verify-composer-menu-bounds.mjs` 使用实际主题样式验证长草稿的滚动、按钮对齐和流光边界。
+Work 输入框从 52px 起随草稿增长。草稿手动换行或在单行布局下自动折行时，编辑区铺开，添加和发送按钮移到框内底部的独立一行。通过添加按钮打开的菜单及其子页跟随按钮，优先向下展开，按实际可用空间限制菜单高度。已有对话的输入框与消息列同宽。编辑区超过 8 个显示行时内部滚动。输入框和流光轨迹均使用固定 24px 圆角，宿主在装饰子树覆盖 Harness 的圆角形状变量，使裁剪轮廓和 Board UI 的 SVG 轨迹一致。`scripts/verify-composer-menu-bounds.mjs` 使用实际主题样式验证长草稿的滚动、菜单与按钮的距离和流光边界。
 
 Word、Excel 和 PPT 通过 `conversation.input.accessory` 显示已选模板。插件标记缩略图边框，Work 胶囊将该边框宽度限制为 56px，使 16:9 预览能放进输入区的 36px 内容高度。Electron 回归覆盖选中、移除和多行输入。
 
