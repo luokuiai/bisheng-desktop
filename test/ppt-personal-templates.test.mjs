@@ -92,7 +92,8 @@ async function fixture(existingRoot) {
     });
     return response;
   }
-  return { root, storage, workspace, request, tool, rpc, httpRequest, httpRequestOversize };
+  const render = (name, args, value) => tools.get(name).output.render(args, value);
+  return { root, storage, workspace, request, tool, render, rpc, httpRequest, httpRequestOversize };
 }
 
 async function source(pages = 4) {
@@ -400,7 +401,9 @@ describe('personal PPT templates in the shipped runtime', () => {
     expect(stored.equals(bytes)).toBe(true);
     const audit = await readFile(path.join(f.storage, 'audit.ndjson'), 'utf8');
     expect(audit).toContain('copy-personal-template');
-    await expect(f.tool('ppt_template_create_project', { template_id: template.id, output_directory: 'new-year' })).rejects.toThrow();
+    const repeated = await f.tool('ppt_template_create_project', { template_id: template.id, output_directory: 'new-year' });
+    expect(repeated.projectPath).toBe('new-year-2');
+    expect(await readFile(path.join(f.workspace, 'new-year', template.pageIndex[0].file), 'utf8')).toContain('Project overview');
     await expect(f.tool('ppt_template_create_project', { template_id: template.id, output_directory: '../escape' })).rejects.toThrow();
   }, 30000);
 
@@ -417,6 +420,9 @@ describe('personal PPT templates in the shipped runtime', () => {
     expect(agenda.layoutSkeleton).toMatch(/×4 @/);
     expect(agenda.layoutSkeleton.length).toBeLessThan(3000);
     expect(pages.find(page => page.slideNumber === 5).layoutSkeleton).not.toBe(agenda.layoutSkeleton);
+    const rendered = f.render('ppt_get_template_pages', {}, pages);
+    expect(rendered[0].text).toContain('结束页用源第 21 页');
+    expect(rendered[0].text).toContain('不要用正文页收尾');
     const reference = await f.tool('ppt_get_template_reference', { template_id: templateId });
     expect(reference.pageContracts).toHaveLength(22);
     for (const contract of reference.pageContracts) {
@@ -431,6 +437,13 @@ describe('personal PPT templates in the shipped runtime', () => {
     expect(manifest).toContain('集团PPT模板');
     expect((await readdir(path.join(project, 'pages'))).filter(name => name.endsWith('.page'))).toHaveLength(22);
     expect(await readdir(path.join(project, 'media'))).not.toHaveLength(0);
+    const largePage = await f.tool('pptd_read_file', { project_path: 'group-ai-assistant', file_path: 'pages/page-19.page' });
+    expect(largePage.truncated).toBe(true);
+    expect(largePage.content).toContain('不要用截断内容覆盖原文件');
+    expect(largePage.content.length).toBeLessThan(31000);
+    const repeated = await f.tool('ppt_template_create_project', { template_id: templateId, output_directory: 'group-ai-assistant' });
+    expect(repeated.projectPath).toBe('group-ai-assistant-2');
+    expect(await readFile(path.join(project, 'deck.pptd'), 'utf8')).toContain('dsh-group-ppt-template');
     const check = await f.tool('pptd_check', { project_path: 'group-ai-assistant' });
     expect(check.pageCount).toBe(22);
     expect(check.errorCount).toBe(0);

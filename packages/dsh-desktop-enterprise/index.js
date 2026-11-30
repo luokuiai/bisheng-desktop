@@ -139,8 +139,20 @@ function unavailable() {
   throw Object.assign(new Error('Enterprise login is not available yet.'), { status: 503 })
 }
 
+/** A broker transport failure is not a login failure; keep the cause and request size visible to the user. */
+export function enterpriseGatewayFailure(error, requestBytes) {
+  const cause = error?.cause
+  const code = cause?.code ?? error?.code ?? cause?.errno ?? error?.name
+  const size = Number.isFinite(requestBytes) ? `; request ${Math.round(requestBytes / 1024)} KB` : ''
+  return Object.assign(
+    new Error(`Enterprise model gateway request failed${code ? ` (${code})` : ''}${size}. This is a network or gateway problem, not a login problem; retry the turn or shorten the request.`),
+    { status: 503, cause: error }
+  )
+}
+
 async function brokerChat(broker, body, signal, attribution, connectionKey) {
   if (!broker) unavailable()
+  const payload = JSON.stringify({ request: body, attribution, ...(connectionKey === undefined ? {} : { connectionKey }) })
   let response
   try {
     response = await fetch(new URL(connectionKey === undefined ? '/v1/chat' : '/v1/responses', `${broker.origin}/`), {
@@ -151,12 +163,12 @@ async function brokerChat(broker, body, signal, attribution, connectionKey) {
         authorization: `Bearer ${broker.capability}`,
         'content-type': 'application/json'
       },
-      body: JSON.stringify({ request: body, attribution, ...(connectionKey === undefined ? {} : { connectionKey }) })
+      body: payload
     })
   } catch (error) {
     if (signal?.aborted) throw error
     console.warn('[enterprise] broker model request failed', error)
-    unavailable()
+    throw enterpriseGatewayFailure(error, Buffer.byteLength(payload))
   }
   return response
 }
