@@ -19,7 +19,7 @@ function restore({ saved = {}, previous, items = [workspace], desktop = true } =
     lifetime: new AbortController(),
     ctx: { layout: { beginNavigation: () => navigation.signal } },
     replaceMain: vi.fn(),
-    connectBlank: vi.fn(async () => 'fresh'),
+    connectBlank: vi.fn(async () => 'draft'),
     connectWorkspace: vi.fn(async () => 'reuse'),
     restoreBlank: vi.fn(async () => 'previous'),
     initializeDefaultWorkspace: vi.fn(async () => ({ workspaceId: 'default' }))
@@ -35,14 +35,14 @@ function restore({ saved = {}, previous, items = [workspace], desktop = true } =
 }
 
 it.each([
-  ['history', { sessionId: 'previous' }, false],
-  ['unsent draft', { sessionId: 'previous' }, true],
-  ['subagent', { sessionId: 'previous', subagentAddress: { agentId: 'child' } }, false]
-])('opens a fresh session in the previous workspace after leaving a %s selected', async (_case, saved, blank) => {
+  ['history', { sessionId: 'previous' }, false, undefined],
+  ['unsent draft', { sessionId: 'previous' }, true, 'previous'],
+  ['subagent', { sessionId: 'previous', subagentAddress: { agentId: 'child' } }, false, undefined]
+])('acquires a reusable blank in the previous workspace after leaving a %s selected', async (_case, saved, blank, preferredSessionId) => {
   const { session, pending } = restore({ saved, previous: { id: 'previous', blank, cwd: workspace.path } })
   await pending
-  expect(session.connectBlank).toHaveBeenCalledExactlyOnceWith('project')
-  expect(session.replaceMain).toHaveBeenCalledExactlyOnceWith('fresh', expect.any(AbortSignal), 'preserve')
+  expect(session.connectBlank).toHaveBeenCalledExactlyOnceWith('project', { preservePreset: true, preferredSessionId })
+  expect(session.replaceMain).toHaveBeenCalledExactlyOnceWith('draft', expect.any(AbortSignal), 'preserve')
   expect(session.restoreBlank).not.toHaveBeenCalled()
 })
 
@@ -50,7 +50,7 @@ it('initializes the default workspace on first launch', async () => {
   const { session, pending } = restore({ items: [] })
   await pending
   expect(session.initializeDefaultWorkspace).toHaveBeenCalledOnce()
-  expect(session.connectBlank).toHaveBeenCalledExactlyOnceWith('default')
+  expect(session.connectBlank).toHaveBeenCalledExactlyOnceWith('default', { preservePreset: true, preferredSessionId: undefined })
   expect(session.replaceMain).toHaveBeenCalledOnce()
 })
 
@@ -66,4 +66,14 @@ it('retains the original restore behavior for a host without the desktop startup
   await pending
   expect(session.connectBlank).not.toHaveBeenCalled()
   expect(session.replaceMain).toHaveBeenCalledExactlyOnceWith('previous', session.lifetime.signal, 'preserve')
+})
+
+it('restores the saved classic draft through the original path', async () => {
+  const { session, pending } = restore({
+    desktop: false, saved: { sessionId: 'previous' }, previous: { id: 'previous', blank: true, cwd: workspace.path }
+  })
+  await pending
+  expect(session.restoreBlank).toHaveBeenCalledExactlyOnceWith('project', 'previous')
+  expect(session.connectBlank).not.toHaveBeenCalled()
+  expect(session.replaceMain).toHaveBeenCalledExactlyOnceWith('previous', expect.any(AbortSignal), 'preserve')
 })

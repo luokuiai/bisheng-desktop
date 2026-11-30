@@ -493,7 +493,7 @@ Work 的「轨迹」视图以 `DefaultConversationViews` 实际渲染的视图 I
 
 Harness `dsh-client-ui-workspace@0.2.1-rc.2` 的搜索请求计数跨侧栏挂载保留。浏览器在挂载时记录当前计数，仅响应挂载后的新请求，避免切换页面重放旧请求并抢焦点。上游修复请求重放后移除该补丁段。AI 对话的 Board UI 搜索框展开时过渡到整行宽度，覆盖右侧操作并暂停其交互。焦点移出时保留用户选中的下一控件。回归见 `test/session-search-recovery.test.mjs`、`test/desktop-workspace-pages.test.mjs` 和 `scripts/verify-session-search.mjs`。
 
-原生 Work 会话通过 `uiWorkspace` 的导航接缝处理侧栏按钮和新会话快捷键。当前会话仍空白且未开始提交时，保持同一会话及编辑器中的草稿和附件。已开始提交、正在执行或没有选中会话时，由原生流程新建。显式工作区目标沿用原生导航。回归见 `test/desktop-modes-ui.test.mjs`。
+原生 Work 通过 `uiWorkspace` 的导航接缝处理侧栏按钮和新会话快捷键。当前会话仍空白且未开始提交时，保留原会话和编辑器。切到历史会话后再点「新会话」，`dsh-client-ui-workspace@0.2.1-rc.2` 的 Work 导航选项会尝试恢复同一工作区里空白且可用的普通会话，保留会话 ID、已保存的草稿、附件和 Agent 预设。同一工作区的连续请求共享一次获取。Harness 最终校验该会话仍可复用，没有可用空白会话时才创建。归档或不可见会话、工作台专用会话、子代理和已开始提交的会话不参与复用。已有记录保留原样，显式工作区目标和带初始化内容的调用沿用原生导航。上游支持按导航来源复用这类空白会话后可移除此补丁段。回归见 `test/desktop-modes-ui.test.mjs` 和 `test/workbench-navigation.test.mjs`。
 
 原生侧栏的已读状态属于 workspace 查看偏好，已有 collection slot 只在侧栏渲染其子树时传递该状态。现有 `dsh-client-ui-workspace` 补丁在 `uiWorkspace.readStatus` 提供同一份快照、订阅及单会话更新，使右侧历史与原生列表共用持久化。上游公开等价服务后移除这段兼容代码。会话录入、恢复、导出和宽窄视口回归见 `test/workspace-conversation.test.mjs`。
 
@@ -515,7 +515,7 @@ Harness `dsh-client-ui-workspace@0.2.1-rc.2` 的搜索请求计数跨侧栏挂�
 
 AI 对话通过 `sidebar.content.renderSettings` 保留设置组件的挂载，全局侧栏底部承载账号入口。账号菜单打开设置时，弹框由同一设置组件挂载到 `body`。行为回归覆盖展开和收起侧栏时打开「常规」并返回原对话。
 
-桌面生成的 HTML 以 `<meta name="dsh-initial-session" content="new">` 声明启动策略。`dsh-client-ui-workspace@0.2.1-rc.2` 在原有会话列表和工作区列表就绪后，沿用上次所选会话的工作区或最近的工作区，以原生新建操作打开独立会话。首次使用时由 Harness 初始化默认工作区。已存的历史、草稿和子代理会话仍可从原入口打开。工作台服务按同一标记处理窗口的初始选择。上游支持配置启动会话后移除该版本补丁中的启动策略；回归见 `test/workspace-initial-session.test.mjs`。
+桌面生成的 HTML 以 `<meta name="dsh-initial-session" content="new">` 声明启动时打开空白编辑器。`dsh-client-ui-workspace@0.2.1-rc.2` 在会话和工作区列表就绪后，沿用上次所选会话的工作区或最近的工作区，优先恢复上次选中的可用草稿，其次通过「新会话」共用的复用逻辑查找同工作区的可用空白会话。找不到时由 Harness 创建。首次使用时由 Harness 初始化默认工作区。工作台会话归属从本地状态读取，无需等待市场加载完成。没有该 HTML 标记的宿主沿用原有恢复策略。上游支持配置启动会话及其复用规则后可移除该版本补丁中的启动策略。回归见 `test/workspace-initial-session.test.mjs` 和 `test/workbench-navigation.test.mjs`。
 
 首次创建的默认工作区位于系统文稿目录下的 `luokuiai-eai/default-workspace`。`dsh-api-workspace-controller@0.2.1-rc.2` 补丁修改宿主端的路径生成，沿用原生目录解析和工作区登记逻辑。已登记的工作区保留原路径。上游支持配置产品目录名后移除此补丁。回归见 `test/default-workspace-runtime.test.ts`。
 

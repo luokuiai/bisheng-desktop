@@ -168,7 +168,9 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     navigationOptions.loadWorkspacePages ?? (async () => ({ WorkspacePages: () => React.createElement('main', { 'data-template-page': true }) }))
   )
   const uiWorkspaceStart = workspaceId => {
-    if (navigate('new', workspaceId)) return
+    const decision = navigate('new', workspaceId)
+    navigationOptions.onNewDecision?.(decision)
+    if (decision === true) return
     navigationOptions.startSession?.(workspaceId)
     liveState = { blank: true, pendingSubmissions: [], running: false, awaitingFirstTurn: false }
     setSessions({ phase: 'ready', byId: { draft: { id: 'draft', blank: true, retainedBy: { mainView: 1 } } } })
@@ -887,20 +889,25 @@ it('passes the native new session action and shortcut to the Board UI sidebar bu
 
 it('keeps the current blank Work session and its draft across repeated New Session actions', async () => {
   const startSession = vi.fn()
-  const view = await mount(false, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true, startSession })
+  const onNewDecision = vi.fn()
+  const view = await mount(false, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true, startSession, onNewDecision })
   const draft = view.draft()
   draft.value = 'Unsent draft'
   const clickNew = () => container.querySelector('.dshChatSidebarNew button').click()
   await act(async () => { clickNew(); clickNew() })
   await view.startSession()
   expect(startSession).not.toHaveBeenCalled()
+  expect(onNewDecision.mock.calls).toEqual([[true], [true], [true]])
   expect(view.draft()).toBe(draft)
   expect(view.draft().value).toBe('Unsent draft')
 
   await view.workSession(false)
+  onNewDecision.mockClear()
   await act(async () => { clickNew(); clickNew() })
+  expect(onNewDecision.mock.calls).toEqual([['reuse-blank'], [true]])
   expect(startSession).toHaveBeenCalledOnce()
   await view.startSession('another-workspace')
+  expect(onNewDecision).toHaveBeenLastCalledWith(undefined)
   expect(startSession).toHaveBeenLastCalledWith('another-workspace')
 })
 

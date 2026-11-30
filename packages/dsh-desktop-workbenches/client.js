@@ -623,11 +623,15 @@ window.__ModuleLoader__.load({
       }
       report(error) { if (!this.disposed) { this.error = error instanceof Error ? error.message : String(error); this.publish() } }
       run(promise) { void promise.catch((error) => this.report(error)) }
-      async read() {
-        const response = await this.request(API, { credentials: 'same-origin', cache: 'no-store' })
-        const data = await response.json()
-        if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
-        return data
+      read() {
+        this.reading ??= this.request(API, { credentials: 'same-origin', cache: 'no-store' })
+          .then(async (response) => {
+            const data = await response.json()
+            if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
+            return data
+          })
+          .finally(() => { this.reading = undefined })
+        return this.reading
       }
       async readCatalog(force = false) {
         const response = await this.request(force ? `${CATALOG_API}?force=1` : `${CATALOG_API}?cache=1`, { credentials: 'same-origin', cache: 'no-store' })
@@ -1231,6 +1235,15 @@ window.__ModuleLoader__.load({
         if (!workbenchPreference.getSnapshot()) return true
         const owner = this.state.sessionBindings[sessionId]
         return this.state.active ? owner === this.state.active : !owner
+      }
+      async canReuseSession(sessionId) {
+        try {
+          const state = this.ready ? this.state : (await this.read()).state
+          return !(this.ready ? this.state : state).sessionBindings[sessionId]
+        } catch (error) {
+          this.report(error)
+          return false
+        }
       }
       setNote(id, value) { return this.commit((state) => { state.notes[id] = value }) }
       editNote(id, value) {
@@ -2768,7 +2781,7 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
         })
         : undefined, 'workbenches: new session scope')
       ctx.effect(() => ctx.sessions.list.subscribe(() => service.selectionChanged()), 'workbenches: session navigation')
-      ctx.effect(() => ctx.uiWorkspace.registerSessionReuseFilter((sessionId) => !service.state.sessionBindings[sessionId]), 'workbenches: blank session reuse')
+      ctx.effect(() => ctx.uiWorkspace.registerSessionReuseFilter((sessionId) => service.canReuseSession(sessionId)), 'workbenches: blank session reuse')
       ctx.effect(() => ctx.uiWorkspace.registerSessionOpener((sessionId, source = 'explicit-session', context) => {
         if (!workbenchPreference.getSnapshot()) return false
         if (service.internalSessionOpen === sessionId) return false

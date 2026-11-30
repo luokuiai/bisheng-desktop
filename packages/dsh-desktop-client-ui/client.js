@@ -973,6 +973,7 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
                   const current = currentWorkSession(ctx.sessions.list.getSnapshot())
                   const live = current && ctx.sessions.binding(current.id)?.session.getSnapshot()
                   if (isBlankWorkSession(current, live)) return true
+                  return 'reuse-blank'
                 }
               }
               if (!value.workspacePath || value.mode === 'chat') select('work')
