@@ -133,9 +133,12 @@ body[data-dsh-workspace-native=agents] [data-dsh-team-chat] [data-composer-card]
   max-block-size: calc(8lh + 12px);
   overscroll-behavior-y: contain;
 }
+/* The pill grows with the draft, so anchor both keys to its bottom edge the same
+   way the AI chat composer does; centering them left multiline drafts with the
+   controls stranded in the middle of the box. */
 body[data-dsh-workspace-native=agents] [data-dsh-team-chat] [data-composer-card]:has(.bt-plus)
   :is(.bt-plus, .uV2eYG_primary) {
-  top: calc(anchor(center) - 18px);
+  top: calc(anchor(bottom) - 44px);
 }
 body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] .dshModes {
   background: var(--dsh-workspace-main-surface) !important;
