@@ -1,5 +1,5 @@
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js b/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js
-index 5cca45b..886cfc8 100644
+index 5cca45b..e7bd6a4 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js
 @@ -1269,10 +1269,18 @@ window.__ModuleLoader__.load({
@@ -21,7 +21,13 @@ index 5cca45b..886cfc8 100644
  					setGroupBy: (d, mode) => {
  						d.groupBy = mode;
  					},
-@@ -1368,6 +1376,16 @@ window.__ModuleLoader__.load({
+@@ -1363,11 +1371,21 @@ window.__ModuleLoader__.load({
+ 			sessions;
+ 			view;
+ 			notify;
+-			/** The latest in-flight connection per Workspace; a request joins it only when both name the same preset. */
++			/** The latest in-flight connection per Workspace. */
+ 			connecting = /* @__PURE__ */ new Map();
  			lifetime = new AbortController();
  			selection = (0, _deepseek_ai_dsh_client_store.createSnapshotStore)({}, { persist: { name: "dsh.sessions.current" } });
  			mainReference;
@@ -38,16 +44,49 @@ index 5cca45b..886cfc8 100644
  			/**
  			* @param ctx - Client root Context.
  			* @param directoryPicker - the directory-picking Remote namespace.
-@@ -1420,7 +1438,7 @@ window.__ModuleLoader__.load({
+@@ -1405,23 +1423,36 @@ window.__ModuleLoader__.load({
+ 				if (workspace === void 0) throw new Error(`uiWorkspace.connectWorkspace: unknown workspace ${workspaceId}`);
+ 				if (reuse === void 0) return this.sessions.create({ workspaceId });
+ 				const inflight = this.connecting.get(workspaceId);
+-				if (inflight !== void 0 && inflight.agentPreset === reuse.agentPreset) return inflight.attempt;
++				if (inflight !== void 0 && inflight.agentPreset === reuse.agentPreset && inflight.preservePreset === reuse.preservePreset) return inflight.attempt;
+ 				const attempt = this.createInWorkspace(workspace, reuse).finally(() => {
+ 					if (this.connecting.get(workspaceId)?.attempt === attempt) this.connecting.delete(workspaceId);
+ 				});
+ 				this.connecting.set(workspaceId, {
+ 					agentPreset: reuse.agentPreset,
++					preservePreset: reuse.preservePreset,
+ 					attempt
+ 				});
+ 				return attempt;
+ 			}
+-			createInWorkspace(workspace, options) {
++			async createInWorkspace(workspace, options) {
+ 				const archived = this.workspaces.list.getSnapshot().archivedSessionIds;
  				const sessions = this.sessions.list.getSnapshot();
- 				const blank = sessions.ids.find((id) => {
+-				const blank = sessions.ids.find((id) => {
++				const preferred = options.preferredSessionId;
++				const candidates = preferred === void 0 ? sessions.ids : [preferred, ...sessions.ids.filter((id) => id !== preferred)];
++				let blank;
++				for (const id of candidates) {
  					const summary = sessions.byId[id];
 -					return summary !== void 0 && summary.blank && summary.cwd === workspace.path && workspace.sessionIds.includes(id) && !archived.includes(id);
-+					return summary !== void 0 && this.isSessionVisible(id) && this.sessionReuseFilter?.(id) !== false && summary.blank && summary.cwd === workspace.path && workspace.sessionIds.includes(id) && !archived.includes(id);
- 				});
+-				});
++					if (summary === void 0 || !summary.blank || summary.cwd !== workspace.path || !workspace.sessionIds.includes(id) || archived.includes(id) || !this.isSessionVisible(id)) continue;
++					if (options.preservePreset) {
++						if (summary.running || summary.origin === "subagent" || summary.formatStatus === "migration-required") continue;
++						const live = this.sessions.binding(id)?.session.getSnapshot();
++						if (live !== void 0 && (!live.blank || live.running || live.awaitingFirstTurn || live.pendingSubmissions.length > 0)) continue;
++					}
++					if (this.sessionReuseFilter !== null && !await this.sessionReuseFilter(id)) continue;
++					blank = id;
++					break;
++				}
++				if (blank !== void 0 && options.preservePreset) return this.restoreBlank(workspace.workspaceId, blank);
  				return this.createNamed({
  					workspaceId: workspace.workspaceId,
-@@ -1467,14 +1485,97 @@ window.__ModuleLoader__.load({
+ 					...blank === void 0 ? {} : { sessionId: blank },
+@@ -1467,14 +1498,97 @@ window.__ModuleLoader__.load({
  					return this.createNamed(request);
  				}
  			}
@@ -146,7 +185,7 @@ index 5cca45b..886cfc8 100644
  				let sessionId;
  				try {
  					sessionId = await this.connectBlank(workspaceId, reuse);
-@@ -1486,6 +1587,8 @@ window.__ModuleLoader__.load({
+@@ -1486,6 +1600,8 @@ window.__ModuleLoader__.load({
  					throw error;
  				}
  				if (navigation.aborted) return;
@@ -155,7 +194,7 @@ index 5cca45b..886cfc8 100644
  				this.replaceMain(sessionId, navigation, "reveal", beforeOpen);
  			}
  			async forkSession(sessionId, onCreated, options) {
-@@ -1496,10 +1599,25 @@ window.__ModuleLoader__.load({
+@@ -1496,10 +1612,30 @@ window.__ModuleLoader__.load({
  					...options?.allowMigration === void 0 ? {} : { allowMigration: options.allowMigration }
  				});
  			}
@@ -170,8 +209,13 @@ index 5cca45b..886cfc8 100644
 +				};
 +			}
  			startSession(workspaceId, options) {
++				let reuseBlank = false;
 +				if (options === void 0) {
-+					if ([...this.navigationHandlers].some((handler) => handler("new", workspaceId) === true)) return;
++					for (const handler of [...this.navigationHandlers]) {
++						const decision = handler("new", workspaceId);
++						if (decision === true) return;
++						if (decision === "reuse-blank") reuseBlank = true;
++					}
 +					this.navigationHandlers.forEach((handler) => handler("open"));
 +				}
  				const { agentPreset, ...draft } = options ?? {};
@@ -181,7 +225,16 @@ index 5cca45b..886cfc8 100644
  				const workspace = this.workspaces.list.getSnapshot();
  				const sessions = this.sessions.list.getSnapshot();
  				const current = this.mainReference?.sessionId;
-@@ -1545,6 +1663,24 @@ window.__ModuleLoader__.load({
+@@ -1517,7 +1653,7 @@ window.__ModuleLoader__.load({
+ 					this.clearMain();
+ 					return;
+ 				}
+-				(draftOptions === void 0 ? this.openWorkspaceSession(target, void 0, void 0) : this.openWorkspace(target, initializeDraft ? (id) => {
++				(draftOptions === void 0 ? this.openWorkspaceSession(target, void 0, reuseBlank ? { preservePreset: true } : void 0) : this.openWorkspace(target, initializeDraft ? (id) => {
+ 					const binding = this.sessions.binding(id);
+ 					if (binding === void 0) this.draftPreparationFailed();
+ 					this.prepareDraft(binding, draftOptions);
+@@ -1545,6 +1681,24 @@ window.__ModuleLoader__.load({
  			async unarchiveSession(sessionId) {
  				await this.workspaces.unarchiveSession(sessionId);
  			}
@@ -206,7 +259,7 @@ index 5cca45b..886cfc8 100644
  			async pinSession(sessionId) {
  				await this.workspaces.pinSession(sessionId);
  				const { items, pinnedSessionIds, archivedSessionIds } = this.workspaces.list.getSnapshot();
-@@ -1604,26 +1740,27 @@ window.__ModuleLoader__.load({
+@@ -1604,26 +1758,32 @@ window.__ModuleLoader__.load({
  			}
  			async restoreSelection(workspaces, sessions) {
  				const saved = this.selection.getSnapshot();
@@ -235,11 +288,16 @@ index 5cca45b..886cfc8 100644
  					target = prepared?.workspaceId;
  				}
 -				if (sessionId === void 0 && target !== void 0) sessionId = await this.connectWorkspace(target);
-+				if (sessionId === void 0 && target !== void 0) sessionId = startNew ? await this.connectBlank(target) : await this.connectWorkspace(target);
++				if (sessionId === void 0 && target !== void 0) {
++					sessionId = startNew ? await this.connectBlank(target, {
++						preservePreset: true,
++						preferredSessionId: summary?.blank ? summary.id : void 0
++					}) : await this.connectWorkspace(target);
++				}
  				if (sessionId !== void 0 && !navigation.aborted) this.replaceMain(sessionId, navigation, "preserve");
  			}
  			async initializeDefaultWorkspace(signal) {
-@@ -2007,7 +2144,9 @@ window.__ModuleLoader__.load({
+@@ -2007,7 +2167,9 @@ window.__ModuleLoader__.load({
  								else actions.delete();
  							},
  							portal: true,
@@ -250,7 +308,7 @@ index 5cca45b..886cfc8 100644
  							anchor: (0, react_jsx_runtime.jsx)("button", {
  								type: "button",
  								className: Rows_module_css_default.iconButton,
-@@ -2175,7 +2314,7 @@ window.__ModuleLoader__.load({
+@@ -2175,7 +2337,7 @@ window.__ModuleLoader__.load({
  		* @param props.t - Workspace-browser translation seat.
  		* @returns the result row.
  		*/
@@ -259,7 +317,7 @@ index 5cca45b..886cfc8 100644
  			const selected = result.id === currentId;
  			const statuses = sessionStatuses(result, t);
  			const primaryStatus = statuses[0];
-@@ -2190,6 +2329,7 @@ window.__ModuleLoader__.load({
+@@ -2190,6 +2352,7 @@ window.__ModuleLoader__.load({
  				children: [(0, react_jsx_runtime.jsxs)("span", {
  					className: Rows_module_css_default.searchResultHeading,
  					children: [
@@ -267,7 +325,7 @@ index 5cca45b..886cfc8 100644
  						(0, react_jsx_runtime.jsx)("span", {
  							className: Rows_module_css_default.slot,
  							children: !result.archived && primaryStatus.state !== "idle" && (0, react_jsx_runtime.jsx)(SessionStatusDots, { statuses })
-@@ -2251,7 +2391,7 @@ window.__ModuleLoader__.load({
+@@ -2251,7 +2414,7 @@ window.__ModuleLoader__.load({
  		* @param props.t - the browser root's locale seat.
  		* @returns the session row.
  		*/
@@ -276,7 +334,7 @@ index 5cca45b..886cfc8 100644
  			const row = node;
  			const title = displayTitle(node, t);
  			const selected = node.id === currentId;
-@@ -2280,6 +2420,11 @@ window.__ModuleLoader__.load({
+@@ -2280,6 +2443,11 @@ window.__ModuleLoader__.load({
  					onClick: () => {
  						onOpen(node.id);
  					},
@@ -288,7 +346,7 @@ index 5cca45b..886cfc8 100644
  					onPointerEnter: marquee.enter,
  					onPointerLeave: marquee.leave,
  					draggable,
-@@ -2303,11 +2448,12 @@ window.__ModuleLoader__.load({
+@@ -2303,11 +2471,12 @@ window.__ModuleLoader__.load({
  					children: [
  						(0, react_jsx_runtime.jsx)("span", {
  							className: Rows_module_css_default.slot,
@@ -302,7 +360,7 @@ index 5cca45b..886cfc8 100644
  							onDoubleClick: row.blank ? void 0 : (e) => {
  								e.stopPropagation();
  								onRenameRequest(node.id, row.title);
-@@ -2331,7 +2477,9 @@ window.__ModuleLoader__.load({
+@@ -2331,7 +2500,9 @@ window.__ModuleLoader__.load({
  									setMenuOpen(false);
  								},
  								portal: true,
@@ -313,7 +371,7 @@ index 5cca45b..886cfc8 100644
  								anchor: (0, react_jsx_runtime.jsx)("button", {
  									type: "button",
  									className: Rows_module_css_default.iconButton,
-@@ -2343,7 +2491,9 @@ window.__ModuleLoader__.load({
+@@ -2343,7 +2514,9 @@ window.__ModuleLoader__.load({
  								}),
  								children: renderSlot("sidebar.workspaces.session.menu.item", {
  									sessionId: node.id,
@@ -324,7 +382,7 @@ index 5cca45b..886cfc8 100644
  								}, { hookContext: menuOpenState })
  							}), renderSlot("sidebar.workspaces.session.row.action", {
  								sessionId: node.id,
-@@ -2566,7 +2716,7 @@ window.__ModuleLoader__.load({
+@@ -2566,7 +2739,7 @@ window.__ModuleLoader__.load({
  		* @param props - owner-controlled flow props.
  		* @returns menu + dialog elements.
  		*/
@@ -333,7 +391,7 @@ index 5cca45b..886cfc8 100644
  			const workspaceSnapshot = useWorkspaces((state) => state);
  			const workspaces = workspaceSnapshot.items;
  			const getAnchorRect = (0, react.useCallback)(() => anchorRef?.current?.getBoundingClientRect() ?? null, [anchorRef]);
-@@ -2662,6 +2812,7 @@ window.__ModuleLoader__.load({
+@@ -2662,6 +2835,7 @@ window.__ModuleLoader__.load({
  					onClose,
  					side,
  					portal: true,
@@ -341,7 +399,7 @@ index 5cca45b..886cfc8 100644
  					getAnchorRect
  				}),
  				open && !addIsTheOnlyEntry && !menuIsEmpty && workspaceSnapshot.phase === "pending" && (0, react_jsx_runtime.jsx)("div", {
-@@ -2706,6 +2857,7 @@ window.__ModuleLoader__.load({
+@@ -2706,6 +2880,7 @@ window.__ModuleLoader__.load({
  				t,
  				open,
  				anchorRef,
@@ -349,7 +407,7 @@ index 5cca45b..886cfc8 100644
  				useWorkspaces,
  				createWorkspace,
  				useDirectoryFlow,
-@@ -2965,7 +3117,7 @@ window.__ModuleLoader__.load({
+@@ -2965,7 +3140,7 @@ window.__ModuleLoader__.load({
  				},
  				align: "end",
  				dense: true,
@@ -358,7 +416,7 @@ index 5cca45b..886cfc8 100644
  				portal: true,
  				anchor: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Tooltip, {
  					label: t("viewOptions.label"),
-@@ -3020,8 +3172,8 @@ window.__ModuleLoader__.load({
+@@ -3020,8 +3195,8 @@ window.__ModuleLoader__.load({
  				]
  			});
  		}
@@ -369,7 +427,7 @@ index 5cca45b..886cfc8 100644
  			const panelActive = usePanelInfo((info) => info.activePanelId !== null);
  			const statuses = useSessionStatus((s) => s);
  			const current = panelActive ? void 0 : Object.values(list.byId).find((session) => (session.retainedBy.mainView ?? 0) > 0)?.id;
-@@ -3149,7 +3301,11 @@ window.__ModuleLoader__.load({
+@@ -3149,7 +3324,11 @@ window.__ModuleLoader__.load({
  			const rootGroups = childrenByParent.get(void 0) ?? [];
  			const workspaceDropAtListStart = rootGroups[0]?.workspaceId !== void 0 && workspaceDrag?.over?.id === rootGroups[0].workspaceId && workspaceDrag.over.half === "before";
  			const rowKeys = groups.length === 0 ? ["empty"] : [];
@@ -382,7 +440,7 @@ index 5cca45b..886cfc8 100644
  				const workspaceId = group.workspaceId;
  				const children = childrenByParent.get(group.key) ?? [];
  				const compatibleDrag = workspaceDrag !== null && parents.get(workspaceDrag.workspaceId) === parents.get(group.key);
-@@ -3158,7 +3314,7 @@ window.__ModuleLoader__.load({
+@@ -3158,7 +3337,7 @@ window.__ModuleLoader__.load({
  				const visible = watermarkRows(group.sessions, watermark);
  				const sessionsExpanded = visible.hiddenCount === 0;
  				rowKeys.push(`workspace:${group.key}`);
@@ -391,7 +449,7 @@ index 5cca45b..886cfc8 100644
  				const sessions = visible.rows;
  				for (const node of sessions) rowKeys.push(`session:${node.id}`);
  				if (collapsed.hiddenCount > 0) rowKeys.push(`overflow:${group.key}`);
-@@ -3294,11 +3450,13 @@ window.__ModuleLoader__.load({
+@@ -3294,11 +3473,13 @@ window.__ModuleLoader__.load({
  							};
  							return (0, react_jsx_runtime.jsx)(SessionNodeItem, {
  								node,
@@ -406,7 +464,7 @@ index 5cca45b..886cfc8 100644
  								onReveal: node.id === revealSessionId && group.key === revealGroup ? () => {
  									onSessionRevealed(node.id);
  								} : void 0,
-@@ -3328,6 +3486,16 @@ window.__ModuleLoader__.load({
+@@ -3328,6 +3509,16 @@ window.__ModuleLoader__.load({
  				}, group.key);
  			};
  			const groupRows = rootGroups.map((group) => renderGroup(group, 0));
@@ -423,7 +481,7 @@ index 5cca45b..886cfc8 100644
  			return (0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.HoverCardGroup, {
  				className: clsx(WorkspaceBrowser_module_css_default.treeBody, WorkspaceBrowser_module_css_default.wide),
  				children: [
-@@ -3341,18 +3509,20 @@ window.__ModuleLoader__.load({
+@@ -3341,18 +3532,20 @@ window.__ModuleLoader__.load({
  						rowKeys,
  						ready: list.phase === "ready" && workspaceReady && !nativeDragActive,
  						resetKey: JSON.stringify([animationResetKey, watermarkMotionKey]),
@@ -450,7 +508,7 @@ index 5cca45b..886cfc8 100644
  			const panelActive = usePanelInfo((info) => info.activePanelId !== null);
  			const statuses = useSessionStatus((s) => s);
  			const rows = (0, react.useMemo)(() => deriveFlat(list, sessionIds, rowState, statuses), [
-@@ -3381,20 +3551,19 @@ window.__ModuleLoader__.load({
+@@ -3381,20 +3574,19 @@ window.__ModuleLoader__.load({
  					rowKeys: rows.length === 0 ? ["empty"] : rows.map((row) => `session:${row.id}`),
  					ready: list.phase === "ready" && workspaceReady && drag === null,
  					resetKey: animationResetKey,
@@ -478,7 +536,7 @@ index 5cca45b..886cfc8 100644
  							onReveal: node.id === revealSessionId ? () => {
  								onSessionRevealed(node.id);
  							} : void 0,
-@@ -3433,14 +3602,17 @@ window.__ModuleLoader__.load({
+@@ -3433,14 +3625,17 @@ window.__ModuleLoader__.load({
  							},
  							t
  						}, node.id);
@@ -499,7 +557,7 @@ index 5cca45b..886cfc8 100644
  			const statuses = useSessionStatus((s) => s);
  			const currentRemote = remote.query === query ? remote : {
  				query,
-@@ -3469,13 +3641,25 @@ window.__ModuleLoader__.load({
+@@ -3469,13 +3664,25 @@ window.__ModuleLoader__.load({
  							className: WorkspaceBrowser_module_css_default.searchTree,
  							role: "tree",
  							"aria-label": t("search.results.aria"),
@@ -527,7 +585,7 @@ index 5cca45b..886cfc8 100644
  						}),
  						pending && (0, react_jsx_runtime.jsx)("div", {
  							role: "status",
-@@ -3489,10 +3673,6 @@ window.__ModuleLoader__.load({
+@@ -3489,10 +3696,6 @@ window.__ModuleLoader__.load({
  								})]
  							}, i))
  						}),
@@ -538,7 +596,7 @@ index 5cca45b..886cfc8 100644
  						results.hasMore && (0, react_jsx_runtime.jsx)("div", {
  							className: WorkspaceBrowser_module_css_default.searchStatus,
  							children: t("search.hasMore", { n: resultLimit })
-@@ -3506,19 +3686,27 @@ window.__ModuleLoader__.load({
+@@ -3506,19 +3709,27 @@ window.__ModuleLoader__.load({
  		* @param props - composed slot props (shell owner share + store + injected actions).
  		* @returns the region element tree.
  		*/
@@ -570,7 +628,7 @@ index 5cca45b..886cfc8 100644
  			const workspacePhase = useWorkspaces((state) => state.phase);
  			const workspaceStreamState = useWorkspaces((state) => state.state);
  			const archivedSessionIds = useWorkspaces((state) => state.archivedSessionIds);
-@@ -3529,6 +3717,11 @@ window.__ModuleLoader__.load({
+@@ -3529,6 +3740,11 @@ window.__ModuleLoader__.load({
  			const archivedFilter = useStore((s) => s.archivedFilter ?? "default");
  			const groupExpansion = useStore((s) => s.groupExpansion);
  			const sessionOrderByAccount = useStore((s) => s.sessionOrderByAccount);
@@ -582,7 +640,8 @@ index 5cca45b..886cfc8 100644
  			const guardedOpen = (sessionId) => {
  				if (archivedSessionIds.includes(sessionId)) {
  					notifyArchivedNotOpenable();
-@@ -3690,7 +3883,9 @@ window.__ModuleLoader__.load({
+@@ -3689,8 +3905,10 @@ window.__ModuleLoader__.load({
+ 					};
  				}
  			}, [wide, searchOnExpand]);
 +			const lastSearchRequest = (0, react.useRef)(shortcutState.searchRequest);
@@ -593,7 +652,7 @@ index 5cca45b..886cfc8 100644
  				closeAddWorkspace();
  				setSearchExpanded(true);
  				if (!wide) {
-@@ -3798,6 +3993,11 @@ window.__ModuleLoader__.load({
+@@ -3798,6 +4016,11 @@ window.__ModuleLoader__.load({
  			const [deleting, setDeleting] = (0, react.useState)(false);
  			const [deleteCommittedId, setDeleteCommittedId] = (0, react.useState)(null);
  			const [deleteError, setDeleteError] = (0, react.useState)(null);
@@ -605,7 +664,7 @@ index 5cca45b..886cfc8 100644
  			(0, react.useEffect)(() => {
  				if (deleteCommittedId === null || workspaces.some((workspace) => workspace.workspaceId === deleteCommittedId)) return;
  				setDeleting(false);
-@@ -3812,6 +4012,10 @@ window.__ModuleLoader__.load({
+@@ -3812,6 +4035,10 @@ window.__ModuleLoader__.load({
  			const confirmDelete = () => {
  				/* v8 ignore next -- the Modal is absent without a target and its button is disabled while deleting. */
  				if (deleting || deleteTarget === null) return;
@@ -616,7 +675,7 @@ index 5cca45b..886cfc8 100644
  				setDeleting(true);
  				setDeleteCommittedId(null);
  				setDeleteError(null);
-@@ -3822,20 +4026,32 @@ window.__ModuleLoader__.load({
+@@ -3822,20 +4049,32 @@ window.__ModuleLoader__.load({
  					setDeleteError(reason instanceof Error ? reason.message : String(reason));
  				});
  			};
@@ -661,7 +720,7 @@ index 5cca45b..886cfc8 100644
  									className: clsx(WorkspaceBrowser_module_css_default.search, searchExpanded && WorkspaceBrowser_module_css_default.searchExpanded),
  									onClick: () => {
  										closeAddWorkspace();
-@@ -3843,24 +4059,7 @@ window.__ModuleLoader__.load({
+@@ -3843,24 +4082,7 @@ window.__ModuleLoader__.load({
  										searchInput.current?.focus();
  									},
  									children: [
@@ -687,7 +746,7 @@ index 5cca45b..886cfc8 100644
  										(0, react_jsx_runtime.jsx)("input", {
  											ref: searchInput,
  											className: WorkspaceBrowser_module_css_default.searchInput,
-@@ -3869,13 +4068,10 @@ window.__ModuleLoader__.load({
+@@ -3869,13 +4091,10 @@ window.__ModuleLoader__.load({
  											maxLength: SEARCH_QUERY_MAX_CODE_UNITS,
  											value: query,
  											tabIndex: searchExpanded ? 0 : -1,
@@ -703,7 +762,7 @@ index 5cca45b..886cfc8 100644
  											}
  										}),
  										searchExpanded && (0, react_jsx_runtime.jsx)("button", {
-@@ -3884,16 +4080,46 @@ window.__ModuleLoader__.load({
+@@ -3884,16 +4103,46 @@ window.__ModuleLoader__.load({
  											"aria-label": t("search.clear"),
  											onClick: (e) => {
  												e.stopPropagation();
@@ -753,7 +812,7 @@ index 5cca45b..886cfc8 100644
  								children: [wide && (0, react_jsx_runtime.jsx)(ViewOptionsMenu, {
  									groupBy,
  									orderBy,
-@@ -3964,7 +4190,7 @@ window.__ModuleLoader__.load({
+@@ -3964,7 +4213,7 @@ window.__ModuleLoader__.load({
  						className: WorkspaceBrowser_module_css_default.listArea,
  						children: wide && (normalizedQuery !== "" ? (0, react_jsx_runtime.jsx)(SearchResults, {
  							usePanelInfo,
@@ -762,7 +821,7 @@ index 5cca45b..886cfc8 100644
  							useSessionStatus,
  							open: openSearchResult,
  							onUnarchive: onSessionUnarchive,
-@@ -3974,12 +4200,15 @@ window.__ModuleLoader__.load({
+@@ -3974,12 +4223,15 @@ window.__ModuleLoader__.load({
  							query: normalizedQuery,
  							remote: remoteSearch,
  							resultLimit: searchResultLimit,
@@ -778,7 +837,7 @@ index 5cca45b..886cfc8 100644
  							onLeaveArchivedOnly: leaveArchivedOnly,
  							workspaceReady,
  							animationResetKey: `${groupBy}/${orderBy}/${archivedFilter}`,
-@@ -4007,6 +4236,8 @@ window.__ModuleLoader__.load({
+@@ -4007,6 +4259,8 @@ window.__ModuleLoader__.load({
  							setGroupExpanded: actions.setGroupExpanded,
  							setSessionOrder: saveSessionOrder,
  							rowState,
@@ -787,7 +846,7 @@ index 5cca45b..886cfc8 100644
  							onLeaveArchivedOnly: leaveArchivedOnly,
  							startSession,
  							open: guardedOpen,
-@@ -4026,7 +4257,8 @@ window.__ModuleLoader__.load({
+@@ -4026,7 +4280,8 @@ window.__ModuleLoader__.load({
  							onDeleteRequest: (workspaceId, title) => {
  								setDeleteTarget({
  									workspaceId,
@@ -797,7 +856,7 @@ index 5cca45b..886cfc8 100644
  								});
  								setDeleteError(null);
  							}
-@@ -4856,6 +5088,7 @@ window.__ModuleLoader__.load({
+@@ -4856,6 +5111,7 @@ window.__ModuleLoader__.load({
  			"status.compact.planReview": "计划待审",
  			"status.compact.answer": "待回答",
  			"status.completed": "已完成",
@@ -805,7 +864,7 @@ index 5cca45b..886cfc8 100644
  			"hover.created": "创建于 {time}",
  			"hover.copied": "已复制",
  			"date.ymd": "{y}年{m}月{d}日",
-@@ -4978,6 +5211,7 @@ window.__ModuleLoader__.load({
+@@ -4978,6 +5234,7 @@ window.__ModuleLoader__.load({
  			"status.compact.planReview": "Plan review",
  			"status.compact.answer": "Answer",
  			"status.completed": "Completed",
@@ -813,7 +872,7 @@ index 5cca45b..886cfc8 100644
  			"hover.created": "Created {time}",
  			"hover.copied": "Copied",
  			"date.ymd": "{y}-{m}-{d}",
-@@ -5036,6 +5270,13 @@ window.__ModuleLoader__.load({
+@@ -5036,6 +5293,13 @@ window.__ModuleLoader__.load({
  				});
  			};
  			const uiWorkspace = new UiWorkspaceService(ctx, ctx.remote.directoryPicker, workspaces, sessions, viewInstance.actions, notify);
@@ -827,7 +886,7 @@ index 5cca45b..886cfc8 100644
  			ctx.slots.provideRoot({
  				hooks: { workspaces: workspaces.list },
  				keyedHooks: { workspaceAccess: (workspaceId, action) => action === void 0 ? void 0 : ctx.remoteAccess.source("workspace", workspaceId, action) }
-@@ -5179,6 +5420,8 @@ window.__ModuleLoader__.load({
+@@ -5179,6 +5443,8 @@ window.__ModuleLoader__.load({
  				}
  			});
  			const browserInjected = () => ({
@@ -836,7 +895,7 @@ index 5cca45b..886cfc8 100644
  				startSession: (workspaceId, options) => {
  					uiWorkspace.startSession(workspaceId, options);
  				},
-@@ -5193,7 +5436,7 @@ window.__ModuleLoader__.load({
+@@ -5193,7 +5459,7 @@ window.__ModuleLoader__.load({
  					await workspaces.rename(workspaceId, title);
  				},
  				deleteWorkspace: async (workspaceId) => {
@@ -845,7 +904,7 @@ index 5cca45b..886cfc8 100644
  				},
  				insertWorkspaceBefore: async (workspaceId, beforeWorkspaceId) => {
  					await workspaces.insertBefore(workspaceId, beforeWorkspaceId);
-@@ -5209,6 +5452,8 @@ window.__ModuleLoader__.load({
+@@ -5209,6 +5475,8 @@ window.__ModuleLoader__.load({
  				hooks: {
  					directoryFlow: browserFlowSource,
  					hostInfo,
@@ -854,7 +913,7 @@ index 5cca45b..886cfc8 100644
  					workspaceShortcuts: shortcutControls.state,
  					shortcuts: ctx.shortcuts.catalog
  				}
-@@ -5220,6 +5465,9 @@ window.__ModuleLoader__.load({
+@@ -5220,6 +5488,9 @@ window.__ModuleLoader__.load({
  			ctx.slots.inject("sidebar.workspaces", () => ctx.slots.register({
  				name: "sidebar.workspaces",
  				children: {
@@ -950,13 +1009,6 @@ index ef666cc..29cb3de 100644
  /**
   * Picker-private injected share. Pick semantics remain in the owner's onPick
   * callback; this callback creates only the real Host Workspace. A type alias
-@@ -466,4 +503,4 @@ export type WorkspacePickerInjected = DirectoryPickingInjected & {
-  * share one owner currency, so one composed type serves both registrations.
-  */
- export type WorkspacePickerProps = PropsRuntime<'conversation.hero.workspace'> & PropsRenderSlots<'conversation.hero.workspace.directoryFlow'> & Omit<WorkspacePickerInjected, 'hooks'> & PropsHooks<WorkspacePickerInjected['hooks']> & PropsLocale<'workspace'>;
--//# sourceMappingURL=slots.d.ts.map
-\ No newline at end of file
-+//# sourceMappingURL=slots.d.ts.map
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/types/client/locales.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/types/client/locales.d.ts
 index fe88429..f00c532 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/types/client/locales.d.ts
@@ -978,7 +1030,7 @@ index fe88429..f00c532 100644
      'hover.copied': string;
      'date.ymd': string;
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/types/client/navigation.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/types/client/navigation.d.ts
-index 18081be..a657655 100644
+index 18081be..d900253 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/types/client/navigation.d.ts
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/types/client/navigation.d.ts
 @@ -5,6 +5,11 @@ import type { ISessions, SessionTarget } from '@deepseek-ai/dsh-api-session-cont
@@ -1009,10 +1061,10 @@ index 18081be..a657655 100644
       * @param target - known Session identity or durable direct-parent subagent address to display.
       */
 -    openSession(target: SessionTarget): void;
-+    /** Observe explicit navigation; returning true for new handles the global New Session action. */
-+    registerNavigationHandler(handler: (intent: 'open' | 'new', workspaceId?: WorkspaceId) => boolean | void): () => void;
++    /** For "new", return true to handle navigation or "reuse-blank" to reuse an idle blank with its saved preset. */
++    registerNavigationHandler(handler: (intent: 'open' | 'new', workspaceId?: WorkspaceId) => boolean | 'reuse-blank' | void): () => void;
 +    registerSessionOpener(handler: (sessionId: SessionId, source?: SessionNavigationSource, context?: SessionNavigationContext) => boolean): () => void;
-+    registerSessionReuseFilter(handler: (sessionId: SessionId) => boolean): () => void;
++    registerSessionReuseFilter(handler: (sessionId: SessionId) => boolean | Promise<boolean>): () => void;
 +    registerSessionFilter(filter: (sessionId: SessionId) => boolean, subscribe: (listener: () => void) => () => void): () => void;
 +    isSessionVisible(sessionId: SessionId): boolean;
 +    registerWorkspaceFilter(filter: (workspaceId: WorkspaceId) => boolean, subscribe: (listener: () => void) => () => void): () => void;
@@ -1071,10 +1123,10 @@ index 18081be..a657655 100644
       */
      private restoreBlank;
 -    openSession(target: SessionTarget): void;
-+    /** Observe explicit navigation; returning true for new handles the global New Session action. */
-+    registerNavigationHandler(handler: (intent: 'open' | 'new', workspaceId?: WorkspaceId) => boolean | void): () => void;
++    /** For "new", return true to handle navigation or "reuse-blank" to reuse an idle blank with its saved preset. */
++    registerNavigationHandler(handler: (intent: 'open' | 'new', workspaceId?: WorkspaceId) => boolean | 'reuse-blank' | void): () => void;
 +    registerSessionOpener(handler: (sessionId: SessionId, source?: SessionNavigationSource, context?: SessionNavigationContext) => boolean): () => void;
-+    registerSessionReuseFilter(handler: (sessionId: SessionId) => boolean): () => void;
++    registerSessionReuseFilter(handler: (sessionId: SessionId) => boolean | Promise<boolean>): () => void;
 +    registerSessionFilter(filter: (sessionId: SessionId) => boolean, subscribe: (listener: () => void) => () => void): () => void;
 +    isSessionVisible(sessionId: SessionId): boolean;
 +    registerWorkspaceFilter(filter: (workspaceId: WorkspaceId) => boolean, subscribe: (listener: () => void) => () => void): () => void;

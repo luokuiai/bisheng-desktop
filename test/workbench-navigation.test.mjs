@@ -16,7 +16,10 @@ if ([classStart, classEnd, recentStart, recentEnd].some(index => index < 0)) thr
 const UiWorkspaceService = vm.runInNewContext(`(() => {
   ${source.slice(recentStart, recentEnd)}
   return (${source.slice(classStart, classEnd).trim().replace(/;$/, '')})
-})()`, { _deepseek_ai_cordis: { Service: class {} }, AbortController, AbortSignal, console, setTimeout, clearTimeout })
+})()`, {
+  _deepseek_ai_cordis: { Service: class {} }, AbortController, AbortSignal, console, setTimeout, clearTimeout,
+  document: { querySelector: selector => selector === 'meta[name="dsh-initial-session"][content="new"]' }
+})
 let apply, Workbenches
 // Workbench routing only runs once the user has switched the feature on.
 const enabledStorage = { getItem: key => key === 'dsh-workbench-enabled' ? 'true' : null, setItem: () => {}, removeItem: () => {} }
@@ -45,6 +48,7 @@ function mainViewOf(sessionState) {
 function fixture() {
   const service = Object.create(UiWorkspaceService.prototype)
   let navigation = new AbortController()
+  let mintedSessions = 0
   const sessionState = { phase: 'ready', ids: [], byId: {} }
   const workspaceState = { phase: 'ready', items: [{ workspaceId: 'project', path: '/project', createdAt: '2026-01-01T00:00:00Z', sessionIds: [] }], archivedSessionIds: [] }
   const listeners = new Set()
@@ -87,12 +91,16 @@ function fixture() {
     create: vi.fn(async ({ workspaceId, sessionId }) => {
       const target = workspaceState.items.find(item => item.workspaceId === workspaceId)
       if (!target) throw new Error(`Unknown workspace: ${workspaceId}`)
-      const id = sessionId ?? 'new-session'
-      if (!sessionState.byId[id]) sessionState.ids.push(id)
-      sessionState.byId[id] = { id, sessionId: id, blank: true, cwd: target.path, displayTitle: 'New Session' }
+      const id = sessionId ?? (++mintedSessions === 1 ? 'new-session' : `new-session-${mintedSessions}`)
+      if (!sessionState.byId[id]) {
+        sessionState.ids.push(id)
+        sessionState.byId[id] = { id, sessionId: id, blank: true, cwd: target.path, displayTitle: 'New Session' }
+      }
       if (!target.sessionIds.includes(id)) target.sessionIds.push(id)
       return id
     }),
+    binding: vi.fn(),
+    refreshProjections: vi.fn(async () => {}),
     // The real controller has no selection: uiWorkspace retains the main view
     // and the list projects that retention onto the summary.
     retainInfo: id => ({
@@ -174,6 +182,150 @@ function attachWorkbenchRouting(uiWorkspace, sessionState, workspaceState) {
 }
 
 describe('native Workspace navigation with workbench routing', () => {
+  it('creates one blank at startup and reuses it on later launches from history or the saved draft', async () => {
+    const { service, sessionState, workspaceState } = fixture()
+    const owner = workspaceState.items[0]
+    const historical = { id: 'history', blank: false, cwd: owner.path, updatedAt: 1 }
+    sessionState.ids.push(historical.id)
+    sessionState.byId[historical.id] = historical
+    owner.sessionIds.push(historical.id)
+    const launch = async (sessionId) => {
+      service.clearMain()
+      service.selection.set({ sessionId })
+      await service.restoreSelection(workspaceState, sessionState)
+    }
+    await launch(historical.id)
+    expect(mainViewOf(sessionState)).toBe('new-session')
+    await launch(historical.id)
+    expect(mainViewOf(sessionState)).toBe('new-session')
+
+    sessionState.ids.unshift('other-draft')
+    sessionState.byId['other-draft'] = { id: 'other-draft', blank: true, cwd: owner.path }
+    owner.sessionIds.push('other-draft')
+    sessionState.byId['new-session'].projectionValues = { agentPreset: 'custom' }
+    await launch('new-session')
+    expect(mainViewOf(sessionState)).toBe('new-session')
+    expect(service.sessions.create.mock.calls).toEqual([
+      [{ workspaceId: 'project' }],
+      [{ workspaceId: 'project', sessionId: 'new-session' }],
+      [{ workspaceId: 'project', sessionId: 'new-session', agentPreset: 'custom' }]
+    ])
+    expect(owner.sessionIds).toEqual([historical.id, 'new-session', 'other-draft'])
+  })
+
+  it('checks persisted workbench ownership while the workbench catalog is still loading', async () => {
+    const { service, sessionState, workspaceState } = fixture()
+    const { controller, dispose } = attachWorkbenchRouting(service, sessionState, workspaceState)
+    const owner = workspaceState.items[0]
+    for (const id of ['owned', 'ordinary']) {
+      sessionState.ids.push(id)
+      sessionState.byId[id] = { id, blank: true, cwd: owner.path }
+      owner.sessionIds.push(id)
+    }
+    controller.ready = false
+    controller.state.active = null
+    const { promise, resolve } = Promise.withResolvers()
+    controller.request.mockReturnValueOnce(promise)
+    service.selection.set({ sessionId: 'owned' })
+    try {
+      const loading = controller.read()
+      const launch = service.restoreSelection(workspaceState, sessionState)
+      expect(service.sessions.create).not.toHaveBeenCalled()
+      expect(controller.request).toHaveBeenCalledOnce()
+      resolve(Response.json({ state: { ...controller.state, sessionBindings: { owned: 'media-workbench' } } }))
+      await Promise.all([loading, launch])
+      expect(controller.ready).toBe(false)
+      expect(service.sessions.create).toHaveBeenCalledExactlyOnceWith({ workspaceId: 'project', sessionId: 'ordinary' })
+      expect(mainViewOf(sessionState)).toBe('ordinary')
+    } finally {
+      dispose()
+    }
+  })
+
+  it('reopens the same Work draft when alternating between history and New Session', async () => {
+    const { service, sessionState, workspaceState } = fixture()
+    const owner = workspaceState.items[0]
+    const historical = 'history'
+    sessionState.ids.push(historical)
+    sessionState.byId[historical] = { id: historical, blank: false, cwd: owner.path }
+    owner.sessionIds.push(historical)
+    service.registerNavigationHandler((intent, workspaceId) => {
+      if (intent === 'new' && workspaceId === undefined) return 'reuse-blank'
+    })
+    const openNew = async () => {
+      service.startSession()
+      await vi.waitFor(() => expect(mainViewOf(sessionState)).toBe('new-session'))
+    }
+    service.openSession(historical)
+    await openNew()
+    sessionState.byId['new-session'].projectionValues = { agentPreset: 'custom' }
+    for (const attempt of [1, 2, 3]) {
+      service.openSession(historical)
+      expect(mainViewOf(sessionState)).toBe(historical)
+      await openNew()
+      expect(service.sessions.refreshProjections).toHaveBeenCalledTimes(attempt)
+    }
+    expect(owner.sessionIds).toEqual([historical, 'new-session'])
+    expect(service.sessions.create.mock.calls).toEqual([
+      [{ workspaceId: 'project' }],
+      ...Array.from({ length: 3 }, () => [{ workspaceId: 'project', sessionId: 'new-session', agentPreset: 'custom' }])
+    ])
+  })
+
+  it('skips other workspace, archived, hidden, workbench and active blanks when reopening a Work draft', async () => {
+    const { service, sessionState, workspaceState } = fixture()
+    const owner = workspaceState.items[0]
+    workspaceState.items.push({ workspaceId: 'other', path: '/other', sessionIds: ['other'] })
+    for (const id of ['archived', 'hidden', 'workbench', 'running', 'pending', 'first-turn', 'subagent', 'migration', 'draft']) {
+      sessionState.ids.push(id)
+      sessionState.byId[id] = { id, blank: true, cwd: owner.path }
+      owner.sessionIds.push(id)
+    }
+    sessionState.ids.unshift('other')
+    sessionState.byId.other = { id: 'other', blank: true, cwd: '/other' }
+    sessionState.byId.running.running = true
+    sessionState.byId.subagent.origin = 'subagent'
+    sessionState.byId.migration.formatStatus = 'migration-required'
+    workspaceState.archivedSessionIds.push('archived')
+    service.registerSessionFilter(id => id !== 'hidden', () => () => {})
+    service.registerSessionReuseFilter(id => id !== 'workbench')
+    service.sessions.binding.mockImplementation(id => {
+      if (id === 'pending' || id === 'first-turn') return {
+        session: { getSnapshot: () => ({ blank: true, awaitingFirstTurn: id === 'first-turn', pendingSubmissions: id === 'pending' ? [{}] : [] }) }
+      }
+    })
+    service.registerNavigationHandler(intent => intent === 'new' ? 'reuse-blank' : undefined)
+    service.startSession('project')
+    await vi.waitFor(() => expect(mainViewOf(sessionState)).toBe('draft'))
+    expect(service.sessions.create).toHaveBeenCalledExactlyOnceWith({ workspaceId: 'project', sessionId: 'draft' })
+  })
+
+  it('shares in-flight Work creation and keeps a newer history selection', async () => {
+    const { service, sessionState, workspaceState } = fixture()
+    const historical = 'history'
+    sessionState.ids.push(historical)
+    sessionState.byId[historical] = { id: historical, blank: false, cwd: '/project' }
+    workspaceState.items[0].sessionIds.push(historical)
+    service.openSession(historical)
+    service.registerNavigationHandler(intent => intent === 'new' ? 'reuse-blank' : undefined)
+    const { promise, resolve } = Promise.withResolvers()
+    const create = service.sessions.create.getMockImplementation()
+    service.sessions.create.mockImplementation(async (request) => {
+      await promise
+      return create(request)
+    })
+    service.startSession()
+    service.startSession()
+    expect(service.sessions.create).toHaveBeenCalledOnce()
+    service.openSession(historical)
+    resolve()
+    await vi.waitFor(() => expect(sessionState.ids).toContain('new-session'))
+    expect(mainViewOf(sessionState)).toBe(historical)
+    service.startSession()
+    await vi.waitFor(() => expect(mainViewOf(sessionState)).toBe('new-session'))
+    expect(sessionState.ids).toEqual([historical, 'new-session'])
+  })
+
   it('filters workspace rows only while a scoped filter is registered', () => {
     const { service } = fixture()
     const listeners = new Set()
