@@ -186,7 +186,7 @@ describe('DSH PPT built-in plugin', () => {
     expect(allowed.size).toBe(214)
     expect([...core.keys()].filter(name => name.startsWith('package/lib/bundled-template-projects/'))).toHaveLength(0)
     expect([...core.keys()].join('\n')).not.toContain('dsh-green-pulse')
-    expect(core.get('package/skills/dsh-ppt/SKILL.md')!.toString()).toContain('DSH-PPT-AUTHORING-20261130-V5')
+    expect(core.get('package/skills/dsh-ppt/SKILL.md')!.toString()).toContain('DSH-PPT-AUTHORING-20261130-V6')
     expect(core.get('package/skills/dsh-ppt/SKILL.md')!.toString()).toContain('需要沿用模板的可编辑源页时')
     expect(core.get('package/skills/dsh-ppt/SKILL.md')!.toString()).not.toContain('带可编辑工程的内置模板')
     const manifestSource = core.get('package/lib/preview-manifest.js')!.toString()
