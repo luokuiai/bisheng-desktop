@@ -95,9 +95,11 @@ html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-left
 html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents][data-dsh-workspace-nav-density] > .bt-leftcol:is([data-left=open], [data-left=rail]):not([aria-hidden=true], [hidden], [inert]) {
   box-shadow: 0 calc(-1 * var(--dsh-workspace-bar)) var(--dsh-workspace-sidebar-surface);
 }
-/* On macOS Team paints the dock at z-index 25. Its caption shadow extends
-   over the button, so raise the shell overlay that contains the toolbar. */
-html[data-platform=darwin] body[data-dsh-workspace-native=agents] [data-shell-overlay]:has(.dshWorkspaceToolbar) {
+/* Team paints its dock at z-index 25 and casts a caption-coloured shadow over
+   the toolbar row. Raise the shell overlay that hosts the toolbar above it on
+   every platform, otherwise the collapsed-navigation toggle disappears under
+   the dock shadow. */
+body[data-dsh-workspace-native=agents] [data-shell-overlay]:has(.dshWorkspaceToolbar) {
   z-index: 26;
 }
 html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-leftcol:is([data-left=open], [data-left=rail]) > .bt-side {

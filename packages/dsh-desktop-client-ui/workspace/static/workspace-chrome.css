@@ -2,8 +2,8 @@
    layout only takes over while one of the workspace routes is selected. */
 body[data-dsh-workspace-scene] {
   /* Match the native caption row: the Windows overlay buttons occupy the top
-     40px, so the workspace bar uses the same height instead of 48px. */
-  --dsh-workspace-bar: calc(40px * var(--dsh-caption-scale, 1));
+     32px, so the workspace bar uses the same height. */
+  --dsh-workspace-bar: calc(32px * var(--dsh-caption-scale, 1));
   /* Wide enough for the destination labels and for the caption sidebar toggle,
      which sits at --dsh-toolbar-start and used to touch the 150px edge. */
   --dsh-workspace-sidebar-width: 200px;
