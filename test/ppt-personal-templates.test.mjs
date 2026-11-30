@@ -92,7 +92,8 @@ async function fixture(existingRoot) {
     });
     return response;
   }
-  return { root, storage, workspace, request, tool, rpc, httpRequest, httpRequestOversize };
+  const render = (name, args, value) => tools.get(name).output.render(args, value);
+  return { root, storage, workspace, request, tool, render, rpc, httpRequest, httpRequestOversize };
 }
 
 async function source(pages = 4) {
@@ -417,6 +418,9 @@ describe('personal PPT templates in the shipped runtime', () => {
     expect(agenda.layoutSkeleton).toMatch(/×4 @/);
     expect(agenda.layoutSkeleton.length).toBeLessThan(3000);
     expect(pages.find(page => page.slideNumber === 5).layoutSkeleton).not.toBe(agenda.layoutSkeleton);
+    const rendered = f.render('ppt_get_template_pages', {}, pages);
+    expect(rendered[0].text).toContain('结束页用源第 21 页');
+    expect(rendered[0].text).toContain('不要用正文页收尾');
     const reference = await f.tool('ppt_get_template_reference', { template_id: templateId });
     expect(reference.pageContracts).toHaveLength(22);
     for (const contract of reference.pageContracts) {
