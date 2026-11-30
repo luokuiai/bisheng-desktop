@@ -420,7 +420,12 @@ describe('personal PPT templates in the shipped runtime', () => {
     expect(agenda.layoutSkeleton).toMatch(/×4 @/);
     expect(agenda.layoutSkeleton.length).toBeLessThan(3000);
     expect(pages.find(page => page.slideNumber === 5).layoutSkeleton).not.toBe(agenda.layoutSkeleton);
+    for (const slideNumber of [1, 2, 3, 7, 10, 13, 21, 22]) {
+      expect(pages.find(page => page.slideNumber === slideNumber).layoutLock).toBe('strict');
+    }
+    expect(pages.find(page => page.slideNumber === 4).layoutLock).toBe('flexible');
     const rendered = f.render('ppt_get_template_pages', {}, pages);
+    expect(rendered[0].text).toContain('版式锁定：严格');
     expect(rendered[0].text).toContain('结束页用源第 21 页');
     expect(rendered[0].text).toContain('不要用正文页收尾');
     const reference = await f.tool('ppt_get_template_reference', { template_id: templateId });

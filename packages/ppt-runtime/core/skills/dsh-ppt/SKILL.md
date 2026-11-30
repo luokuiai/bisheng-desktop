@@ -5,7 +5,7 @@ description: DSH 演示文稿：编写本地 PPTD 工程并输出可编辑 PPTX�
 
 # DSH 演示文稿
 
-<!-- DSH-PPT-AUTHORING-20261130-V8 -->
+<!-- DSH-PPT-AUTHORING-20261130-V9 -->
 
 本 Skill 仅由用户选中的 PPT 模式启用。
 
@@ -40,6 +40,17 @@ PPT 模式启用时，按当前模板和 PPTD 工程完成创作、修改与导�
 - 内置模板如果下架，以当前目录和会话状态为准，不能从旧缓存寻找已移除的模板。
 
 布局规则见 [组合建议](references/composition.md)。
+
+## 严格版式页
+
+封面（cover）、目录（agenda）、章节开头（section）和结束页（closing）是品牌锚点页，必须与原模板严格对齐：
+
+- 使用 `ppt_template_create_project` 复制的源页原位编辑，不重新创建这几页。
+- 只替换文字内容；元素数量、层级、bounds、字体、字号、颜色、图片和装饰形状保持不变。
+- 章节数量变化时，复制同一源章节页，并保持标题位置、色块尺寸和文字层级一致。
+- 不为“更好看”而重排、合并或删减这些页的元素。
+
+内容页（grid、process、columns、matrix、data、list 等）仍按内容关系选页型，允许有意调整。
 
 ## 模板配图
 
