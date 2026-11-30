@@ -156,7 +156,7 @@ describe('DSH PPT built-in plugin', () => {
     const definitions = JSON.parse(/export const definitions = (.*);\nexport const semantics =/u.exec(catalogSource)![1]!) as { id: string }[]
     expect(definitions[0]?.id).toBe('dsh-group-ppt-template')
     const groupRoot = 'package/skills/dsh-ppt/references/business/dsh-group-ppt-template'
-    const groupMetadata = JSON.parse(entries.get(`${groupRoot}/metadata.json`)!.toString('utf8')) as {
+    const groupMetadata = JSON.parse(await readFile(path.join(projectRoot, '.build/ppt-runtime/templates/business/dsh-group-ppt-template/metadata.json'), 'utf8')) as {
       definition: { designSha256: string; fonts: { zh: { title: string; body: string } } }
       semantics: { palette: { background: string; text: string; muted: string; accent: string }; source: { sha256: string } }
     }
@@ -186,8 +186,8 @@ describe('DSH PPT built-in plugin', () => {
     expect(allowed.size).toBe(214)
     expect([...core.keys()].filter(name => name.startsWith('package/lib/bundled-template-projects/'))).toHaveLength(0)
     expect([...core.keys()].join('\n')).not.toContain('dsh-green-pulse')
-    expect(core.get('package/skills/dsh-ppt/SKILL.md')!.toString()).toContain('DSH-PPT-AUTHORING-20260910-V4')
-    expect(core.get('package/skills/dsh-ppt/SKILL.md')!.toString()).toContain('选用个人模板时')
+    expect(core.get('package/skills/dsh-ppt/SKILL.md')!.toString()).toContain('DSH-PPT-AUTHORING-20261130-V5')
+    expect(core.get('package/skills/dsh-ppt/SKILL.md')!.toString()).toContain('需要沿用模板的可编辑源页时')
     expect(core.get('package/skills/dsh-ppt/SKILL.md')!.toString()).not.toContain('带可编辑工程的内置模板')
     const manifestSource = core.get('package/lib/preview-manifest.js')!.toString()
     const manifest = JSON.parse(/export const previewFiles = (.*);/u.exec(manifestSource)![1]!) as Record<string, string>

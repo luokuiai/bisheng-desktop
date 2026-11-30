@@ -396,6 +396,28 @@ describe('personal PPT templates in the shipped runtime', () => {
     await expect(f.tool('ppt_template_create_project', { template_id: template.id, output_directory: '../escape' })).rejects.toThrow();
   }, 30000);
 
+  it('copies the selected built-in group template into an editable project', async () => {
+    const f = await fixture();
+    const templateId = 'dsh-group-ppt-template';
+    await f.request('template/select', { templateId, mode: 'ppt' }, 'session-b');
+    const result = await f.tool('ppt_template_create_project', { template_id: templateId, output_directory: 'group-ai-assistant' });
+    expect(result).toMatchObject({ templateId, projectPath: 'group-ai-assistant', manifestPath: 'group-ai-assistant/deck.pptd', slideCount: 22 });
+    const project = path.join(f.workspace, 'group-ai-assistant');
+    const manifest = await readFile(path.join(project, 'deck.pptd'), 'utf8');
+    expect(manifest).toContain('dsh-group-ppt-template');
+    expect(manifest).toContain('集团PPT模板');
+    expect((await readdir(path.join(project, 'pages'))).filter(name => name.endsWith('.page'))).toHaveLength(22);
+    expect(await readdir(path.join(project, 'media'))).not.toHaveLength(0);
+    const check = await f.tool('pptd_check', { project_path: 'group-ai-assistant' });
+    expect(check.pageCount).toBe(22);
+    expect(check.errorCount).toBe(0);
+    const render = await f.tool('pptd_render', { project_path: 'group-ai-assistant', output_file: 'group-ai-assistant.pptx' });
+    expect(render.status).toBe('exported');
+    expect(render.pageCount).toBe(22);
+    expect(render.nativeObjectCount).toBe(677);
+    expect(await readFile(path.join(f.storage, 'audit.ndjson'), 'utf8')).toContain('copy-built-in-template');
+  }, 30000);
+
   it('reuses template page images through saving and enforces ownership, bounds and file confinement',async()=>{
     const f=await fixture(),bytes=await source(2);
     const draft=await f.request('template/prepare',{input:{fileName:'Sample.pptx',base64:bytes.toString('base64')}});
