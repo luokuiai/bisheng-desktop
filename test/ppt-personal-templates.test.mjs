@@ -28,7 +28,7 @@ async function fixture(existingRoot) {
   const storage = path.join(root, 'storage');
   const workspace = path.join(root, 'workspace');
   await mkdir(workspace, { recursive: true });
-  const tools = new Map(); const routes = new Map(); let rpc;
+  const tools = new Map(); const routes = new Map(); let rpc; let attachmentCount = 0;
   const connection = {
     rpc: { handle: (_route, handler) => { rpc = handler; } },
     requestRejection: req => req.headers.authorization === 'Bearer test-session' ? undefined : 401
@@ -39,7 +39,12 @@ async function fixture(existingRoot) {
     sandboxPolicy: { resolve: () => ({ mode: 'workspace-write', workspaceRoot: workspace }) },
     effect(run) { run(); return () => {}; },
     webServer: { register(route) { routes.set(route.path, route); return () => routes.delete(route.path); } },
-    get(name) { if (name === 'connection') return connection; throw new Error(`Unexpected service: ${name}`); },
+    get(name) {
+      if (name === 'connection') return connection;
+      // Template reference images only need a durable reference value for these tests.
+      if (name === 'attachments') return { saveImage: async image => ({ attachmentId: `attachment-${++attachmentCount}`, mediaType: image.mediaType, bytes: image.data.length, width: 1920, height: 1080, name: image.name }) };
+      throw new Error(`Unexpected service: ${name}`);
+    },
     inject(_services, activate) { return activate(host); }, skills: { registerProvider() {} }, systemPrompt: { section() {} }, on() {},
     tools: { register: tool => tools.set(tool.name, tool) },
     connection
@@ -364,7 +369,10 @@ describe('personal PPT templates in the shipped runtime', () => {
     await f.request('template/select', { templateId: template.id, mode: 'ppt' }, 'session-b');
     const index = await f.tool('ppt_get_template_pages', { template_id: template.id });
     expect(index).toHaveLength(4);
+    expect(index[0].layoutSkeleton).toContain('骨架 960×540pt');
+    expect(index[0].layoutSkeleton).toContain('标题');
     const detail = await f.tool('ppt_get_template_pages', { template_id: template.id, slide_numbers: [2] });
+    expect(detail[0].layoutSkeleton).toBe(index[1].layoutSkeleton);
     expect(detail[0].pptdLayoutReference).toContain('Section overview');
     expect(detail[0].pptdLayoutReference).not.toContain('Company template 2');
     expect(template.templateSamples.representativePages).toEqual([1,2]);
@@ -400,6 +408,21 @@ describe('personal PPT templates in the shipped runtime', () => {
     const f = await fixture();
     const templateId = 'dsh-group-ppt-template';
     await f.request('template/select', { templateId, mode: 'ppt' }, 'session-b');
+    const pages = await f.tool('ppt_get_template_pages', { template_id: templateId });
+    expect(pages).toHaveLength(22);
+    const agenda = pages.find(page => page.slideNumber === 2);
+    expect(agenda.family).toBe('agenda');
+    expect(agenda.layoutSkeleton).toContain('骨架 960×540pt');
+    expect(agenda.layoutSkeleton).toContain('标题');
+    expect(agenda.layoutSkeleton).toMatch(/×4 @/);
+    expect(agenda.layoutSkeleton.length).toBeLessThan(3000);
+    expect(pages.find(page => page.slideNumber === 5).layoutSkeleton).not.toBe(agenda.layoutSkeleton);
+    const reference = await f.tool('ppt_get_template_reference', { template_id: templateId });
+    expect(reference.pageContracts).toHaveLength(22);
+    for (const contract of reference.pageContracts) {
+      expect(contract.pptdReference).toContain('骨架 960×540pt');
+      expect(contract.pptdReference.length).toBeLessThan(3000);
+    }
     const result = await f.tool('ppt_template_create_project', { template_id: templateId, output_directory: 'group-ai-assistant' });
     expect(result).toMatchObject({ templateId, projectPath: 'group-ai-assistant', manifestPath: 'group-ai-assistant/deck.pptd', slideCount: 22 });
     const project = path.join(f.workspace, 'group-ai-assistant');
