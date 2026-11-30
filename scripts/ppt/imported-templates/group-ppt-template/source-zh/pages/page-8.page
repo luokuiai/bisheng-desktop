@@ -1,0 +1,724 @@
+pageType: content
+background:
+  type: solid
+  color: '#FFFFFF'
+elements:
+  - elementId: slide-8-node-135-layer-5--2
+    elementType: image
+    bounds:
+      - 0
+      - 0.074
+      - 935.375
+      - 538.477
+    src: media/dc396d5f39ced417f4eb66b6.jpg
+    fit:
+      mode: fill
+    sourceLayout: bdbddafb37ffd25000c7be34cac099534bc41be8adf08a21e21d1309d4c955fb
+  - elementId: slide-8-node-136-layer-6--13
+    elementType: shape
+    bounds:
+      - 29.52
+      - 502.56
+      - 872.64
+      - 0
+    shapeName: line
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="line"><a:avLst/></a:prstGeom>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="3175" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="0E2841"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:srgbClr></a:solidFill><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: 5fba72f7abdf16eb1235f4f95ebc771f89bac58d401a884dc11069a020b15733
+      paintDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+      lineDigest: 1b9ac0d9494cca1e8e2b41995f5ec8de1bb20a5e4bafa226ca2e530077000a92
+    border:
+      style: solid
+      width: 0.25
+      color: '#4A5E71'
+    sourceLayout: 69c98391a6a72a5556912dae33531e1eb800b409ecc3a3cfb5bc352774c934b6
+  - elementId: slide-8-node-137-layer-7--4
+    elementType: image
+    bounds:
+      - 623.915
+      - 15.203
+      - 236.799
+      - 19.86
+    src: media/3c02dcc14c3a342ab058f193.png
+    fit:
+      mode: fill
+    sourceLayout: 28672c61f3678839ea5eedd950f891b80b3907744f009842f55aad6dacda1800
+  - elementId: slide-8-node-138-layer-8--6
+    elementType: image
+    bounds:
+      - 20.885
+      - 18.088
+      - 163.522
+      - 34.909
+    src: media/6a4b7d0cb7b3563333efed46.png
+    fit:
+      mode: fill
+    crop:
+      top: 0.17973
+      bottom: 0.19073
+      left: 0
+      right: 0
+    sourceLayout: c35b4fa78df1eb84bd47f07642af8c657a61c4b9e08816596ea56549db701f9d
+  - elementId: slide-8-node-139-1
+    elementType: text
+    bounds:
+      - 840.358
+      - 505.795
+      - 61.535
+      - 28.625
+    content:
+      fontFamily: 等线
+      fontSize: 18
+      color: '#4A5E71'
+      align:
+        - left
+        - top
+      wrap: true
+      text: <p><span style="color:#4A5E71;font-size:18px;font-family:等线;font-weight:700">7</span></p>
+      paragraphs:
+        - runs:
+            - text: '7'
+              options:
+                fontSize: 18
+                fontFamily: 等线
+                color: '#4A5E71'
+                bold: true
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="914400" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr b="1"><a:solidFill><a:schemeClr val="tx2"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:schemeClr></a:solidFill></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1800" kern="1200" b="1" altLang="en-US" smtClean="0"><a:solidFill><a:srgbClr val="4A5E71"/></a:solidFill><a:latin typeface="等线"/><a:ea typeface="等线"/><a:cs typeface="等线"/></a:rPr><a:t>7</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US"/></a:p></p:txBody>
+      textBox: false
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+    sourceLayout: fb67e15d00de7ed2f55579a0c5a847316a385786226ee4055a8c6531dbdb1f26
+  - elementId: slide-8-node-140-2
+    elementType: text
+    bounds:
+      - 31.07
+      - 60.225
+      - 185.673
+      - 36.352
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 24
+      color: '#4A5E71'
+      align:
+        - left
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#4A5E71;font-size:24px;font-family:微软雅黑;font-weight:700">工作内容概述</span></p>
+      paragraphs:
+        - runs:
+            - text: 工作内容概述
+              options:
+                fontSize: 24
+                fontFamily: 微软雅黑
+                color: '#4A5E71'
+                bold: true
+          fontSize: 24
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="2400" kern="1200" altLang="en-US" b="1" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="4A5E71"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>工作内容概述</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="2400" b="1" dirty="0"><a:solidFill><a:schemeClr val="tx2"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:schemeClr></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 08e80e89df91eeb54c89d02e2abe371ae9110be36c50c704c1691c5b55e1e3b8
+  - elementId: slide-8-node-141-3
+    elementType: text
+    bounds:
+      - 374.914
+      - 140.713
+      - 185.673
+      - 36.352
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 24
+      color: '#4A5E71'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#4A5E71;font-size:24px;font-family:微软雅黑;font-weight:700">输入标题</span></p>
+      paragraphs:
+        - runs:
+            - text: 输入标题
+              options:
+                fontSize: 24
+                fontFamily: 微软雅黑
+                color: '#4A5E71'
+                bold: true
+          fontSize: 24
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="2400" kern="1200" altLang="en-US" b="1" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="4A5E71"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>输入标题</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="2400" b="1" dirty="0"><a:solidFill><a:schemeClr val="tx2"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:schemeClr></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 02833791b231f369b2f91430a9057a63bcac7c5e8f285f679ed0f4a3722ce151
+  - elementId: slide-8-node-142-4
+    elementType: text
+    bounds:
+      - 59.707
+      - 187.902
+      - 823.61
+      - 58.163
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 14
+      color: '#595959'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#595959;font-size:14px;font-family:微软雅黑">添加文本添加文本添加文本   添加</span><span style="color:#595959;font-size:14px;font-family:微软雅黑">文本添加文本添加</span><span style="color:#595959;font-size:14px;font-family:微软雅黑">文本  添加</span><span style="color:#595959;font-size:14px;font-family:微软雅黑">文本添加文本添加文本   添加文本添加文本添加文本</span></p><p></p><p></p>
+      paragraphs:
+        - runs:
+            - text: 添加文本添加文本添加文本   添加
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+            - text: 文本添加文本添加
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+            - text: 文本  添加
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+            - text: 文本添加文本添加文本   添加文本添加文本添加文本
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+        - runs: []
+          fontSize: 14
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+        - runs: []
+          fontSize: 14
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>添加文本添加文本添加文本   添加</a:t></a:r><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>文本添加文本添加</a:t></a:r><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>文本  添加</a:t></a:r><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>文本添加文本添加文本   添加文本添加文本添加文本</a:t></a:r></a:p><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:endParaRPr lang="zh-CN" altLang="en-US" sz="1400" dirty="0"><a:solidFill><a:schemeClr val="tx1"><a:lumMod val="65000"/><a:lumOff val="35000"/></a:schemeClr></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:endParaRPr lang="zh-CN" altLang="en-US" sz="1400" dirty="0"><a:solidFill><a:schemeClr val="tx1"><a:lumMod val="65000"/><a:lumOff val="35000"/></a:schemeClr></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 1963298eea106a98fbf18e3e96be18255d182b7e07d8d7bcb0365b4c1bddc508
+  - elementId: slide-8-node-143-5
+    elementType: shape
+    bounds:
+      - 46.287
+      - 239.087
+      - 257.268
+      - 234.439
+    shapeName: roundRect
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 6180"/></a:avLst></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="FFFFFF"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="9525" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="FFFFFF"><a:lumMod val="95000"/></a:srgbClr></a:solidFill><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: c00bc21334198cde94d0176387fe2c81a901b44fba276f61cd1b4ba662ceb393
+      paintDigest: 681a6580002fb91b337d0e61b9b94c08239f04dd8222789cb47952556468e064
+      lineDigest: 9ac8f4af44603a225b6b6de205e9f0d289b280ab964c11a255fb7c568434943f
+    fill:
+      type: solid
+      color: '#FFFFFF'
+    border:
+      style: solid
+      width: 0.75
+      color: '#F2F2F2'
+    sourceLayout: 9e8ba091036444a92176b1f3c96dff143a3b96d04842aeb8a0f16f9a4d80481c
+  - elementId: slide-8-node-144-6
+    elementType: shape
+    bounds:
+      - 339.116
+      - 239.087
+      - 257.268
+      - 234.439
+    shapeName: roundRect
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 5431"/></a:avLst></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="FFFFFF"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="9525" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="FFFFFF"><a:lumMod val="95000"/></a:srgbClr></a:solidFill><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: c00bc21334198cde94d0176387fe2c81a901b44fba276f61cd1b4ba662ceb393
+      paintDigest: 681a6580002fb91b337d0e61b9b94c08239f04dd8222789cb47952556468e064
+      lineDigest: 9ac8f4af44603a225b6b6de205e9f0d289b280ab964c11a255fb7c568434943f
+    fill:
+      type: solid
+      color: '#FFFFFF'
+    border:
+      style: solid
+      width: 0.75
+      color: '#F2F2F2'
+    sourceLayout: 8782944475704cebf5511ac334ec215a70138319042ec8a2fea6e7f460799c34
+  - elementId: slide-8-node-145-7
+    elementType: shape
+    bounds:
+      - 631.945
+      - 239.087
+      - 257.268
+      - 234.439
+    shapeName: roundRect
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 6180"/></a:avLst></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="FFFFFF"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="9525" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="FFFFFF"><a:lumMod val="95000"/></a:srgbClr></a:solidFill><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: c00bc21334198cde94d0176387fe2c81a901b44fba276f61cd1b4ba662ceb393
+      paintDigest: 681a6580002fb91b337d0e61b9b94c08239f04dd8222789cb47952556468e064
+      lineDigest: 9ac8f4af44603a225b6b6de205e9f0d289b280ab964c11a255fb7c568434943f
+    fill:
+      type: solid
+      color: '#FFFFFF'
+    border:
+      style: solid
+      width: 0.75
+      color: '#F2F2F2'
+    sourceLayout: 13ffd1cd67e41911a82209a75d89a90379acd6e7e27613eabd8c5635050e5a38
+  - elementId: slide-8-node-146-8
+    elementType: text
+    bounds:
+      - 82.084
+      - 251.074
+      - 185.673
+      - 36.352
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 24
+      color: '#4A5E71'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#4A5E71;font-size:24px;font-family:微软雅黑;font-weight:700">输入标题</span></p>
+      paragraphs:
+        - runs:
+            - text: 输入标题
+              options:
+                fontSize: 24
+                fontFamily: 微软雅黑
+                color: '#4A5E71'
+                bold: true
+          fontSize: 24
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="2400" kern="1200" altLang="en-US" b="1" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="4A5E71"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>输入标题</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="2400" b="1" dirty="0"><a:solidFill><a:schemeClr val="tx2"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:schemeClr></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: d7f9e1ca5341cf0f6aed70929e44bfa1139fdc73c5119b10d6ebf80c91a13ce0
+  - elementId: slide-8-node-147-9
+    elementType: text
+    bounds:
+      - 374.914
+      - 251.074
+      - 185.673
+      - 36.352
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 24
+      color: '#4A5E71'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#4A5E71;font-size:24px;font-family:微软雅黑;font-weight:700">输入标题</span></p>
+      paragraphs:
+        - runs:
+            - text: 输入标题
+              options:
+                fontSize: 24
+                fontFamily: 微软雅黑
+                color: '#4A5E71'
+                bold: true
+          fontSize: 24
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="2400" kern="1200" altLang="en-US" b="1" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="4A5E71"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>输入标题</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="2400" b="1" dirty="0"><a:solidFill><a:schemeClr val="tx2"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:schemeClr></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: bfa17df7f84d176fd925454ad3c2fc59ae79a827b43d452566e73f70c2136bdd
+  - elementId: slide-8-node-148-10
+    elementType: text
+    bounds:
+      - 667.743
+      - 251.074
+      - 185.673
+      - 36.352
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 24
+      color: '#4A5E71'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#4A5E71;font-size:24px;font-family:微软雅黑;font-weight:700">输入标题</span></p>
+      paragraphs:
+        - runs:
+            - text: 输入标题
+              options:
+                fontSize: 24
+                fontFamily: 微软雅黑
+                color: '#4A5E71'
+                bold: true
+          fontSize: 24
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="2400" kern="1200" altLang="en-US" b="1" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="4A5E71"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>输入标题</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="2400" b="1" dirty="0"><a:solidFill><a:schemeClr val="tx2"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:schemeClr></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 8979a2c5df5fad72a4c917c5fe9552cbaf3c53678db9afb60e834f62ab8ad96d
+  - elementId: slide-8-node-149-11
+    elementType: text
+    bounds:
+      - 102.482
+      - 338.611
+      - 144.878
+      - 58.163
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 14
+      color: '#595959'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#595959;font-size:14px;font-family:微软雅黑">添加</span><span style="color:#595959;font-size:14px;font-family:微软雅黑">文本</span></p><p><span style="color:#595959;font-size:14px;font-family:微软雅黑">添加文本</span></p><p><span style="color:#595959;font-size:14px;font-family:微软雅黑">添加</span><span style="color:#595959;font-size:14px;font-family:微软雅黑">文本</span></p>
+      paragraphs:
+        - runs:
+            - text: 添加
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+            - text: 文本
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+          fontSize: 14
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+        - runs:
+            - text: 添加文本
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+          fontSize: 14
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+        - runs:
+            - text: 添加
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+            - text: 文本
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+          fontSize: 14
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>添加</a:t></a:r><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>文本</a:t></a:r><a:endParaRPr lang="en-US" altLang="zh-CN" sz="1400" dirty="0" smtClean="0"><a:solidFill><a:schemeClr val="tx1"><a:lumMod val="65000"/><a:lumOff val="35000"/></a:schemeClr></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>添加文本</a:t></a:r><a:endParaRPr lang="en-US" altLang="zh-CN" sz="1400" dirty="0" smtClean="0"><a:solidFill><a:schemeClr val="tx1"><a:lumMod val="65000"/><a:lumOff val="35000"/></a:schemeClr></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>添加</a:t></a:r><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>文本</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="1400" dirty="0"/></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: a5db006d5beabf5c510527b18adf916db60010c451bb72589cf423a52e94b7f8
+  - elementId: slide-8-node-150-12
+    elementType: text
+    bounds:
+      - 395.311
+      - 338.611
+      - 144.878
+      - 58.163
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 14
+      color: '#595959'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#595959;font-size:14px;font-family:微软雅黑">添加</span><span style="color:#595959;font-size:14px;font-family:微软雅黑">文本</span></p><p><span style="color:#595959;font-size:14px;font-family:微软雅黑">添加文本</span></p><p><span style="color:#595959;font-size:14px;font-family:微软雅黑">添加</span><span style="color:#595959;font-size:14px;font-family:微软雅黑">文本</span></p>
+      paragraphs:
+        - runs:
+            - text: 添加
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+            - text: 文本
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+          fontSize: 14
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+        - runs:
+            - text: 添加文本
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+          fontSize: 14
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+        - runs:
+            - text: 添加
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+            - text: 文本
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+          fontSize: 14
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>添加</a:t></a:r><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>文本</a:t></a:r><a:endParaRPr lang="en-US" altLang="zh-CN" sz="1400" dirty="0" smtClean="0"><a:solidFill><a:schemeClr val="tx1"><a:lumMod val="65000"/><a:lumOff val="35000"/></a:schemeClr></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>添加文本</a:t></a:r><a:endParaRPr lang="en-US" altLang="zh-CN" sz="1400" dirty="0" smtClean="0"><a:solidFill><a:schemeClr val="tx1"><a:lumMod val="65000"/><a:lumOff val="35000"/></a:schemeClr></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>添加</a:t></a:r><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>文本</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="1400" dirty="0"/></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 7565e28ac424fad88736ed10f5f1e6de014f3386d2be7cc4bb33b8c703263166
+  - elementId: slide-8-node-151-13
+    elementType: text
+    bounds:
+      - 688.14
+      - 338.611
+      - 144.878
+      - 58.163
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 14
+      color: '#595959'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#595959;font-size:14px;font-family:微软雅黑">添加</span><span style="color:#595959;font-size:14px;font-family:微软雅黑">文本</span></p><p><span style="color:#595959;font-size:14px;font-family:微软雅黑">添加文本</span></p><p><span style="color:#595959;font-size:14px;font-family:微软雅黑">添加</span><span style="color:#595959;font-size:14px;font-family:微软雅黑">文本</span></p>
+      paragraphs:
+        - runs:
+            - text: 添加
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+            - text: 文本
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+          fontSize: 14
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+        - runs:
+            - text: 添加文本
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+          fontSize: 14
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+        - runs:
+            - text: 添加
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+            - text: 文本
+              options:
+                fontSize: 14
+                fontFamily: 微软雅黑
+                color: '#595959'
+          fontSize: 14
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>添加</a:t></a:r><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>文本</a:t></a:r><a:endParaRPr lang="en-US" altLang="zh-CN" sz="1400" dirty="0" smtClean="0"><a:solidFill><a:schemeClr val="tx1"><a:lumMod val="65000"/><a:lumOff val="35000"/></a:schemeClr></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>添加文本</a:t></a:r><a:endParaRPr lang="en-US" altLang="zh-CN" sz="1400" dirty="0" smtClean="0"><a:solidFill><a:schemeClr val="tx1"><a:lumMod val="65000"/><a:lumOff val="35000"/></a:schemeClr></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>添加</a:t></a:r><a:r><a:rPr lang="zh-CN" sz="1400" kern="1200" altLang="en-US" dirty="0"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>文本</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="1400" dirty="0"/></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: a10afc258cccb28780b630e877bbd79e0e0a178f868a0218fcc5244c189253f5

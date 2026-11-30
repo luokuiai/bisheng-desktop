@@ -47,6 +47,7 @@ if (plan === 'fresh') {
     'scripts/generate-zara-ppt-templates.mjs',
     'scripts/localize-ppt-templates.mjs',
     'scripts/enrich-ppt-templates.mjs',
+    'scripts/prepare-imported-ppt-templates.mjs',
     'scripts/build-ppt-runtime.mjs'
   ]) {
     await run(script)

@@ -1,0 +1,1009 @@
+pageType: content
+background:
+  type: solid
+  color: '#FFFFFF'
+elements:
+  - elementId: slide-5-node-71-layer-5--2
+    elementType: image
+    bounds:
+      - 0
+      - 0.074
+      - 935.375
+      - 538.477
+    src: media/dc396d5f39ced417f4eb66b6.jpg
+    fit:
+      mode: fill
+    sourceLayout: 5f648be76ac3dfbb298013f4c76e507433f94a39a6509be788ac88a2bb11d625
+  - elementId: slide-5-node-72-layer-6--13
+    elementType: shape
+    bounds:
+      - 29.52
+      - 502.56
+      - 872.64
+      - 0
+    shapeName: line
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="line"><a:avLst/></a:prstGeom>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="3175" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="0E2841"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:srgbClr></a:solidFill><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: 5fba72f7abdf16eb1235f4f95ebc771f89bac58d401a884dc11069a020b15733
+      paintDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+      lineDigest: 1b9ac0d9494cca1e8e2b41995f5ec8de1bb20a5e4bafa226ca2e530077000a92
+    border:
+      style: solid
+      width: 0.25
+      color: '#4A5E71'
+    sourceLayout: 2115c605c7873f0c928dda6b7119c2dc70811762f48b710a6e126e75c74a2353
+  - elementId: slide-5-node-73-layer-7--4
+    elementType: image
+    bounds:
+      - 623.915
+      - 15.203
+      - 236.799
+      - 19.86
+    src: media/3c02dcc14c3a342ab058f193.png
+    fit:
+      mode: fill
+    sourceLayout: 18a1aaac511fe05bbdaf336cb27c6009df2963b39f0768f02cc86e476592fd78
+  - elementId: slide-5-node-74-layer-8--6
+    elementType: image
+    bounds:
+      - 20.885
+      - 18.088
+      - 163.522
+      - 34.909
+    src: media/6a4b7d0cb7b3563333efed46.png
+    fit:
+      mode: fill
+    crop:
+      top: 0.17973
+      bottom: 0.19073
+      left: 0
+      right: 0
+    sourceLayout: 4c41ff3d53862c53c3b0c2cafef8da0ab5bace5e96ae787652be13e96aeb33db
+  - elementId: slide-5-node-75-1
+    elementType: text
+    bounds:
+      - 840.358
+      - 505.795
+      - 61.535
+      - 28.625
+    content:
+      fontFamily: 等线
+      fontSize: 17.69
+      color: '#4A5E71'
+      align:
+        - left
+        - top
+      wrap: true
+      text: <p><span style="color:#4A5E71;font-size:17.69px;font-family:等线;letter-spacing:0px;font-weight:700">4</span></p>
+      paragraphs:
+        - runs:
+            - text: '4'
+              options:
+                fontSize: 17.69
+                fontFamily: 等线
+                color: '#4A5E71'
+                letterSpacing: 0
+                baseline: 0
+                bold: true
+          fontSize: 17.69
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1" marR="0" lvl="0" indent="0" fontAlgn="auto"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr lang="zh-CN" sz="1769" kern="1200" b="1" kumimoji="0" altLang="en-US" i="0" u="none" strike="noStrike" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" smtClean="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:srgbClr val="4A5E71"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="等线"/><a:ea typeface="等线"/><a:cs typeface="等线"/></a:rPr><a:t>4</a:t></a:r><a:endParaRPr kumimoji="0" lang="zh-CN" altLang="en-US" sz="1769" b="1" i="0" u="none" strike="noStrike" kern="1200" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:srgbClr val="0E2841"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:srgbClr></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="等线" panose="02110004020202020204"/><a:ea typeface="等线" panose="02010600030101010101" pitchFamily="2" charset="-122"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
+      textBox: false
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+    sourceLayout: cd719a4c1546a7060d686ff8a230577ac59530687ed56791c0b14fdfa93e6439
+  - elementId: slide-5-node-76-2
+    elementType: text
+    bounds:
+      - 31.07
+      - 60.225
+      - 185.673
+      - 36.352
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 24
+      color: '#4A5E71'
+      align:
+        - left
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#4A5E71;font-size:24px;font-family:微软雅黑;letter-spacing:0px;font-weight:700">工作内容概述</span></p>
+      paragraphs:
+        - runs:
+            - text: 工作内容概述
+              options:
+                fontSize: 24
+                fontFamily: 微软雅黑
+                color: '#4A5E71'
+                letterSpacing: 0
+                baseline: 0
+                bold: true
+          fontSize: 24
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1" marR="0" lvl="0" indent="0" fontAlgn="auto"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr lang="zh-CN" sz="2400" kern="1200" kumimoji="0" altLang="en-US" b="1" i="0" u="none" strike="noStrike" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0" smtClean="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:srgbClr val="4A5E71"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>工作内容概述</a:t></a:r><a:endParaRPr kumimoji="0" lang="zh-CN" altLang="en-US" sz="2400" b="1" i="0" u="none" strike="noStrike" kern="1200" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:srgbClr val="0E2841"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:srgbClr></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 3e2f35bf6fa2cb9ff4a11c892b4c2d0814085f46b045b884aac9448914d9f626
+  - elementId: slide-5-node-77-Rounded-Rectangle-24
+    elementType: shape
+    bounds:
+      - 56.73
+      - 252.032
+      - 192.956
+      - 3.6
+    shapeName: roundRect
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="roundRect"><a:avLst/></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="156082"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="19050" cap="flat" cmpd="sng" algn="ctr"><a:noFill/><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: c00bc21334198cde94d0176387fe2c81a901b44fba276f61cd1b4ba662ceb393
+      paintDigest: e3f86c0cdb6ce447cfef53d3a12803526cdf1ee5385d2c89dbe5ea6a8c2ab165
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#156082'
+    sourceLayout: da9ca278387bd836f47529fc4da35b4a254ecbea29a7087d4665e897e2c118fe
+  - elementId: slide-5-node-78-Rounded-Rectangle-25
+    elementType: shape
+    bounds:
+      - 272.678
+      - 252.146
+      - 192.956
+      - 3.6
+    shapeName: roundRect
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="roundRect"><a:avLst/></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="0F9ED5"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="19050" cap="flat" cmpd="sng" algn="ctr"><a:noFill/><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: c00bc21334198cde94d0176387fe2c81a901b44fba276f61cd1b4ba662ceb393
+      paintDigest: 68705a06d7c9ec4319e4adfe154a975f831fdacfb376586f7a47cd3247b7995e
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#0F9ED5'
+    sourceLayout: ece115acaa562814a444ba61e64828228808590b0adf05643cacad865e5ca63c
+  - elementId: slide-5-node-79-Rounded-Rectangle-26
+    elementType: shape
+    bounds:
+      - 488.625
+      - 252.032
+      - 192.956
+      - 3.6
+    shapeName: roundRect
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="roundRect"><a:avLst/></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="000000"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:srgbClr></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="19050" cap="flat" cmpd="sng" algn="ctr"><a:noFill/><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: c00bc21334198cde94d0176387fe2c81a901b44fba276f61cd1b4ba662ceb393
+      paintDigest: 433ca043b4bb2ca68d4d64ba1671f718f01e19511322a32ade9c651855c79eb4
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#404040'
+    sourceLayout: 74a5daf0f10ac8855ebeecb45156918e59819e292f30fb43797b4ce7f3a947b0
+  - elementId: slide-5-node-80-Rounded-Rectangle-27
+    elementType: shape
+    bounds:
+      - 704.573
+      - 252.032
+      - 192.956
+      - 3.6
+    shapeName: roundRect
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="roundRect"><a:avLst/></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="E97132"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="19050" cap="flat" cmpd="sng" algn="ctr"><a:noFill/><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: c00bc21334198cde94d0176387fe2c81a901b44fba276f61cd1b4ba662ceb393
+      paintDigest: 14d56688d8884cf348a4ff2d51a67c65f8be9fb5a77d5a1ddeae5e5c2e1646da
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#E97132'
+    sourceLayout: 97ed92afe0d3ccdf3d9242776664beafc29f67a942b536050e2bfb7d7234dcd9
+  - elementId: slide-5-node-81-Rectangle-32
+    elementType: text
+    bounds:
+      - 498.051
+      - 292.297
+      - 163.305
+      - 26.658
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 16
+      color: '#A6A6A6'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#A6A6A6;font-size:16px;font-family:微软雅黑;letter-spacing:0px">添加文本</span></p>
+      paragraphs:
+        - runs:
+            - text: 添加文本
+              options:
+                fontSize: 16
+                fontFamily: 微软雅黑
+                color: '#A6A6A6'
+                letterSpacing: 0
+                baseline: 0
+          fontSize: 16
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1" marR="0" lvl="0" indent="0" fontAlgn="auto"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr lang="zh-CN" sz="1600" kern="1200" kumimoji="0" altLang="en-US" b="0" i="0" u="none" strike="noStrike" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0" smtClean="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:srgbClr val="A6A6A6"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>添加文本</a:t></a:r><a:endParaRPr kumimoji="0" lang="en-US" altLang="zh-CN" sz="1600" b="0" i="0" u="none" strike="noStrike" kern="1200" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:prstClr val="white"><a:lumMod val="65000"/></a:prstClr></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
+      textBox: false
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: ab9c4b8cc3adf5427e4f3d89a933e9b60605646dc680be690454c52199872e31
+  - elementId: slide-5-node-82-34
+    elementType: text
+    bounds:
+      - 92.458
+      - 264.547
+      - 110.7
+      - 29.081
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 18
+      color: '#404040'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#404040;font-size:18px;font-family:微软雅黑;letter-spacing:0px">输入标题</span></p>
+      paragraphs:
+        - runs:
+            - text: 输入标题
+              options:
+                fontSize: 18
+                fontFamily: 微软雅黑
+                color: '#404040'
+                letterSpacing: 0
+                baseline: 0
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1" marR="0" lvl="0" indent="0" fontAlgn="auto"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr lang="zh-CN" sz="1800" kern="1200" kumimoji="0" altLang="en-US" b="0" i="0" u="none" strike="noStrike" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0" smtClean="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:srgbClr val="404040"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>输入标题</a:t></a:r><a:endParaRPr kumimoji="0" lang="zh-CN" altLang="en-US" sz="1800" b="0" i="0" u="none" strike="noStrike" kern="1200" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:prstClr val="black"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:prstClr></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: eed635c5740831bbed450f0d3fe538cdbc8d8e13420c815e5982f716c3bc1b91
+  - elementId: slide-5-node-83-35
+    elementType: text
+    bounds:
+      - 308.406
+      - 263.216
+      - 110.7
+      - 29.081
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 18
+      color: '#404040'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#404040;font-size:18px;font-family:微软雅黑;letter-spacing:0px">输入标题</span></p>
+      paragraphs:
+        - runs:
+            - text: 输入标题
+              options:
+                fontSize: 18
+                fontFamily: 微软雅黑
+                color: '#404040'
+                letterSpacing: 0
+                baseline: 0
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1" marR="0" lvl="0" indent="0" fontAlgn="auto"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr lang="zh-CN" sz="1800" kern="1200" kumimoji="0" altLang="en-US" b="0" i="0" u="none" strike="noStrike" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0" smtClean="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:srgbClr val="404040"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>输入标题</a:t></a:r><a:endParaRPr kumimoji="0" lang="zh-CN" altLang="en-US" sz="1800" b="0" i="0" u="none" strike="noStrike" kern="1200" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:prstClr val="black"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:prstClr></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: d962d968538920e3d737b819e23807ce575f7e445b2309ac5f375829c0403ed2
+  - elementId: slide-5-node-84-36
+    elementType: text
+    bounds:
+      - 524.353
+      - 264.547
+      - 110.7
+      - 29.081
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 18
+      color: '#404040'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#404040;font-size:18px;font-family:微软雅黑;letter-spacing:0px">输入标题</span></p>
+      paragraphs:
+        - runs:
+            - text: 输入标题
+              options:
+                fontSize: 18
+                fontFamily: 微软雅黑
+                color: '#404040'
+                letterSpacing: 0
+                baseline: 0
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1" marR="0" lvl="0" indent="0" fontAlgn="auto"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr lang="zh-CN" sz="1800" kern="1200" kumimoji="0" altLang="en-US" b="0" i="0" u="none" strike="noStrike" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0" smtClean="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:srgbClr val="404040"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>输入标题</a:t></a:r><a:endParaRPr kumimoji="0" lang="zh-CN" altLang="en-US" sz="1800" b="0" i="0" u="none" strike="noStrike" kern="1200" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:prstClr val="black"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:prstClr></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 85098bb8e671f1f4722d7fb706d0846a66d518d55a9b69cae364608823f06251
+  - elementId: slide-5-node-85-37
+    elementType: text
+    bounds:
+      - 745.701
+      - 264.547
+      - 110.7
+      - 29.081
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 18
+      color: '#404040'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#404040;font-size:18px;font-family:微软雅黑;letter-spacing:0px">输入标题</span></p>
+      paragraphs:
+        - runs:
+            - text: 输入标题
+              options:
+                fontSize: 18
+                fontFamily: 微软雅黑
+                color: '#404040'
+                letterSpacing: 0
+                baseline: 0
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1" marR="0" lvl="0" indent="0" fontAlgn="auto"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr lang="zh-CN" sz="1800" kern="1200" kumimoji="0" altLang="en-US" b="0" i="0" u="none" strike="noStrike" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0" smtClean="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:srgbClr val="404040"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>输入标题</a:t></a:r><a:endParaRPr kumimoji="0" lang="zh-CN" altLang="en-US" sz="1800" b="0" i="0" u="none" strike="noStrike" kern="1200" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:prstClr val="black"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:prstClr></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 09f24995122394b59b90cac3dc72e600a09700aafb4b8a5799ea51803018fdb7
+  - elementId: slide-5-node-86-Rectangle-32
+    elementType: text
+    bounds:
+      - 719.398
+      - 293.743
+      - 163.305
+      - 26.658
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 16
+      color: '#A6A6A6'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#A6A6A6;font-size:16px;font-family:微软雅黑;letter-spacing:0px">添加文本</span></p>
+      paragraphs:
+        - runs:
+            - text: 添加文本
+              options:
+                fontSize: 16
+                fontFamily: 微软雅黑
+                color: '#A6A6A6'
+                letterSpacing: 0
+                baseline: 0
+          fontSize: 16
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1" marR="0" lvl="0" indent="0" fontAlgn="auto"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr lang="zh-CN" sz="1600" kern="1200" kumimoji="0" altLang="en-US" b="0" i="0" u="none" strike="noStrike" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0" smtClean="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:srgbClr val="A6A6A6"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>添加文本</a:t></a:r><a:endParaRPr kumimoji="0" lang="en-US" altLang="zh-CN" sz="1600" b="0" i="0" u="none" strike="noStrike" kern="1200" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:prstClr val="white"><a:lumMod val="65000"/></a:prstClr></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
+      textBox: false
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: f69c4ab42df76f68a1d17c825497b494baea7f1e0549ffbcce7a07b20e9650ce
+  - elementId: slide-5-node-87-Rectangle-32
+    elementType: text
+    bounds:
+      - 66.156
+      - 293.743
+      - 163.305
+      - 26.658
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 16
+      color: '#A6A6A6'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#A6A6A6;font-size:16px;font-family:微软雅黑;letter-spacing:0px">添加文本</span></p>
+      paragraphs:
+        - runs:
+            - text: 添加文本
+              options:
+                fontSize: 16
+                fontFamily: 微软雅黑
+                color: '#A6A6A6'
+                letterSpacing: 0
+                baseline: 0
+          fontSize: 16
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1" marR="0" lvl="0" indent="0" fontAlgn="auto"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr lang="zh-CN" sz="1600" kern="1200" kumimoji="0" altLang="en-US" b="0" i="0" u="none" strike="noStrike" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0" smtClean="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:srgbClr val="A6A6A6"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>添加文本</a:t></a:r><a:endParaRPr kumimoji="0" lang="en-US" altLang="zh-CN" sz="1600" b="0" i="0" u="none" strike="noStrike" kern="1200" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:prstClr val="white"><a:lumMod val="65000"/></a:prstClr></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
+      textBox: false
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 5256453179ec6856638b1d5f23b7d31dafe6d44a6b8cf1dfb5351afddb61c60b
+  - elementId: slide-5-node-88-Rectangle-32
+    elementType: text
+    bounds:
+      - 282.103
+      - 293.743
+      - 163.305
+      - 26.658
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 16
+      color: '#A6A6A6'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#A6A6A6;font-size:16px;font-family:微软雅黑;letter-spacing:0px">添加文本</span></p>
+      paragraphs:
+        - runs:
+            - text: 添加文本
+              options:
+                fontSize: 16
+                fontFamily: 微软雅黑
+                color: '#A6A6A6'
+                letterSpacing: 0
+                baseline: 0
+          fontSize: 16
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1" marR="0" lvl="0" indent="0" fontAlgn="auto"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr lang="zh-CN" sz="1600" kern="1200" kumimoji="0" altLang="en-US" b="0" i="0" u="none" strike="noStrike" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0" smtClean="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:srgbClr val="A6A6A6"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>添加文本</a:t></a:r><a:endParaRPr kumimoji="0" lang="en-US" altLang="zh-CN" sz="1600" b="0" i="0" u="none" strike="noStrike" kern="1200" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:prstClr val="white"><a:lumMod val="65000"/></a:prstClr></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
+      textBox: false
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 1fe8c4fb56ab4d85d8ddc9ce38b4d275bfa71d923e2db2b60d71a8db367936e1
+  - elementId: slide-5-node-89-Oval-13
+    elementType: shape
+    bounds:
+      - 543.703
+      - 160.048
+      - 72
+      - 72
+    shapeName: ellipse
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="ellipse"><a:avLst/></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="156082"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="19050" cap="flat" cmpd="sng" algn="ctr"><a:noFill/><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: 891c25c48a472fbb2a305d3fd3f7316b6c7eee1f2ce5e881640ff95567ebb8c9
+      paintDigest: e3f86c0cdb6ce447cfef53d3a12803526cdf1ee5385d2c89dbe5ea6a8c2ab165
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#156082'
+    sourceLayout: 84565d2d2030100ee67cb75531e5185e6fc9f4ce6fb0d9a46e684281af9d5b7e
+  - elementId: slide-5-node-90-AutoShape-46
+    elementType: shape
+    bounds:
+      - 561.453
+      - 178.923
+      - 36.5
+      - 36.5
+    shapeName: custom
+    viewBox:
+      - 36.5
+      - 36.5
+    path: M 28.513935185185186 29.654560185185186 C 26.21409722222222 29.654560185185186 24.23701388888889 26.38138888888889 23.334652777777777 21.671875 L 26.232685185185186 21.671875 C 28.791064814814817 21.671875 30.795185185185186 19.167569444444446 30.795185185185186 15.96875 C 30.795185185185186 12.77162037037037 28.791064814814817 10.265625 26.232685185185186 10.265625 L 23.334652777777777 10.265625 C 24.23701388888889 5.5578009259259264 26.21409722222222 2.28125 28.513935185185186 2.28125 C 31.665439814814814 2.28125 34.21706018518518 8.408518518518518 34.21706018518518 15.96875 C 34.21706018518518 23.527291666666663 31.665439814814814 29.654560185185186 28.513935185185186 29.654560185185186 M 15.083287037037037 19.402453703703703 L 14.826435185185185 19.402453703703703 L 14.826435185185185 19.390625 C 13.565833333333332 19.390625 12.545185185185185 17.85965277777778 12.545185185185185 15.96875 C 12.545185185185185 14.079537037037037 13.565833333333332 12.546875 14.826435185185185 12.546875 L 15.083287037037037 12.546875 C 17.23611111111111 12.546875 19.248680555555552 11.700277777777778 21.022986111111113 10.245347222222223 C 20.69685185185185 12.080486111111112 20.529560185185186 14.025462962962962 20.529560185185186 15.96875 C 20.529560185185186 17.91710648148148 20.69685185185185 19.868842592592593 21.024675925925926 21.707361111111112 C 19.252060185185186 20.249050925925925 17.23611111111111 19.402453703703703 15.083287037037037 19.402453703703703 M 13.680740740740742 34.21706018518518 L 9.118240740740742 34.21706018518518 L 9.118240740740742 23.953125 C 9.118240740740742 23.12173611111111 8.895185185185184 22.344421296296296 8.504837962962963 21.671875 L 9.302430555555555 21.671875 L 9.302430555555555 21.683703703703703 L 12.73275462962963 21.683703703703703 C 12.611087962962962 22.038564814814816 12.540115740740742 22.415393518518517 12.540115740740742 22.8125 L 12.540115740740742 30.796875 C 12.540115740740742 31.893564814814816 13.153518518518519 32.62525462962963 13.520208333333333 33.06122685185185 C 13.570902777777778 33.122060185185184 13.62835648148148 33.184583333333336 13.680740740740742 33.25048611111111 C 13.680740740740742 33.25048611111111 13.680740740740742 34.21706018518518 13.680740740740742 34.21706018518518 Z  M 2.2795601851851854 15.96875 C 2.2795601851851854 14.079537037037037 3.3002083333333334 12.546875 4.560810185185185 12.546875 L 12.562083333333334 12.546875 C 11.852361111111112 13.376574074074073 11.404560185185185 14.584791666666668 11.404560185185185 15.96875 C 11.404560185185185 17.35439814814815 11.852361111111112 18.560925925925925 12.562083333333334 19.390625 L 4.560810185185185 19.390625 C 3.3002083333333334 19.390625 2.2795601851851854 17.85965277777778 2.2795601851851854 15.96875 M 22.810810185185186 15.96875 C 22.810810185185186 14.784189814814814 22.880092592592593 13.641875 22.99837962962963 12.546875 L 26.232685185185186 12.546875 C 27.491597222222225 12.546875 28.513935185185186 14.079537037037037 28.513935185185186 15.96875 C 28.513935185185186 17.85965277777778 27.491597222222225 19.390625 26.232685185185186 19.390625 L 22.99837962962963 19.390625 C 22.880092592592593 18.293935185185184 22.810810185185186 17.153310185185184 22.810810185185186 15.96875 M 28.513935185185186 0 C 26.173541666666665 0 24.333333333333332 1.607013888888889 23.01189814814815 4.089351851851852 L 22.988240740740743 4.075833333333334 C 21.070300925925928 7.832291666666666 18.212824074074074 10.265625 15.083287037037037 10.265625 L 14.327939814814814 10.265625 L 9.302430555555555 10.265625 L 4.560810185185185 10.265625 C 2.0024305555555557 10.265625 0 12.77162037037037 0 15.96875 C 0 19.167569444444446 2.0024305555555557 21.671875 4.560810185185185 21.671875 C 5.818032407407408 21.67525462962963 6.836990740740741 22.69421296296296 6.836990740740741 23.953125 L 6.836990740740741 34.21706018518518 C 6.836990740740741 35.47935185185185 7.859328703703704 36.49831018518518 9.118240740740742 36.49831018518518 L 13.680740740740742 36.49831018518518 C 14.941342592592592 36.49831018518518 15.961990740740742 35.47935185185185 15.961990740740742 34.21706018518518 L 15.961990740740742 33.078125 C 15.961990740740742 31.9375 14.821365740740742 31.427175925925926 14.821365740740742 30.796875 L 14.821365740740742 22.8125 C 14.821365740740742 22.785462962962963 14.83826388888889 22.766875000000002 14.839953703703705 22.74152777777778 C 14.85178240740741 22.577615740740743 14.895717592592591 22.42553240740741 14.970069444444444 22.290347222222223 C 14.990347222222221 22.253171296296294 15.012314814814815 22.222754629629627 15.035972222222222 22.190648148148146 C 15.127222222222223 22.05377314814815 15.242129629629629 21.942245370370372 15.38238425925926 21.856064814814815 C 15.389143518518518 21.85099537037037 15.390833333333335 21.84423611111111 15.397592592592593 21.84085648148148 C 15.402662037037036 21.84085648148148 15.406041666666665 21.835787037037036 15.411111111111111 21.835787037037036 C 15.502361111111112 21.785092592592594 15.610509259259258 21.773263888888888 15.713587962962963 21.744537037037038 C 18.593032407407406 22.05039351851852 21.198726851851852 24.37388888888889 22.988240740740743 27.87349537037037 L 23.01696759259259 27.85997685185185 C 24.34009259259259 30.332175925925924 26.175231481481482 31.9375 28.513935185185186 31.9375 C 33.75743055555556 31.9375 36.5 23.902430555555554 36.5 15.96875 C 36.5 8.03337962962963 33.75743055555556 0 28.513935185185186 0
+    nativeShape:
+      geometry: <a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/><a:gdLst><a:gd name="T0" fmla="*/ 10800 w 21600"/><a:gd name="T1" fmla="*/ 10800 h 21600"/><a:gd name="T2" fmla="*/ 10800 w 21600"/><a:gd name="T3" fmla="*/ 10800 h 21600"/><a:gd name="T4" fmla="*/ 10800 w 21600"/><a:gd name="T5" fmla="*/ 10800 h 21600"/><a:gd name="T6" fmla="*/ 10800 w 21600"/><a:gd name="T7" fmla="*/ 10800 h 21600"/></a:gdLst><a:ahLst/><a:cxnLst><a:cxn ang="0"><a:pos x="T0" y="T1"/></a:cxn><a:cxn ang="0"><a:pos x="T2" y="T3"/></a:cxn><a:cxn ang="0"><a:pos x="T4" y="T5"/></a:cxn><a:cxn ang="0"><a:pos x="T6" y="T7"/></a:cxn></a:cxnLst><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="21600" h="21600"><a:moveTo><a:pt x="16874" y="17549"/></a:moveTo><a:cubicBezTo><a:pt x="15513" y="17549"/><a:pt x="14343" y="15612"/><a:pt x="13809" y="12825"/></a:cubicBezTo><a:lnTo><a:pt x="15524" y="12825"/></a:lnTo><a:cubicBezTo><a:pt x="17038" y="12825"/><a:pt x="18224" y="11343"/><a:pt x="18224" y="9450"/></a:cubicBezTo><a:cubicBezTo><a:pt x="18224" y="7558"/><a:pt x="17038" y="6075"/><a:pt x="15524" y="6075"/></a:cubicBezTo><a:lnTo><a:pt x="13809" y="6075"/></a:lnTo><a:cubicBezTo><a:pt x="14343" y="3289"/><a:pt x="15513" y="1350"/><a:pt x="16874" y="1350"/></a:cubicBezTo><a:cubicBezTo><a:pt x="18739" y="1350"/><a:pt x="20249" y="4976"/><a:pt x="20249" y="9450"/></a:cubicBezTo><a:cubicBezTo><a:pt x="20249" y="13923"/><a:pt x="18739" y="17549"/><a:pt x="16874" y="17549"/></a:cubicBezTo><a:moveTo><a:pt x="8926" y="11482"/></a:moveTo><a:lnTo><a:pt x="8774" y="11482"/></a:lnTo><a:lnTo><a:pt x="8774" y="11475"/></a:lnTo><a:cubicBezTo><a:pt x="8028" y="11475"/><a:pt x="7424" y="10569"/><a:pt x="7424" y="9450"/></a:cubicBezTo><a:cubicBezTo><a:pt x="7424" y="8332"/><a:pt x="8028" y="7425"/><a:pt x="8774" y="7425"/></a:cubicBezTo><a:lnTo><a:pt x="8926" y="7425"/></a:lnTo><a:cubicBezTo><a:pt x="10200" y="7425"/><a:pt x="11391" y="6924"/><a:pt x="12441" y="6063"/></a:cubicBezTo><a:cubicBezTo><a:pt x="12248" y="7149"/><a:pt x="12149" y="8300"/><a:pt x="12149" y="9450"/></a:cubicBezTo><a:cubicBezTo><a:pt x="12149" y="10603"/><a:pt x="12248" y="11758"/><a:pt x="12442" y="12846"/></a:cubicBezTo><a:cubicBezTo><a:pt x="11393" y="11983"/><a:pt x="10200" y="11482"/><a:pt x="8926" y="11482"/></a:cubicBezTo><a:moveTo><a:pt x="8096" y="20249"/></a:moveTo><a:lnTo><a:pt x="5396" y="20249"/></a:lnTo><a:lnTo><a:pt x="5396" y="14175"/></a:lnTo><a:cubicBezTo><a:pt x="5396" y="13683"/><a:pt x="5264" y="13223"/><a:pt x="5033" y="12825"/></a:cubicBezTo><a:lnTo><a:pt x="5505" y="12825"/></a:lnTo><a:lnTo><a:pt x="5505" y="12832"/></a:lnTo><a:lnTo><a:pt x="7535" y="12832"/></a:lnTo><a:cubicBezTo><a:pt x="7463" y="13042"/><a:pt x="7421" y="13265"/><a:pt x="7421" y="13500"/></a:cubicBezTo><a:lnTo><a:pt x="7421" y="18225"/></a:lnTo><a:cubicBezTo><a:pt x="7421" y="18874"/><a:pt x="7784" y="19307"/><a:pt x="8001" y="19565"/></a:cubicBezTo><a:cubicBezTo><a:pt x="8031" y="19601"/><a:pt x="8065" y="19638"/><a:pt x="8096" y="19677"/></a:cubicBezTo><a:cubicBezTo><a:pt x="8096" y="19677"/><a:pt x="8096" y="20249"/><a:pt x="8096" y="20249"/></a:cubicBezTo><a:close/><a:moveTo><a:pt x="1349" y="9450"/></a:moveTo><a:cubicBezTo><a:pt x="1349" y="8332"/><a:pt x="1953" y="7425"/><a:pt x="2699" y="7425"/></a:cubicBezTo><a:lnTo><a:pt x="7434" y="7425"/></a:lnTo><a:cubicBezTo><a:pt x="7014" y="7916"/><a:pt x="6749" y="8631"/><a:pt x="6749" y="9450"/></a:cubicBezTo><a:cubicBezTo><a:pt x="6749" y="10270"/><a:pt x="7014" y="10984"/><a:pt x="7434" y="11475"/></a:cubicBezTo><a:lnTo><a:pt x="2699" y="11475"/></a:lnTo><a:cubicBezTo><a:pt x="1953" y="11475"/><a:pt x="1349" y="10569"/><a:pt x="1349" y="9450"/></a:cubicBezTo><a:moveTo><a:pt x="13499" y="9450"/></a:moveTo><a:cubicBezTo><a:pt x="13499" y="8749"/><a:pt x="13540" y="8073"/><a:pt x="13610" y="7425"/></a:cubicBezTo><a:lnTo><a:pt x="15524" y="7425"/></a:lnTo><a:cubicBezTo><a:pt x="16269" y="7425"/><a:pt x="16874" y="8332"/><a:pt x="16874" y="9450"/></a:cubicBezTo><a:cubicBezTo><a:pt x="16874" y="10569"/><a:pt x="16269" y="11475"/><a:pt x="15524" y="11475"/></a:cubicBezTo><a:lnTo><a:pt x="13610" y="11475"/></a:lnTo><a:cubicBezTo><a:pt x="13540" y="10826"/><a:pt x="13499" y="10151"/><a:pt x="13499" y="9450"/></a:cubicBezTo><a:moveTo><a:pt x="16874" y="0"/></a:moveTo><a:cubicBezTo><a:pt x="15489" y="0"/><a:pt x="14400" y="951"/><a:pt x="13618" y="2420"/></a:cubicBezTo><a:lnTo><a:pt x="13604" y="2412"/></a:lnTo><a:cubicBezTo><a:pt x="12469" y="4635"/><a:pt x="10778" y="6075"/><a:pt x="8926" y="6075"/></a:cubicBezTo><a:lnTo><a:pt x="8479" y="6075"/></a:lnTo><a:lnTo><a:pt x="5505" y="6075"/></a:lnTo><a:lnTo><a:pt x="2699" y="6075"/></a:lnTo><a:cubicBezTo><a:pt x="1185" y="6075"/><a:pt x="0" y="7558"/><a:pt x="0" y="9450"/></a:cubicBezTo><a:cubicBezTo><a:pt x="0" y="11343"/><a:pt x="1185" y="12825"/><a:pt x="2699" y="12825"/></a:cubicBezTo><a:cubicBezTo><a:pt x="3443" y="12827"/><a:pt x="4046" y="13430"/><a:pt x="4046" y="14175"/></a:cubicBezTo><a:lnTo><a:pt x="4046" y="20249"/></a:lnTo><a:cubicBezTo><a:pt x="4046" y="20996"/><a:pt x="4651" y="21599"/><a:pt x="5396" y="21599"/></a:cubicBezTo><a:lnTo><a:pt x="8096" y="21599"/></a:lnTo><a:cubicBezTo><a:pt x="8842" y="21599"/><a:pt x="9446" y="20996"/><a:pt x="9446" y="20249"/></a:cubicBezTo><a:lnTo><a:pt x="9446" y="19575"/></a:lnTo><a:cubicBezTo><a:pt x="9446" y="18900"/><a:pt x="8771" y="18598"/><a:pt x="8771" y="18225"/></a:cubicBezTo><a:lnTo><a:pt x="8771" y="13500"/></a:lnTo><a:cubicBezTo><a:pt x="8771" y="13484"/><a:pt x="8781" y="13473"/><a:pt x="8782" y="13458"/></a:cubicBezTo><a:cubicBezTo><a:pt x="8789" y="13361"/><a:pt x="8815" y="13271"/><a:pt x="8859" y="13191"/></a:cubicBezTo><a:cubicBezTo><a:pt x="8871" y="13169"/><a:pt x="8884" y="13151"/><a:pt x="8898" y="13132"/></a:cubicBezTo><a:cubicBezTo><a:pt x="8952" y="13051"/><a:pt x="9020" y="12985"/><a:pt x="9103" y="12934"/></a:cubicBezTo><a:cubicBezTo><a:pt x="9107" y="12931"/><a:pt x="9108" y="12927"/><a:pt x="9112" y="12925"/></a:cubicBezTo><a:cubicBezTo><a:pt x="9115" y="12925"/><a:pt x="9117" y="12922"/><a:pt x="9120" y="12922"/></a:cubicBezTo><a:cubicBezTo><a:pt x="9174" y="12892"/><a:pt x="9238" y="12885"/><a:pt x="9299" y="12868"/></a:cubicBezTo><a:cubicBezTo><a:pt x="11003" y="13049"/><a:pt x="12545" y="14424"/><a:pt x="13604" y="16495"/></a:cubicBezTo><a:lnTo><a:pt x="13621" y="16487"/></a:lnTo><a:cubicBezTo><a:pt x="14404" y="17950"/><a:pt x="15490" y="18900"/><a:pt x="16874" y="18900"/></a:cubicBezTo><a:cubicBezTo><a:pt x="19977" y="18900"/><a:pt x="21600" y="14145"/><a:pt x="21600" y="9450"/></a:cubicBezTo><a:cubicBezTo><a:pt x="21600" y="4754"/><a:pt x="19977" y="0"/><a:pt x="16874" y="0"/></a:cubicBezTo></a:path></a:pathLst></a:custGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="E8E8E8"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:noFill/></a:ln>
+      lineEnds: []
+      modelDigest: 76271ec175c2e229c1aa7589953df12a9486d21a89187b3dedc0891729045c6a
+      paintDigest: 58a57afadb8fc5bb6f41925c19b77304fc7c892aabd2c29e09ac0bd2b3062546
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#E8E8E8'
+    sourceLayout: 7e733dd6d5b4f6606bd1e6b3003f61f3806d6726eab444ddace7b6288bd6c638
+  - elementId: slide-5-node-91-Oval-11
+    elementType: shape
+    bounds:
+      - 111.808
+      - 161.389
+      - 72
+      - 72
+    shapeName: ellipse
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="ellipse"><a:avLst/></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="156082"><a:lumMod val="60000"/><a:lumOff val="40000"/></a:srgbClr></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="19050" cap="flat" cmpd="sng" algn="ctr"><a:noFill/><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: 891c25c48a472fbb2a305d3fd3f7316b6c7eee1f2ce5e881640ff95567ebb8c9
+      paintDigest: 9172eb188de65b1434cfc3f70fccae1016cda18fc438ef68d42b3ed61f108270
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#73A0B4'
+    sourceLayout: afdeaf74bf2a7e3d5f0a1888d5d14c3b07e421ffa8975d51276a2f727a6fdb01
+  - elementId: slide-5-node-92-AutoShape-59
+    elementType: shape
+    bounds:
+      - 127.345
+      - 179.107
+      - 36.625
+      - 36.563
+    shapeName: custom
+    viewBox:
+      - 36.625
+      - 36.563
+    path: M 28.8606972102307 33.83093138888889 L 19.085190084946387 29.927492592592596 C 18.850577913939564 29.836085092592594 18.609165390149933 29.80561592592593 18.371153042751708 29.792074074074073 L 33.42373392749385 6.495010694444446 C 33.42373392749385 6.495010694444446 28.8606972102307 33.83093138888889 28.8606972102307 33.83093138888889 Z  M 11.660904934317413 27.49673018518519 C 11.65920484612171 27.493344722222222 11.654104581534606 27.489959259259262 11.652404493338903 27.486573796296298 L 33.33192916492596 4.319850740740741 L 14.85027038945365 33.06920222222222 C 14.85027038945365 33.06920222222222 11.660904934317413 27.49673018518519 11.660904934317413 27.49673018518519 Z  M 3.58888618112612 23.7388662962963 L 30.11196212226709 6.085369675925926 L 10.827861718423618 26.694375462962967 C 10.72585642668152 26.63343712962963 10.635751752309336 26.55387875 10.523545931393027 26.508175 C 10.523545931393027 26.508175 3.58888618112612 23.7388662962963 3.58888618112612 23.7388662962963 Z  M 36.099672747528196 0.182815 C 35.91096295780532 0.059245601851851855 35.695051756951216 0 35.47744046790141 0 C 35.256429002460195 0 35.035417537018986 0.060938333333333344 34.8433075709047 0.1912786574074074 L 0.5083263705147844 23.04315365740741 C 0.15470802580884743 23.27675060185185 -0.03910202850113726 23.689777083333336 0.005100264587104861 24.111267222222224 C 0.04760246947964536 24.534450092592596 0.3230167571833078 24.896694629629632 0.7174372185860836 25.05411865740741 L 9.671801745346515 28.630860277777778 L 13.88292020609943 35.98577856481482 C 14.08353061319222 36.33955944444445 14.459250104442278 36.55792180555556 14.863871095019263 36.56130726851852 L 14.877471800584877 36.56130726851852 C 15.278692614770458 36.56130726851852 15.651011929629115 36.349715833333335 15.85842268950471 36.0060913425926 L 18.235145987095578 32.05017787037037 L 29.33162164044005 36.48005615740741 C 29.465928607900477 36.5359162962963 29.612136192730816 36.56130726851852 29.754943601169753 36.56130726851852 C 29.95045374367544 36.56130726851852 30.144263797985424 36.51391078703704 30.31597270575129 36.41403962962963 C 30.618588404586177 36.244766481481484 30.827699252657474 35.95023120370371 30.885502251311333 35.606606712962964 L 36.60799911804298 1.328794212962963 C 36.68110291045816 0.8802203703703704 36.48219259156106 0.4299537962962963 36.099672747528196 0.182815
+    nativeShape:
+      geometry: <a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/><a:gdLst><a:gd name="T0" fmla="*/ 5021193 w 21543"/><a:gd name="T1" fmla="*/ 4991096 h 21600"/><a:gd name="T2" fmla="*/ 5021193 w 21543"/><a:gd name="T3" fmla="*/ 4991096 h 21600"/><a:gd name="T4" fmla="*/ 5021193 w 21543"/><a:gd name="T5" fmla="*/ 4991096 h 21600"/><a:gd name="T6" fmla="*/ 5021193 w 21543"/><a:gd name="T7" fmla="*/ 4991096 h 21600"/><a:gd name="T8" fmla="*/ 0 60000 65536"/><a:gd name="T9" fmla="*/ 0 60000 65536"/><a:gd name="T10" fmla="*/ 0 60000 65536"/><a:gd name="T11" fmla="*/ 0 60000 65536"/><a:gd name="T12" fmla="*/ 0 w 21543"/><a:gd name="T13" fmla="*/ 0 h 21600"/><a:gd name="T14" fmla="*/ 21543 w 21543"/><a:gd name="T15" fmla="*/ 21600 h 21600"/></a:gdLst><a:ahLst/><a:cxnLst><a:cxn ang="T8"><a:pos x="T0" y="T1"/></a:cxn><a:cxn ang="T9"><a:pos x="T2" y="T3"/></a:cxn><a:cxn ang="T10"><a:pos x="T4" y="T5"/></a:cxn><a:cxn ang="T11"><a:pos x="T6" y="T7"/></a:cxn></a:cxnLst><a:rect l="T12" t="T13" r="T14" b="T15"/><a:pathLst><a:path w="21543" h="21600"><a:moveTo><a:pt x="16976" y="19986"/></a:moveTo><a:lnTo><a:pt x="11226" y="17680"/></a:lnTo><a:cubicBezTo><a:pt x="11088" y="17626"/><a:pt x="10946" y="17608"/><a:pt x="10806" y="17600"/></a:cubicBezTo><a:lnTo><a:pt x="19660" y="3837"/></a:lnTo><a:cubicBezTo><a:pt x="19660" y="3837"/><a:pt x="16976" y="19986"/><a:pt x="16976" y="19986"/></a:cubicBezTo><a:close/><a:moveTo><a:pt x="6859" y="16244"/></a:moveTo><a:cubicBezTo><a:pt x="6858" y="16242"/><a:pt x="6855" y="16240"/><a:pt x="6854" y="16238"/></a:cubicBezTo><a:lnTo><a:pt x="19606" y="2552"/></a:lnTo><a:lnTo><a:pt x="8735" y="19536"/></a:lnTo><a:cubicBezTo><a:pt x="8735" y="19536"/><a:pt x="6859" y="16244"/><a:pt x="6859" y="16244"/></a:cubicBezTo><a:close/><a:moveTo><a:pt x="2111" y="14024"/></a:moveTo><a:lnTo><a:pt x="17712" y="3595"/></a:lnTo><a:lnTo><a:pt x="6369" y="15770"/></a:lnTo><a:cubicBezTo><a:pt x="6309" y="15734"/><a:pt x="6256" y="15687"/><a:pt x="6190" y="15660"/></a:cubicBezTo><a:cubicBezTo><a:pt x="6190" y="15660"/><a:pt x="2111" y="14024"/><a:pt x="2111" y="14024"/></a:cubicBezTo><a:close/><a:moveTo><a:pt x="21234" y="108"/></a:moveTo><a:cubicBezTo><a:pt x="21123" y="35"/><a:pt x="20996" y="0"/><a:pt x="20868" y="0"/></a:cubicBezTo><a:cubicBezTo><a:pt x="20738" y="0"/><a:pt x="20608" y="36"/><a:pt x="20495" y="113"/></a:cubicBezTo><a:lnTo><a:pt x="299" y="13613"/></a:lnTo><a:cubicBezTo><a:pt x="91" y="13751"/><a:pt x="-23" y="13995"/><a:pt x="3" y="14244"/></a:cubicBezTo><a:cubicBezTo><a:pt x="28" y="14494"/><a:pt x="190" y="14708"/><a:pt x="422" y="14801"/></a:cubicBezTo><a:lnTo><a:pt x="5689" y="16914"/></a:lnTo><a:lnTo><a:pt x="8166" y="21259"/></a:lnTo><a:cubicBezTo><a:pt x="8284" y="21468"/><a:pt x="8505" y="21597"/><a:pt x="8743" y="21599"/></a:cubicBezTo><a:lnTo><a:pt x="8751" y="21599"/></a:lnTo><a:cubicBezTo><a:pt x="8987" y="21599"/><a:pt x="9206" y="21474"/><a:pt x="9328" y="21271"/></a:cubicBezTo><a:lnTo><a:pt x="10726" y="18934"/></a:lnTo><a:lnTo><a:pt x="17253" y="21551"/></a:lnTo><a:cubicBezTo><a:pt x="17332" y="21584"/><a:pt x="17418" y="21599"/><a:pt x="17502" y="21599"/></a:cubicBezTo><a:cubicBezTo><a:pt x="17617" y="21599"/><a:pt x="17731" y="21571"/><a:pt x="17832" y="21512"/></a:cubicBezTo><a:cubicBezTo><a:pt x="18010" y="21412"/><a:pt x="18133" y="21238"/><a:pt x="18167" y="21035"/></a:cubicBezTo><a:lnTo><a:pt x="21533" y="785"/></a:lnTo><a:cubicBezTo><a:pt x="21576" y="520"/><a:pt x="21459" y="254"/><a:pt x="21234" y="108"/></a:cubicBezTo></a:path></a:pathLst></a:custGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="E8E8E8"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:noFill/></a:ln>
+      lineEnds: []
+      modelDigest: 7a9d89df230bda86a80b9f8632275f05e3a37eed9e8dbff33b5c8d53aca92c30
+      paintDigest: 58a57afadb8fc5bb6f41925c19b77304fc7c892aabd2c29e09ac0bd2b3062546
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#E8E8E8'
+    sourceLayout: 2920d90097b1229ab0f16f7174412a64abef7989e2081121d186e95e7595ab77
+  - elementId: slide-5-node-93-Oval-12
+    elementType: shape
+    bounds:
+      - 332.15
+      - 160.295
+      - 72
+      - 72
+    shapeName: ellipse
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="ellipse"><a:avLst/></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="4EA72E"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="19050" cap="flat" cmpd="sng" algn="ctr"><a:noFill/><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: 891c25c48a472fbb2a305d3fd3f7316b6c7eee1f2ce5e881640ff95567ebb8c9
+      paintDigest: 98869d9ccca634462b124035b3c4fe3873efd7e9189e73914a06c971fcee5449
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#4EA72E'
+    sourceLayout: 696626fcea7570078c9b249b04e63c2245d4ef12c95a95c947ffd7ddaf3173b2
+  - elementId: slide-5-node-94-AutoShape-69
+    elementType: shape
+    bounds:
+      - 349.708
+      - 179.139
+      - 36.563
+      - 34.313
+    shapeName: custom
+    viewBox:
+      - 36.563
+      - 34.313
+    path: M 30.846645787037037 9.150133333333335 L 29.704052037037037 9.150133333333335 C 28.444659814814816 9.150133333333335 27.418864537037038 8.123920462962964 27.418864537037038 6.8626000000000005 L 27.422250000000002 6.8626000000000005 L 27.422250000000002 2.2875333333333336 L 34.2778125 9.150133333333335 C 34.2778125 9.150133333333335 30.846645787037037 9.150133333333335 30.846645787037037 9.150133333333335 Z  M 34.2778125 30.881700000000002 C 34.2778125 31.512360231481484 33.76660759259259 32.02546666666667 33.13521875 32.02546666666667 L 3.426088518518519 32.02546666666667 C 2.7946996759259264 32.02546666666667 2.2834947685185187 31.512360231481484 2.2834947685185187 30.881700000000002 L 2.2834947685185187 3.4313000000000002 C 2.2834947685185187 2.799051203703704 2.7946996759259264 2.2875333333333336 3.426088518518519 2.2875333333333336 L 26.279656250000002 2.2875333333333336 L 26.279656250000002 6.8626000000000005 L 26.27627078703704 6.8626000000000005 C 26.27627078703704 8.757757824074076 27.811578240740744 10.2939 29.704052037037037 10.2939 L 30.846645787037037 10.2939 L 34.2778125 10.2939 C 34.2778125 10.2939 34.2778125 30.881700000000002 34.2778125 30.881700000000002 Z  M 35.892678333333336 7.5313857870370375 L 29.037115833333335 0.6687857870370371 C 28.60885476851852 0.23987328703703706 28.02655513888889 0 27.422250000000002 0 L 3.426088518518519 0 C 1.5370001851851853 0 0 1.5377307407407408 0 3.4313000000000002 L 0 30.881700000000002 C 0 32.773680694444444 1.5370001851851853 34.313 3.426088518518519 34.313 L 33.13521875 34.313 C 35.02430708333333 34.313 36.56130726851852 32.773680694444444 36.56130726851852 30.881700000000002 L 36.56130726851852 9.150133333333335 C 36.56130726851852 8.543301574074075 36.320939398148155 7.960298287037038 35.892678333333336 7.5313857870370375
+    nativeShape:
+      geometry: <a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/><a:gdLst><a:gd name="T0" fmla="*/ 10800 w 21600"/><a:gd name="T1" fmla="*/ 10800 h 21600"/><a:gd name="T2" fmla="*/ 10800 w 21600"/><a:gd name="T3" fmla="*/ 10800 h 21600"/><a:gd name="T4" fmla="*/ 10800 w 21600"/><a:gd name="T5" fmla="*/ 10800 h 21600"/><a:gd name="T6" fmla="*/ 10800 w 21600"/><a:gd name="T7" fmla="*/ 10800 h 21600"/></a:gdLst><a:ahLst/><a:cxnLst><a:cxn ang="0"><a:pos x="T0" y="T1"/></a:cxn><a:cxn ang="0"><a:pos x="T2" y="T3"/></a:cxn><a:cxn ang="0"><a:pos x="T4" y="T5"/></a:cxn><a:cxn ang="0"><a:pos x="T6" y="T7"/></a:cxn></a:cxnLst><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="21600" h="21600"><a:moveTo><a:pt x="18223" y="5760"/></a:moveTo><a:lnTo><a:pt x="17548" y="5760"/></a:lnTo><a:cubicBezTo><a:pt x="16804" y="5760"/><a:pt x="16198" y="5114"/><a:pt x="16198" y="4320"/></a:cubicBezTo><a:lnTo><a:pt x="16200" y="4320"/></a:lnTo><a:lnTo><a:pt x="16200" y="1440"/></a:lnTo><a:lnTo><a:pt x="20250" y="5760"/></a:lnTo><a:cubicBezTo><a:pt x="20250" y="5760"/><a:pt x="18223" y="5760"/><a:pt x="18223" y="5760"/></a:cubicBezTo><a:close/><a:moveTo><a:pt x="20250" y="19440"/></a:moveTo><a:cubicBezTo><a:pt x="20250" y="19837"/><a:pt x="19948" y="20160"/><a:pt x="19575" y="20160"/></a:cubicBezTo><a:lnTo><a:pt x="2024" y="20160"/></a:lnTo><a:cubicBezTo><a:pt x="1651" y="20160"/><a:pt x="1349" y="19837"/><a:pt x="1349" y="19440"/></a:cubicBezTo><a:lnTo><a:pt x="1349" y="2160"/></a:lnTo><a:cubicBezTo><a:pt x="1349" y="1762"/><a:pt x="1651" y="1440"/><a:pt x="2024" y="1440"/></a:cubicBezTo><a:lnTo><a:pt x="15525" y="1440"/></a:lnTo><a:lnTo><a:pt x="15525" y="4320"/></a:lnTo><a:lnTo><a:pt x="15523" y="4320"/></a:lnTo><a:cubicBezTo><a:pt x="15523" y="5513"/><a:pt x="16430" y="6480"/><a:pt x="17548" y="6480"/></a:cubicBezTo><a:lnTo><a:pt x="18223" y="6480"/></a:lnTo><a:lnTo><a:pt x="20250" y="6480"/></a:lnTo><a:cubicBezTo><a:pt x="20250" y="6480"/><a:pt x="20250" y="19440"/><a:pt x="20250" y="19440"/></a:cubicBezTo><a:close/><a:moveTo><a:pt x="21204" y="4741"/></a:moveTo><a:lnTo><a:pt x="17154" y="421"/></a:lnTo><a:cubicBezTo><a:pt x="16901" y="151"/><a:pt x="16557" y="0"/><a:pt x="16200" y="0"/></a:cubicBezTo><a:lnTo><a:pt x="2024" y="0"/></a:lnTo><a:cubicBezTo><a:pt x="908" y="0"/><a:pt x="0" y="968"/><a:pt x="0" y="2160"/></a:cubicBezTo><a:lnTo><a:pt x="0" y="19440"/></a:lnTo><a:cubicBezTo><a:pt x="0" y="20631"/><a:pt x="908" y="21600"/><a:pt x="2024" y="21600"/></a:cubicBezTo><a:lnTo><a:pt x="19575" y="21600"/></a:lnTo><a:cubicBezTo><a:pt x="20691" y="21600"/><a:pt x="21599" y="20631"/><a:pt x="21599" y="19440"/></a:cubicBezTo><a:lnTo><a:pt x="21599" y="5760"/></a:lnTo><a:cubicBezTo><a:pt x="21599" y="5378"/><a:pt x="21457" y="5011"/><a:pt x="21204" y="4741"/></a:cubicBezTo></a:path></a:pathLst></a:custGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="E8E8E8"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:noFill/></a:ln>
+      lineEnds: []
+      modelDigest: 5bf144f204f0f2a4919362844b541d062aff11e8de781dc4ba6a55e704298cc1
+      paintDigest: 58a57afadb8fc5bb6f41925c19b77304fc7c892aabd2c29e09ac0bd2b3062546
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#E8E8E8'
+    sourceLayout: 827d8b1c0da9537d6674173201cb58db18c69ea70050e9c1c6f9910fc9e94efa
+  - elementId: slide-5-node-95-AutoShape-70
+    elementType: shape
+    bounds:
+      - 366.833
+      - 185.951
+      - 6.875
+      - 1.187
+    shapeName: custom
+    viewBox:
+      - 6.875
+      - 1.187
+    path: M 0.5729166666666666 1.1869450462962965 L 6.302083333333333 1.1869450462962965 C 6.617505787037037 1.1869450462962965 6.875 0.9215186574074075 6.875 0.5935 C 6.875 0.2654263888888889 6.617505787037037 0 6.302083333333333 0 L 0.5729166666666666 0 C 0.25494791666666666 0 0 0.2654263888888889 0 0.5935 C 0 0.9215186574074075 0.25494791666666666 1.1869450462962965 0.5729166666666666 1.1869450462962965
+    nativeShape:
+      geometry: <a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/><a:gdLst><a:gd name="T0" fmla="*/ 10800 w 21600"/><a:gd name="T1" fmla="*/ 10800 h 21600"/><a:gd name="T2" fmla="*/ 10800 w 21600"/><a:gd name="T3" fmla="*/ 10800 h 21600"/><a:gd name="T4" fmla="*/ 10800 w 21600"/><a:gd name="T5" fmla="*/ 10800 h 21600"/><a:gd name="T6" fmla="*/ 10800 w 21600"/><a:gd name="T7" fmla="*/ 10800 h 21600"/></a:gdLst><a:ahLst/><a:cxnLst><a:cxn ang="0"><a:pos x="T0" y="T1"/></a:cxn><a:cxn ang="0"><a:pos x="T2" y="T3"/></a:cxn><a:cxn ang="0"><a:pos x="T4" y="T5"/></a:cxn><a:cxn ang="0"><a:pos x="T6" y="T7"/></a:cxn></a:cxnLst><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="21600" h="21600"><a:moveTo><a:pt x="1800" y="21599"/></a:moveTo><a:lnTo><a:pt x="19800" y="21599"/></a:lnTo><a:cubicBezTo><a:pt x="20791" y="21599"/><a:pt x="21600" y="16769"/><a:pt x="21600" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="21600" y="4830"/><a:pt x="20791" y="0"/><a:pt x="19800" y="0"/></a:cubicBezTo><a:lnTo><a:pt x="1800" y="0"/></a:lnTo><a:cubicBezTo><a:pt x="801" y="0"/><a:pt x="0" y="4830"/><a:pt x="0" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="0" y="16769"/><a:pt x="801" y="21599"/><a:pt x="1800" y="21599"/></a:cubicBezTo></a:path></a:pathLst></a:custGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="E8E8E8"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:noFill/></a:ln>
+      lineEnds: []
+      modelDigest: fe095fdd88d892600b227f19dd1c815b8fc7017d6e6526b477a419855264ea21
+      paintDigest: 58a57afadb8fc5bb6f41925c19b77304fc7c892aabd2c29e09ac0bd2b3062546
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#E8E8E8'
+    sourceLayout: a9e9adc4c9a98592703c73dbfeecc246d6675e1a5877506c3b47180e1456263e
+  - elementId: slide-5-node-96-AutoShape-71
+    elementType: shape
+    bounds:
+      - 366.833
+      - 189.389
+      - 6.875
+      - 1.188
+    shapeName: custom
+    viewBox:
+      - 6.875
+      - 1.188
+    path: M 0.5729166666666666 1.187945 L 6.302083333333333 1.187945 C 6.617505787037037 1.187945 6.875 0.922295 6.875 0.594 C 6.875 0.26565 6.617505787037037 0 6.302083333333333 0 L 0.5729166666666666 0 C 0.25494791666666666 0 0 0.26565 0 0.594 C 0 0.922295 0.25494791666666666 1.187945 0.5729166666666666 1.187945
+    nativeShape:
+      geometry: <a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/><a:gdLst><a:gd name="T0" fmla="*/ 10800 w 21600"/><a:gd name="T1" fmla="*/ 10800 h 21600"/><a:gd name="T2" fmla="*/ 10800 w 21600"/><a:gd name="T3" fmla="*/ 10800 h 21600"/><a:gd name="T4" fmla="*/ 10800 w 21600"/><a:gd name="T5" fmla="*/ 10800 h 21600"/><a:gd name="T6" fmla="*/ 10800 w 21600"/><a:gd name="T7" fmla="*/ 10800 h 21600"/></a:gdLst><a:ahLst/><a:cxnLst><a:cxn ang="0"><a:pos x="T0" y="T1"/></a:cxn><a:cxn ang="0"><a:pos x="T2" y="T3"/></a:cxn><a:cxn ang="0"><a:pos x="T4" y="T5"/></a:cxn><a:cxn ang="0"><a:pos x="T6" y="T7"/></a:cxn></a:cxnLst><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="21600" h="21600"><a:moveTo><a:pt x="1800" y="21599"/></a:moveTo><a:lnTo><a:pt x="19800" y="21599"/></a:lnTo><a:cubicBezTo><a:pt x="20791" y="21599"/><a:pt x="21600" y="16769"/><a:pt x="21600" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="21600" y="4830"/><a:pt x="20791" y="0"/><a:pt x="19800" y="0"/></a:cubicBezTo><a:lnTo><a:pt x="1800" y="0"/></a:lnTo><a:cubicBezTo><a:pt x="801" y="0"/><a:pt x="0" y="4830"/><a:pt x="0" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="0" y="16769"/><a:pt x="801" y="21599"/><a:pt x="1800" y="21599"/></a:cubicBezTo></a:path></a:pathLst></a:custGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="E8E8E8"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:noFill/></a:ln>
+      lineEnds: []
+      modelDigest: 4031ec896902f809972db22e3e709d52926960ab9402c0bd61d246a62ef61464
+      paintDigest: 58a57afadb8fc5bb6f41925c19b77304fc7c892aabd2c29e09ac0bd2b3062546
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#E8E8E8'
+    sourceLayout: 131d6f5948e876276e972e0f135e197470024f7375915f1e48b87cd66e405e34
+  - elementId: slide-5-node-97-AutoShape-72
+    elementType: shape
+    bounds:
+      - 366.833
+      - 192.826
+      - 14.875
+      - 1.187
+    shapeName: custom
+    viewBox:
+      - 14.875
+      - 1.187
+    path: M 0 0.5935 C 0 0.9215186574074075 0.2541145833333333 1.1869450462962965 0.5715856481481482 1.1869450462962965 L 14.302725694444444 1.1869450462962965 C 14.61744212962963 1.1869450462962965 14.875 0.9215186574074075 14.875 0.5935 C 14.875 0.2654263888888889 14.61744212962963 0 14.302725694444444 0 L 0.5715856481481482 0 C 0.2541145833333333 0 0 0.2654263888888889 0 0.5935
+    nativeShape:
+      geometry: <a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/><a:gdLst><a:gd name="T0" fmla="*/ 10800 w 21600"/><a:gd name="T1" fmla="*/ 10800 h 21600"/><a:gd name="T2" fmla="*/ 10800 w 21600"/><a:gd name="T3" fmla="*/ 10800 h 21600"/><a:gd name="T4" fmla="*/ 10800 w 21600"/><a:gd name="T5" fmla="*/ 10800 h 21600"/><a:gd name="T6" fmla="*/ 10800 w 21600"/><a:gd name="T7" fmla="*/ 10800 h 21600"/></a:gdLst><a:ahLst/><a:cxnLst><a:cxn ang="0"><a:pos x="T0" y="T1"/></a:cxn><a:cxn ang="0"><a:pos x="T2" y="T3"/></a:cxn><a:cxn ang="0"><a:pos x="T4" y="T5"/></a:cxn><a:cxn ang="0"><a:pos x="T6" y="T7"/></a:cxn></a:cxnLst><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="21600" h="21600"><a:moveTo><a:pt x="0" y="10800"/></a:moveTo><a:cubicBezTo><a:pt x="0" y="16769"/><a:pt x="369" y="21599"/><a:pt x="830" y="21599"/></a:cubicBezTo><a:lnTo><a:pt x="20769" y="21599"/></a:lnTo><a:cubicBezTo><a:pt x="21226" y="21599"/><a:pt x="21600" y="16769"/><a:pt x="21600" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="21600" y="4830"/><a:pt x="21226" y="0"/><a:pt x="20769" y="0"/></a:cubicBezTo><a:lnTo><a:pt x="830" y="0"/></a:lnTo><a:cubicBezTo><a:pt x="369" y="0"/><a:pt x="0" y="4830"/><a:pt x="0" y="10800"/></a:cubicBezTo></a:path></a:pathLst></a:custGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="E8E8E8"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:noFill/></a:ln>
+      lineEnds: []
+      modelDigest: f3ad8053c7ffecb05eb33cbbfd7e208261c2d377f9af289681da0db85167525d
+      paintDigest: 58a57afadb8fc5bb6f41925c19b77304fc7c892aabd2c29e09ac0bd2b3062546
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#E8E8E8'
+    sourceLayout: 22e4afad98e629bae7a454ab8302edf5aecaef40cfe9b00e32fd6d269de1ac0b
+  - elementId: slide-5-node-98-AutoShape-73
+    elementType: shape
+    bounds:
+      - 354.271
+      - 199.701
+      - 27.437
+      - 1.125
+    shapeName: custom
+    viewBox:
+      - 27.437
+      - 1.125
+    path: M 26.865395833333334 0 L 0.5703339351851853 0 C 0.25531652777777775 0 0 0.2515625 0 0.5625 C 0 0.8722916666666667 0.25531652777777775 1.1249479166666667 0.5703339351851853 1.1249479166666667 L 26.865395833333334 1.1249479166666667 C 27.179143009259263 1.1249479166666667 27.43572976851852 0.8722916666666667 27.43572976851852 0.5625 C 27.43572976851852 0.2515625 27.179143009259263 0 26.865395833333334 0
+    nativeShape:
+      geometry: <a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/><a:gdLst><a:gd name="T0" fmla="*/ 10800 w 21600"/><a:gd name="T1" fmla="*/ 10800 h 21600"/><a:gd name="T2" fmla="*/ 10800 w 21600"/><a:gd name="T3" fmla="*/ 10800 h 21600"/><a:gd name="T4" fmla="*/ 10800 w 21600"/><a:gd name="T5" fmla="*/ 10800 h 21600"/><a:gd name="T6" fmla="*/ 10800 w 21600"/><a:gd name="T7" fmla="*/ 10800 h 21600"/></a:gdLst><a:ahLst/><a:cxnLst><a:cxn ang="0"><a:pos x="T0" y="T1"/></a:cxn><a:cxn ang="0"><a:pos x="T2" y="T3"/></a:cxn><a:cxn ang="0"><a:pos x="T4" y="T5"/></a:cxn><a:cxn ang="0"><a:pos x="T6" y="T7"/></a:cxn></a:cxnLst><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="21600" h="21600"><a:moveTo><a:pt x="21150" y="0"/></a:moveTo><a:lnTo><a:pt x="449" y="0"/></a:lnTo><a:cubicBezTo><a:pt x="201" y="0"/><a:pt x="0" y="4830"/><a:pt x="0" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="0" y="16748"/><a:pt x="201" y="21599"/><a:pt x="449" y="21599"/></a:cubicBezTo><a:lnTo><a:pt x="21150" y="21599"/></a:lnTo><a:cubicBezTo><a:pt x="21397" y="21599"/><a:pt x="21599" y="16748"/><a:pt x="21599" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="21599" y="4830"/><a:pt x="21397" y="0"/><a:pt x="21150" y="0"/></a:cubicBezTo></a:path></a:pathLst></a:custGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="E8E8E8"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:noFill/></a:ln>
+      lineEnds: []
+      modelDigest: 936a60d8f7c6e8acbed25d335f7ac8518ca262b62a82334d27d7bd8761658a4b
+      paintDigest: 58a57afadb8fc5bb6f41925c19b77304fc7c892aabd2c29e09ac0bd2b3062546
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#E8E8E8'
+    sourceLayout: fc6ce7b6b83cef1ceab3f7982bcad47f966a75783f29a981432d82511ec35433
+  - elementId: slide-5-node-99-AutoShape-74
+    elementType: shape
+    bounds:
+      - 354.271
+      - 203.139
+      - 27.437
+      - 1.125
+    shapeName: custom
+    viewBox:
+      - 27.437
+      - 1.125
+    path: M 26.865395833333334 0 L 0.5703339351851853 0 C 0.25531652777777775 0 0 0.2515625 0 0.5625 C 0 0.8722916666666667 0.25531652777777775 1.1249479166666667 0.5703339351851853 1.1249479166666667 L 26.865395833333334 1.1249479166666667 C 27.179143009259263 1.1249479166666667 27.43572976851852 0.8722916666666667 27.43572976851852 0.5625 C 27.43572976851852 0.2515625 27.179143009259263 0 26.865395833333334 0
+    nativeShape:
+      geometry: <a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/><a:gdLst><a:gd name="T0" fmla="*/ 10800 w 21600"/><a:gd name="T1" fmla="*/ 10800 h 21600"/><a:gd name="T2" fmla="*/ 10800 w 21600"/><a:gd name="T3" fmla="*/ 10800 h 21600"/><a:gd name="T4" fmla="*/ 10800 w 21600"/><a:gd name="T5" fmla="*/ 10800 h 21600"/><a:gd name="T6" fmla="*/ 10800 w 21600"/><a:gd name="T7" fmla="*/ 10800 h 21600"/></a:gdLst><a:ahLst/><a:cxnLst><a:cxn ang="0"><a:pos x="T0" y="T1"/></a:cxn><a:cxn ang="0"><a:pos x="T2" y="T3"/></a:cxn><a:cxn ang="0"><a:pos x="T4" y="T5"/></a:cxn><a:cxn ang="0"><a:pos x="T6" y="T7"/></a:cxn></a:cxnLst><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="21600" h="21600"><a:moveTo><a:pt x="21150" y="0"/></a:moveTo><a:lnTo><a:pt x="449" y="0"/></a:lnTo><a:cubicBezTo><a:pt x="201" y="0"/><a:pt x="0" y="4830"/><a:pt x="0" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="0" y="16748"/><a:pt x="201" y="21599"/><a:pt x="449" y="21599"/></a:cubicBezTo><a:lnTo><a:pt x="21150" y="21599"/></a:lnTo><a:cubicBezTo><a:pt x="21397" y="21599"/><a:pt x="21599" y="16748"/><a:pt x="21599" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="21599" y="4830"/><a:pt x="21397" y="0"/><a:pt x="21150" y="0"/></a:cubicBezTo></a:path></a:pathLst></a:custGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="E8E8E8"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:noFill/></a:ln>
+      lineEnds: []
+      modelDigest: 936a60d8f7c6e8acbed25d335f7ac8518ca262b62a82334d27d7bd8761658a4b
+      paintDigest: 58a57afadb8fc5bb6f41925c19b77304fc7c892aabd2c29e09ac0bd2b3062546
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#E8E8E8'
+    sourceLayout: 9ef9e8e052f34d4451afcd36f03356a20961c625541726fe4604deff45c09c74
+  - elementId: slide-5-node-100-AutoShape-75
+    elementType: shape
+    bounds:
+      - 354.271
+      - 206.576
+      - 27.437
+      - 1.125
+    shapeName: custom
+    viewBox:
+      - 27.437
+      - 1.125
+    path: M 26.865395833333334 0 L 0.5703339351851853 0 C 0.25531652777777775 0 0 0.2515625 0 0.5625 C 0 0.8722916666666667 0.25531652777777775 1.1249479166666667 0.5703339351851853 1.1249479166666667 L 26.865395833333334 1.1249479166666667 C 27.179143009259263 1.1249479166666667 27.43572976851852 0.8722916666666667 27.43572976851852 0.5625 C 27.43572976851852 0.2515625 27.179143009259263 0 26.865395833333334 0
+    nativeShape:
+      geometry: <a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/><a:gdLst><a:gd name="T0" fmla="*/ 10800 w 21600"/><a:gd name="T1" fmla="*/ 10800 h 21600"/><a:gd name="T2" fmla="*/ 10800 w 21600"/><a:gd name="T3" fmla="*/ 10800 h 21600"/><a:gd name="T4" fmla="*/ 10800 w 21600"/><a:gd name="T5" fmla="*/ 10800 h 21600"/><a:gd name="T6" fmla="*/ 10800 w 21600"/><a:gd name="T7" fmla="*/ 10800 h 21600"/></a:gdLst><a:ahLst/><a:cxnLst><a:cxn ang="0"><a:pos x="T0" y="T1"/></a:cxn><a:cxn ang="0"><a:pos x="T2" y="T3"/></a:cxn><a:cxn ang="0"><a:pos x="T4" y="T5"/></a:cxn><a:cxn ang="0"><a:pos x="T6" y="T7"/></a:cxn></a:cxnLst><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="21600" h="21600"><a:moveTo><a:pt x="21150" y="0"/></a:moveTo><a:lnTo><a:pt x="449" y="0"/></a:lnTo><a:cubicBezTo><a:pt x="201" y="0"/><a:pt x="0" y="4830"/><a:pt x="0" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="0" y="16748"/><a:pt x="201" y="21599"/><a:pt x="449" y="21599"/></a:cubicBezTo><a:lnTo><a:pt x="21150" y="21599"/></a:lnTo><a:cubicBezTo><a:pt x="21397" y="21599"/><a:pt x="21599" y="16748"/><a:pt x="21599" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="21599" y="4830"/><a:pt x="21397" y="0"/><a:pt x="21150" y="0"/></a:cubicBezTo></a:path></a:pathLst></a:custGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="E8E8E8"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:noFill/></a:ln>
+      lineEnds: []
+      modelDigest: 936a60d8f7c6e8acbed25d335f7ac8518ca262b62a82334d27d7bd8761658a4b
+      paintDigest: 58a57afadb8fc5bb6f41925c19b77304fc7c892aabd2c29e09ac0bd2b3062546
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#E8E8E8'
+    sourceLayout: 228ed174da6334baee2cf44606b85dcaea1df74c170c64f10b3b5cb6f121db70
+  - elementId: slide-5-node-101-AutoShape-76
+    elementType: shape
+    bounds:
+      - 354.271
+      - 196.264
+      - 27.437
+      - 1.125
+    shapeName: custom
+    viewBox:
+      - 27.437
+      - 1.125
+    path: M 26.865395833333334 0 L 0.5703339351851853 0 C 0.25531652777777775 0 0 0.2515625 0 0.5625 C 0 0.8733854166666667 0.25531652777777775 1.1249479166666667 0.5703339351851853 1.1249479166666667 L 26.865395833333334 1.1249479166666667 C 27.179143009259263 1.1249479166666667 27.43572976851852 0.8733854166666667 27.43572976851852 0.5625 C 27.43572976851852 0.2515625 27.179143009259263 0 26.865395833333334 0
+    nativeShape:
+      geometry: <a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/><a:gdLst><a:gd name="T0" fmla="*/ 10800 w 21600"/><a:gd name="T1" fmla="*/ 10800 h 21600"/><a:gd name="T2" fmla="*/ 10800 w 21600"/><a:gd name="T3" fmla="*/ 10800 h 21600"/><a:gd name="T4" fmla="*/ 10800 w 21600"/><a:gd name="T5" fmla="*/ 10800 h 21600"/><a:gd name="T6" fmla="*/ 10800 w 21600"/><a:gd name="T7" fmla="*/ 10800 h 21600"/></a:gdLst><a:ahLst/><a:cxnLst><a:cxn ang="0"><a:pos x="T0" y="T1"/></a:cxn><a:cxn ang="0"><a:pos x="T2" y="T3"/></a:cxn><a:cxn ang="0"><a:pos x="T4" y="T5"/></a:cxn><a:cxn ang="0"><a:pos x="T6" y="T7"/></a:cxn></a:cxnLst><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="21600" h="21600"><a:moveTo><a:pt x="21150" y="0"/></a:moveTo><a:lnTo><a:pt x="449" y="0"/></a:lnTo><a:cubicBezTo><a:pt x="201" y="0"/><a:pt x="0" y="4830"/><a:pt x="0" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="0" y="16769"/><a:pt x="201" y="21599"/><a:pt x="449" y="21599"/></a:cubicBezTo><a:lnTo><a:pt x="21150" y="21599"/></a:lnTo><a:cubicBezTo><a:pt x="21397" y="21599"/><a:pt x="21599" y="16769"/><a:pt x="21599" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="21599" y="4830"/><a:pt x="21397" y="0"/><a:pt x="21150" y="0"/></a:cubicBezTo></a:path></a:pathLst></a:custGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="E8E8E8"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:noFill/></a:ln>
+      lineEnds: []
+      modelDigest: 54f2bb231df2d29827263d3d2f41597770c6c7236f812f99840c2a073d3e7677
+      paintDigest: 58a57afadb8fc5bb6f41925c19b77304fc7c892aabd2c29e09ac0bd2b3062546
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#E8E8E8'
+    sourceLayout: 6175816f33accbfc202cb4c800371b0f94ad2b30b6a190959fafa98132a935b1
+  - elementId: slide-5-node-102-AutoShape-77
+    elementType: shape
+    bounds:
+      - 354.271
+      - 184.826
+      - 10.313
+      - 9.187
+    shapeName: custom
+    viewBox:
+      - 10.313
+      - 9.187
+    path: M 2.291300324074074 2.29675 L 8.021222222222223 2.29675 L 8.021222222222223 6.89025 L 2.291300324074074 6.89025 C 2.291300324074074 6.89025 2.291300324074074 2.29675 2.291300324074074 2.29675 Z  M 1.1454114351851852 9.186574675925925 L 9.167111111111112 9.186574675925925 C 9.800214722222222 9.186574675925925 10.312522546296297 8.673208518518518 10.312522546296297 8.038625 L 10.312522546296297 1.148375 C 10.312522546296297 0.5133661574074073 9.800214722222222 0 9.167111111111112 0 L 1.1454114351851852 0 C 0.5123078240740742 0 0 0.5133661574074073 0 1.148375 L 0 8.038625 C 0 8.673208518518518 0.5123078240740742 9.186574675925925 1.1454114351851852 9.186574675925925
+    nativeShape:
+      geometry: <a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/><a:gdLst><a:gd name="T0" fmla="*/ 10800 w 21600"/><a:gd name="T1" fmla="*/ 10800 h 21600"/><a:gd name="T2" fmla="*/ 10800 w 21600"/><a:gd name="T3" fmla="*/ 10800 h 21600"/><a:gd name="T4" fmla="*/ 10800 w 21600"/><a:gd name="T5" fmla="*/ 10800 h 21600"/><a:gd name="T6" fmla="*/ 10800 w 21600"/><a:gd name="T7" fmla="*/ 10800 h 21600"/></a:gdLst><a:ahLst/><a:cxnLst><a:cxn ang="0"><a:pos x="T0" y="T1"/></a:cxn><a:cxn ang="0"><a:pos x="T2" y="T3"/></a:cxn><a:cxn ang="0"><a:pos x="T4" y="T5"/></a:cxn><a:cxn ang="0"><a:pos x="T6" y="T7"/></a:cxn></a:cxnLst><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="21600" h="21600"><a:moveTo><a:pt x="4799" y="5400"/></a:moveTo><a:lnTo><a:pt x="16800" y="5400"/></a:lnTo><a:lnTo><a:pt x="16800" y="16200"/></a:lnTo><a:lnTo><a:pt x="4799" y="16200"/></a:lnTo><a:cubicBezTo><a:pt x="4799" y="16200"/><a:pt x="4799" y="5400"/><a:pt x="4799" y="5400"/></a:cubicBezTo><a:close/><a:moveTo><a:pt x="2399" y="21599"/></a:moveTo><a:lnTo><a:pt x="19200" y="21599"/></a:lnTo><a:cubicBezTo><a:pt x="20526" y="21599"/><a:pt x="21599" y="20392"/><a:pt x="21599" y="18900"/></a:cubicBezTo><a:lnTo><a:pt x="21599" y="2700"/></a:lnTo><a:cubicBezTo><a:pt x="21599" y="1207"/><a:pt x="20526" y="0"/><a:pt x="19200" y="0"/></a:cubicBezTo><a:lnTo><a:pt x="2399" y="0"/></a:lnTo><a:cubicBezTo><a:pt x="1073" y="0"/><a:pt x="0" y="1207"/><a:pt x="0" y="2700"/></a:cubicBezTo><a:lnTo><a:pt x="0" y="18900"/></a:lnTo><a:cubicBezTo><a:pt x="0" y="20392"/><a:pt x="1073" y="21599"/><a:pt x="2399" y="21599"/></a:cubicBezTo></a:path></a:pathLst></a:custGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="E8E8E8"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:noFill/></a:ln>
+      lineEnds: []
+      modelDigest: 34782726cf8f96d6295aad19955b2b2f8d40dd5b99268ded799c95ee767ed4cc
+      paintDigest: 58a57afadb8fc5bb6f41925c19b77304fc7c892aabd2c29e09ac0bd2b3062546
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#E8E8E8'
+    sourceLayout: 64e33836968ce130fda5263f2ea034149c3836bfa7ce47bee9f4b5bcc6411021
+  - elementId: slide-5-node-103-Oval-14
+    elementType: shape
+    bounds:
+      - 765.051
+      - 161.389
+      - 72
+      - 72
+    shapeName: ellipse
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="ellipse"><a:avLst/></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="E97132"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="19050" cap="flat" cmpd="sng" algn="ctr"><a:noFill/><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: 891c25c48a472fbb2a305d3fd3f7316b6c7eee1f2ce5e881640ff95567ebb8c9
+      paintDigest: 14d56688d8884cf348a4ff2d51a67c65f8be9fb5a77d5a1ddeae5e5c2e1646da
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#E97132'
+    sourceLayout: f933330fe310f6b4e6c253722db1e6459ba3abf23eb8478c9355500240d048a9
+  - elementId: slide-5-node-104-AutoShape-123
+    elementType: shape
+    bounds:
+      - 782.77
+      - 180.201
+      - 36.563
+      - 36.563
+    shapeName: custom
+    viewBox:
+      - 36.563
+      - 36.563
+    path: M 30.773858333333337 20.536218333333334 C 29.978274537037038 20.695335092592593 29.32995837962963 21.26240013888889 29.064199537037037 22.025822037037038 C 28.91693189814815 22.447312175925926 28.744273287037036 22.856953194444447 28.55299462962963 23.254745092592596 C 28.197521018518522 23.98431236111111 28.25845935185185 24.844219953703707 28.70703319444445 25.517927083333333 L 30.690914490740745 28.49374902777778 L 28.492056296296298 30.692607222222225 L 25.517927083333333 28.70872592592593 C 25.137062500000003 28.454816203703707 24.695259583333335 28.32447587962963 24.250071203703705 28.32447587962963 C 23.911524907407408 28.32447587962963 23.56959314814815 28.4006487962963 23.254745092592596 28.55299462962963 C 22.858645925925927 28.744273287037036 22.449004907407407 28.91693189814815 22.025822037037038 29.064199537037037 C 21.26240013888889 29.32995837962963 20.695335092592593 29.98166 20.537911064814814 30.773858333333337 L 19.83373476851852 34.27611976851852 L 16.72587976851852 34.27611976851852 L 16.025088935185185 30.773858333333337 C 15.865972175925927 29.98166 15.300599861111113 29.32995837962963 14.537177962962964 29.064199537037037 C 14.115687824074074 28.91693189814815 13.704354074074075 28.747658750000003 13.306562175925928 28.55468736111111 C 12.991714120370371 28.4006487962963 12.651475092592593 28.32447587962963 12.311236064814814 28.32447587962963 C 11.867740416666667 28.32447587962963 11.4259375 28.454816203703707 11.045072916666667 28.70872592592593 L 8.069250972222223 30.692607222222225 L 5.870392777777778 28.49374902777778 L 7.852581342592593 25.517927083333333 C 8.301155185185186 24.844219953703707 8.360400787037038 23.98431236111111 8.010005370370372 23.254745092592596 C 7.817033981481481 22.858645925925927 7.644375370370371 22.45069763888889 7.497107731481482 22.027514768518518 C 7.23304162037037 21.26240013888889 6.58134 20.697027824074077 5.787448935185186 20.537911064814814 L 2.2851875 19.8354275 L 2.2834947685185187 16.7275725 L 5.787448935185186 16.02678166666667 C 6.58134 15.867664907407407 7.23304162037037 15.300599861111113 7.497107731481482 14.537177962962964 C 7.644375370370371 14.113995092592594 7.81534125 13.704354074074075 8.008312638888889 13.308254907407408 C 8.36209351851852 12.578687638888889 8.302847916666668 11.718780046296297 7.852581342592593 11.043380185185187 L 5.870392777777778 8.069250972222223 L 8.069250972222223 5.870392777777778 L 11.045072916666667 7.852581342592593 C 11.4259375 8.108183796296297 11.867740416666667 8.23683138888889 12.311236064814814 8.23683138888889 C 12.651475092592593 8.23683138888889 12.990021388888891 8.162351203703704 13.306562175925928 8.010005370370372 C 13.702661342592593 7.818726712962963 14.112302361111112 7.646068101851853 14.533792500000002 7.498800462962964 C 15.300599861111113 7.231348888888889 15.865972175925927 6.58134 16.025088935185185 5.789141666666667 L 16.72587976851852 2.2851875 L 19.83373476851852 2.2851875 L 20.534525601851854 5.789141666666667 C 20.693642361111113 6.58134 21.26070740740741 7.231348888888889 22.025822037037038 7.498800462962964 C 22.447312175925926 7.646068101851853 22.855260462962967 7.81534125 23.253052361111113 8.008312638888889 C 23.56959314814815 8.162351203703704 23.909832175925928 8.23683138888889 24.250071203703705 8.23683138888889 C 24.695259583333335 8.23683138888889 25.137062500000003 8.108183796296297 25.517927083333333 7.852581342592593 L 28.492056296296298 5.870392777777778 L 30.690914490740745 8.069250972222223 L 28.70703319444445 11.043380185185187 C 28.25845935185185 11.718780046296297 28.200906481481482 12.578687638888889 28.55130189814815 13.306562175925928 C 28.742580555555556 13.704354074074075 28.91693189814815 14.112302361111112 29.064199537037037 14.535485231481482 C 29.32995837962963 15.300599861111113 29.978274537037038 15.865972175925927 30.773858333333337 16.025088935185185 L 34.274427037037036 16.7275725 L 34.2778125 19.8354275 C 34.2778125 19.8354275 30.773858333333337 20.536218333333334 30.773858333333337 20.536218333333334 Z  M 34.72300087962963 14.486396018518521 L 31.222432175925928 13.783912453703705 C 31.046388101851853 13.277785740740741 30.83818212962963 12.786893611111111 30.60797064814815 12.311236064814814 L 32.59185194444445 9.337106851851852 C 33.19615708333334 8.429802777777779 33.07597314814815 7.224577962962964 32.30578032407408 6.454385138888889 L 30.108614861111114 4.255526944444445 C 29.666811944444447 3.813724027777778 29.082819583333336 3.5852052777777783 28.490363564814817 3.5852052777777783 C 28.053638842592594 3.5852052777777783 27.611835925925927 3.7121601388888887 27.22589314814815 3.969455324074074 L 24.250071203703705 5.951643888888889 C 23.772720925925928 5.721432407407407 23.2818287962963 5.514919166666668 22.775702083333336 5.340567824074075 L 22.074911250000003 1.8366136574074075 C 21.863319814814815 0.7685000925925927 20.923853842592596 0 19.83373476851852 0 L 16.72587976851852 0 C 15.637453425925926 0 14.699680185185185 0.7685000925925927 14.484703287037037 1.8366136574074075 L 13.783912453703705 5.340567824074075 C 13.27609300925926 5.514919166666668 12.786893611111111 5.723125138888888 12.311236064814814 5.951643888888889 L 9.337106851851852 3.969455324074074 C 8.949471342592593 3.7121601388888887 8.507668425925926 3.5852052777777783 8.069250972222223 3.5852052777777783 C 7.480180416666667 3.5852052777777783 6.894495324074075 3.813724027777778 6.452692407407408 4.255526944444445 L 4.255526944444445 6.454385138888889 C 3.4853341203703705 7.224577962962964 3.3651501851851857 8.429802777777779 3.969455324074074 9.337106851851852 L 5.951643888888889 12.311236064814814 C 5.721432407407407 12.788586342592595 5.514919166666668 13.277785740740741 5.338875092592593 13.785605185185187 L 1.8366136574074075 14.486396018518521 C 0.7685000925925927 14.699680185185185 0 15.637453425925926 0 16.7275725 L 0 19.8354275 C 0 20.923853842592596 0.7685000925925927 21.863319814814815 1.8366136574074075 22.076603981481483 L 5.338875092592593 22.777394814814816 C 5.514919166666668 23.28352152777778 5.721432407407407 23.776106388888888 5.951643888888889 24.250071203703705 L 3.969455324074074 27.22420041666667 C 3.3651501851851857 28.131504490740742 3.4853341203703705 29.33842203703704 4.255526944444445 30.108614861111114 L 6.452692407407408 32.307473055555555 C 6.894495324074075 32.747583240740745 7.480180416666667 32.97779472222222 8.069250972222223 32.97779472222222 C 8.507668425925926 32.97779472222222 8.949471342592593 32.849147129629635 9.337106851851852 32.59185194444445 L 12.311236064814814 30.60966337962963 C 12.786893611111111 30.841567592592597 13.27609300925926 31.046388101851853 13.783912453703705 31.222432175925928 L 14.484703287037037 34.724693611111114 C 14.699680185185185 35.794499907407406 15.637453425925926 36.56130726851852 16.72587976851852 36.56130726851852 L 19.83373476851852 36.56130726851852 C 20.923853842592596 36.56130726851852 21.863319814814815 35.794499907407406 22.074911250000003 34.724693611111114 L 22.777394814814816 31.222432175925928 C 23.28352152777778 31.046388101851853 23.776106388888888 30.839874861111113 24.250071203703705 30.60966337962963 L 27.22589314814815 32.59185194444445 C 27.611835925925927 32.849147129629635 28.053638842592594 32.97779472222222 28.490363564814817 32.97779472222222 C 29.082819583333336 32.97779472222222 29.666811944444447 32.747583240740745 30.108614861111114 32.307473055555555 L 32.30578032407408 30.108614861111114 C 33.07597314814815 29.33842203703704 33.19615708333334 28.131504490740742 32.59185194444445 27.22420041666667 L 30.60797064814815 24.250071203703705 C 30.839874861111113 23.774413657407408 31.046388101851853 23.28352152777778 31.222432175925928 22.777394814814816 L 34.72300087962963 22.076603981481483 C 35.79280717592593 21.863319814814815 36.56130726851852 20.923853842592596 36.56130726851852 19.8354275 L 36.56130726851852 16.7275725 C 36.56130726851852 15.637453425925926 35.79280717592593 14.699680185185185 34.72300087962963 14.486396018518521
+    nativeShape:
+      geometry: <a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/><a:gdLst><a:gd name="T0" fmla="*/ 10800 w 21600"/><a:gd name="T1" fmla="*/ 10800 h 21600"/><a:gd name="T2" fmla="*/ 10800 w 21600"/><a:gd name="T3" fmla="*/ 10800 h 21600"/><a:gd name="T4" fmla="*/ 10800 w 21600"/><a:gd name="T5" fmla="*/ 10800 h 21600"/><a:gd name="T6" fmla="*/ 10800 w 21600"/><a:gd name="T7" fmla="*/ 10800 h 21600"/></a:gdLst><a:ahLst/><a:cxnLst><a:cxn ang="0"><a:pos x="T0" y="T1"/></a:cxn><a:cxn ang="0"><a:pos x="T2" y="T3"/></a:cxn><a:cxn ang="0"><a:pos x="T4" y="T5"/></a:cxn><a:cxn ang="0"><a:pos x="T6" y="T7"/></a:cxn></a:cxnLst><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="21600" h="21600"><a:moveTo><a:pt x="18180" y="12132"/></a:moveTo><a:cubicBezTo><a:pt x="17710" y="12226"/><a:pt x="17327" y="12561"/><a:pt x="17170" y="13012"/></a:cubicBezTo><a:cubicBezTo><a:pt x="17083" y="13261"/><a:pt x="16981" y="13503"/><a:pt x="16868" y="13738"/></a:cubicBezTo><a:cubicBezTo><a:pt x="16658" y="14169"/><a:pt x="16694" y="14677"/><a:pt x="16959" y="15075"/></a:cubicBezTo><a:lnTo><a:pt x="18131" y="16833"/></a:lnTo><a:lnTo><a:pt x="16832" y="18132"/></a:lnTo><a:lnTo><a:pt x="15075" y="16960"/></a:lnTo><a:cubicBezTo><a:pt x="14850" y="16810"/><a:pt x="14589" y="16733"/><a:pt x="14326" y="16733"/></a:cubicBezTo><a:cubicBezTo><a:pt x="14126" y="16733"/><a:pt x="13924" y="16778"/><a:pt x="13738" y="16868"/></a:cubicBezTo><a:cubicBezTo><a:pt x="13504" y="16981"/><a:pt x="13262" y="17083"/><a:pt x="13012" y="17170"/></a:cubicBezTo><a:cubicBezTo><a:pt x="12561" y="17327"/><a:pt x="12226" y="17712"/><a:pt x="12133" y="18180"/></a:cubicBezTo><a:lnTo><a:pt x="11717" y="20249"/></a:lnTo><a:lnTo><a:pt x="9881" y="20249"/></a:lnTo><a:lnTo><a:pt x="9467" y="18180"/></a:lnTo><a:cubicBezTo><a:pt x="9373" y="17712"/><a:pt x="9039" y="17327"/><a:pt x="8588" y="17170"/></a:cubicBezTo><a:cubicBezTo><a:pt x="8339" y="17083"/><a:pt x="8096" y="16983"/><a:pt x="7861" y="16869"/></a:cubicBezTo><a:cubicBezTo><a:pt x="7675" y="16778"/><a:pt x="7474" y="16733"/><a:pt x="7273" y="16733"/></a:cubicBezTo><a:cubicBezTo><a:pt x="7011" y="16733"/><a:pt x="6750" y="16810"/><a:pt x="6525" y="16960"/></a:cubicBezTo><a:lnTo><a:pt x="4767" y="18132"/></a:lnTo><a:lnTo><a:pt x="3468" y="16833"/></a:lnTo><a:lnTo><a:pt x="4639" y="15075"/></a:lnTo><a:cubicBezTo><a:pt x="4904" y="14677"/><a:pt x="4939" y="14169"/><a:pt x="4732" y="13738"/></a:cubicBezTo><a:cubicBezTo><a:pt x="4618" y="13504"/><a:pt x="4516" y="13263"/><a:pt x="4429" y="13013"/></a:cubicBezTo><a:cubicBezTo><a:pt x="4273" y="12561"/><a:pt x="3888" y="12227"/><a:pt x="3419" y="12133"/></a:cubicBezTo><a:lnTo><a:pt x="1350" y="11718"/></a:lnTo><a:lnTo><a:pt x="1349" y="9882"/></a:lnTo><a:lnTo><a:pt x="3419" y="9468"/></a:lnTo><a:cubicBezTo><a:pt x="3888" y="9374"/><a:pt x="4273" y="9039"/><a:pt x="4429" y="8588"/></a:cubicBezTo><a:cubicBezTo><a:pt x="4516" y="8338"/><a:pt x="4617" y="8096"/><a:pt x="4731" y="7862"/></a:cubicBezTo><a:cubicBezTo><a:pt x="4940" y="7431"/><a:pt x="4905" y="6923"/><a:pt x="4639" y="6524"/></a:cubicBezTo><a:lnTo><a:pt x="3468" y="4767"/></a:lnTo><a:lnTo><a:pt x="4767" y="3468"/></a:lnTo><a:lnTo><a:pt x="6525" y="4639"/></a:lnTo><a:cubicBezTo><a:pt x="6750" y="4790"/><a:pt x="7011" y="4866"/><a:pt x="7273" y="4866"/></a:cubicBezTo><a:cubicBezTo><a:pt x="7474" y="4866"/><a:pt x="7674" y="4822"/><a:pt x="7861" y="4732"/></a:cubicBezTo><a:cubicBezTo><a:pt x="8095" y="4619"/><a:pt x="8337" y="4517"/><a:pt x="8586" y="4430"/></a:cubicBezTo><a:cubicBezTo><a:pt x="9039" y="4272"/><a:pt x="9373" y="3888"/><a:pt x="9467" y="3420"/></a:cubicBezTo><a:lnTo><a:pt x="9881" y="1350"/></a:lnTo><a:lnTo><a:pt x="11717" y="1350"/></a:lnTo><a:lnTo><a:pt x="12131" y="3420"/></a:lnTo><a:cubicBezTo><a:pt x="12225" y="3888"/><a:pt x="12560" y="4272"/><a:pt x="13012" y="4430"/></a:cubicBezTo><a:cubicBezTo><a:pt x="13261" y="4517"/><a:pt x="13502" y="4617"/><a:pt x="13737" y="4731"/></a:cubicBezTo><a:cubicBezTo><a:pt x="13924" y="4822"/><a:pt x="14125" y="4866"/><a:pt x="14326" y="4866"/></a:cubicBezTo><a:cubicBezTo><a:pt x="14589" y="4866"/><a:pt x="14850" y="4790"/><a:pt x="15075" y="4639"/></a:cubicBezTo><a:lnTo><a:pt x="16832" y="3468"/></a:lnTo><a:lnTo><a:pt x="18131" y="4767"/></a:lnTo><a:lnTo><a:pt x="16959" y="6524"/></a:lnTo><a:cubicBezTo><a:pt x="16694" y="6923"/><a:pt x="16660" y="7431"/><a:pt x="16867" y="7861"/></a:cubicBezTo><a:cubicBezTo><a:pt x="16980" y="8096"/><a:pt x="17083" y="8337"/><a:pt x="17170" y="8587"/></a:cubicBezTo><a:cubicBezTo><a:pt x="17327" y="9039"/><a:pt x="17710" y="9373"/><a:pt x="18180" y="9467"/></a:cubicBezTo><a:lnTo><a:pt x="20248" y="9882"/></a:lnTo><a:lnTo><a:pt x="20250" y="11718"/></a:lnTo><a:cubicBezTo><a:pt x="20250" y="11718"/><a:pt x="18180" y="12132"/><a:pt x="18180" y="12132"/></a:cubicBezTo><a:close/><a:moveTo><a:pt x="20513" y="8558"/></a:moveTo><a:lnTo><a:pt x="18445" y="8143"/></a:lnTo><a:cubicBezTo><a:pt x="18341" y="7844"/><a:pt x="18218" y="7554"/><a:pt x="18082" y="7273"/></a:cubicBezTo><a:lnTo><a:pt x="19254" y="5516"/></a:lnTo><a:cubicBezTo><a:pt x="19611" y="4980"/><a:pt x="19540" y="4268"/><a:pt x="19085" y="3813"/></a:cubicBezTo><a:lnTo><a:pt x="17787" y="2514"/></a:lnTo><a:cubicBezTo><a:pt x="17526" y="2253"/><a:pt x="17181" y="2118"/><a:pt x="16831" y="2118"/></a:cubicBezTo><a:cubicBezTo><a:pt x="16573" y="2118"/><a:pt x="16312" y="2193"/><a:pt x="16084" y="2345"/></a:cubicBezTo><a:lnTo><a:pt x="14326" y="3516"/></a:lnTo><a:cubicBezTo><a:pt x="14044" y="3380"/><a:pt x="13754" y="3258"/><a:pt x="13455" y="3155"/></a:cubicBezTo><a:lnTo><a:pt x="13041" y="1085"/></a:lnTo><a:cubicBezTo><a:pt x="12916" y="454"/><a:pt x="12361" y="0"/><a:pt x="11717" y="0"/></a:cubicBezTo><a:lnTo><a:pt x="9881" y="0"/></a:lnTo><a:cubicBezTo><a:pt x="9238" y="0"/><a:pt x="8684" y="454"/><a:pt x="8557" y="1085"/></a:cubicBezTo><a:lnTo><a:pt x="8143" y="3155"/></a:lnTo><a:cubicBezTo><a:pt x="7843" y="3258"/><a:pt x="7554" y="3381"/><a:pt x="7273" y="3516"/></a:cubicBezTo><a:lnTo><a:pt x="5516" y="2345"/></a:lnTo><a:cubicBezTo><a:pt x="5287" y="2193"/><a:pt x="5026" y="2118"/><a:pt x="4767" y="2118"/></a:cubicBezTo><a:cubicBezTo><a:pt x="4419" y="2118"/><a:pt x="4073" y="2253"/><a:pt x="3812" y="2514"/></a:cubicBezTo><a:lnTo><a:pt x="2514" y="3813"/></a:lnTo><a:cubicBezTo><a:pt x="2059" y="4268"/><a:pt x="1988" y="4980"/><a:pt x="2345" y="5516"/></a:cubicBezTo><a:lnTo><a:pt x="3516" y="7273"/></a:lnTo><a:cubicBezTo><a:pt x="3380" y="7555"/><a:pt x="3258" y="7844"/><a:pt x="3154" y="8144"/></a:cubicBezTo><a:lnTo><a:pt x="1085" y="8558"/></a:lnTo><a:cubicBezTo><a:pt x="454" y="8684"/><a:pt x="0" y="9238"/><a:pt x="0" y="9882"/></a:cubicBezTo><a:lnTo><a:pt x="0" y="11718"/></a:lnTo><a:cubicBezTo><a:pt x="0" y="12361"/><a:pt x="454" y="12916"/><a:pt x="1085" y="13042"/></a:cubicBezTo><a:lnTo><a:pt x="3154" y="13456"/></a:lnTo><a:cubicBezTo><a:pt x="3258" y="13755"/><a:pt x="3380" y="14046"/><a:pt x="3516" y="14326"/></a:cubicBezTo><a:lnTo><a:pt x="2345" y="16083"/></a:lnTo><a:cubicBezTo><a:pt x="1988" y="16619"/><a:pt x="2059" y="17332"/><a:pt x="2514" y="17787"/></a:cubicBezTo><a:lnTo><a:pt x="3812" y="19086"/></a:lnTo><a:cubicBezTo><a:pt x="4073" y="19346"/><a:pt x="4419" y="19482"/><a:pt x="4767" y="19482"/></a:cubicBezTo><a:cubicBezTo><a:pt x="5026" y="19482"/><a:pt x="5287" y="19406"/><a:pt x="5516" y="19254"/></a:cubicBezTo><a:lnTo><a:pt x="7273" y="18083"/></a:lnTo><a:cubicBezTo><a:pt x="7554" y="18220"/><a:pt x="7843" y="18341"/><a:pt x="8143" y="18445"/></a:cubicBezTo><a:lnTo><a:pt x="8557" y="20514"/></a:lnTo><a:cubicBezTo><a:pt x="8684" y="21146"/><a:pt x="9238" y="21599"/><a:pt x="9881" y="21599"/></a:cubicBezTo><a:lnTo><a:pt x="11717" y="21599"/></a:lnTo><a:cubicBezTo><a:pt x="12361" y="21599"/><a:pt x="12916" y="21146"/><a:pt x="13041" y="20514"/></a:cubicBezTo><a:lnTo><a:pt x="13456" y="18445"/></a:lnTo><a:cubicBezTo><a:pt x="13755" y="18341"/><a:pt x="14046" y="18219"/><a:pt x="14326" y="18083"/></a:cubicBezTo><a:lnTo><a:pt x="16084" y="19254"/></a:lnTo><a:cubicBezTo><a:pt x="16312" y="19406"/><a:pt x="16573" y="19482"/><a:pt x="16831" y="19482"/></a:cubicBezTo><a:cubicBezTo><a:pt x="17181" y="19482"/><a:pt x="17526" y="19346"/><a:pt x="17787" y="19086"/></a:cubicBezTo><a:lnTo><a:pt x="19085" y="17787"/></a:lnTo><a:cubicBezTo><a:pt x="19540" y="17332"/><a:pt x="19611" y="16619"/><a:pt x="19254" y="16083"/></a:cubicBezTo><a:lnTo><a:pt x="18082" y="14326"/></a:lnTo><a:cubicBezTo><a:pt x="18219" y="14045"/><a:pt x="18341" y="13755"/><a:pt x="18445" y="13456"/></a:cubicBezTo><a:lnTo><a:pt x="20513" y="13042"/></a:lnTo><a:cubicBezTo><a:pt x="21145" y="12916"/><a:pt x="21599" y="12361"/><a:pt x="21599" y="11718"/></a:cubicBezTo><a:lnTo><a:pt x="21599" y="9882"/></a:lnTo><a:cubicBezTo><a:pt x="21599" y="9238"/><a:pt x="21145" y="8684"/><a:pt x="20513" y="8558"/></a:cubicBezTo></a:path></a:pathLst></a:custGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="E8E8E8"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:noFill/></a:ln>
+      lineEnds: []
+      modelDigest: cbe61a4009655770fd3a1e7f4c545d9ddbc84bb00cd7a46587f8fe794de0fee8
+      paintDigest: 58a57afadb8fc5bb6f41925c19b77304fc7c892aabd2c29e09ac0bd2b3062546
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#E8E8E8'
+    sourceLayout: 7f489dfd000cb01b6180ce5626bbc99feacfc0c289d72c668d0c082805f1c18d
+  - elementId: slide-5-node-105-AutoShape-124
+    elementType: shape
+    bounds:
+      - 793.082
+      - 190.451
+      - 16
+      - 16
+    shapeName: custom
+    viewBox:
+      - 16
+      - 16
+    path: M 8 15 C 4.133333333333334 15 1 11.864444444444445 1 8 C 1 4.134814814814815 4.133333333333334 0.9992592592592593 8 0.9992592592592593 C 11.863703703703704 0.9992592592592593 15 4.134814814814815 15 8 C 15 11.864444444444445 11.863703703703704 15 8 15 M 8 0 C 3.582222222222222 0 0 3.582222222222222 0 8 C 0 12.417037037037037 3.582222222222222 16 8 16 C 12.417037037037037 16 15.99925925925926 12.417037037037037 15.99925925925926 8 C 15.99925925925926 3.582222222222222 12.417037037037037 0 8 0
+    nativeShape:
+      geometry: <a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/><a:gdLst><a:gd name="T0" fmla="*/ 10800 w 21600"/><a:gd name="T1" fmla="*/ 10800 h 21600"/><a:gd name="T2" fmla="*/ 10800 w 21600"/><a:gd name="T3" fmla="*/ 10800 h 21600"/><a:gd name="T4" fmla="*/ 10800 w 21600"/><a:gd name="T5" fmla="*/ 10800 h 21600"/><a:gd name="T6" fmla="*/ 10800 w 21600"/><a:gd name="T7" fmla="*/ 10800 h 21600"/></a:gdLst><a:ahLst/><a:cxnLst><a:cxn ang="0"><a:pos x="T0" y="T1"/></a:cxn><a:cxn ang="0"><a:pos x="T2" y="T3"/></a:cxn><a:cxn ang="0"><a:pos x="T4" y="T5"/></a:cxn><a:cxn ang="0"><a:pos x="T6" y="T7"/></a:cxn></a:cxnLst><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="21600" h="21600"><a:moveTo><a:pt x="10800" y="20250"/></a:moveTo><a:cubicBezTo><a:pt x="5580" y="20250"/><a:pt x="1350" y="16017"/><a:pt x="1350" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="1350" y="5582"/><a:pt x="5580" y="1349"/><a:pt x="10800" y="1349"/></a:cubicBezTo><a:cubicBezTo><a:pt x="16016" y="1349"/><a:pt x="20250" y="5582"/><a:pt x="20250" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="20250" y="16017"/><a:pt x="16016" y="20250"/><a:pt x="10800" y="20250"/></a:cubicBezTo><a:moveTo><a:pt x="10800" y="0"/></a:moveTo><a:cubicBezTo><a:pt x="4836" y="0"/><a:pt x="0" y="4836"/><a:pt x="0" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="0" y="16763"/><a:pt x="4836" y="21600"/><a:pt x="10800" y="21600"/></a:cubicBezTo><a:cubicBezTo><a:pt x="16763" y="21600"/><a:pt x="21599" y="16763"/><a:pt x="21599" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="21599" y="4836"/><a:pt x="16763" y="0"/><a:pt x="10800" y="0"/></a:cubicBezTo></a:path></a:pathLst></a:custGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="E8E8E8"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:noFill/></a:ln>
+      lineEnds: []
+      modelDigest: 62a499f0e661ee5d8906bd2b4426bb1c9039a34eec9d3ed16ee16fdb391d89dc
+      paintDigest: 58a57afadb8fc5bb6f41925c19b77304fc7c892aabd2c29e09ac0bd2b3062546
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#E8E8E8'
+    sourceLayout: 8f1dae3d2c14c502f4fbfb1b8d792247fb990980a6b4ff3eeb6212a822ed9d6d
+  - elementId: slide-5-node-106-AutoShape-125
+    elementType: shape
+    bounds:
+      - 796.457
+      - 193.889
+      - 9.188
+      - 9.188
+    shapeName: custom
+    viewBox:
+      - 9.188
+      - 9.188
+    path: M 4.594 8.0395 C 2.691743703703704 8.0395 1.1480746296296298 6.495830925925927 1.1480746296296298 4.594 C 1.1480746296296298 2.6921690740740742 2.691743703703704 1.1485 4.594 1.1485 C 6.495830925925927 1.1485 8.03907462962963 2.6921690740740742 8.03907462962963 4.594 C 8.03907462962963 6.495830925925927 6.495830925925927 8.0395 4.594 8.0395 M 4.594 0 C 2.054538888888889 0 0 2.0558150000000004 0 4.594 C 0 7.13175962962963 2.054538888888889 9.18757462962963 4.594 9.18757462962963 C 7.130908888888889 9.18757462962963 9.188 7.13175962962963 9.188 4.594 C 9.188 2.0558150000000004 7.130908888888889 0 4.594 0
+    nativeShape:
+      geometry: <a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/><a:gdLst><a:gd name="T0" fmla="*/ 10800 w 21600"/><a:gd name="T1" fmla="*/ 10800 h 21600"/><a:gd name="T2" fmla="*/ 10800 w 21600"/><a:gd name="T3" fmla="*/ 10800 h 21600"/><a:gd name="T4" fmla="*/ 10800 w 21600"/><a:gd name="T5" fmla="*/ 10800 h 21600"/><a:gd name="T6" fmla="*/ 10800 w 21600"/><a:gd name="T7" fmla="*/ 10800 h 21600"/></a:gdLst><a:ahLst/><a:cxnLst><a:cxn ang="0"><a:pos x="T0" y="T1"/></a:cxn><a:cxn ang="0"><a:pos x="T2" y="T3"/></a:cxn><a:cxn ang="0"><a:pos x="T4" y="T5"/></a:cxn><a:cxn ang="0"><a:pos x="T6" y="T7"/></a:cxn></a:cxnLst><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="21600" h="21600"><a:moveTo><a:pt x="10800" y="18900"/></a:moveTo><a:cubicBezTo><a:pt x="6328" y="18900"/><a:pt x="2699" y="15271"/><a:pt x="2699" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="2699" y="6329"/><a:pt x="6328" y="2700"/><a:pt x="10800" y="2700"/></a:cubicBezTo><a:cubicBezTo><a:pt x="15271" y="2700"/><a:pt x="18899" y="6329"/><a:pt x="18899" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="18899" y="15271"/><a:pt x="15271" y="18900"/><a:pt x="10800" y="18900"/></a:cubicBezTo><a:moveTo><a:pt x="10800" y="0"/></a:moveTo><a:cubicBezTo><a:pt x="4830" y="0"/><a:pt x="0" y="4833"/><a:pt x="0" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="0" y="16766"/><a:pt x="4830" y="21599"/><a:pt x="10800" y="21599"/></a:cubicBezTo><a:cubicBezTo><a:pt x="16764" y="21599"/><a:pt x="21600" y="16766"/><a:pt x="21600" y="10800"/></a:cubicBezTo><a:cubicBezTo><a:pt x="21600" y="4833"/><a:pt x="16764" y="0"/><a:pt x="10800" y="0"/></a:cubicBezTo></a:path></a:pathLst></a:custGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="E8E8E8"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:noFill/></a:ln>
+      lineEnds: []
+      modelDigest: dc347e6c5858ae5d6718f10a617d2236e6ebda42c4374deed591e1c22aacedfd
+      paintDigest: 58a57afadb8fc5bb6f41925c19b77304fc7c892aabd2c29e09ac0bd2b3062546
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#E8E8E8'
+    sourceLayout: 59d625acf2fe27089d21155bb33c7505f825fda009288d75c94f2ae8f3ab874d

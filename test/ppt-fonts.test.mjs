@@ -20,8 +20,9 @@ it('uses the paired Chinese face for Chinese text and the Latin face for English
 })
 
 describe('PPT bilingual catalog', () => {
-  it('has English-only visible preview content and Chinese source examples in every pack', async () => {
+  it('keeps maintained packs English-previewed and the imported brand pack Chinese', async () => {
     const root = path.resolve(import.meta.dirname, '../.build/ppt-runtime/templates')
+    const imported = new Set(['dsh-group-ppt-template'])
     let count = 0
     function inspect(value, file) {
       if (!value || typeof value !== 'object') return
@@ -34,16 +35,24 @@ describe('PPT bilingual catalog', () => {
     for (const category of await readdir(root)) for (const slug of await readdir(path.join(root, category))) {
       const dir = path.join(root, category, slug)
       const { definition } = JSON.parse(await readFile(path.join(dir, 'metadata.json'), 'utf8'))
-      expect(definition.previewLanguage).toBe('en')
+      expect(definition.previewLanguage).toBe(imported.has(slug) ? 'zh' : 'en')
       expect(definition.fonts.en.title).toBeTruthy()
       expect(definition.fonts.zh.title).toBeTruthy()
       expect(definition.fonts.fallbacks.zh.Windows).toBeTruthy()
-      for (const page of await readdir(path.join(dir, 'source/pages'))) inspect(yaml.load(await readFile(path.join(dir, 'source/pages', page), 'utf8')), `${slug}/${page}`)
-      const chinese = await Promise.all((await readdir(path.join(dir, 'source-zh/pages'))).map(page => readFile(path.join(dir, 'source-zh/pages', page), 'utf8')))
+      const sourcePages = (await readdir(path.join(dir, 'source/pages'))).sort()
+      const chinesePages = (await readdir(path.join(dir, 'source-zh/pages'))).sort()
+      expect(chinesePages).toEqual(sourcePages)
+      const source = await Promise.all(sourcePages.map(page => readFile(path.join(dir, 'source/pages', page), 'utf8')))
+      const chinese = await Promise.all(chinesePages.map(page => readFile(path.join(dir, 'source-zh/pages', page), 'utf8')))
       expect(chinese.join('')).toMatch(/[\u3400-\u9fff]/u)
+      if (imported.has(slug)) {
+        expect(source).toEqual(chinese)
+      } else {
+        for (const [index, page] of sourcePages.entries()) inspect(yaml.load(source[index]), `${slug}/${page}`)
+      }
       count++
     }
-    expect(count).toBe(16)
+    expect(count).toBe(17)
   })
 })
 
