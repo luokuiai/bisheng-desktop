@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { requestImageDimensions } from '@deepseek-ai/dsh-attachment'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFile } from 'node:fs/promises'
-import { apply as applyEnterprise } from '../packages/dsh-desktop-enterprise/index.js'
+import { apply as applyEnterprise, enterpriseGatewayFailure } from '../packages/dsh-desktop-enterprise/index.js'
 import { startEnterpriseCredentialBroker } from '../src/main/enterprise/credential-broker'
 import { createEnterpriseFetch } from '../src/main/enterprise/platform-fetch'
 import { EnterpriseService } from '../src/main/enterprise/enterprise-service'
@@ -26,6 +26,18 @@ type RegisteredRoute = {
   requestBody?: string
   fetch: (request: Request) => Promise<Response>
 }
+
+describe('enterprise gateway failure copy', () => {
+  it('keeps the transport cause instead of reporting a missing login', () => {
+    const cause = Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' })
+    const failure = enterpriseGatewayFailure(cause, 6 * 1024 * 1024) as Error & { status: number; cause: unknown }
+    expect(failure.status).toBe(503)
+    expect(failure.message).toContain('ECONNRESET')
+    expect(failure.message).toContain('6144 KB')
+    expect(failure.message).not.toContain('login is not available')
+    expect(failure.cause).toBe(cause)
+  })
+})
 
 function createPluginContext(
   llm?: { registerAdapter: (...args: never[]) => unknown },
