@@ -72,7 +72,7 @@ DeepSeek Harness already provides the Agent runtime and Web UI. DSH Desktop adds
 
 ## PPT generation
 
-Enable the **PPT** button, choose a template, and describe the deck you need. The built-in catalog includes **16 templates and 192 layouts** with editable PPTX output. Previews use English; decks can use English or Chinese, with corresponding font settings. Preview language does not determine output language.
+Enable the **PPT** button, choose a template, and describe the deck you need. The built-in catalog includes **17 templates and 214 layouts** with editable PPTX output. Sixteen maintained packs use English previews; the imported group brand template keeps its Chinese previews. Decks can use English or Chinese, with corresponding font settings. Preview language does not determine output language.
 
 PPT is preinstalled, and its automatic instructions apply only to sessions where the PPT button is enabled. See the [PPT runtime guide](packages/ppt-runtime/README.md) for templates, validation, and source acknowledgments.
 

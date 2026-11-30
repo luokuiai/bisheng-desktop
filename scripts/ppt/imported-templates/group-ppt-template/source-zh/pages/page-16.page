@@ -1,0 +1,155 @@
+pageType: content
+background:
+  type: solid
+  color: '#FFFFFF'
+elements:
+  - elementId: slide-16-node-319-layer-5--2
+    elementType: image
+    bounds:
+      - 0
+      - 0.074
+      - 935.375
+      - 538.477
+    src: media/dc396d5f39ced417f4eb66b6.jpg
+    fit:
+      mode: fill
+    sourceLayout: d37241942a5c46fef9dd88e9254753ad95fe6da5cea128152e4a97e8c272cae7
+  - elementId: slide-16-node-320-layer-6--13
+    elementType: shape
+    bounds:
+      - 29.52
+      - 502.56
+      - 872.64
+      - 0
+    shapeName: line
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="line"><a:avLst/></a:prstGeom>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="3175" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="0E2841"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:srgbClr></a:solidFill><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: 5fba72f7abdf16eb1235f4f95ebc771f89bac58d401a884dc11069a020b15733
+      paintDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+      lineDigest: 1b9ac0d9494cca1e8e2b41995f5ec8de1bb20a5e4bafa226ca2e530077000a92
+    border:
+      style: solid
+      width: 0.25
+      color: '#4A5E71'
+    sourceLayout: b75784e56fd5c274591c03adc24dcef8c327e58d6253a515a81cfb88508983d5
+  - elementId: slide-16-node-321-layer-7--4
+    elementType: image
+    bounds:
+      - 623.915
+      - 15.203
+      - 236.799
+      - 19.86
+    src: media/3c02dcc14c3a342ab058f193.png
+    fit:
+      mode: fill
+    sourceLayout: 0446946e612788854dc9422f8c9249fd5808e98e764080da6670a6724c6a3623
+  - elementId: slide-16-node-322-layer-8--6
+    elementType: image
+    bounds:
+      - 20.885
+      - 18.088
+      - 163.522
+      - 34.909
+    src: media/6a4b7d0cb7b3563333efed46.png
+    fit:
+      mode: fill
+    crop:
+      top: 0.17973
+      bottom: 0.19073
+      left: 0
+      right: 0
+    sourceLayout: 4b7812a8c581932c07005caf4b9a91f9095560a0b5d4b48a97ae4821e08498ff
+  - elementId: slide-16-node-323-1
+    elementType: text
+    bounds:
+      - 840.358
+      - 505.795
+      - 61.535
+      - 28.625
+    content:
+      fontFamily: 等线
+      fontSize: 18
+      color: '#4A5E71'
+      align:
+        - left
+        - top
+      wrap: true
+      text: <p><span style="color:#4A5E71;font-size:18px;font-family:等线;font-weight:700">15</span></p>
+      paragraphs:
+        - runs:
+            - text: '15'
+              options:
+                fontSize: 18
+                fontFamily: 等线
+                color: '#4A5E71'
+                bold: true
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="914400" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr b="1"><a:solidFill><a:schemeClr val="tx2"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:schemeClr></a:solidFill></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1800" kern="1200" b="1" altLang="en-US" smtClean="0"><a:solidFill><a:srgbClr val="4A5E71"/></a:solidFill><a:latin typeface="等线"/><a:ea typeface="等线"/><a:cs typeface="等线"/></a:rPr><a:t>15</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US"/></a:p></p:txBody>
+      textBox: false
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+    sourceLayout: 2ff57f53cd0d5193a1ca5843173ca1ed3862659084ea7980bdf50fb9dddc2c71
+  - elementId: slide-16-node-324-2
+    elementType: text
+    bounds:
+      - 287.9
+      - 228.254
+      - 380.142
+      - 36.352
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 24
+      color: '#0068B7'
+      align:
+        - left
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#0068B7;font-size:24px;font-family:微软雅黑;letter-spacing:3px">PPT</span><span style="color:#0068B7;font-size:24px;font-family:微软雅黑;letter-spacing:3px">制作注意事项及相关规范</span></p>
+      paragraphs:
+        - runs:
+            - text: PPT
+              options:
+                fontSize: 24
+                fontFamily: 微软雅黑
+                color: '#0068B7'
+                letterSpacing: 3
+            - text: 制作注意事项及相关规范
+              options:
+                fontSize: 24
+                fontFamily: 微软雅黑
+                color: '#0068B7'
+                letterSpacing: 3
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="en-US" sz="2400" kern="1200" altLang="zh-CN" spc="300" dirty="0"><a:solidFill><a:srgbClr val="0068B7"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>PPT</a:t></a:r><a:r><a:rPr lang="zh-CN" sz="2400" kern="1200" altLang="en-US" spc="300" dirty="0"><a:solidFill><a:srgbClr val="0068B7"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>制作注意事项及相关规范</a:t></a:r></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 693ac5247951108330187bcb07a9aed41127d6db8ae9c4313cae1679f84e1ccf

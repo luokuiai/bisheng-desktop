@@ -1,0 +1,342 @@
+pageType: content
+background:
+  type: solid
+  color: '#FFFFFF'
+elements:
+  - elementId: slide-22-node-652-layer-4--11
+    elementType: image
+    bounds:
+      - 0
+      - 0.074
+      - 935.375
+      - 538.477
+    src: media/423b0eadef57fd761a9e375c.jpg
+    fit:
+      mode: fill
+    sourceLayout: a012e54a5c069b584c66a5ac69461d8009b8e0ee86963f59cb8853fc4633a563
+  - elementId: slide-22-node-653-layer-5--13
+    elementType: image
+    bounds:
+      - 537.84
+      - 144.83
+      - 173.91
+      - 248.966
+    src: media/9d6532aae1e069a550c732e7.png
+    fit:
+      mode: fill
+    sourceLayout: 44fc2a10cb0856ee1a1aef69e6ffd91bdc3c324b2f86f66e8c0edc9b16cd72b1
+  - elementId: slide-22-node-654-layer-8--4
+    elementType: text
+    bounds:
+      - 58.432
+      - 390.546
+      - 245.625
+      - 90.879
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 18
+      color: '#FFFFFF'
+      align:
+        - left
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#FFFFFF;font-size:18px;font-family:微软雅黑;font-weight:700">贵州高速投资集团有限公司</span></p><p><span style="color:#FFFFFF;font-size:12px;font-family:微软雅黑">地址：</span><span style="color:#FFFFFF;font-size:12px;font-family:微软雅黑">贵州省贵阳市云岩区北京路</span><span style="color:#FFFFFF;font-size:12px;font-family:微软雅黑">310</span><span style="color:#FFFFFF;font-size:12px;font-family:微软雅黑">号</span></p><p><span style="color:#FFFFFF;font-size:12px;font-family:微软雅黑">联系方式：</span><span style="color:#FFFFFF;font-size:12px;font-family:微软雅黑">XXXXXXXX</span></p><p><span style="color:#FFFFFF;font-size:12px;font-family:微软雅黑">联系人：</span><span style="color:#FFFFFF;font-size:12px;font-family:微软雅黑">XXX</span></p>
+      paragraphs:
+        - runs:
+            - text: 贵州高速投资集团有限公司
+              options:
+                fontSize: 18
+                fontFamily: 微软雅黑
+                color: '#FFFFFF'
+                bold: true
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 6
+          tabStops: []
+        - runs:
+            - text: 地址：
+              options:
+                fontSize: 12
+                fontFamily: 微软雅黑
+                color: '#FFFFFF'
+            - text: 贵州省贵阳市云岩区北京路
+              options:
+                fontSize: 12
+                fontFamily: 微软雅黑
+                color: '#FFFFFF'
+            - text: '310'
+              options:
+                fontSize: 12
+                fontFamily: 微软雅黑
+                color: '#FFFFFF'
+            - text: 号
+              options:
+                fontSize: 12
+                fontFamily: 微软雅黑
+                color: '#FFFFFF'
+          fontSize: 12
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 6
+          tabStops: []
+        - runs:
+            - text: 联系方式：
+              options:
+                fontSize: 12
+                fontFamily: 微软雅黑
+                color: '#FFFFFF'
+            - text: XXXXXXXX
+              options:
+                fontSize: 12
+                fontFamily: 微软雅黑
+                color: '#FFFFFF'
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 6
+          tabStops: []
+        - runs:
+            - text: 联系人：
+              options:
+                fontSize: 12
+                fontFamily: 微软雅黑
+                color: '#FFFFFF'
+            - text: XXX
+              options:
+                fontSize: 12
+                fontFamily: 微软雅黑
+                color: '#FFFFFF'
+          fontSize: 12
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 6
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:spcAft><a:spcPts val="600"/></a:spcAft><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1800" kern="1200" altLang="en-US" b="1" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>贵州高速投资集团有限公司</a:t></a:r><a:endParaRPr lang="en-US" altLang="zh-CN" sz="1800" b="1" dirty="0" smtClean="0"><a:solidFill><a:schemeClr val="bg1"/></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:spcAft><a:spcPts val="600"/></a:spcAft><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1200" kern="1200" altLang="en-US" b="0" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>地址：</a:t></a:r><a:r><a:rPr lang="zh-CN" sz="1200" kern="1200" altLang="en-US" b="0" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>贵州省贵阳市云岩区北京路</a:t></a:r><a:r><a:rPr lang="en-US" sz="1200" kern="1200" altLang="zh-CN" b="0" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>310</a:t></a:r><a:r><a:rPr lang="zh-CN" sz="1200" kern="1200" altLang="en-US" b="0" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>号</a:t></a:r><a:endParaRPr lang="en-US" altLang="zh-CN" sz="1200" b="0" kern="1200" dirty="0" smtClean="0"><a:solidFill><a:schemeClr val="bg1"/></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:spcAft><a:spcPts val="600"/></a:spcAft><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1200" kern="1200" altLang="en-US" b="0" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>联系方式：</a:t></a:r><a:r><a:rPr lang="en-US" sz="1200" kern="1200" altLang="zh-CN" b="0" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>XXXXXXXX</a:t></a:r></a:p><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:spcAft><a:spcPts val="600"/></a:spcAft><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1200" kern="1200" altLang="en-US" b="0" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>联系人：</a:t></a:r><a:r><a:rPr lang="en-US" sz="1200" kern="1200" altLang="zh-CN" b="0" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>XXX</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="1200" b="0" kern="1200" dirty="0"><a:solidFill><a:schemeClr val="bg1"/></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: c89ac8e460c588dbf266e8edb44911aa43fc09aae99ac9bf484b19a5a997cf39
+  - elementId: slide-22-node-655-layer-9--5
+    elementType: image
+    bounds:
+      - 304.057
+      - 396.05
+      - 73.267
+      - 73.267
+    src: media/b0f3d84da50df8442f08a6d2.jpg
+    fit:
+      mode: fill
+    sourceLayout: 154a29fcd6393dd9b04ffd177a33fe3260a750aa91e6edb30104ac796207e7d7
+  - elementId: slide-22-node-656-1
+    elementType: text
+    bounds:
+      - 660.625
+      - 499.25
+      - 210.5
+      - 28.625
+    content:
+      fontFamily: 等线
+      fontSize: 18
+      color: '#000000'
+      align:
+        - left
+        - top
+      wrap: true
+      text: <p><span style="color:#000000;font-size:18px;font-family:等线">21</span></p>
+      paragraphs:
+        - runs:
+            - text: '21'
+              options:
+                fontSize: 18
+                fontFamily: 等线
+                color: '#000000'
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="914400" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1800" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1800" kern="1200" altLang="en-US" smtClean="0"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="等线"/><a:ea typeface="等线"/><a:cs typeface="等线"/></a:rPr><a:t>21</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US"/></a:p></p:txBody>
+      textBox: false
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+    sourceLayout: 8e649b3148b5781c3dcd7170ed2a5377374b5e2c9275345c6dda0c78fc1e116e
+  - elementId: slide-22-node-657-3-shape
+    elementType: shape
+    bounds:
+      - 156.846
+      - 320.315
+      - 396.886
+      - 59.684
+    shapeName: wedgeRectCallout
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="wedgeRectCallout"><a:avLst><a:gd name="adj1" fmla="val -53946"/><a:gd name="adj2" fmla="val 36546"/></a:avLst></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="FFFFFF"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="12700" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: e129aea789e5aae80f9d86b25b35015a7ccbdabbd5800a498c35e64536ef38d4
+      paintDigest: 681a6580002fb91b337d0e61b9b94c08239f04dd8222789cb47952556468e064
+      lineDigest: 2d1e450ea1dfc360c2bea8b3e5243044d5ffc92149cf31ce391401ae48b65cbb
+    fill:
+      type: solid
+      color: '#FFFFFF'
+    border:
+      style: solid
+      width: 1
+      color: '#FFFFFF'
+    sourceLayout: 94f8f0c765d0350299b68b5b2c05a3827176ed8e80df9c6c596cc667a89dc85d
+  - elementId: slide-22-node-657-3-text
+    elementType: text
+    bounds:
+      - 156.846
+      - 320.315
+      - 396.886
+      - 59.684
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 16
+      color: '#000000'
+      align:
+        - center
+        - middle
+      wrap: true
+      text: <p><span style="color:#000000;font-size:16px;font-family:微软雅黑;letter-spacing:0px">司属各单位均可在</span><span style="color:#000000;font-size:16px;font-family:微软雅黑;letter-spacing:0px">PPT</span><span style="color:#000000;font-size:16px;font-family:微软雅黑;letter-spacing:0px">母版中更换本单位企业信息及公众号二维码等相关信息，本示例仅供参考，特此说明。</span></p>
+      paragraphs:
+        - runs:
+            - text: 司属各单位均可在
+              options:
+                fontSize: 16
+                fontFamily: 微软雅黑
+                color: '#000000'
+                letterSpacing: 0
+                baseline: 0
+            - text: PPT
+              options:
+                fontSize: 16
+                fontFamily: 微软雅黑
+                color: '#000000'
+                letterSpacing: 0
+                baseline: 0
+            - text: 母版中更换本单位企业信息及公众号二维码等相关信息，本示例仅供参考，特此说明。
+              options:
+                fontSize: 16
+                fontFamily: 微软雅黑
+                color: '#000000'
+                letterSpacing: 0
+                baseline: 0
+          fontSize: 16
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" rtlCol="0" anchor="ctr"/><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1" marR="0" lvl="0" indent="0" fontAlgn="auto"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr lang="zh-CN" sz="1600" kern="1200" kumimoji="0" altLang="en-US" b="0" i="0" u="none" strike="noStrike" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0" smtClean="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>司属各单位均可在</a:t></a:r><a:r><a:rPr lang="en-US" sz="1600" kern="1200" kumimoji="0" altLang="zh-CN" b="0" i="0" u="none" strike="noStrike" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0" smtClean="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>PPT</a:t></a:r><a:r><a:rPr lang="zh-CN" sz="1600" kern="1200" kumimoji="0" altLang="en-US" b="0" i="0" u="none" strike="noStrike" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0" smtClean="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>母版中更换本单位企业信息及公众号二维码等相关信息，本示例仅供参考，特此说明。</a:t></a:r><a:endParaRPr kumimoji="0" lang="zh-CN" altLang="en-US" sz="1600" b="0" i="0" u="none" strike="noStrike" kern="1200" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:prstClr val="black"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
+      textBox: false
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+    sourceLayout: a3ae606f3619f6ce5507aa9c6a688587d0095eba640ce7a226f6a179bfc6fc48
+  - elementId: slide-22-node-658-4-shape
+    elementType: shape
+    bounds:
+      - 788.489
+      - 11.318
+      - 126.072
+      - 59.684
+    shapeName: rect
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="rect"><a:avLst/></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="C00000"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="19050" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="C00000"/></a:solidFill><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: 81b528c1bf0ac2563b1fbd4ab90422462ccef2def81ffffe74d814f7a6d0ad4d
+      paintDigest: 75ab75224612d5ff8141cbfe7e4142272ac2b80961173555aef5cec5858838ee
+      lineDigest: a0c79d8833c879e1e3d5627797c513120ff44769e8c858437b105b03d6388633
+    fill:
+      type: solid
+      color: '#C00000'
+    border:
+      style: solid
+      width: 1.5
+      color: '#C00000'
+    sourceLayout: 3c90e71acc8206276c91fa3bb72a58bf518b1eaf3c52bf907cefb6a0c8bea198
+  - elementId: slide-22-node-658-4-text
+    elementType: text
+    bounds:
+      - 788.489
+      - 11.318
+      - 126.072
+      - 59.684
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 32
+      color: '#FFFFFF'
+      align:
+        - center
+        - middle
+      wrap: true
+      text: <p><span style="color:#FFFFFF;font-size:32px;font-family:微软雅黑;letter-spacing:0px;font-weight:700">示 例</span></p>
+      paragraphs:
+        - runs:
+            - text: 示 例
+              options:
+                fontSize: 32
+                fontFamily: 微软雅黑
+                color: '#FFFFFF'
+                letterSpacing: 0
+                baseline: 0
+                bold: true
+          fontSize: 32
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" rtlCol="0" anchor="ctr"/><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1" marR="0" lvl="0" indent="0" fontAlgn="auto"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buClrTx/><a:buSzTx/><a:buFontTx/><a:buNone/><a:tabLst/><a:defRPr/></a:pPr><a:r><a:rPr lang="zh-CN" sz="3200" kern="1200" kumimoji="0" altLang="en-US" b="1" i="0" u="none" strike="noStrike" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0" smtClean="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>示 例</a:t></a:r><a:endParaRPr kumimoji="0" lang="zh-CN" altLang="en-US" sz="3200" b="1" i="0" u="none" strike="noStrike" kern="1200" cap="none" spc="0" normalizeH="0" baseline="0" noProof="0" dirty="0"><a:ln><a:noFill/></a:ln><a:solidFill><a:prstClr val="white"/></a:solidFill><a:effectLst/><a:uLnTx/><a:uFillTx/><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
+      textBox: false
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+    sourceLayout: 8c779d384e9310426501f766a1437086350185fc2e30100ca77596f8a555f8a5

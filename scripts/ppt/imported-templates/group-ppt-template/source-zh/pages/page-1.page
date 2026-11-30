@@ -1,0 +1,160 @@
+pageType: cover
+background:
+  type: solid
+  color: '#FFFFFF'
+elements:
+  - elementId: slide-1-node-1-layer-4--7
+    elementType: image
+    bounds:
+      - 0
+      - 0.074
+      - 935.375
+      - 538.477
+    src: media/886c2712b3ff79ab2fd64152.jpg
+    fit:
+      mode: fill
+    sourceLayout: 7c23c9651943b666be4906922803c3c32fee50c81c7e64ee233b355e9d9c75a4
+  - elementId: slide-1-node-2-layer-5--4
+    elementType: image
+    bounds:
+      - 26.612
+      - 33.455
+      - 163.522
+      - 34.909
+    src: media/6a4b7d0cb7b3563333efed46.png
+    fit:
+      mode: fill
+    crop:
+      top: 0.17973
+      bottom: 0.19073
+      left: 0
+      right: 0
+    sourceLayout: c1757a7d1011b436b8aa2f98deb4ecb136bae70b22009ec4c6ae619ea123751e
+  - elementId: slide-1-node-3-3
+    elementType: text
+    bounds:
+      - 282.698
+      - 184.926
+      - 369.978
+      - 60.586
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 44
+      color: '#4A5E71'
+      align:
+        - left
+        - top
+      wrap: false
+      fit: shrink
+      text: <p><span style="color:#4A5E71;font-size:44px;font-family:微软雅黑;font-weight:700">幻灯片主标题编辑</span></p>
+      paragraphs:
+        - runs:
+            - text: 幻灯片主标题编辑
+              options:
+                fontSize: 44
+                fontFamily: 微软雅黑
+                color: '#4A5E71'
+                bold: true
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="none" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="4400" kern="1200" altLang="en-US" b="1" dirty="0"><a:solidFill><a:srgbClr val="4A5E71"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>幻灯片主标题编辑</a:t></a:r></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 404308e9f2b650e27efe678d63eb339d7e673a7ff895383ca25f47167d305edc
+  - elementId: slide-1-node-4-4
+    elementType: text
+    bounds:
+      - 347.323
+      - 249.595
+      - 240.728
+      - 41.198
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 28
+      color: '#4A5E71'
+      align:
+        - left
+        - top
+      wrap: false
+      fit: shrink
+      text: <p><span style="color:#4A5E71;font-size:28px;font-family:微软雅黑">幻灯片副标题编辑</span></p>
+      paragraphs:
+        - runs:
+            - text: 幻灯片副标题编辑
+              options:
+                fontSize: 28
+                fontFamily: 微软雅黑
+                color: '#4A5E71'
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="none" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="2800" kern="1200" altLang="en-US" dirty="0"><a:solidFill><a:srgbClr val="4A5E71"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>幻灯片副标题编辑</a:t></a:r></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 4a2a496c08e9dc80a133db70d0a1a09c5a9f63f8aca48a5db43dfcf657eb296e
+  - elementId: slide-1-node-5-5
+    elementType: text
+    bounds:
+      - 660.609
+      - 499.226
+      - 210.459
+      - 28.677
+    content:
+      fontFamily: 等线
+      fontSize: 17.54
+      color: '#000000'
+      align:
+        - left
+        - top
+      wrap: true
+      text: <p><span style="color:#000000;font-size:17.54px;font-family:等线">0</span></p>
+      paragraphs:
+        - runs:
+            - text: '0'
+              options:
+                fontSize: 17.54
+                fontFamily: 等线
+                color: '#000000'
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="890900" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1754" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1754" kern="1200" altLang="en-US" smtClean="0"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="等线"/><a:ea typeface="等线"/><a:cs typeface="等线"/></a:rPr><a:t>0</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US"/></a:p></p:txBody>
+      textBox: false
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+    sourceLayout: 854eb7d9b57084fc16f2d5f153afea5dfa405589926e088b5e332fddbc662f17

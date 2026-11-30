@@ -19,6 +19,7 @@ export const PPT_BUILD_INPUTS = [
   'scripts/generate-zara-ppt-templates.mjs',
   'scripts/localize-ppt-templates.mjs',
   'scripts/enrich-ppt-templates.mjs',
+  'scripts/prepare-imported-ppt-templates.mjs',
   'scripts/build-ppt-runtime.mjs',
   'scripts/ppt-package-projection.mjs',
   'scripts/ppt-build-cache.mjs',

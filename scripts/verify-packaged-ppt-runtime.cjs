@@ -18,6 +18,23 @@ async function countFiles(root, suffix) {
   return count
 }
 
+async function countPagePreviews(root) {
+  let count = 0
+  for (const category of await fs.readdir(root, { withFileTypes: true })) {
+    if (!category.isDirectory()) continue
+    for (const template of await fs.readdir(path.join(root, category.name), { withFileTypes: true })) {
+      if (!template.isDirectory()) continue
+      const pages = path.join(root, category.name, template.name, 'pages')
+      try {
+        count += await countFiles(pages, '.jpg')
+      } catch (error) {
+        if (error?.code !== 'ENOENT') throw error
+      }
+    }
+  }
+  return count
+}
+
 async function verifyRuntime(appRoot) {
   for (const packageName of ['dsh-ppt', 'dsh-ppt-composer']) {
     const packageRoot = path.join(appRoot, 'node_modules', packageName)
@@ -52,8 +69,8 @@ async function verifyRuntime(appRoot) {
   await import(pathToFileURL(path.join(adapter, 'lib', 'index.js')).href)
 
   const { definitions } = await import(pathToFileURL(path.join(core, 'lib', 'catalog.js')).href)
-  if (!Array.isArray(definitions) || definitions.length !== 16) {
-    throw new Error('Packaged dsh-ppt catalog does not contain sixteen templates')
+  if (!Array.isArray(definitions) || definitions.length !== 17) {
+    throw new Error('Packaged dsh-ppt catalog does not contain seventeen templates')
   }
   for (const definition of definitions) {
     await fs.access(path.join(references, definition.referenceDirectory, 'source', 'deck.pptd'))
@@ -62,8 +79,11 @@ async function verifyRuntime(appRoot) {
 
   const { previewFiles } = await import(pathToFileURL(path.join(core, 'lib', 'preview-manifest.js')).href)
   for (const relative of Object.values(previewFiles)) await fs.access(path.join(references, relative))
-  const previewCount = await countFiles(references, '.jpg')
-  if (previewCount !== 192) throw new Error('Packaged dsh-ppt contains ' + previewCount + ' previews; expected 192')
+  const previewCount = await countPagePreviews(references)
+  const expectedPreviewCount = definitions.reduce((count, definition) => count + definition.previewSlides.length, 0)
+  if (previewCount !== expectedPreviewCount) {
+    throw new Error('Packaged dsh-ppt contains ' + previewCount + ' page previews; expected ' + expectedPreviewCount)
+  }
 
   const { loadPptdProject } = await import(pathToFileURL(path.join(core, 'lib', 'pptd.js')).href)
   const { renderOfficeTemplatePreview } = await import(pathToFileURL(path.join(core, 'lib', 'office-template-preview.js')).href)
@@ -127,6 +147,7 @@ function useStableHelperCwd() {
 }
 
 module.exports.useStableHelperCwd = useStableHelperCwd
+module.exports.countPagePreviews = countPagePreviews
 
 if (require.main === module && process.argv[2] === '--verify-runtime') {
   useStableHelperCwd()
