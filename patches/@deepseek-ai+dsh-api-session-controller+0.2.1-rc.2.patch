@@ -205,7 +205,7 @@ index c246e9d..3c76864 100644
  		exports.SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS = SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS;
  		exports.SessionCreateError = SessionCreateError;
 diff --git a/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js b/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js
-index 730b8a4..627840b 100644
+index 730b8a4..0bf43d9 100644
 --- a/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js
 @@ -8,7 +8,7 @@ import { Remote, RemoteError, TypertRemoteService, principalOf, remoteErrorOf }
@@ -255,6 +255,22 @@ index 730b8a4..627840b 100644
  	async resolve(sessionId, observation) {
  		const live = this.liveAgent(sessionId);
  		if (live !== void 0) return live;
+@@ -277,12 +296,12 @@ var ApiSessionAgentController = class {
+ 		const projectionState = this.ctx.sessionProjections.stateOf(agent.session, "modelSelection");
+ 		if (projectionState === void 0) throw new Error("api-session: required modelSelection projection is not registered");
+ 		let picked = projectionState.pending === null ? void 0 : agentModelSelection(projectionState.pending);
+-		const defaultModel = this.ctx.agentDefaultModel;
++		const ctx = this.ctx;
+ 		const selection = {
+ 			get current() {
+-				if (picked !== void 0) return picked;
++				if (picked !== void 0) return ctx.llm.isProviderAllowed(picked.provider) ? picked : effectiveDefaultModel(ctx);
+ 				const loggedHeader = agent.session.requestHeader();
+-				if (loggedHeader === void 0) return defaultModel.currentSelection();
++				if (loggedHeader === void 0 || !ctx.llm.isProviderAllowed(loggedHeader.config.provider)) return effectiveDefaultModel(ctx);
+ 				const logged = loggedHeader.config;
+ 				return {
+ 					provider: logged.provider,
 @@ -353,9 +372,22 @@ var ApiSessionAgentController = class {
  		if (presets === void 0) return { setup: (_agentCtx, agent) => {
  			this.installSelection(agent);
@@ -325,7 +341,7 @@ index 730b8a4..627840b 100644
  			sessionId,
  			agentOptions: this.agentOptions(),
  			meta: {
-@@ -522,7 +563,7 @@ var ApiSessionAgentController = class {
+@@ -522,10 +563,10 @@ var ApiSessionAgentController = class {
  				...composition.agentPreset === void 0 ? {} : { agentPreset: composition.agentPreset }
  			},
  			setup: composition.setup
@@ -333,8 +349,32 @@ index 730b8a4..627840b 100644
 +		}));
  	}
  	agentOptions() {
- 		const { provider, model } = this.ctx.agentDefaultModel.currentSelection();
-@@ -839,6 +880,34 @@ var SessionCommandController = class {
+-		const { provider, model } = this.ctx.agentDefaultModel.currentSelection();
++		const { provider, model } = effectiveDefaultModel(this.ctx);
+ 		return {
+ 			provider,
+ 			model
+@@ -560,7 +601,7 @@ function agentModelSelection(selection) {
+ * @param defaultSelection - deployment default used before a Session selects a model.
+ * @returns successful non-empty provider groups and isolated provider failures.
+ */
+-async function buildModelCatalog(ctx, defaultSelection = ctx.agentDefaultModel.currentSelection()) {
++async function buildModelCatalog(ctx, defaultSelection = effectiveDefaultModel(ctx)) {
+ 	const providers = ctx.llm.listProviders();
+ 	const catalog = await Promise.all(providers.map(async (provider) => {
+ 		try {
+@@ -609,6 +650,10 @@ async function buildModelCatalog(ctx, defaultSelection = ctx.agentDefaultModel.c
+ 		failures: catalog.flatMap((item) => item.kind === "failure" ? [item.failure] : [])
+ 	};
+ }
++function effectiveDefaultModel(ctx) {
++	const configured = ctx.agentDefaultModel.currentSelection();
++	return ctx.get("desktopEnterpriseModelDefaults")?.resolve(configured) ?? configured;
++}
+ /**
+ * Check a GUI selection against the current available provider catalog.
+ * @param ctx - Host LLM registry.
+@@ -839,6 +884,34 @@ var SessionCommandController = class {
  			throw new RemoteError("gateway/internal", `failed to rename session "${request.sessionId}": ${String(error)}`, {});
  		}
  	}
@@ -369,7 +409,7 @@ index 730b8a4..627840b 100644
  	/**
  	* Create a new ordinary Session from an exact event prefix. An explicit
  	* `atSeq` is the inclusive cut; an omitted value selects the latest
-@@ -880,7 +949,7 @@ var SessionCommandController = class {
+@@ -880,7 +953,7 @@ var SessionCommandController = class {
  			const composition = await this.agents.composeAgent(this.agents.presetForObservation(source));
  			try {
  				const { provider, model } = this.ctx.agentDefaultModel.currentSelection();
@@ -378,7 +418,7 @@ index 730b8a4..627840b 100644
  					sessionId: childId,
  					seed,
  					inheritedEventCount: SessionLogOffset(boundary + 1),
-@@ -896,6 +965,7 @@ var SessionCommandController = class {
+@@ -896,6 +969,7 @@ var SessionCommandController = class {
  					},
  					setup: composition.setup
  				});
@@ -386,7 +426,7 @@ index 730b8a4..627840b 100644
  			} catch (error) {
  				throw new RemoteError("gateway/internal", `failed to fork session "${request.sessionId}": ${String(error)}`, {});
  			}
-@@ -1189,6 +1259,126 @@ function referencedImage(events, attachmentId) {
+@@ -1189,6 +1263,126 @@ function referencedImage(events, attachmentId) {
  		if (found !== void 0) return found;
  	}
  }
@@ -513,7 +553,7 @@ index 730b8a4..627840b 100644
  //#endregion
  //#region lib/types/control.js
  /** Live Session projection state with reconnect baselines. */
-@@ -2382,6 +2572,7 @@ let SessionSkillCatalog = (() => {
+@@ -2382,6 +2576,7 @@ let SessionSkillCatalog = (() => {
  				const scope = live ?? lease?.key;
  				try {
  					return { skills: (await skillRegistry.list({
@@ -521,7 +561,7 @@ index 730b8a4..627840b 100644
  						cwd,
  						scope
  					})).filter(isUserInvocable).map((skill) => ({
-@@ -2487,6 +2678,171 @@ const SessionMediaReferences = {
+@@ -2487,6 +2682,171 @@ const SessionMediaReferences = {
  		}), "session-controller: /api/file");
  	}
  };
@@ -693,7 +733,7 @@ index 730b8a4..627840b 100644
  //#endregion
  //#region lib/types/archived-session-gate.js
  /**
-@@ -2647,6 +3003,17 @@ var __disposeResources = (function(SuppressedError) {
+@@ -2647,6 +3007,17 @@ var __disposeResources = (function(SuppressedError) {
  function addressedSession(request) {
  	return request.address.kind === "session" ? request.address.sessionId : request.address.childSessionId;
  }
@@ -711,7 +751,7 @@ index 730b8a4..627840b 100644
  /** Host service backing the generated `ctx.remote.session` namespace. */
  let SessionController = (() => {
  	let _classSuper = TypertRemoteService;
-@@ -2661,6 +3028,7 @@ let SessionController = (() => {
+@@ -2661,6 +3032,7 @@ let SessionController = (() => {
  	let _openWorkspacePath_decorators;
  	let _workspacePathApplications_decorators;
  	let _rename_decorators;
@@ -719,7 +759,7 @@ index 730b8a4..627840b 100644
  	let _fork_decorators;
  	let _prompt_decorators;
  	let _attachment_decorators;
-@@ -2683,6 +3051,7 @@ let SessionController = (() => {
+@@ -2683,6 +3055,7 @@ let SessionController = (() => {
  			_openWorkspacePath_decorators = [Remote("openWorkspacePath")];
  			_workspacePathApplications_decorators = [Remote("workspacePathApplications")];
  			_rename_decorators = [Remote("rename")];
@@ -727,7 +767,7 @@ index 730b8a4..627840b 100644
  			_fork_decorators = [Remote("fork")];
  			_prompt_decorators = [Remote("prompt")];
  			_attachment_decorators = [Remote("attachment")];
-@@ -2808,6 +3177,17 @@ let SessionController = (() => {
+@@ -2808,6 +3181,17 @@ let SessionController = (() => {
  				},
  				metadata: _metadata
  			}, null, _instanceExtraInitializers);
@@ -745,7 +785,7 @@ index 730b8a4..627840b 100644
  			__esDecorate(this, null, _fork_decorators, {
  				kind: "method",
  				name: "fork",
-@@ -2975,10 +3355,12 @@ let SessionController = (() => {
+@@ -2975,10 +3359,12 @@ let SessionController = (() => {
  			this.canOpenPath = internals.canOpenPath ?? (() => config.nativeOpen ?? (internals.openPath !== void 0 || canOpenNativePath()));
  			ctx.plugin(SessionFileReferences);
  			ctx.plugin(SessionMediaReferences);
@@ -759,7 +799,7 @@ index 730b8a4..627840b 100644
  			});
  			ctx.on("session/disposed", (session) => {
  				ctx.emit("api-session/removed", session.id);
-@@ -3157,7 +3539,7 @@ let SessionController = (() => {
+@@ -3157,7 +3543,7 @@ let SessionController = (() => {
  			} catch (error) {
  				if (signal.aborted) throw new RemoteError("gateway/cancelled", "path open was aborted", {});
  				if (error instanceof RemoteError) throw error;
@@ -768,7 +808,7 @@ index 730b8a4..627840b 100644
  			}
  		}
  		/**
-@@ -3184,8 +3566,17 @@ let SessionController = (() => {
+@@ -3184,8 +3570,17 @@ let SessionController = (() => {
  			const hostPath = resolve(path);
  			const { fs } = this.ctx;
  			const mapped = fs.processPathFromHostPath(hostPath);
@@ -787,7 +827,7 @@ index 730b8a4..627840b 100644
  			return hostPath;
  		}
  		/**
-@@ -3196,6 +3587,10 @@ let SessionController = (() => {
+@@ -3196,6 +3591,10 @@ let SessionController = (() => {
  		rename(request) {
  			return this.commands.rename(request);
  		}
@@ -990,7 +1030,7 @@ index 2ba77b5..4af202f 100644
      /**
       * Create a Session for a new conversation, reusing the named blank Session
 diff --git a/node_modules/@deepseek-ai/dsh-api-session-controller/lib/types/agent.js b/node_modules/@deepseek-ai/dsh-api-session-controller/lib/types/agent.js
-index e2d3f71..888676c 100644
+index e2d3f71..b638699 100644
 --- a/node_modules/@deepseek-ai/dsh-api-session-controller/lib/types/agent.js
 +++ b/node_modules/@deepseek-ai/dsh-api-session-controller/lib/types/agent.js
 @@ -166,11 +166,13 @@ export class ApiSessionAgentController {

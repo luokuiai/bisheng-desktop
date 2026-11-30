@@ -310,6 +310,8 @@ These changes belong to `dsh-client-ui-model-selection`, `dsh-client-ui-conversa
 
 The `0.2.1-rc.2` Conversation patch explicitly injects `remote.session` for the send preflight. Cordis resolves that namespace in the caller's context when the model directory is first created. A plugin can replace the native model picker, so the send path must work before any picker opens. `test/model-revocation.test.mjs` covers that first send through the installed Cordis and Session Remote. Remove the declaration with the custom preflight when Harness provides an equivalent send contract.
 
+桌面普通模式和安全模式通过 `dsh-llm@0.2.1-rc.2` 的注册策略拒绝本地 CLI 使用的 `local-` 路由。模型目录和执行端共用这份注册表。普通模式下，企业模型已授权并完成注册后，`dsh-api-session-controller@0.2.1-rc.2` 从企业插件读取会话默认值，保留仍授权的已配置企业模型，否则使用企业目录的第一个模型。旧会话中的 CLI 路由按当前默认值执行。此策略发生在 Harness 后端，沿用既有 Profile 和依赖解析规则。目录与首条请求的回归见 `test/enterprise-model-sync-runtime.test.ts`。上游提供等价的路由禁用与默认模型策略后移除对应补丁。
+
 The conversation model trigger, menu/search labels, tooltips, and `/model` rows share an enterprise display-name formatter. A missing, blank, or internal-ID display name becomes localized “企业模型 {index}” / “Enterprise model {index}”; configured names remain intact. The catalog and selection requests retain their original IDs. Model-label regression cases cover both locales and distinguish multiple unnamed models.
 
 ### Turn usage model labels (Harness 0.2.0-rc.2, 2026-10-21)

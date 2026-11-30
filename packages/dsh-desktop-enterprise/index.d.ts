@@ -8,9 +8,18 @@ export interface EnterpriseAuditCapability {
   fields: AuditContextField[]
 }
 
+interface EnterpriseDefaultModel {
+  provider: string
+  model: string
+  reasoningEffort?: string
+}
+
 declare module '@deepseek-ai/cordis' {
   interface Context {
     enterpriseAuth: EnterpriseAuth
+    desktopEnterpriseModelDefaults?: {
+      resolve(configured: EnterpriseDefaultModel): EnterpriseDefaultModel | undefined
+    }
   }
 }
 

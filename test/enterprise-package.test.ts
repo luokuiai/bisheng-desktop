@@ -289,7 +289,7 @@ it('keeps sign-in focused and shows unified credits without model quotas', async
     )
     expect(source).toContain('ingestEnterpriseState(state)')
     expect(source).toContain('const delay = [\'authorizing\', \'refreshing\'].includes(latest.phase)')
-    expect(source).not.toContain('!modelsAvailable ||')
+    expect(source).toMatch(/if \(modelsAvailable\) \{\s*if \(!registration\) registration = llm\.registerAdapter/)
   })
 
   it('does not override enterprise service inject from the desktop patch', async () => {
