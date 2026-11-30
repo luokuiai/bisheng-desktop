@@ -287,7 +287,7 @@ describe('PPT catalog without a session', () => {
 })
 
 describe('PPT catalog migration', () => {
-  it.each(['DSH-PPT-AUTHORING-20260906-V2', 'DSH-PPT-AUTHORING-20260907-V3'])('refreshes %s with the current validation workflow', async (marker) => {
+  it.each(['DSH-PPT-AUTHORING-20260906-V2', 'DSH-PPT-AUTHORING-20260907-V3', 'DSH-PPT-AUTHORING-20260910-V4'])('refreshes %s with the current validation workflow', async (marker) => {
     const f = await fixture()
     const agent = await f.agent()
     await f.toggle(agent, true)
@@ -315,8 +315,8 @@ describe('PPT catalog migration', () => {
     await f.preStep(agent)
     const messages = automaticMessages(agent).filter(m => m.source.plugin === 'dsh-ppt-skill')
     expect(messages).toHaveLength(1)
-    expect(JSON.stringify(messages)).toContain('DSH-PPT-AUTHORING-20260910-V4')
-    expect(JSON.stringify(messages)).toContain('选用个人模板时')
+    expect(JSON.stringify(messages)).toContain('DSH-PPT-AUTHORING-20261130-V5')
+    expect(JSON.stringify(messages)).toContain('需要沿用模板的可编辑源页时')
     expect(JSON.stringify(messages)).toContain('image_generate')
     expect(JSON.stringify(messages)).not.toContain('IMAGE-TEMPLATES-V1')
     expect(JSON.stringify(messages)).not.toContain('Withdrawn template instructions')
