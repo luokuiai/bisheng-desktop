@@ -1583,10 +1583,11 @@ async function publishPptdDirectory(target, replace, writer) {
 	try {
 		await writer(stage);
 		if (!replace) {
+			if (await pathExists(resolved)) throw new Error(`Output directory already exists: ${resolved}. Choose another output_directory or remove it first.`);
 			try {
 				await rename(stage, resolved);
 			} catch (error) {
-				if (error.code === "EEXIST" || error.code === "ENOTEMPTY") throw new Error(`Output directory already exists: ${resolved}`);
+				if (["EEXIST", "ENOTEMPTY", "EPERM", "EACCES"].includes(error.code)) throw new Error(`Output directory already exists or cannot be replaced: ${resolved}. Choose another output_directory.`);
 				throw error;
 			}
 			return;
@@ -1613,6 +1614,15 @@ async function publishPptdDirectory(target, replace, writer) {
 			force: true
 		});
 	}
+}
+/** Pick a free sibling name so a repeated copy attempt never overwrites or dead-ends on Windows. */
+async function availableOutputDirectory(target) {
+	if (!await pathExists(target)) return target;
+	for (let index = 2; index <= 50; index += 1) {
+		const candidate = `${target}-${index}`;
+		if (!await pathExists(candidate)) return candidate;
+	}
+	throw new Error(`Output directory already exists: ${target}. Choose another output_directory.`);
 }
 function safeOutputRelative(value) {
 	if (value === "" || path.isAbsolute(value) || value.includes("\\")) throw new Error(`Unsafe generated path: ${value}`);
@@ -1667,6 +1677,7 @@ const MAX_PPTX_BYTES = 512 * 1024 * 1024;
 const MAX_DIAGNOSTICS = 200;
 const MAX_PROJECT_FILES = 1e3;
 const MAX_PROJECT_TEXT_BYTES = 2 * 1024 * 1024;
+const MAX_READ_OUTPUT_CHARS = 3e4;
 const MAX_PROJECT_ASSET_BYTES = 16 * 1024 * 1024;
 const PROJECT_TEXT_EXTENSIONS = new Set([".pptd", ".page"]);
 const PROJECT_ASSET_EXTENSIONS = new Set([
@@ -1840,7 +1851,7 @@ function registerPptdProjectTools(ctx, service) {
 			const definition = personal ? void 0 : DSH_PPT_TEMPLATE_DEFINITIONS.find((item) => item.id === template.id);
 			if (!personal && (definition === void 0 || typeof definition.referenceDirectory !== "string" || template.source === void 0)) throw new Error("该内置模板没有可复制的可编辑工程");
 			const slideCount = personal ? record.slideCount : template.source.slideCount ?? template.source.pageReferences.length;
-			const output = await outputWorkspacePath(workspace, args.output_directory, "output_directory");
+			const output = await availableOutputDirectory(await outputWorkspacePath(workspace, args.output_directory, "output_directory"));
 			exec.signal.throwIfAborted();
 			await service.mutate(sessionId(exec), personal ? "copy-personal-template" : "copy-built-in-template", { kind: "agent" }, async current => {
 				await publishPptdDirectory(output, false, async stage => {
@@ -2007,12 +2018,16 @@ function registerPptdProjectTools(ctx, service) {
 					sizeBytes: {
 						type: "integer",
 						required: true
+					},
+					truncated: {
+						type: "boolean",
+						required: true
 					}
 				}
 			},
 			render: (_args, value) => [{
 				type: "text",
-				text: `${value.projectPath}/${value.filePath} · ${value.sizeBytes} bytes · SHA-256 ${value.sha256}\n${value.content}`
+				text: `${value.projectPath}/${value.filePath} · ${value.sizeBytes} bytes · SHA-256 ${value.sha256}${value.truncated ? " · 内容已截断" : ""}\n${value.content}`
 			}]
 		},
 		async execute(args, exec) {
@@ -2021,12 +2036,15 @@ function registerPptdProjectTools(ctx, service) {
 			const target = await existingProjectFile(workspace, args.project_path, fileRelative, "file_path", PROJECT_TEXT_EXTENSIONS);
 			if ((await lstat(target)).size > MAX_PROJECT_TEXT_BYTES) throw new Error(`PPTD text files accept at most ${MAX_PROJECT_TEXT_BYTES} bytes`);
 			const bytes = await readFile(target, { signal: exec.signal });
+			const text = bytes.toString("utf8");
+			const truncated = text.length > MAX_READ_OUTPUT_CHARS;
 			return {
 				projectPath: projectFileRelative(args.project_path, "project_path"),
 				filePath: fileRelative,
-				content: bytes.toString("utf8"),
+				content: truncated ? `${text.slice(0, MAX_READ_OUTPUT_CHARS)}\n\n[已截断：文件共 ${text.length} 个字符，仅返回前 ${MAX_READ_OUTPUT_CHARS} 个。该页体量过大，请按布局骨架重建或只改写必要片段，不要用截断内容覆盖原文件。]` : text,
 				sha256: sha256(bytes),
-				sizeBytes: bytes.byteLength
+				sizeBytes: bytes.byteLength,
+				truncated
 			};
 		},
 		presentCall: (args) => ({
@@ -2793,7 +2811,7 @@ function clearAutomaticPptContext(agent, staleOnly = false) {
 		if (!source || source.form !== "snapshot") continue;
 		const plugin = sourcePluginName(source);
 		if (![SKILL_PLUGIN, "dsh-ppt-composer", "kimi-ppt-skill", "kimi-ppt-composer"].includes(plugin)) continue;
-		if (staleOnly && plugin !== "kimi-ppt-skill" && plugin !== "kimi-ppt-composer" && (plugin !== SKILL_PLUGIN || event.data.content?.some(part => part.type === "text" && part.text.includes("DSH-PPT-AUTHORING-20261130-V7")))) continue;
+		if (staleOnly && plugin !== "kimi-ppt-skill" && plugin !== "kimi-ppt-composer" && (plugin !== SKILL_PLUGIN || event.data.content?.some(part => part.type === "text" && part.text.includes("DSH-PPT-AUTHORING-20261130-V8")))) continue;
 		agent.session.append("user/message", createUserMessage({
 			content: [{ type: "text", text: "[Retired automatic PPT instructions cleared.]" }],
 			source: { kind: "plugin:dsh-ppt-context-cleared", plugin: "dsh-ppt-context-cleared" }

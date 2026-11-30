@@ -315,7 +315,7 @@ describe('PPT catalog migration', () => {
     await f.preStep(agent)
     const messages = automaticMessages(agent).filter(m => m.source.plugin === 'dsh-ppt-skill')
     expect(messages).toHaveLength(1)
-    expect(JSON.stringify(messages)).toContain('DSH-PPT-AUTHORING-20261130-V7')
+    expect(JSON.stringify(messages)).toContain('DSH-PPT-AUTHORING-20261130-V8')
     expect(JSON.stringify(messages)).toContain('需要沿用模板的可编辑源页时')
     expect(JSON.stringify(messages)).toContain('image_generate')
     expect(JSON.stringify(messages)).not.toContain('IMAGE-TEMPLATES-V1')
