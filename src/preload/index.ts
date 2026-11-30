@@ -662,6 +662,11 @@ contextBridge.exposeInMainWorld('dshEnterpriseChat', Object.freeze({
   },
   focusSettings: (): Promise<void> => ipcRenderer.invoke('enterprise-chat:focus-settings'),
   present: (value: EnterpriseChatPresentation): Promise<EnterpriseChatViewState> => ipcRenderer.invoke('enterprise-chat:present', value),
+  onExpandWorkspaceNavigation: (listener: () => void): (() => void) => {
+    const receive = (): void => listener()
+    ipcRenderer.on('enterprise-chat:expand-workspace-navigation', receive)
+    return () => ipcRenderer.removeListener('enterprise-chat:expand-workspace-navigation', receive)
+  },
   state: (): Promise<EnterpriseChatViewState> => ipcRenderer.invoke('enterprise-chat:state'),
   retry: (): Promise<void> => ipcRenderer.invoke('enterprise-chat:retry'),
   closeHostedApp: (restoreFocus?: boolean): Promise<void> => ipcRenderer.invoke('enterprise-chat:close-hosted-app', restoreFocus),

@@ -29,8 +29,9 @@ function fakeHead() {
 describe('enterprise module page theme', () => {
   it('keeps embedded module controls clickable in the macOS caption', () => {
     const mac = chatLayoutCss('darwin')
-    expect(mac).toMatch(/:is\(header:has\(> \[data-module-home-title\]\), \.luokui-app-catalog-heading\) \{[^}]*min-block-size: 50px;[^}]*-webkit-app-region: no-drag;/u)
-    expect(chatLayoutCss('win32')).not.toContain('min-block-size: 50px')
+    expect(mac).toMatch(/#dsh-module-caption-drag \{[^}]*block-size: 50px;[^}]*-webkit-app-region: drag;/u)
+    expect(mac).toMatch(/\[data-dsh-page\] #root :is\([^)]*button[^)]*input[\s\S]*?\) \{ -webkit-app-region: no-drag; \}/u)
+    expect(chatLayoutCss('win32')).not.toContain('dsh-module-caption-drag')
   })
   it('matches module routes but never conversation routes', () => {
     const route = new RegExp(MODULE_ROUTE_PATTERN, 'u')

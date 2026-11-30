@@ -54,6 +54,9 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-chat:not([hidden]) {
   -webkit-app-region: no-drag;
 }
 .dshWorkspaceModePicker > * { pointer-events: auto; }
+/* The macOS caption supplies the drag area behind this full-width layout box.
+   The measured hole and the switch itself exclude only the visible control. */
+html[data-platform=darwin] .dshModes > .dshWorkspaceModePicker { -webkit-app-region: initial; }
 /* Windows: the switch sits in the caption row so the chat card starts at the
    window edge. The strip stays click-through (only the switch takes input) and
    paints above the toolbar, which keeps its own buttons reachable. */

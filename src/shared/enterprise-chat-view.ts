@@ -14,6 +14,8 @@ export interface EnterpriseChatPresentation {
   visible: boolean
   /** Account-published module requested by the workspace navigation. */
   workspaceModule?: string
+  /** The windowed macOS rail ends before the caption button, which lives in the guest. */
+  showNavigationToggle?: boolean
   backdrop?: boolean
   bounds: EnterpriseViewBounds
   /** Left portion covered by the host sidebar, in CSS pixels. */
@@ -137,6 +139,7 @@ export function parseChatPresentation(value: unknown): EnterpriseChatPresentatio
   }
   const settings = input.settings === undefined ? undefined : parseEnterpriseSettingsSection(input.settings)
   if (input.backdrop !== undefined && typeof input.backdrop !== 'boolean') throw new Error('Invalid Chat backdrop.')
+  if (input.showNavigationToggle !== undefined && typeof input.showNavigationToggle !== 'boolean') throw new Error('Invalid navigation toggle.')
   const palette = parseEnterprisePalette(input.palette)
   const workspaceCard = input.workspaceCard
   if (workspaceCard !== undefined && typeof workspaceCard !== 'boolean') throw new Error('Invalid Chat workspace card.')
@@ -154,6 +157,7 @@ export function parseChatPresentation(value: unknown): EnterpriseChatPresentatio
   return {
     visible: input.visible,
     ...(input.workspaceModule === undefined ? {} : { workspaceModule: parseChatId(input.workspaceModule) }),
+    ...(input.showNavigationToggle === true ? { showNavigationToggle: true } : {}),
     theme: input.theme as 'light' | 'dark',
     locale: input.locale,
     settings,

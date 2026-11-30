@@ -1600,6 +1600,22 @@ it('opens an enterprise module inside the workspace chrome without unmounting th
   expect(ui.controller.snapshot().workspacePath).toBe('/chat')
 })
 
+it('presents a windowed macOS remote module from the rail edge and flush with the window top', async () => {
+  document.documentElement.dataset.platform = 'darwin'
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+    if (this.id === 'dsh-panel-remote') return new DOMRect(80, 0, 960, 700)
+    if (this.matches('[data-workspace-sidebar-toggle]')) return new DOMRect(90, 10, 30, 29)
+    return new DOMRect()
+  })
+  const ui = await mount(true, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true })
+  await ui.navigation([{ id: 'square', label: 'Discover', path: '/square', primary: true, active: false }])
+  await act(async () => { await ui.controller.openRemoteModule('square') })
+  expect(container.querySelector('[data-workspace-sidebar-toggle]')).not.toBeNull()
+  expect(window.dshEnterpriseChat.present).toHaveBeenLastCalledWith(expect.objectContaining({
+    visible: true, workspaceModule: 'square', showNavigationToggle: true, bounds: { x: 80, y: 0, width: 960, height: 700 }
+  }))
+})
+
 it('opens the tools-and-skills module reported as capabilities or legacy skills', async () => {
   const ui = await mount(true)
   await ui.navigation([

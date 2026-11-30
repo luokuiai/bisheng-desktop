@@ -178,6 +178,10 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
       window.addEventListener('keydown', handle, true)
       return () => window.removeEventListener('keydown', handle, true)
     }, [compact, shortcuts])
+    React.useEffect(() => window.dshEnterpriseChat?.onExpandWorkspaceNavigation?.(() => {
+      setCompact(false)
+      requestAnimationFrame(() => toggleRef.current?.focus({ preventScroll: true }))
+    }), [])
     // The Chat/Work switch paints above the caption toolbar but lives outside its
     // drag region, so a real press would start a window drag. Mirror the switch
     // rect onto the in-toolbar hole that carves the drag region out of the way.
