@@ -8,10 +8,14 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 const require = createRequire(import.meta.url)
 const script = join(import.meta.dirname, '../scripts/verify-packaged-ppt-runtime.cjs')
-const verifyPackagedPptRuntime = require('../scripts/verify-packaged-ppt-runtime.cjs') as (context: {
-  appOutDir: string
-  packager: { appInfo: { productFilename: string } }
-}) => Promise<void>
+const verifyPackagedPptRuntime = require('../scripts/verify-packaged-ppt-runtime.cjs') as ((
+  context: {
+    appOutDir: string
+    packager: { appInfo: { productFilename: string } }
+  }
+) => Promise<void>) & {
+  countPagePreviews(root: string): Promise<number>
+}
 
 const cleanups: string[] = []
 afterEach(async () => {
@@ -49,4 +53,15 @@ it('moves the Helper process out of the bundle before worker startup', () => {
   `], { encoding: 'utf8' })
   expect(child.status).toBe(0)
   expect(child.stdout).toBe(realpathSync(tmpdir()))
+})
+
+it('counts page previews without treating source media as gallery previews', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'dsh-ppt-page-previews-'))
+  cleanups.push(root)
+  await mkdir(join(root, 'business', 'template', 'pages'), { recursive: true })
+  await mkdir(join(root, 'business', 'template', 'source', 'media'), { recursive: true })
+  await writeFile(join(root, 'business', 'template', 'pages', '01.jpg'), 'preview')
+  await writeFile(join(root, 'business', 'template', 'pages', '02.jpg'), 'preview')
+  await writeFile(join(root, 'business', 'template', 'source', 'media', 'brand.jpg'), 'media')
+  expect(await verifyPackagedPptRuntime.countPagePreviews(root)).toBe(2)
 })

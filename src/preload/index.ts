@@ -1,7 +1,9 @@
 import { createAboutPresentation } from './about-presentation'
+import { APP_ICON_STYLES, createAppIcon, mountAppIconTheme } from './app-icon'
 import { renderSafeModeBannerLocale, type SafeModeBannerElements } from './safe-mode-locale'
+import { placeSafeModeBanner, workspaceSafeModeSeat } from './safe-mode-sidebar'
 import type { EnterpriseChatPresentation, EnterpriseChatViewState } from '../shared/enterprise-chat-view'
-import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import type { UpdateStatus } from '../shared/contracts'
 import { setupDesktopStoragePersistence } from './desktop-storage'
 import { setupDesktopNotificationBridge } from './desktop-notification'
@@ -9,6 +11,7 @@ import {
   isUpdateDismissed,
   shouldShowUpdate,
   updateHeadline,
+  updateDownloadLabel,
   type UpdateLocale
 } from './update-view'
 import { isPluginLoadError } from './plugin-error-view'
@@ -28,7 +31,7 @@ if (process.platform === 'darwin') {
     }
     ipcRenderer.on('dsh-desktop:window-fullscreen', receive)
     return () => ipcRenderer.removeListener('dsh-desktop:window-fullscreen', receive)
-  })
+  }, () => webFrame.getZoomFactor())
   window.addEventListener('unload', dispose, { once: true })
 }
 
@@ -52,7 +55,6 @@ let content: HTMLDivElement | undefined
 let currentStatus: UpdateStatus | undefined
 let dismissedVersion: string | null = null
 let dismissedTransientPhase: UpdateStatus['phase'] | null = null
-let installing = false
 let accepting = false
 
 const ROOT_ID = 'dsh-desktop-update-root'
@@ -171,7 +173,7 @@ function scheduleDomSync(): void {
 function runDomSync(): void {
   domSyncScheduled = false
   positionSafeModeFrame()
-  placeSafeModeBanner()
+  syncSafeModeBannerPlacement()
   mountMobileButton()
   pluginErrorToast.relocate(document)
   if (bootScanSettled) return
@@ -295,34 +297,12 @@ function renderMobileButton(): void {
   }
 }
 
-/**
- * Put the Safe Mode card into the sidebar, right above the settings row, and
- * keep it there across re-renders. A narrow sidebar shows only the compact
- * indicator button.
- */
-function placeSafeModeBanner(): void {
+function syncSafeModeBannerPlacement(): void {
   const host = safeModeBannerHost
   if (!host) return
   sidebarSettingsArea = liveElement(sidebarSettingsArea, '[data-dsh-sidebar-settings]')
-  const settingsArea = sidebarSettingsArea
-  if (!settingsArea?.parentElement) return
-  if (host.nextElementSibling !== settingsArea || host.parentElement !== settingsArea.parentElement) {
-    settingsArea.parentElement.insertBefore(host, settingsArea)
-  }
   sidebarRoot = liveElement(sidebarRoot, '[data-dsh-sidebar-root]')
-  const compact = sidebarRoot?.dataset.dshSidebarWide === 'false'
-  if (host.dataset.compact !== String(compact)) host.dataset.compact = String(compact)
-  if (compact || !sidebarRoot) return
-  // The card spans the sidebar's content width (14px inset on both sides,
-  // like the new-session button), whatever padding its container adds.
-  const parent = host.parentElement as HTMLElement
-  const parentStyle = getComputedStyle(parent)
-  const sidebarRect = sidebarRoot.getBoundingClientRect()
-  const parentRect = parent.getBoundingClientRect()
-  const left = Math.round(14 - (parentRect.left + parseFloat(parentStyle.paddingLeft) - sidebarRect.left))
-  const right = Math.round(14 - (sidebarRect.right - (parentRect.right - parseFloat(parentStyle.paddingRight))))
-  const margin = `0 ${right}px 8px ${left}px`
-  if (host.style.margin !== margin) host.style.margin = margin
+  placeSafeModeBanner(host, sidebarSettingsArea, sidebarRoot)
 }
 
 async function mountSafeModeBanner(): Promise<void> {
@@ -346,20 +326,39 @@ async function mountSafeModeBanner(): Promise<void> {
     // Theme comes from the Harness page's own custom properties, which
     // inherit into the shadow tree; the fallbacks match the light theme.
     style.textContent = `
-      :host([data-compact="true"]) { margin: 0 auto 8px; width: 32px; }
-      .bar { display:grid; gap:6px; padding:12px; border-radius:16px; color:var(--dsw-alias-label-primary, #27272a); background:var(--dsw-alias-bg-layer-1, rgba(255,255,255,.94)); }
+      :host([data-compact="true"]) { width: 36px; }
+      .bar { display:grid; gap:8px; padding:12px; border:1px solid var(--dsw-alias-border-l2, rgba(120,120,125,.25)); border-radius:12px; color:var(--dsw-alias-label-primary, #27272a); background:var(--dsw-alias-bg-layer-1, #fff); }
       :host([data-compact="true"]) .bar { display:none; }
       .head { display:flex; align-items:center; gap:8px; min-width:0; }
-      .dot { flex:none; width:7px; height:7px; border-radius:50%; background:#d97706; }
-      .title { font-size:12px; font-weight:700; line-height:1.3; }
-      .description { margin:0; color:var(--dsw-alias-label-secondary, #71717a); font-size:11px; font-weight:500; line-height:1.45; text-align:left; }
-      .actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:2px; }
-      .actions button { flex:1 1 auto; min-height:26px; padding:3px 8px; border:1px solid var(--dsw-alias-border-l2, rgba(120,120,125,.35)); border-radius:8px; color:var(--dsw-alias-label-primary, #3f3f46); background:transparent; cursor:pointer; font:inherit; font-size:11px; font-weight:600; white-space:nowrap; }
-      .actions button:hover { background:var(--dsw-alias-interactive-bg-hover, rgba(32,33,36,.08)); }
-      .actions button:disabled { opacity:.55; cursor:default; }
-      .compact { display:none; width:32px; height:32px; padding:0; border:1px solid var(--dsw-alias-border-l2, rgba(120,120,125,.35)); border-radius:9px; background:transparent; cursor:pointer; place-items:center; }
+      .dot { flex:none; width:7px; height:7px; border-radius:50%; background:var(--dsw-alias-state-warn-primary, #d97706); }
+      .title { font-size:13px; font-weight:650; line-height:1.3; }
+      .description { margin:0; color:var(--dsw-alias-label-secondary, #71717a); font-size:12px; line-height:1.45; text-align:start; }
+      .actions { display:grid; gap:6px; margin-top:2px; }
+      button {
+        box-sizing:border-box;
+        min-height:36px;
+        border:1px solid var(--dsw-alias-border-l2, rgba(120,120,125,.25));
+        border-radius:8px;
+        color:var(--dsw-alias-label-primary, #27272a);
+        background:transparent;
+        cursor:pointer;
+        -webkit-app-region:no-drag;
+      }
+      button:enabled:hover { background:var(--dsw-alias-interactive-bg-hover, rgba(32,33,36,.08)); }
+      button:focus-visible { outline:2px solid var(--dsw-alias-state-business-primary, #2563eb); outline-offset:2px; }
+      button:disabled { opacity:.55; cursor:default; }
+      .actions button { min-width:0; padding:6px 10px; font:inherit; font-size:13px; font-weight:600; line-height:1.3; }
+      .actions .exit {
+        border-color:transparent;
+        color:var(--dsw-alias-bg-layer-1, #fff);
+        background:var(--dsw-alias-label-primary, #27272a);
+      }
+      .actions .exit:enabled:hover {
+        background:color-mix(in srgb, var(--dsw-alias-label-primary, #27272a) 88%, var(--dsw-alias-bg-layer-1, #fff));
+      }
+      .compact { display:none; gap:6px; }
       :host([data-compact="true"]) .compact { display:grid; }
-      .compact:hover { background:var(--dsw-alias-interactive-bg-hover, rgba(32,33,36,.08)); }
+      .compact button { display:grid; width:100%; padding:0; place-items:center; font:600 16px/1 system-ui; }
     `
     const bar = document.createElement('div')
     bar.className = 'bar'
@@ -375,39 +374,49 @@ async function mountSafeModeBanner(): Promise<void> {
     actions.className = 'actions'
     const manage = document.createElement('button')
     manage.type = 'button'
-    manage.addEventListener('click', () => {
-      void ipcRenderer.invoke('safe-mode:manage')
-    })
     const exit = document.createElement('button')
     exit.type = 'button'
-    exit.addEventListener('click', () => {
-      manage.disabled = true
-      exit.disabled = true
-      void ipcRenderer.invoke('safe-mode:exit').then((result) => {
-        if (result?.blocked) {
-          manage.disabled = false
-          exit.disabled = false
-        }
-      }).catch(() => {
-        manage.disabled = false
-        exit.disabled = false
-      })
-    })
+    exit.className = 'exit'
     actions.append(manage, exit)
     head.append(dot, label)
     bar.append(head, description, actions)
+
+    const compactActions = document.createElement('div')
+    compactActions.className = 'compact'
     const compact = document.createElement('button')
     compact.type = 'button'
-    compact.className = 'compact'
     compact.appendChild(dot.cloneNode(true))
-    compact.addEventListener('click', () => {
-      void ipcRenderer.invoke('safe-mode:manage')
-    })
-    shadow.append(style, bar, compact)
-    safeModeBannerElements = { label, description, manage, exit, compact }
+    const compactExit = document.createElement('button')
+    compactExit.type = 'button'
+    compactExit.textContent = '↪'
+    compactActions.append(compact, compactExit)
+
+    const onManage = () => {
+      void ipcRenderer.invoke('safe-mode:manage').catch((error: unknown) => {
+        console.warn('[safe-mode] unable to open plugin management', error)
+      })
+    }
+    const setPending = (pending: boolean) => {
+      for (const button of [manage, exit, compact, compactExit]) button.disabled = pending
+    }
+    const onExit = () => {
+      setPending(true)
+      void ipcRenderer.invoke('safe-mode:exit').then((result) => {
+        if (result?.ok !== true) setPending(false)
+      }).catch((error: unknown) => {
+        console.warn('[safe-mode] unable to exit', error)
+        setPending(false)
+      })
+    }
+    manage.addEventListener('click', onManage)
+    compact.addEventListener('click', onManage)
+    exit.addEventListener('click', onExit)
+    compactExit.addEventListener('click', onExit)
+    shadow.append(style, bar, compactActions)
+    safeModeBannerElements = { label, description, manage, exit, compact, compactExit }
     renderSafeModeBannerLocale(safeModeBannerElements, locale)
     safeModeBannerHost = host
-    placeSafeModeBanner()
+    syncSafeModeBannerPlacement()
   } catch (error) {
     console.warn('[safe-mode] unable to mount status banner', error)
   }
@@ -442,6 +451,8 @@ function initializeUi(): void {
   }
   mount()
   mountAbout()
+  const disposeIconTheme = mountAppIconTheme(document, () => [content, aboutShadow])
+  window.addEventListener('unload', disposeIconTheme, { once: true })
   mountMobileButton()
   checkBootFailureInDom()
   domObserver.observe(document.documentElement, {
@@ -595,13 +606,16 @@ function positionSafeModeFrame(): void {
     const host = safeModeFrameHost
     if (!host?.isConnected) return
     layoutSidebarRoot = liveElement(layoutSidebarRoot, '[data-dsh-sidebar-root]')
-    const root = layoutSidebarRoot
-    if (root && root !== layoutObservedRoot && layoutResizeObserver) {
+    const navigation = workspaceSafeModeSeat(document)?.parentElement
+    const navigationWidth = navigation?.offsetWidth ?? 0
+    const sidebarRight = layoutSidebarRoot?.getBoundingClientRect().right ?? 0
+    const root = layoutSidebarRoot && sidebarRight >= navigationWidth ? layoutSidebarRoot : navigation ?? undefined
+    if (root !== layoutObservedRoot && layoutResizeObserver) {
       if (layoutObservedRoot) layoutResizeObserver.unobserve(layoutObservedRoot)
-      layoutResizeObserver.observe(root)
+      if (root) layoutResizeObserver.observe(root)
       layoutObservedRoot = root
     }
-    const left = root ? Math.max(0, Math.round(root.getBoundingClientRect().right)) : 0
+    const left = Math.max(navigationWidth, Math.round(sidebarRight))
     const value = `${left}px`
     if (host.style.left !== value) host.style.left = value
   })
@@ -638,6 +652,8 @@ ipcRenderer.on('enterprise-chat:settings-focus', (_event, detail) => {
 })
 
 contextBridge.exposeInMainWorld('dshEnterpriseChat', Object.freeze({
+  popupSidebarMenu: (request: import('../shared/sidebar-menu').SidebarMenuRequest): Promise<number | null> =>
+    ipcRenderer.invoke('desktop-sidebar:popup-menu', request),
   onToolsChanged: (listener: () => void): (() => void) => {
     if (typeof listener !== 'function') throw new TypeError('Tool change listener must be a function.')
     const receive = (): void => listener()
@@ -646,9 +662,17 @@ contextBridge.exposeInMainWorld('dshEnterpriseChat', Object.freeze({
   },
   focusSettings: (): Promise<void> => ipcRenderer.invoke('enterprise-chat:focus-settings'),
   present: (value: EnterpriseChatPresentation): Promise<EnterpriseChatViewState> => ipcRenderer.invoke('enterprise-chat:present', value),
+  onExpandWorkspaceNavigation: (listener: () => void): (() => void) => {
+    const receive = (): void => listener()
+    ipcRenderer.on('enterprise-chat:expand-workspace-navigation', receive)
+    return () => ipcRenderer.removeListener('enterprise-chat:expand-workspace-navigation', receive)
+  },
   state: (): Promise<EnterpriseChatViewState> => ipcRenderer.invoke('enterprise-chat:state'),
   retry: (): Promise<void> => ipcRenderer.invoke('enterprise-chat:retry'),
+  closeHostedApp: (restoreFocus?: boolean): Promise<void> => ipcRenderer.invoke('enterprise-chat:close-hosted-app', restoreFocus),
+  retryHostedApp: (): Promise<void> => ipcRenderer.invoke('enterprise-chat:retry-hosted-app'),
   usage: (): Promise<import('../shared/enterprise-usage').EnterpriseUsage> => ipcRenderer.invoke('enterprise-chat:usage'),
+  profile: (): Promise<import('../shared/enterprise-profile').EnterpriseProfile | null> => ipcRenderer.invoke('enterprise-chat:profile'),
   history: (page: number) => ipcRenderer.invoke('enterprise-chat:history', page),
   openPage: (id: string): Promise<void> => ipcRenderer.invoke('enterprise-chat:open-page', id),
   open: (id: string): Promise<void> => ipcRenderer.invoke('enterprise-chat:open', id),
@@ -738,13 +762,16 @@ function mount(): void {
 }
 
 function applyStatus(status: UpdateStatus): void {
+  if (status.phase === 'error' && accepting) {
+    dismissedVersion = null
+    dismissedTransientPhase = null
+    status = { ...status, manual: true }
+  }
   currentStatus = status
   if (host) {
     host.dataset.updatePhase = status.phase
     host.dataset.updateManual = String(status.manual)
   }
-  if (status.phase === 'error') installing = false
-  if (status.phase !== 'available') accepting = false
   render()
 }
 
@@ -764,13 +791,13 @@ function render(): void {
   const status = currentStatus
   const card = element('aside', 'card')
   card.setAttribute('aria-live', 'polite')
-  card.setAttribute('aria-label', locale === 'zh' ? 'BISHENG 更新' : 'BISHENG update')
+  card.setAttribute('aria-label', locale === 'zh' ? 'LUOKUI-AI 更新' : 'LUOKUI-AI update')
 
   const row = element('div', 'row')
-  const badge = element('span', status.phase === 'error' ? 'badge warning' : 'badge')
-  badge.setAttribute('aria-hidden', 'true')
+  const badge = createAppIcon(document)
+  badge.classList.add('badge')
+  if (status.phase === 'error') badge.classList.add('warning')
   if (isBusy(status)) badge.appendChild(element('span', 'spinner'))
-  else badge.innerHTML = updateIcon
   row.appendChild(badge)
 
   const headline = updateHeadline(status, locale)
@@ -785,64 +812,23 @@ function render(): void {
     status.phase === 'error' && status.message ? status.message : headline.description
   if (description.textContent) body.appendChild(description)
 
-  if (status.phase === 'downloading') {
-    const progress = element('div', 'progress')
-    progress.setAttribute('role', 'progressbar')
-    progress.setAttribute('aria-valuemin', '0')
-    progress.setAttribute('aria-valuemax', '100')
-    progress.setAttribute('aria-valuenow', String(Math.round(status.percent ?? 0)))
-    const value = element('div', 'progressValue')
-    value.style.width = `${status.percent ?? 0}%`
-    progress.appendChild(value)
-    body.appendChild(progress)
-  }
-
-  if (status.phase === 'available') {
+  if (status.phase === 'available' || status.phase === 'external-download') {
     const actions = element('div', 'actions')
-    const accept = button(locale === 'zh' ? '同意更新' : 'Update now', 'primary')
+    const accept = button(updateDownloadLabel(status, locale, accepting), 'primary')
     accept.disabled = accepting
     accept.addEventListener('click', () => {
+      if (accepting) return
       accepting = true
       render()
-      void ipcRenderer.invoke('updates:download').catch((error: unknown) => {
+      void ipcRenderer.invoke('updates:open-download').catch((error: unknown) => {
+        applyStatus({ ...(currentStatus ?? status), phase: 'error', manual: true, message: error instanceof Error ? error.message : (locale === 'zh' ? '操作失败，请重试。' : 'The update action failed. Please try again.') })
+        console.error('[updater] unable to open update download', error)
+      }).finally(() => {
         accepting = false
-        console.error('[updater] unable to download update', error)
         render()
       })
     })
     actions.append(accept, skipButton(status))
-    body.appendChild(actions)
-  }
-
-  if (status.phase === 'downloading') {
-    const actions = element('div', 'actions')
-    actions.appendChild(skipButton(status))
-    body.appendChild(actions)
-  }
-
-  if (status.phase === 'downloaded') {
-    const actions = element('div', 'actions')
-    const install = button(
-      installing
-        ? locale === 'zh'
-          ? '正在重启…'
-          : 'Restarting…'
-        : locale === 'zh'
-          ? '重新启动并安装'
-          : 'Restart and install',
-      'primary'
-    )
-    install.disabled = installing
-    install.addEventListener('click', () => {
-      installing = true
-      render()
-      void ipcRenderer.invoke('updates:install').catch((error: unknown) => {
-        installing = false
-        console.error('[updater] unable to install update', error)
-        render()
-      })
-    })
-    actions.append(install, skipButton(status))
     body.appendChild(actions)
   }
 
@@ -928,12 +914,13 @@ function renderAbout(): void {
   const card = element('div', 'about-card')
   card.setAttribute('role', 'dialog')
   card.setAttribute('aria-modal', 'true')
-  card.setAttribute('aria-label', zh ? '关于 BISHENG' : 'About BISHENG')
+  card.setAttribute('aria-label', zh ? '关于 LUOKUI-AI' : 'About LUOKUI-AI')
 
   // Header row with Title and Close '×'
   const header = element('div', 'about-header')
+  header.appendChild(createAppIcon(document))
   const title = element('h2', 'about-title')
-  title.textContent = zh ? '关于 BISHENG' : 'About BISHENG'
+  title.textContent = zh ? '关于 LUOKUI-AI' : 'About LUOKUI-AI'
   header.appendChild(title)
 
   const closeBtn = button('×', 'about-close')
@@ -948,7 +935,7 @@ function renderAbout(): void {
   // Body content matching user's screenshot
   const body = element('div', 'about-body')
   const line1 = element('p', 'about-line')
-  line1.textContent = `${zh ? 'BISHENG 版本： ' : 'BISHENG version: '}${info.desktopVersion}`
+  line1.textContent = `${zh ? 'LUOKUI-AI 版本： ' : 'LUOKUI-AI version: '}${info.desktopVersion}`
   body.appendChild(line1)
 
   const line2 = element('p', 'about-line')
@@ -956,7 +943,7 @@ function renderAbout(): void {
   body.appendChild(line2)
 
   const hint = element('p', 'about-hint')
-  hint.textContent = zh ? 'Harness 随 BISHENG 更新。' : 'Harness is updated with BISHENG.'
+  hint.textContent = zh ? 'Harness 随 LUOKUI-AI 更新。' : 'Harness is updated with LUOKUI-AI.'
   body.appendChild(hint)
   card.appendChild(body)
 
@@ -974,7 +961,7 @@ function dismissCurrent(): void {
 }
 
 function isBusy(status: UpdateStatus): boolean {
-  return status.phase === 'checking' || status.phase === 'downloading'
+  return status.phase === 'checking' || accepting
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -994,6 +981,7 @@ function button(label: string, className: string): HTMLButtonElement {
 }
 
 const styles = `
+  ${APP_ICON_STYLES}
   :host { color-scheme: light dark; }
   * { box-sizing: border-box; }
   .card {
@@ -1031,6 +1019,8 @@ const styles = `
     background: rgba(46, 160, 67, 0.14);
   }
   .badge.warning { color: #d29922; background: rgba(210, 153, 34, 0.16); }
+  .badge.app-icon { background:transparent; border-radius:0; }
+  .app-icon .spinner { position:absolute; top:7px; left:7px; }
   .spinner {
     width: 16px;
     height: 16px;
@@ -1040,20 +1030,6 @@ const styles = `
     border-radius: 999px;
     opacity: 0.85;
     animation: spin 0.75s linear infinite;
-  }
-  .progress {
-    height: 5px;
-    margin-top: 11px;
-    overflow: hidden;
-    border-radius: 999px;
-    background: var(--dsw-alias-bg-layer-2, rgba(32, 33, 36, 0.1));
-  }
-  .progressValue {
-    height: 100%;
-    min-width: 2px;
-    border-radius: inherit;
-    background: #2ea043;
-    transition: width 180ms ease;
   }
   .actions { display: flex; gap: 8px; margin-top: 13px; }
   button {
@@ -1114,11 +1090,8 @@ const styles = `
   }
   @media (prefers-reduced-motion: reduce) {
     .spinner { animation: none; }
-    .progressValue { transition: none; }
   }
 `
-
-const updateIcon = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><path d="M4.6 12a7.4 7.4 0 0 1 12.6-5.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M19.4 12a7.4 7.4 0 0 1-12.6 5.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M17.6 3.5v3.4h-3.4M6.4 20.5v-3.4h3.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`
 
 const phoneIcon = `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" aria-hidden="true"><rect x="7" y="2.75" width="10" height="18.5" rx="2.25" stroke="currentColor" stroke-width="1.7"/><path d="M10.2 5.5h3.6M10.5 18.35h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`
 
@@ -1145,6 +1118,7 @@ const mobileButtonStyles = `
 `
 
 const aboutStyles = `
+  ${APP_ICON_STYLES}
   :host { color-scheme: light dark; }
   * { box-sizing: border-box; }
   .about-overlay {
@@ -1174,9 +1148,11 @@ const aboutStyles = `
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap:12px;
     margin-bottom: 14px;
   }
   .about-title {
+    flex:1;
     margin: 0;
     font-size: 15px;
     font-weight: 650;
@@ -1185,14 +1161,15 @@ const aboutStyles = `
     color: var(--dsw-alias-label-primary, #202124);
   }
   .about-close {
-    width: 26px;
-    height: 26px;
-    margin: -4px -6px 0 0;
+    width: 24px;
+    height: 24px;
+    padding: 0;
     flex: none;
     color: var(--dsw-alias-label-secondary, #73777f);
-    background: transparent;
+    background: var(--dsw-alias-interactive-bg-hover, #ececee);
     border: 0;
-    border-radius: 7px;
+    border-radius: 50%;
+    corner-shape: round;
     font-size: 20px;
     line-height: 20px;
     cursor: pointer;
@@ -1201,8 +1178,7 @@ const aboutStyles = `
     justify-content: center;
   }
   .about-close:hover {
-    color: var(--dsw-alias-label-primary, #202124);
-    background: rgba(127, 127, 127, 0.12);
+    background: var(--dsw-alias-interactive-bg-active, #e2e2e5);
   }
   .about-body {
     font-size: 13px;
@@ -1255,7 +1231,8 @@ const aboutStyles = `
     }
     .about-title, .about-body { color: var(--dsw-alias-label-primary, #f3f4f6); }
     .about-hint, .about-close { color: var(--dsw-alias-label-secondary, #a9adb5); }
-    .about-close:hover { color: var(--dsw-alias-label-primary, #f3f4f6); background: rgba(255, 255, 255, 0.1); }
+    .about-close { background: var(--dsw-alias-interactive-bg-hover, #303136); }
+    .about-close:hover { background: var(--dsw-alias-interactive-bg-active, #3c3d43); }
     .btn-action {
       color: var(--dsw-alias-label-primary, #f3f4f6);
       background: rgba(255, 255, 255, 0.08);

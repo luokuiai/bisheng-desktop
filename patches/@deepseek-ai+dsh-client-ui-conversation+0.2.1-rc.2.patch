@@ -1,7 +1,8 @@
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js b/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js
+index 4bfdd13..4c73583 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js
-@@ -4338,7 +4338,9 @@
+@@ -4338,7 +4338,9 @@ window.__ModuleLoader__.load({
  			appearance: zod.z.enum([
  				"session",
  				"file",
@@ -12,7 +13,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  			]).optional(),
  			clipboardText: zod.z.string(),
  			invalid: zod.z.boolean().optional()
-@@ -15519,7 +15521,7 @@
+@@ -15519,7 +15521,7 @@ window.__ModuleLoader__.load({
  						cursor = part.offset + part.length;
  					}
  					out += draft.slice(cursor);
@@ -21,7 +22,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  				}, (error) => {
  					if (this.dead(attempt)) return;
  					const message = error instanceof Error ? error.message : String(error);
-@@ -15638,7 +15640,11 @@
+@@ -15638,7 +15640,11 @@ window.__ModuleLoader__.load({
  			*/
  			beginSubmit(attempt, claim, args) {
  				const attachmentIds = claim.attachments === true ? [...this.attachmentIds] : [];
@@ -33,7 +34,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  					const attachments = attachmentIds.length > 0 ? await this.deps.commandAttachments.serialize(attachmentIds) : [];
  					if (this.dead(attempt)) return void 0;
  					return claim.submit(args, this.deps.actx, attachments);
-@@ -15783,7 +15789,17 @@
+@@ -15783,7 +15789,17 @@ window.__ModuleLoader__.load({
  					inputTriggers: () => this.controller(actx),
  					popup: () => this.popup(actx),
  					inbox: session.projections.faceOf("inbox"),
@@ -52,7 +53,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  					steerQueue: () => {
  						this.steerQueue(session, shell);
  					},
-@@ -15879,8 +15895,17 @@
+@@ -15879,8 +15895,17 @@ window.__ModuleLoader__.load({
  			* exactly one path; a failed first prompt is an ordinary prompt failure
  			* (banner via promptError, draft restored only while untouched).
  			*/
@@ -72,7 +73,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  				return this.conversation().sendSession(session, text, attachmentIds, mode, signal);
  			}
  			/**
-@@ -16064,6 +16089,8 @@
+@@ -16064,6 +16089,8 @@ window.__ModuleLoader__.load({
  			"image.tooManyPixels": "图片分辨率过大，请压缩后重试",
  			"image.dimensionTooLarge": "图片宽高不能超过 {size}px，请缩小后重试",
  			"image.modelUnsupported": "当前模型不支持图片，请切换支持图片的模型",
@@ -81,7 +82,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  			"image.sendFailed": "图片发送失败（{reason}），请重新添加图片后再试",
  			"file.pending": "待发送文件",
  			"file.remove": "移除文件 {name}",
-@@ -16083,8 +16110,8 @@
+@@ -16083,8 +16110,8 @@ window.__ModuleLoader__.load({
  			"settings.enter.description": "智能体运行时 Enter 键和发送按钮的行为；Cmd/Ctrl+Enter 使用另一行为",
  			"settings.enter.queue": "排队发送",
  			"settings.enter.steer": "插话发送",
@@ -92,7 +93,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  			"hero.chooseWorkspace": "选择工作区",
  			"session.hierarchy": "会话层级",
  			"todo.title": "任务",
-@@ -16440,6 +16467,8 @@
+@@ -16440,6 +16467,8 @@ window.__ModuleLoader__.load({
  			"image.tooManyPixels": "Image resolution is too high; compress it and try again",
  			"image.dimensionTooLarge": "Image sides must be at most {size}px; downscale it and try again",
  			"image.modelUnsupported": "The current model does not support images; switch to a model that does",
@@ -101,7 +102,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  			"image.sendFailed": "Sending images failed ({reason}); re-add them and try again",
  			"file.pending": "Pending files",
  			"file.remove": "Remove file {name}",
-@@ -16459,8 +16488,8 @@
+@@ -16459,8 +16488,8 @@ window.__ModuleLoader__.load({
  			"settings.enter.description": "What Enter and the Send button do while the agent is running; Cmd/Ctrl+Enter uses the other behavior",
  			"settings.enter.queue": "Queue",
  			"settings.enter.steer": "Steer",
@@ -112,7 +113,30 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  			"hero.chooseWorkspace": "Choose workspace",
  			"session.hierarchy": "Session hierarchy",
  			"todo.title": "To-dos",
-@@ -17322,13 +17351,14 @@
+@@ -17257,7 +17286,7 @@ window.__ModuleLoader__.load({
+ 		* @param props - composed Settings slot props.
+ 		* @returns the preference row.
+ 		*/
+-		function EnterBehaviorRow({ useBusyEnter, setBusyEnter, t }) {
++		function EnterBehaviorRow({ useBusyEnter, setBusyEnter, t, controls }) {
+ 			const behavior = useBusyEnter((value) => value);
+ 			const [open, setOpen] = (0, react.useState)(false);
+ 			const selectedLabel = behavior === "queue" ? "settings.enter.queue" : "settings.enter.steer";
+@@ -17272,7 +17301,12 @@ window.__ModuleLoader__.load({
+ 						className: EnterBehaviorRow_module_css_default.desc,
+ 						children: t("settings.enter.description")
+ 					})]
+-				}), (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Menu, {
++				}), controls?.Select ? (0, react_jsx_runtime.jsx)(controls.Select, {
++					label: t("settings.enter.title"),
++					value: behavior,
++					options: OPTIONS.map(option => ({ id: option.id, label: t(option.label) })),
++					onChange: setBusyEnter
++				}) : (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Menu, {
+ 					open,
+ 					onClose: () => {
+ 						setOpen(false);
+@@ -17322,13 +17356,14 @@ window.__ModuleLoader__.load({
  		}
  		//#endregion
  		//#region \0dsh-css:/home/runner/work/deepseek-harness/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css.mjs
@@ -129,7 +153,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  			document.head.appendChild(tag);
  		}
  		var ConversationRoot_module_css_default = {
-@@ -17351,6 +17381,7 @@
+@@ -17351,6 +17386,7 @@ window.__ModuleLoader__.load({
  			"headerSessionless": "wSkVaW_headerSessionless",
  			"headerUtilities": "wSkVaW_headerUtilities",
  			"heroOptions": "wSkVaW_heroOptions",
@@ -137,7 +161,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  			"heroWorkspaceRow": "wSkVaW_heroWorkspaceRow",
  			"root": "wSkVaW_root",
  			"scrollBody": "wSkVaW_scrollBody",
-@@ -17716,10 +17747,10 @@
+@@ -17716,10 +17752,10 @@ window.__ModuleLoader__.load({
  							}, { fallback: (0, react_jsx_runtime.jsx)(HeroFish, { hovering }) })
  						}), (0, react_jsx_runtime.jsxs)("span", {
  							className: HeroShell_module_css_default.titleGroup,
@@ -150,7 +174,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  						})]
  					}), (0, react_jsx_runtime.jsx)("div", { className: HeroShell_module_css_default.body })]
  				}), children]
-@@ -17784,6 +17815,7 @@
+@@ -17784,6 +17820,7 @@ window.__ModuleLoader__.load({
  			const chipTitle = storedChipTitle === void 0 ? void 0 : workspaceDisplayTitle(storedChipTitle, t("workspace.defaultName"));
  			const heroWorkspaceRow = (0, react_jsx_runtime.jsxs)("div", {
  				className: ConversationRoot_module_css_default.heroWorkspaceRow,
@@ -158,7 +182,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  				children: [
  					(0, react_jsx_runtime.jsx)(WorkspaceChip, {
  						buttonRef: pickerAnchor,
-@@ -17813,12 +17845,17 @@
+@@ -17813,12 +17850,17 @@ window.__ModuleLoader__.load({
  					sessionId === void 0 ? null : (0, react_jsx_runtime.jsx)("div", {
  						className: ConversationRoot_module_css_default.heroOptions,
  						children: renderSlot("conversation.hero.options", {})
@@ -176,7 +200,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  				...inert ? {
  					disabled: true,
  					placeholder: t("placeholder.workspace"),
-@@ -17840,7 +17877,8 @@
+@@ -17840,7 +17882,8 @@ window.__ModuleLoader__.load({
  					}),
  					hero && heroWorkspaceRow,
  					zone !== void 0 && renderSlot("conversation.input.dock", zone),
@@ -186,7 +210,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  				]
  			});
  			const composer = renderSlotChain("conversation.composer", {
-@@ -17884,7 +17922,8 @@
+@@ -17884,7 +17927,8 @@ window.__ModuleLoader__.load({
  		* @returns the Conversation subtree.
  		*/
  		function ConversationPanel({ renderSlot }) {
@@ -196,7 +220,34 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  		}
  		//#endregion
  		//#region lib/types/client/skeleton/ConversationHeader.js
-@@ -18700,13 +18739,16 @@
+@@ -17943,6 +17987,7 @@ window.__ModuleLoader__.load({
+ 			const viewId = view ?? active?.id;
+ 			return (0, react_jsx_runtime.jsx)("div", {
+ 				className: ConversationRoot_module_css_default.viewArea,
++				"data-dsh-conversation-view": viewId,
+ 				children: viewId !== void 0 && renderSlot("conversation.view", {
+ 					inspectCall,
+ 					viewRequest,
+@@ -17989,7 +18034,7 @@ window.__ModuleLoader__.load({
+ 			const active = resolveActiveView(tabs, useStore((s) => s.view));
+ 			const ancestry = useSessions((s) => deriveAncestry(s, sessionId), equalBreadcrumbs);
+ 			const showTabs = !hideChrome && tabs.length > 1;
+-			return (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsxs)("div", {
++			const row = (0, react_jsx_runtime.jsxs)("div", {
+ 				className: ConversationRoot_module_css_default.titleRow,
+ 				children: [!hideChrome && (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsxs)("div", {
+ 					className: ConversationRoot_module_css_default.titleCluster,
+@@ -18040,7 +18085,8 @@ window.__ModuleLoader__.load({
+ 					"data-conversation-header-corner": "",
+ 					children: renderSlot("conversation.session.header.corner", {})
+ 				})]
+-			}), showTabs && (0, react_jsx_runtime.jsx)("div", {
++			});
++			return (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [renderSlot("conversation.session.header.toolbar", { row }, { fallback: row }), showTabs && (0, react_jsx_runtime.jsx)("div", {
+ 				className: ConversationRoot_module_css_default.tabs,
+ 				role: "tablist",
+ 				"data-conversation-tabs": "",
+@@ -18700,13 +18746,16 @@ window.__ModuleLoader__.load({
  		}
  		//#endregion
  		//#region \0dsh-css:/home/runner/work/deepseek-harness/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.module.css.mjs
@@ -215,7 +266,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  			document.head.appendChild(tag);
  		}
  		var InputBar_module_css_default = {
-@@ -18728,6 +18770,7 @@
+@@ -18728,6 +18777,7 @@ window.__ModuleLoader__.load({
  			"pending": "uV2eYG_pending",
  			"placeholder": "uV2eYG_placeholder",
  			"primary": "uV2eYG_primary",
@@ -223,7 +274,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  			"retry": "uV2eYG_retry",
  			"root": "uV2eYG_root",
  			"row": "uV2eYG_row",
-@@ -18754,7 +18797,7 @@
+@@ -18754,7 +18804,7 @@ window.__ModuleLoader__.load({
  		* The no-session state renders the SAME div inert as the Workspace-picker
  		* trigger instead of a parallel tree.
  		*/
@@ -232,7 +283,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  			const input = useInput((s) => s);
  			const notice = useNotices((s) => s);
  			const busyEnter = useBusyEnter((s) => s);
-@@ -18999,10 +19042,6 @@
+@@ -18999,10 +19049,6 @@ window.__ModuleLoader__.load({
  								"data-composer-overlay": true,
  								children: renderSlot("conversation.input.overlay", {})
  							}),
@@ -243,7 +294,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  							renderSlot("conversation.input.attachments", {
  								attachments,
  								canAcceptDrop,
-@@ -19014,25 +19053,35 @@
+@@ -19014,25 +19060,36 @@ window.__ModuleLoader__.load({
  								onRetryFile: (id) => {
  									retryFileUpload?.(id);
  								},
@@ -270,6 +321,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
 +							(0, react_jsx_runtime.jsxs)("div", {
 +								className: InputBar_module_css_default.promptRow,
 +								children: [
++									sessionId === void 0 ? null : renderSlot("conversation.input.decoration", { running }),
 +									(0, react_jsx_runtime.jsx)("div", {
 +										className: InputBar_module_css_default.accessory,
 +										children: accessory ?? (sessionId === void 0 ? null : renderSlot("conversation.input.accessory", extensionZone))
@@ -293,7 +345,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  							}),
  							(0, react_jsx_runtime.jsxs)("div", {
  								ref: rowRef,
-@@ -19160,8 +19209,7 @@
+@@ -19160,8 +19217,7 @@ window.__ModuleLoader__.load({
  					}),
  					(0, react_jsx_runtime.jsxs)("div", {
  						className: InputBar_module_css_default.dock,
@@ -303,7 +355,75 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  							useProjection,
  							t
  						})]
-@@ -19751,6 +19799,7 @@
+@@ -19233,6 +19289,7 @@ window.__ModuleLoader__.load({
+ 		}
+ 		function TodoPanel({ todos, t }) {
+ 			const [collapsed, setCollapsed] = (0, react.useState)(true);
++			const listId = (0, react.useId)();
+ 			if (todos.length === 0) return null;
+ 			return (0, react_jsx_runtime.jsx)("section", {
+ 				className: TodoPanel_module_css_default.root,
+@@ -19244,6 +19301,7 @@ window.__ModuleLoader__.load({
+ 						type: "button",
+ 						className: TodoPanel_module_css_default.header,
+ 						"aria-expanded": !collapsed,
++						"aria-controls": listId,
+ 						onClick: () => {
+ 							setCollapsed((v) => !v);
+ 						},
+@@ -19267,21 +19325,27 @@ window.__ModuleLoader__.load({
+ 								children: collapsed ? (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconChevronUpOutlineRegular, {}) : (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconChevronDownOutlineRegular, {})
+ 							})
+ 						]
+-					}), !collapsed && (0, react_jsx_runtime.jsx)("ul", {
+-						className: TodoPanel_module_css_default.list,
+-						children: todos.map((item) => (0, react_jsx_runtime.jsxs)("li", {
+-							className: TodoPanel_module_css_default.item,
+-							"data-status": item.status,
+-							children: [(0, react_jsx_runtime.jsx)("span", {
+-								className: TodoPanel_module_css_default.glyph,
+-								role: "img",
+-								"aria-label": statusLabel(item.status, t),
+-								children: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.StateDot, { state: statusDotState(item.status) })
+-							}), (0, react_jsx_runtime.jsx)("span", {
+-								className: TodoPanel_module_css_default.content,
+-								children: item.content
+-							})]
+-						}, item.content))
++					}), (0, react_jsx_runtime.jsx)("div", {
++						"data-dsh-todo-disclosure": "",
++						hidden: collapsed,
++						"aria-hidden": collapsed || void 0,
++						children: (0, react_jsx_runtime.jsx)("ul", {
++							id: listId,
++							className: TodoPanel_module_css_default.list,
++							children: todos.map((item) => (0, react_jsx_runtime.jsxs)("li", {
++								className: TodoPanel_module_css_default.item,
++								"data-status": item.status,
++								children: [(0, react_jsx_runtime.jsx)("span", {
++									className: TodoPanel_module_css_default.glyph,
++									role: "img",
++									"aria-label": statusLabel(item.status, t),
++									children: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.StateDot, { state: statusDotState(item.status) })
++								}), (0, react_jsx_runtime.jsx)("span", {
++									className: TodoPanel_module_css_default.content,
++									children: item.content
++								})]
++							}, item.content))
++						})
+ 					})]
+ 				})
+ 			});
+@@ -19438,6 +19502,8 @@ window.__ModuleLoader__.load({
+ 		const inject = [
+ 			"slots",
+ 			"sessions",
++			// The send preflight enters the model directory with this caller's context.
++			"remote.session",
+ 			"fileUpload",
+ 			"uiSession",
+ 			"uiWorkspace",
+@@ -19751,6 +19817,7 @@ window.__ModuleLoader__.load({
  						kind: "list",
  						scope: "session"
  					},
@@ -311,7 +431,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  					"conversation.hero.brand.mark": {
  						kind: "single",
  						scope: "root"
-@@ -19766,6 +19815,14 @@
+@@ -19766,6 +19833,14 @@ window.__ModuleLoader__.load({
  					"conversation.hero.options": {
  						kind: "list",
  						scope: "session"
@@ -326,10 +446,14 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  					}
  				},
  				slots: {
-@@ -19889,6 +19946,10 @@
+@@ -19889,6 +19964,14 @@ window.__ModuleLoader__.load({
  						kind: "list",
  						scope: "session"
  					},
++					"conversation.input.decoration": {
++						kind: "single",
++						scope: "session"
++					},
 +					"conversation.input.accessory": {
 +						kind: "list",
 +						scope: "session"
@@ -337,7 +461,15 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  					"conversation.input.permission": {
  						kind: "single",
  						scope: "session"
-@@ -19925,6 +19986,7 @@
+@@ -19840,6 +19923,7 @@ window.__ModuleLoader__.load({
+ 				name: "conversation.session.header",
+ 				locale: NS,
+ 				children: {
++					"conversation.session.header.toolbar": { kind: "single", scope: "session" },
+ 					"conversation.session.header.lineage": {
+ 						kind: "single",
+ 						scope: "session"
+@@ -19925,6 +20009,7 @@ window.__ModuleLoader__.load({
  						removeAttachment: void 0,
  						resolveDraftAttachments: void 0,
  						retryFileUpload: void 0,
@@ -345,7 +477,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  						toggleCommandMenu: void 0,
  						stop: void 0,
  						hooks: {
-@@ -19991,6 +20053,11 @@
+@@ -19991,6 +20076,11 @@ window.__ModuleLoader__.load({
  						retryFileUpload: (id) => {
  							if (sessions.binding(sessionId) !== void 0) conversation.retryFileUpload(sessionId, id);
  						},
@@ -357,7 +489,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  						toggleCommandMenu: inputTriggers === void 0 ? void 0 : (selection) => {
  							shell.dismissPopup();
  							const snapshot = shell.snapshot;
-@@ -20023,10 +20090,7 @@
+@@ -20023,10 +20113,7 @@ window.__ModuleLoader__.load({
  				yield slots.register({
  					name: "main",
  					key: "conversation",
@@ -369,10 +501,18 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js 
  				}, ConversationPanel);
  				yield registerConversationRoot();
  				yield registerConversationContent();
+@@ -20062,4 +20149,4 @@ window.__ModuleLoader__.load({
+ 	}
+ });
+
+-//# sourceMappingURL=client.js.map
+\ No newline at end of file
++//# sourceMappingURL=client.js.map
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/contract/draft-editor.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/contract/draft-editor.d.ts
+index bc64d0f..84027d5 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/contract/draft-editor.d.ts
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/contract/draft-editor.d.ts
-@@ -13,7 +13,7 @@
+@@ -13,7 +13,7 @@ export interface ReferenceInsert {
      readonly source: string;
      readonly ref: string;
      readonly label: string;
@@ -382,9 +522,10 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/clie
  }
  /** Persisted reference data without the current editor's occurrence identity. */
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/contract/input.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/contract/input.d.ts
+index 15f2869..2907a2f 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/contract/input.d.ts
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/contract/input.d.ts
-@@ -128,6 +128,8 @@
+@@ -128,6 +128,8 @@ export interface InputTriggerController {
  }
  declare module '@deepseek-ai/cordis' {
      interface Events {
@@ -394,9 +535,10 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/clie
           * Claim a command token for the scoped input machine.
           * @param request - command claim and span.
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/contract/slots.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/contract/slots.d.ts
+index 14e942f..f6952c8 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/contract/slots.d.ts
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/contract/slots.d.ts
-@@ -194,6 +194,12 @@
+@@ -194,6 +194,12 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
                  };
              };
          };
@@ -409,7 +551,19 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/clie
          /** Conversation shell beneath its root-scoped main-panel entry. */
          'main.conversation': {
              kind: 'single';
-@@ -274,6 +280,8 @@
+@@ -220,6 +226,11 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
+                 hideChrome: boolean;
+             };
+         };
++        'conversation.session.header.toolbar': {
++            kind: 'single';
++            scope: 'session';
++            owner: { row: ReactNode };
++        };
+         /** Optional replacement for one Session breadcrumb title. */
+         'conversation.session.header.lineage': {
+             kind: 'single';
+@@ -274,6 +285,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
              scope: 'root';
              owner: EmptyWorkspaceOwnerProps;
          };
@@ -418,7 +572,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/clie
          /** Brand mark shown before the blank-session headline. */
          'conversation.hero.brand.mark': {
              kind: 'single';
-@@ -291,6 +299,18 @@
+@@ -291,6 +304,18 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
              kind: 'list';
              scope: 'session';
          };
@@ -437,10 +591,15 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/clie
          /** Full-width entries above the composer card. */
          'conversation.input.dock': {
              kind: 'list';
-@@ -302,10 +322,17 @@
+@@ -302,10 +327,22 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
              kind: 'list';
              scope: 'session';
          };
++        'conversation.input.decoration': {
++            kind: 'single';
++            scope: 'session';
++            owner: { running: boolean };
++        };
 +        /** Compact template and reference material rendered before the editable prompt. */
 +        'conversation.input.accessory': {
 +            kind: 'list';
@@ -455,7 +614,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/clie
          };
          /** Compact controls at the left of the composer tool row. */
          'conversation.input.left': {
-@@ -380,6 +407,7 @@
+@@ -380,6 +417,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
                      kind: 'list';
                      scope: 'session';
                  };
@@ -463,7 +622,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/clie
                  'conversation.hero.brand.mark': {
                      kind: 'single';
                      scope: 'root';
-@@ -525,8 +553,10 @@
+@@ -525,8 +563,10 @@ export interface ComposerBarOwnerProps {
      /** Open the Workspace picker from the inert composer surface. */
      onRequestWorkspace?: () => void;
      placeholder?: string;
@@ -475,19 +634,36 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/clie
  }
  /** Package-private operations injected into the resident composer bar. */
  export interface ComposerBarInjected {
-@@ -571,7 +601,7 @@
+@@ -571,7 +611,7 @@ export interface InputActivityOwnerProps extends InputControlOwnerProps {
      onActiveChange: (active: boolean) => void;
  }
  /** Full props of the resident composer bar. */
 -export type ComposerBarProps = PropsRuntime<'conversation.composer.bar'> & PropsRenderSlots<'conversation.input.attachments' | 'conversation.input.overlay' | 'conversation.input.permission' | 'conversation.input.left' | 'conversation.input.plan' | 'conversation.input.right' | 'conversation.input.model' | 'conversation.input.activity' | 'conversation.composer.dock'> & InjectFace<ComposerBarInjected> & PropsLocale<'conversation'>;
-+export type ComposerBarProps = PropsRuntime<'conversation.composer.bar'> & PropsRenderSlots<'conversation.input.attachments' | 'conversation.input.overlay' | 'conversation.input.accessory' | 'conversation.input.permission' | 'conversation.input.left' | 'conversation.input.plan' | 'conversation.input.right' | 'conversation.input.model' | 'conversation.input.activity' | 'conversation.composer.dock'> & InjectFace<ComposerBarInjected> & PropsLocale<'conversation'>;
++export type ComposerBarProps = PropsRuntime<'conversation.composer.bar'> & PropsRenderSlots<'conversation.input.attachments' | 'conversation.input.overlay' | 'conversation.input.decoration' | 'conversation.input.accessory' | 'conversation.input.permission' | 'conversation.input.left' | 'conversation.input.plan' | 'conversation.input.right' | 'conversation.input.model' | 'conversation.input.activity' | 'conversation.composer.dock'> & InjectFace<ComposerBarInjected> & PropsLocale<'conversation'>;
  /** Owner values used to elect a composer takeover. */
  export interface ComposerChainProps {
      /** Current Session identity used by temporary business-owned entries. */
+@@ -618,7 +658,7 @@ export type ConversationHeaderProps = PropsRuntime<'conversation.header'> & PropsRenderSlots<'conversation.header.leading' | 'conversation.session.header'>;
+ /** Full props of the strict Session header. */
+-export type ConversationSessionHeaderSlotProps = PropsRuntime<'conversation.session.header'> & PropsRenderSlots<'conversation.session.header.lineage' | 'conversation.session.header.actions' | 'conversation.session.header.utilities' | 'conversation.session.header.corner'> & PropsStore<ConversationStore> & InjectFace<ConversationSessionHeaderInjected> & PropsLocale<'conversation'>;
++export type ConversationSessionHeaderSlotProps = PropsRuntime<'conversation.session.header'> & PropsRenderSlots<'conversation.session.header.toolbar' | 'conversation.session.header.lineage' | 'conversation.session.header.actions' | 'conversation.session.header.utilities' | 'conversation.session.header.corner'> & PropsStore<ConversationStore> & InjectFace<ConversationSessionHeaderInjected> & PropsLocale<'conversation'>;
+ /** Full props of the draft-attachment renderer. */
+ export type ComposerAttachmentsProps = PropsRuntime<'conversation.input.attachments'> & PropsLocale<'conversation'>;
+ /** Owner share common to blank-session Workspace pickers. */
+ export interface EmptyWorkspaceOwnerProps {
+     open: boolean;
+@@ -628,4 +668,4 @@ export interface EmptyWorkspaceOwnerProps {
+     onPick: (workspaceId: WorkspaceId) => void;
+     onClose: () => void;
+ }
+-//# sourceMappingURL=slots.d.ts.map
+\ No newline at end of file
++//# sourceMappingURL=slots.d.ts.map
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/input/facade.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/input/facade.d.ts
+index 5d2a38c..645c2b3 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/input/facade.d.ts
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/input/facade.d.ts
-@@ -13,7 +13,7 @@
+@@ -13,7 +13,7 @@ import type { InboxState } from '@deepseek-ai/dsh-agent/types';
  import { type ObservableSnapshot, type SnapshotStore } from '@deepseek-ai/dsh-client-store';
  import type { LexicalEditor } from 'lexical';
  import type { CommandClaim, ConsumeTokenRequest, DraftAttachmentId, DraftInitializationOptions, DraftInitializationResult, InputActions, InputNotice, InputState, InputTriggerController, SessionInput, SubmitAttachment, SubmitOutcome } from '../contract/input.ts';
@@ -496,7 +672,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/clie
  import type { InputSubmitMode, MessageSubmission, MessageSubmissionState } from '../contract/composer-submission.ts';
  /** Popup face the shell needs (dismissal only; typed structurally to avoid a value import). */
  export interface PopupDismissFace {
-@@ -43,7 +43,9 @@
+@@ -43,7 +43,9 @@ export interface SessionInputDeps {
       */
      steerQueue?: (() => void) | undefined;
      /** The plain-message sink (send choreography / materialize fork — the hub owns it). */
@@ -508,9 +684,10 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/clie
      commandAttachments: {
          /** Resolve ordered draft ids to wire payloads without sending them; rejects when an id no longer resolves. */
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/skeleton/ConversationPanel.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/skeleton/ConversationPanel.d.ts
+index 046ea88..aed438a 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/skeleton/ConversationPanel.d.ts
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/types/client/skeleton/ConversationPanel.d.ts
-@@ -5,5 +5,5 @@
+@@ -5,5 +5,5 @@ import type { PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-
   * @param props - main-slot inputs and the declared Conversation renderer.
   * @returns the Conversation subtree.
   */

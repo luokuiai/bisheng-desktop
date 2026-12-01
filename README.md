@@ -1,15 +1,15 @@
-# BISHENG
+# LUOKUI-AI
 
 基于 [DSH Desktop](https://github.com/dataelement/dsh-desktop) 的私有工作平台，面向个人、团队及企业场景，在上游桌面宿主基础上开发非开源扩展。
 
 本仓库是独立的私有仓库，保留上游 Git 历史。初始化基线为上游 `main` 的 `a23788a7817b4f3980e3c4aa96ed48e24e653e74`。协作与同步方式见 [私有仓库开发说明](docs/bisheng-work.md)。
 
-当前应用产品名称为 BISHENG。应用 ID 为 `io.bisheng`，数据目录、登录协议和发布资产文件名使用 `bisheng`（开发通道为 `bisheng-dev`）。更新地址、ModelScope 仓库 `alexyaojin/bisheng-work` 和 GitHub 仓库仍使用 `bisheng-work`。**以下下载、发布及产品介绍均属于上游 DSH Desktop，不代表 BISHENG 已发布。** 上游及第三方代码保留各自许可；新增非开源功能应明确其授权范围，不应默认沿用下方 MIT 标识。
+LUOKUI-AI 的 Windows 可执行文件为 `LUOKUI-AI.exe`，发布资产使用 `luokui-ai` 文件名前缀。企业登录入口为 `luokuiai://login`，开发通道使用 `luokuiai-dev://login`。安装标识和 Profile 兼容策略见 [发布手册](docs/release-runbook.md)。生产包通过 `BISHENG_UPDATE_URL` 设置更新地址，留空时关闭在线更新。正式版更新资产导出至 Actions artifacts，测试和预发布渠道仍使用 ModelScope。**以下下载、发布及产品介绍均属于上游 DSH Desktop。** 上游及第三方代码保留各自许可，新增非开源功能应明确其授权范围。
 
 ---
 
 <h1 align="center">
-  <img src="docs/images/readme-logo-black-v020.png" width="274" alt="BISHENG" valign="middle" />
+  <img src="docs/images/readme-logo-black-v020.png" width="274" alt="LUOKUI-AI" valign="middle" />
 </h1>
 
 <p align="center">
@@ -34,7 +34,7 @@
 DSH Desktop packages the local DeepSeek Harness experience as an installed desktop application. It starts Harness automatically, keeps profiles, plugins, workspaces, model settings, and sessions outside the application directory, and opens the full Harness interface as soon as the local runtime is ready.
 
 > [!IMPORTANT]
-> DSH Desktop is an early preview built on the rapidly evolving `@deepseek-ai/dsh@0.2.1-rc.2`. macOS releases are code-signed and notarized by Apple. Windows x64 installers are code-signed; Windows security warnings may still decrease gradually as the publisher builds download and installation reputation.
+> DSH Desktop is an early preview built on the rapidly evolving `@deepseek-ai/dsh@0.2.1-rc.2`. This customized distribution uses ad-hoc signatures on macOS, without Apple notarization, and unsigned Windows x64 installers. Gatekeeper and Windows security warnings may appear.
 
 ## Download
 
@@ -42,7 +42,7 @@ We offer stable and preview releases: download the **stable release**, recommend
 
 Preview releases include our newest features and closely track the latest official DeepSeek Harness versions. They may be incompatible with community plugins and are **not recommended for general users**. Early adopters are welcome to try them and share feedback in our community; we roll out updates to the wider community only after validation by early adopters.
 
-Installed builds check for updates shortly after startup and every six hours. When a new version is available, DSH Desktop asks before downloading it; installation begins only after you choose **Restart and install**. You can also check manually from the application menu or skip one version without hiding future releases.
+Installed production builds with a configured update source check for updates shortly after startup and every six hours. On macOS and Windows, clicking **Update** opens the matching installer in your default browser. After downloading, save your work, quit the app, and run the installer manually. You can also check from the application menu or skip one version without hiding future releases.
 
 ## Community
 
@@ -56,6 +56,7 @@ Installed builds check for updates shortly after startup and every six hours. Wh
 
 DeepSeek Harness already provides the Agent runtime and Web UI. DSH Desktop adds the native host capabilities needed for a practical desktop product:
 
+- Opens on the LUOKUI-AI workspace overview, with AI chat, workspace tools, templates and a component library. Installed agent-team, image, code and board plugins open from their corresponding workspace entries.
 - Starts and stops Harness without requiring a separate CLI or browser tab
 - Uses the native system directory picker to add and manage project workspaces
 - Supports official DeepSeek models and mainstream third-party model providers
@@ -71,7 +72,7 @@ DeepSeek Harness already provides the Agent runtime and Web UI. DSH Desktop adds
 
 ## PPT generation
 
-Enable the **PPT** button, choose a template, and describe the deck you need. The built-in catalog includes **16 templates and 192 layouts** with editable PPTX output. Previews use English; decks can use English or Chinese, with corresponding font settings. Preview language does not determine output language.
+Enable the **PPT** button, choose a template, and describe the deck you need. The built-in catalog includes **17 templates and 214 layouts** with editable PPTX output. Sixteen maintained packs use English previews; the imported group brand template keeps its Chinese previews. Decks can use English or Chinese, with corresponding font settings. Preview language does not determine output language.
 
 PPT is preinstalled, and its automatic instructions apply only to sessions where the PPT button is enabled. See the [PPT runtime guide](packages/ppt-runtime/README.md) for templates, validation, and source acknowledgments.
 
@@ -113,9 +114,9 @@ open -a "DSH Desktop" --args --safe-mode
 
 | Platform | Distribution | Status |
 | --- | --- | --- |
-| macOS Apple Silicon | Signed and notarized DMG/ZIP | Supported |
-| macOS Intel | Signed and notarized DMG/ZIP | Supported |
-| Windows x64 | Code-signed NSIS installer | Supported |
+| macOS Apple Silicon | Ad-hoc signed DMG/ZIP | Supported |
+| macOS Intel | Ad-hoc signed DMG/ZIP | Supported |
+| Windows x64 | Unsigned NSIS installer | Supported |
 | Windows ARM64 | — | Not currently supported |
 | Linux | — | Not currently supported |
 

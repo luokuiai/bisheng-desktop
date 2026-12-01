@@ -1,0 +1,1018 @@
+pageType: content
+background:
+  type: solid
+  color: '#FFFFFF'
+elements:
+  - elementId: slide-14-node-240-layer-5--2
+    elementType: image
+    bounds:
+      - 0
+      - 0.074
+      - 935.375
+      - 538.477
+    src: media/dc396d5f39ced417f4eb66b6.jpg
+    fit:
+      mode: fill
+    sourceLayout: f91f5ef7e839bbc7b5ad92dcd31bc96c6d1bb1a74cecada72861db5afdf508fd
+  - elementId: slide-14-node-241-layer-6--13
+    elementType: shape
+    bounds:
+      - 29.52
+      - 502.56
+      - 872.64
+      - 0
+    shapeName: line
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="line"><a:avLst/></a:prstGeom>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="3175" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="0E2841"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:srgbClr></a:solidFill><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: 5fba72f7abdf16eb1235f4f95ebc771f89bac58d401a884dc11069a020b15733
+      paintDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+      lineDigest: 1b9ac0d9494cca1e8e2b41995f5ec8de1bb20a5e4bafa226ca2e530077000a92
+    border:
+      style: solid
+      width: 0.25
+      color: '#4A5E71'
+    sourceLayout: 31e92a9c81b64b74cdf6c64d284db28eb95882a9e1bcf05b91584197f58331ca
+  - elementId: slide-14-node-242-layer-7--4
+    elementType: image
+    bounds:
+      - 623.915
+      - 15.203
+      - 236.799
+      - 19.86
+    src: media/3c02dcc14c3a342ab058f193.png
+    fit:
+      mode: fill
+    sourceLayout: 359c998a35b29b7ca5a6709a0f2d519052b25279840b42fd2dfff008f1eba80a
+  - elementId: slide-14-node-243-layer-8--6
+    elementType: image
+    bounds:
+      - 20.885
+      - 18.088
+      - 163.522
+      - 34.909
+    src: media/6a4b7d0cb7b3563333efed46.png
+    fit:
+      mode: fill
+    crop:
+      top: 0.17973
+      bottom: 0.19073
+      left: 0
+      right: 0
+    sourceLayout: 41c56a121d3e66591bbd274b38bdfc3b9795b3ff58abca449d3cec955486371d
+  - elementId: slide-14-node-244-1
+    elementType: text
+    bounds:
+      - 840.358
+      - 505.795
+      - 61.535
+      - 28.625
+    content:
+      fontFamily: 等线
+      fontSize: 18
+      color: '#4A5E71'
+      align:
+        - left
+        - top
+      wrap: true
+      text: <p><span style="color:#4A5E71;font-size:18px;font-family:等线;font-weight:700">13</span></p>
+      paragraphs:
+        - runs:
+            - text: '13'
+              options:
+                fontSize: 18
+                fontFamily: 等线
+                color: '#4A5E71'
+                bold: true
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="914400" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr b="1"><a:solidFill><a:schemeClr val="tx2"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:schemeClr></a:solidFill></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1800" kern="1200" b="1" altLang="en-US" smtClean="0"><a:solidFill><a:srgbClr val="4A5E71"/></a:solidFill><a:latin typeface="等线"/><a:ea typeface="等线"/><a:cs typeface="等线"/></a:rPr><a:t>13</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US"/></a:p></p:txBody>
+      textBox: false
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+    sourceLayout: 9086241ac2dabd46a5dba96b37916d17470271e9d06f9cc646f2853c14441651
+  - elementId: slide-14-node-245-2
+    elementType: text
+    bounds:
+      - 286.947
+      - 273.289
+      - 346.416
+      - 26.658
+    content:
+      fontFamily: Arial
+      fontSize: 16
+      color: '#756F67'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#756F67;font-size:16px;font-family:Arial">1000.00</span></p>
+      paragraphs:
+        - runs:
+            - text: '1000.00'
+              options:
+                fontSize: 16
+                fontFamily: Arial
+                color: '#756F67'
+          fontSize: 32
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="en-US" sz="1600" kern="1200" altLang="zh-CN" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="Arial"/><a:ea typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>1000.00</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="3200" dirty="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: a499b5cc1a311ca9f4cd3df118d3dc6f7ec022ff87d8d6ae6b4dcab53c9afcc1
+  - elementId: slide-14-node-246-3
+    elementType: text
+    bounds:
+      - 28.521
+      - 198.033
+      - 323.847
+      - 29.081
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 18
+      color: '#756F67'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#756F67;font-size:18px;font-family:微软雅黑">收入（单位：万元）</span></p>
+      paragraphs:
+        - runs:
+            - text: 收入（单位：万元）
+              options:
+                fontSize: 18
+                fontFamily: 微软雅黑
+                color: '#756F67'
+          fontSize: 36
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1800" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>收入（单位：万元）</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="3600" dirty="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 2c84f6895b6cd49a3ce0b2761f9986a53319c9c24bfc3db4f3ecd36226f8cd0b
+  - elementId: slide-14-node-247-4
+    elementType: shape
+    bounds:
+      - 98.817
+      - 233.387
+      - 484.601
+      - 29.081
+    shapeName: rect
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="rect"><a:avLst/></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="066EBF"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="19050" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="066EBF"/></a:solidFill><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: 81b528c1bf0ac2563b1fbd4ab90422462ccef2def81ffffe74d814f7a6d0ad4d
+      paintDigest: 5a710ce349476f9da5f58520f15bd5e825a05248269aaa476273e6b3419322e5
+      lineDigest: dfea0f9e19177608c9e6b0380ebb897e87376a6776b110c6652fd09f0e4ff962
+    fill:
+      type: solid
+      color: '#066EBF'
+    border:
+      style: solid
+      width: 1.5
+      color: '#066EBF'
+    sourceLayout: f7c5b9b96189658256c0499818ddebe082e65f926ec5140cc460ddf9dd125133
+  - elementId: slide-14-node-248-5
+    elementType: shape
+    bounds:
+      - 98.817
+      - 269.742
+      - 268.151
+      - 29.081
+    shapeName: rect
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="rect"><a:avLst/></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="756F67"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="19050" cap="flat" cmpd="sng" algn="ctr"><a:noFill/><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: 81b528c1bf0ac2563b1fbd4ab90422462ccef2def81ffffe74d814f7a6d0ad4d
+      paintDigest: d1417934d52d282508247cb2149ea6b80c9d7becac782a0c11e796834d4b8cb4
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#756F67'
+    sourceLayout: 54f582957339c138d5b97b8838e3ebe954146c8827c6e9e790813fa9175a1a78
+  - elementId: slide-14-node-249-6
+    elementType: text
+    bounds:
+      - 17.72
+      - 233.317
+      - 88.425
+      - 26.658
+    content:
+      fontFamily: Arial
+      fontSize: 16
+      color: '#756F67'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#756F67;font-size:16px;font-family:Arial">2025</span></p>
+      paragraphs:
+        - runs:
+            - text: '2025'
+              options:
+                fontSize: 16
+                fontFamily: Arial
+                color: '#756F67'
+          fontSize: 16
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="en-US" sz="1600" kern="1200" altLang="zh-CN" dirty="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="Arial"/><a:ea typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>2025</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="1600" dirty="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: dca15a89c153ecd7025b67b8dcda1e481f291657da2109230149ba065fa7e033
+  - elementId: slide-14-node-250-7
+    elementType: text
+    bounds:
+      - 17.72
+      - 269.673
+      - 88.425
+      - 26.658
+    content:
+      fontFamily: Arial
+      fontSize: 16
+      color: '#756F67'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#756F67;font-size:16px;font-family:Arial">2024</span></p>
+      paragraphs:
+        - runs:
+            - text: '2024'
+              options:
+                fontSize: 16
+                fontFamily: Arial
+                color: '#756F67'
+          fontSize: 32
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="en-US" sz="1600" kern="1200" altLang="zh-CN" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="Arial"/><a:ea typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>2024</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="3200" dirty="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 87be95dd9f6f07c389f848f4b04f7f3979ee80a79a3f5f0501b0a026a322fd01
+  - elementId: slide-14-node-251-8
+    elementType: text
+    bounds:
+      - 28.521
+      - 343.923
+      - 323.847
+      - 29.081
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 18
+      color: '#756F67'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#756F67;font-size:18px;font-family:微软雅黑">利润</span><span style="color:#756F67;font-size:18px;font-family:微软雅黑">（单位：万元）</span></p>
+      paragraphs:
+        - runs:
+            - text: 利润
+              options:
+                fontSize: 18
+                fontFamily: 微软雅黑
+                color: '#756F67'
+            - text: （单位：万元）
+              options:
+                fontSize: 18
+                fontFamily: 微软雅黑
+                color: '#756F67'
+          fontSize: 36
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1800" kern="1200" altLang="en-US" dirty="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>利润</a:t></a:r><a:r><a:rPr lang="zh-CN" sz="1800" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>（单位：万元）</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="3600" dirty="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 2fe047ff16f3dba10e36a49348b50b73e40c2819b5a76a0b71c09bd502565ec2
+  - elementId: slide-14-node-252-9
+    elementType: shape
+    bounds:
+      - 98.817
+      - 379.276
+      - 281.312
+      - 29.081
+    shapeName: rect
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="rect"><a:avLst/></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="066EBF"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="19050" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="066EBF"/></a:solidFill><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: 81b528c1bf0ac2563b1fbd4ab90422462ccef2def81ffffe74d814f7a6d0ad4d
+      paintDigest: 5a710ce349476f9da5f58520f15bd5e825a05248269aaa476273e6b3419322e5
+      lineDigest: dfea0f9e19177608c9e6b0380ebb897e87376a6776b110c6652fd09f0e4ff962
+    fill:
+      type: solid
+      color: '#066EBF'
+    border:
+      style: solid
+      width: 1.5
+      color: '#066EBF'
+    sourceLayout: 278e2c8bf72368dae20b0ad46c113158297e0d1575b1abd8f3d27cb0d454e193
+  - elementId: slide-14-node-253-10
+    elementType: shape
+    bounds:
+      - 98.817
+      - 415.632
+      - 158.215
+      - 29.081
+    shapeName: rect
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="rect"><a:avLst/></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="756F67"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="19050" cap="flat" cmpd="sng" algn="ctr"><a:noFill/><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: 81b528c1bf0ac2563b1fbd4ab90422462ccef2def81ffffe74d814f7a6d0ad4d
+      paintDigest: d1417934d52d282508247cb2149ea6b80c9d7becac782a0c11e796834d4b8cb4
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#756F67'
+    sourceLayout: 702386afe81ea81135cd5f2dd6507ec940c2f8dcb6d465999ba711b09d5c6a60
+  - elementId: slide-14-node-254-11
+    elementType: text
+    bounds:
+      - 373.878
+      - 378.42
+      - 187.412
+      - 26.658
+    content:
+      fontFamily: Arial
+      fontSize: 16
+      color: '#756F67'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#756F67;font-size:16px;font-family:Arial">1100.00</span></p>
+      paragraphs:
+        - runs:
+            - text: '1100.00'
+              options:
+                fontSize: 16
+                fontFamily: Arial
+                color: '#756F67'
+          fontSize: 16
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="en-US" sz="1600" kern="1200" altLang="zh-CN" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="Arial"/><a:ea typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>1100.00</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="1600" dirty="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/><a:ea typeface="冬青黑体简体中文 W3" panose="020B0300000000000000" pitchFamily="34" charset="-122"/><a:cs typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 5c3ae337bb98029b1c7fc173cd24d2c9db7580b86a672eb4c7f430543c8e4265
+  - elementId: slide-14-node-255-12
+    elementType: text
+    bounds:
+      - 170.621
+      - 414.08
+      - 286.927
+      - 26.658
+    content:
+      fontFamily: Arial
+      fontSize: 16
+      color: '#756F67'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#756F67;font-size:16px;font-family:Arial">500.00</span></p>
+      paragraphs:
+        - runs:
+            - text: '500.00'
+              options:
+                fontSize: 16
+                fontFamily: Arial
+                color: '#756F67'
+          fontSize: 32
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="en-US" sz="1600" kern="1200" altLang="zh-CN" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="Arial"/><a:ea typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>500.00</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="3200" dirty="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 33205286631faa2031813eca17f7a5190787001383d8f637f3f23b36bf1d5152
+  - elementId: slide-14-node-256-13
+    elementType: text
+    bounds:
+      - 17.72
+      - 378.42
+      - 88.425
+      - 26.658
+    content:
+      fontFamily: Arial
+      fontSize: 16
+      color: '#756F67'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#756F67;font-size:16px;font-family:Arial">2025</span></p>
+      paragraphs:
+        - runs:
+            - text: '2025'
+              options:
+                fontSize: 16
+                fontFamily: Arial
+                color: '#756F67'
+          fontSize: 16
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="en-US" sz="1600" kern="1200" altLang="zh-CN" dirty="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="Arial"/><a:ea typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>2025</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="1600" dirty="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 9021b1088193fbdd708e05bb095bcad26c8e751ac7b29daf1eddb28e6d1152ab
+  - elementId: slide-14-node-257-14
+    elementType: text
+    bounds:
+      - 17.72
+      - 414.08
+      - 88.425
+      - 26.658
+    content:
+      fontFamily: Arial
+      fontSize: 16
+      color: '#756F67'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#756F67;font-size:16px;font-family:Arial">2024</span></p>
+      paragraphs:
+        - runs:
+            - text: '2024'
+              options:
+                fontSize: 16
+                fontFamily: Arial
+                color: '#756F67'
+          fontSize: 32
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="en-US" sz="1600" kern="1200" altLang="zh-CN" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="Arial"/><a:ea typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>2024</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="3200" dirty="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:cs typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: c5b7164bc5a156c8b03dea95ba3f8fb776fe81af28ca2e299f9cad817008c110
+  - elementId: slide-14-node-258-15
+    elementType: text
+    bounds:
+      - 517.037
+      - 233.4
+      - 250.467
+      - 26.658
+    content:
+      fontFamily: Arial
+      fontSize: 16
+      color: '#756F67'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#756F67;font-size:16px;font-family:Arial">2200.00</span></p>
+      paragraphs:
+        - runs:
+            - text: '2200.00'
+              options:
+                fontSize: 16
+                fontFamily: Arial
+                color: '#756F67'
+          fontSize: 16
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="en-US" sz="1600" kern="1200" altLang="zh-CN" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="Arial"/><a:ea typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>2200.00</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="1600" dirty="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/><a:ea typeface="冬青黑体简体中文 W3" panose="020B0300000000000000" pitchFamily="34" charset="-122"/><a:cs typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: f7a23fe347fe843226d8621bfcde796817d778194be097ea75ac968fd8bdc45d
+  - elementId: slide-14-node-259-16
+    elementType: text
+    bounds:
+      - 708.305
+      - 203.009
+      - 187.355
+      - 29.081
+    content:
+      fontFamily: 冬青黑体简体中文 W3
+      fontSize: 18
+      color: '#756F67'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#756F67;font-size:18px;font-family:冬青黑体简体中文 W3">（单位：万元）</span></p>
+      paragraphs:
+        - runs:
+            - text: （单位：万元）
+              options:
+                fontSize: 18
+                fontFamily: 冬青黑体简体中文 W3
+                color: '#756F67'
+          fontSize: 36
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1800" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="冬青黑体简体中文 W3"/><a:ea typeface="冬青黑体简体中文 W3"/><a:cs typeface="冬青黑体简体中文 W3"/></a:rPr><a:t>（单位：万元）</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="3600" dirty="0"><a:solidFill><a:srgbClr val="756F67"/></a:solidFill><a:latin typeface="冬青黑体简体中文 W3" panose="020B0300000000000000" pitchFamily="34" charset="-122"/><a:ea typeface="冬青黑体简体中文 W3" panose="020B0300000000000000" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 5571f06bb9fae018e72272f9cf360d75eb1063d1516ac009a626c2312e8a6a18
+  - elementId: slide-14-node-260-18
+    elementType: shape
+    bounds:
+      - 732.839
+      - 246.302
+      - 138.286
+      - 138.286
+    shapeName: pie
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="pie"><a:avLst><a:gd name="adj1" fmla="val 2991206"/><a:gd name="adj2" fmla="val 16200000"/></a:avLst></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="066EBF"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="19050" cap="flat" cmpd="sng" algn="ctr"><a:noFill/><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: 865468996bc516953db44ccfeda7cb576bbc50b472abd257ff106ea08be48852
+      paintDigest: 5a710ce349476f9da5f58520f15bd5e825a05248269aaa476273e6b3419322e5
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#066EBF'
+    rotation: 180
+    flip:
+      - false
+      - true
+    sourceLayout: 9a1d25f959643cf1cf870317719fd65b414460e4ebf47de4f91fbb00d97a5655
+  - elementId: slide-14-node-261-19
+    elementType: shape
+    bounds:
+      - 732.839
+      - 246.302
+      - 138.286
+      - 138.286
+    shapeName: pie
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="pie"><a:avLst><a:gd name="adj1" fmla="val 7708973"/><a:gd name="adj2" fmla="val 16200000"/></a:avLst></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="756F67"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="19050" cap="flat" cmpd="sng" algn="ctr"><a:noFill/><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: 865468996bc516953db44ccfeda7cb576bbc50b472abd257ff106ea08be48852
+      paintDigest: d1417934d52d282508247cb2149ea6b80c9d7becac782a0c11e796834d4b8cb4
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#756F67'
+    sourceLayout: cea77f843b1464bc33f4c8906da31cbc49923e0fec8a2cc0c94cb66d44a81edd
+  - elementId: slide-14-node-262-20
+    elementType: text
+    bounds:
+      - 755.004
+      - 299.692
+      - 146.888
+      - 29.081
+    content:
+      fontFamily: Arial
+      fontSize: 18
+      color: '#FFFFFF'
+      align:
+        - center
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#FFFFFF;font-size:18px;font-family:Arial">45%</span></p>
+      paragraphs:
+        - runs:
+            - text: 45%
+              options:
+                fontSize: 18
+                fontFamily: Arial
+                color: '#FFFFFF'
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: center
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="ctr" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="en-US" sz="1800" kern="1200" altLang="zh-CN" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:latin typeface="Arial"/><a:ea typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>45%</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="1800" dirty="0"><a:solidFill><a:schemeClr val="bg1"/></a:solidFill><a:latin typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/><a:ea typeface="冬青黑体简体中文 W3" panose="020B0300000000000000" pitchFamily="34" charset="-122"/><a:cs typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: d6209f79da69a96c6ff90f3ffa2d3d0ba81c24f0a5ec1ae26ed1b1dc1e2c132c
+  - elementId: slide-14-node-263-21
+    elementType: shape
+    bounds:
+      - 724.645
+      - 422.71
+      - 19.355
+      - 20.452
+    shapeName: rect
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="rect"><a:avLst/></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="756F67"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="19050" cap="flat" cmpd="sng" algn="ctr"><a:noFill/><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: 81b528c1bf0ac2563b1fbd4ab90422462ccef2def81ffffe74d814f7a6d0ad4d
+      paintDigest: d1417934d52d282508247cb2149ea6b80c9d7becac782a0c11e796834d4b8cb4
+      lineDigest: 95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738
+    fill:
+      type: solid
+      color: '#756F67'
+    sourceLayout: e3765cdba763ca6c62bdcfd07bbb3fd90df6de003bc861db19b58e285e20114c
+  - elementId: slide-14-node-264-22
+    elementType: text
+    bounds:
+      - 744
+      - 418.395
+      - 49.548
+      - 26.658
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 16
+      color: '#000000'
+      align:
+        - left
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#000000;font-size:16px;font-family:微软雅黑">利润</span></p>
+      paragraphs:
+        - runs:
+            - text: 利润
+              options:
+                fontSize: 16
+                fontFamily: 微软雅黑
+                color: '#000000'
+          fontSize: 16
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1600" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>利润</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="1600" dirty="0"><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: c913da79ecb253df6f1f1c52c07bc08a1d22f566a2c1524c5fb3ce902efeec33
+  - elementId: slide-14-node-265-23
+    elementType: shape
+    bounds:
+      - 803.226
+      - 422.71
+      - 19.355
+      - 20.452
+    shapeName: rect
+    nativeShape:
+      geometry: <a:prstGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" prst="rect"><a:avLst/></a:prstGeom>
+      fill: <a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="066EBF"/></a:solidFill>
+      line: <a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" w="19050" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="066EBF"/></a:solidFill><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln>
+      lineEnds: []
+      modelDigest: 81b528c1bf0ac2563b1fbd4ab90422462ccef2def81ffffe74d814f7a6d0ad4d
+      paintDigest: 5a710ce349476f9da5f58520f15bd5e825a05248269aaa476273e6b3419322e5
+      lineDigest: dfea0f9e19177608c9e6b0380ebb897e87376a6776b110c6652fd09f0e4ff962
+    fill:
+      type: solid
+      color: '#066EBF'
+    border:
+      style: solid
+      width: 1.5
+      color: '#066EBF'
+    sourceLayout: 36f771abac95838987d03da3f02f92049d2392c0b7bccb4a11a154320a4e5948
+  - elementId: slide-14-node-266-24
+    elementType: text
+    bounds:
+      - 822.581
+      - 418.395
+      - 49.548
+      - 26.658
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 16
+      color: '#000000'
+      align:
+        - left
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#000000;font-size:16px;font-family:微软雅黑">收入</span></p>
+      paragraphs:
+        - runs:
+            - text: 收入
+              options:
+                fontSize: 16
+                fontFamily: 微软雅黑
+                color: '#000000'
+          fontSize: 16
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1600" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>收入</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="1600" dirty="0"><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 99932e56576145265f11d399f763fc6f536806c96d5f979335e20804ee8249cb
+  - elementId: slide-14-node-267-25
+    elementType: text
+    bounds:
+      - 37.113
+      - 128.314
+      - 285.773
+      - 28.708
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 17.69
+      color: '#000000'
+      align:
+        - left
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#000000;font-size:17.69px;font-family:微软雅黑">输入标题</span></p>
+      paragraphs:
+        - runs:
+            - text: 输入标题
+              options:
+                fontSize: 17.69
+                fontFamily: 微软雅黑
+                color: '#000000'
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1769" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>输入标题</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" dirty="0"><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: e180282897b9509eb65eb5180253ee5491fe69d75d1153e0f5408af05fd9af59
+  - elementId: slide-14-node-268-26
+    elementType: text
+    bounds:
+      - 37.113
+      - 158.574
+      - 334.108
+      - 29.081
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 18
+      color: '#404040'
+      align:
+        - left
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#404040;font-size:18px;font-family:微软雅黑">添加文本</span></p>
+      paragraphs:
+        - runs:
+            - text: 添加文本
+              options:
+                fontSize: 18
+                fontFamily: 微软雅黑
+                color: '#404040'
+          fontSize: 18
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="1800" kern="1200" altLang="en-US" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="404040"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>添加文本</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="1800" dirty="0"><a:solidFill><a:schemeClr val="tx1"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:schemeClr></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 22943c6940ecf275d04debf46c32228080d7b3f86ed8d5bcb1cadb0652e2bb5f
+  - elementId: slide-14-node-269-27
+    elementType: text
+    bounds:
+      - 31.07
+      - 60.225
+      - 185.673
+      - 36.352
+    content:
+      fontFamily: 微软雅黑
+      fontSize: 24
+      color: '#4A5E71'
+      align:
+        - left
+        - top
+      wrap: true
+      fit: shrink
+      text: <p><span style="color:#4A5E71;font-size:24px;font-family:微软雅黑;font-weight:700">工作内容概述</span></p>
+      paragraphs:
+        - runs:
+            - text: 工作内容概述
+              options:
+                fontSize: 24
+                fontFamily: 微软雅黑
+                color: '#4A5E71'
+                bold: true
+          fontSize: 24
+          marginLeft: 0
+          marginRight: 0
+          indent: 0
+          align: left
+          lineHeight: 1
+          spaceBefore: 0
+          spaceAfter: 0
+          tabStops: []
+      nativeTextBody: <p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:bodyPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:pPr marL="0" algn="l" defTabSz="898489" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1"><a:defRPr sz="1769" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:pPr><a:r><a:rPr lang="zh-CN" sz="2400" kern="1200" altLang="en-US" b="1" dirty="0" smtClean="0"><a:solidFill><a:srgbClr val="4A5E71"/></a:solidFill><a:latin typeface="微软雅黑"/><a:ea typeface="微软雅黑"/><a:cs typeface="微软雅黑"/></a:rPr><a:t>工作内容概述</a:t></a:r><a:endParaRPr lang="zh-CN" altLang="en-US" sz="2400" b="1" dirty="0"><a:solidFill><a:schemeClr val="tx2"><a:lumMod val="75000"/><a:lumOff val="25000"/></a:schemeClr></a:solidFill><a:latin typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/><a:ea typeface="微软雅黑" panose="020B0503020204020204" pitchFamily="34" charset="-122"/></a:endParaRPr></a:p></p:txBody>
+      textBox: true
+      margins:
+        - 3.6
+        - 7.2
+        - 3.6
+        - 7.2
+      overflow: clip
+      sourceAutoFit: grow
+    sourceLayout: 239cafbf666bf5fe21cd98680349e89f57d20e705200afa36965c5919ba5e64c

@@ -1,12 +1,119 @@
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/client.js b/node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/client.js
-index 329f011..14e50b2 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/client.js
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/client.js
-@@ -295,7 +295,10 @@ window.__ModuleLoader__.load({
- 			reasonIncompatibleVersionUnnamed: "这个插件与当前 DSH 版本不兼容，运行它可能导致崩溃或数据丢失。",
- 			reasonIncompatibleInstall: "请安装与当前 DSH 兼容的插件版本。",
- 			reasonIncompatibleInstalled: "请卸载后重新安装与当前 DSH 兼容的版本。",
+@@ -7,9 +7,23 @@ window.__ModuleLoader__.load({
+ 		let react_jsx_runtime = require("react/jsx-runtime");
+ 		let react = require("react");
+ 		let react_dom = require("react-dom");
+-		let _deepseek_ai_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
++		const primitives = require("@deepseek-ai/dsh-client-ui-primitives");
+ 		let _deepseek_ai_dsh_client_ui_slots = require("@deepseek-ai/dsh-client-ui-slots");
+ 		let _deepseek_ai_dsh_client_store = require("@deepseek-ai/dsh-client-store");
++		const PluginControls = (0, react.createContext)(void 0);
++		const PluginButton = (0, react.forwardRef)(function PluginButton({ iconOnly, danger, ...props }, ref) {
++			const Button = (0, react.useContext)(PluginControls)?.PluginButton;
++			return Button ? (0, react_jsx_runtime.jsx)(Button, { ...props, ref, iconOnly, danger }) : (0, react_jsx_runtime.jsx)(primitives.Button, { ...props, ref });
++		});
++		const PluginIconButton = (0, react.forwardRef)(function PluginIconButton({ className, ...props }, ref) {
++			const Button = (0, react.useContext)(PluginControls)?.PluginButton;
++			return Button ? (0, react_jsx_runtime.jsx)(Button, { ...props, ref, variant: "ghost", size: "sm", iconOnly: true }) : (0, react_jsx_runtime.jsx)("button", { ...props, ref, className });
++		});
++		function PluginSwitch(props) {
++			const Switch = (0, react.useContext)(PluginControls)?.Switch ?? primitives.Switch;
++			return (0, react_jsx_runtime.jsx)(Switch, { ...props });
++		}
++		const _deepseek_ai_dsh_client_ui_primitives = { ...primitives, Button: PluginButton, Switch: PluginSwitch };
+ 		//#region lib/types/client/config-ledger.js
+ 		/**
+ 		* Which plugins bring their own configuration to the Plugins page, read from
+@@ -91,12 +105,12 @@ window.__ModuleLoader__.load({
+ 			chooseAddMethod: "选择添加插件方式",
+ 			installExisting: "安装第三方插件",
+ 			installExistingDescription: "支持 npm 包、Git 仓库和本地目录",
+-			restartNotice: "请重启 DSH 使更改生效。{reason}",
++			restartNotice: "请重启 LUOKUI-AI 使更改生效。{reason}",
+ 			restartReasonNoHmr: "这个 profile 只在启动时应用更改。",
+-			restartReasonPackageMoved: "已安装的插件包解析到了另一个目录，或者更改替换了 DSH 安装自带的包。从其他位置安装前请先卸载。",
+-			restartReasonHostModule: "更改涉及 DSH 自身已加载的模块。",
++			restartReasonPackageMoved: "已安装的插件包解析到了另一个目录，或者更改替换了 LUOKUI-AI 安装自带的包。从其他位置安装前请先卸载。",
++			restartReasonHostModule: "更改涉及 LUOKUI-AI 自身已加载的模块。",
+ 			restartReasonUnmanagedPlugin: "更改涉及一个不受插件列表管理的插件。",
+-			restartReasonModuleComparison: "DSH 无法将已加载的插件与磁盘上的文件进行比较。",
++			restartReasonModuleComparison: "LUOKUI-AI 无法将已加载的插件与磁盘上的文件进行比较。",
+ 			overriddenNotice: "{name} 已保存，但被更高优先级的配置覆盖，当前未生效",
+ 			bundlesTitle: "已安装插件",
+ 			basicTitle: "内置插件配置",
+@@ -143,19 +157,19 @@ window.__ModuleLoader__.load({
+ 			installTitle: "添加插件",
+ 			installDescription: "输入插件的包名、GitHub 仓库地址或本地目录路径。",
+ 			installSpecLabel: "包名或地址",
+-			installSpecPlaceholder: "例如 dsh-plugin-whale-pet",
++			installSpecPlaceholder: "例如 luokui-ai-plugin-whale-pet",
+ 			installGuideToggle: "插件安装引导和示例",
+ 			installGuideHide: "收起引导",
+ 			installGuideIdTitle: "填入插件 npm 包名",
+-			installGuideIdExample: "dsh-plugin-whale-pet",
+-			installGuideIdHint: "插件包名即 npm 包名（如 dsh-xxx 或 @作者/插件名），社区插件的 README 安装命令中 dsh plugin add 或 pnpm add 之后的部分。",
++			installGuideIdExample: "luokui-ai-plugin-whale-pet",
++			installGuideIdHint: "插件包名即 npm 包名（如 luokui-ai-xxx 或 @作者/插件名），社区插件的 README 安装命令中 luokui-ai plugin add 或 pnpm add 之后的部分。",
+ 			installGuideExampleLabel: "示例：",
+ 			installGitTemplateHint: "请替换为实际的 Git 仓库地址",
+ 			installPathTemplateHint: "请替换为本机插件目录的实际路径",
+ 			installGuideFill: "填入示例",
+ 			installGuideFillAria: "填入示例 {example}",
+-			installGuideSafety: "请确认插件来源可信。插件在本机以你的权限运行，来源不明的插件可能损坏 DeepSeek Harness，或读取和泄露你的数据。",
+-			installUpgradeNotice: "按需安装的官方插件会在版本与 DSH 不同时提供“更新”。其他插件请先卸载再安装新版。",
++			installGuideSafety: "请确认插件来源可信。插件在本机以你的权限运行，来源不明的插件可能损坏 LUOKUI-AI，或读取和泄露你的数据。",
++			installUpgradeNotice: "按需安装的官方插件会在版本与 LUOKUI-AI 不同时提供“更新”。其他插件请先卸载再安装新版。",
+ 			registryToggle: "安装源",
+ 			registryLegend: "从哪个 npm 源下载插件",
+ 			registryDefault: "默认安装源",
+@@ -173,7 +187,7 @@ window.__ModuleLoader__.load({
+ 			installConfirmedRefused: "无法安装此插件",
+ 			installProblemInvalid: "无法识别这个包名或地址：{reason}",
+ 			installProblemInstalled: "该插件已安装。如需升级，请卸载后重新安装",
+-			installProblemShipped: "该插件随 DSH 提供，升级 DSH 即可获得新版本",
++			installProblemShipped: "该插件随 LUOKUI-AI 提供，升级 LUOKUI-AI 即可获得新版本",
+ 			installProblemNotFound: "未找到相关插件",
+ 			installProblemNotPackage: "该路径不存在或不是有效的插件包",
+ 			installProblemNotBundle: "这个包没有声明组合包，无法作为插件安装：{reason}",
+@@ -186,8 +200,8 @@ window.__ModuleLoader__.load({
+ 			statusMissingFiles: "包不可用",
+ 			statusUpdateAvailable: "可更新",
+ 			sourceNotInstalled: "未安装",
+-			sourceTargetSpec: "当前 DSH 对应来源",
+-			sourceTargetVersion: "当前 DSH 对应版本",
++			sourceTargetSpec: "当前 LUOKUI-AI 对应来源",
++			sourceTargetVersion: "当前 LUOKUI-AI 对应版本",
+ 			update: "更新",
+ 			updateLabel: "更新 {name}",
+ 			installFailedTitle: "插件安装失败",
+@@ -261,7 +275,7 @@ window.__ModuleLoader__.load({
+ 			terminalSignal: "信号 {signal}",
+ 			terminalNoExitCode: "未正常退出",
+ 			installDoneNothing: "安装完成，没有新增依赖。",
+-			installDoneRestart: "已安装，请重启 DSH 加载它。{reason}",
++			installDoneRestart: "已安装，请重启 LUOKUI-AI 加载它。{reason}",
+ 			installDoneApproved: "已允许运行安装脚本：{names}",
+ 			installDoneOtherVersion: "根据 pnpm 供应链安全策略（minimumReleaseAge），发布时间未满规定时长的版本不会被自动安装，因此本次安装的是 {installed}，而非最新版本 {version}。新发布的版本尚未经过该观察期，可能存在未被发现的恶意代码或缺陷。如确需使用 {version}，请先卸载当前版本，再安装 {exact} 以指定该版本。",
+ 			installApprovalTitle: "需要允许安装脚本",
+@@ -288,14 +302,17 @@ window.__ModuleLoader__.load({
+ 			reasonAmbiguousInstall: "无法从依赖变更中确定安装了哪一个包",
+ 			reasonNotBundle: "这个包没有声明组合包，不能作为插件管理",
+ 			reasonNotRemovable: "这个包不属于当前 profile，或者是插件管理所需的组件",
+-			reasonStopProfile: "这个 profile 没有启用 HMR，正在使用的包要停止后用 dsh plugin 卸载",
++			reasonStopProfile: "这个 profile 没有启用 HMR，正在使用的包要停止后用 luokui-ai plugin 卸载",
+ 			reasonBundleInUse: "其他配置仍在使用这个组合包的组件，请先停用它们",
+ 			reasonStaleApproval: "待允许的安装脚本列表已变化，请重新安装以刷新",
+-			reasonIncompatibleVersion: "{plugin} 与 DSH {runtime} 不兼容（要求 {requirements}），运行它可能导致崩溃或数据丢失。",
+-			reasonIncompatibleVersionUnnamed: "这个插件与当前 DSH 版本不兼容，运行它可能导致崩溃或数据丢失。",
+-			reasonIncompatibleInstall: "请安装与当前 DSH 兼容的插件版本。",
+-			reasonIncompatibleInstalled: "请卸载后重新安装与当前 DSH 兼容的版本。",
 -			reasonOperationError: "Host 报告了一个错误"
++			reasonIncompatibleVersion: "{plugin} 与 LUOKUI-AI {runtime} 不兼容（要求 {requirements}），运行它可能导致崩溃或数据丢失。",
++			reasonIncompatibleVersionUnnamed: "这个插件与当前 LUOKUI-AI 版本不兼容，运行它可能导致崩溃或数据丢失。",
++			reasonIncompatibleInstall: "请安装与当前 LUOKUI-AI 兼容的插件版本。",
++			reasonIncompatibleInstalled: "请卸载后重新安装与当前 LUOKUI-AI 兼容的版本。",
 +			reasonOperationError: "Host 报告了一个错误",
 +			reasonPolicyPlugins: "当前企业未开放网络插件安装",
 +			reasonPolicyWorkbenches: "当前企业未开放网络工作台安装",
@@ -14,11 +121,94 @@ index 329f011..14e50b2 100644
  		};
  		/** English dictionary checked against the Chinese key set. */
  		const en = {
-@@ -519,7 +522,10 @@ window.__ModuleLoader__.load({
- 			reasonIncompatibleVersionUnnamed: "This plugin is incompatible with the running DSH version; running it may cause crashes or data loss.",
- 			reasonIncompatibleInstall: "Install a plugin version compatible with this DSH.",
- 			reasonIncompatibleInstalled: "Uninstall it and install a version compatible with this DSH.",
+@@ -315,12 +332,12 @@ window.__ModuleLoader__.load({
+ 			chooseAddMethod: "Choose how to add a plugin",
+ 			installExisting: "Install a third-party plugin",
+ 			installExistingDescription: "Supports npm packages, Git repositories, and local directories",
+-			restartNotice: "Restart DSH to apply the change. {reason}",
++			restartNotice: "Restart LUOKUI-AI to apply the change. {reason}",
+ 			restartReasonNoHmr: "This profile applies changes only at startup.",
+-			restartReasonPackageMoved: "An installed package now resolves to another directory, or the change replaces a package the DSH installation provides. Uninstall a package before installing it from another location.",
+-			restartReasonHostModule: "The change reaches modules DSH itself loaded.",
++			restartReasonPackageMoved: "An installed package now resolves to another directory, or the change replaces a package the LUOKUI-AI installation provides. Uninstall a package before installing it from another location.",
++			restartReasonHostModule: "The change reaches modules LUOKUI-AI itself loaded.",
+ 			restartReasonUnmanagedPlugin: "The change reaches a plugin running outside the plugin list.",
+-			restartReasonModuleComparison: "DSH could not compare the loaded plugins with their files.",
++			restartReasonModuleComparison: "LUOKUI-AI could not compare the loaded plugins with their files.",
+ 			overriddenNotice: "{name} was saved, but a higher-priority configuration overrides it, so it is not in effect",
+ 			bundlesTitle: "Installed plugins",
+ 			basicTitle: "Built-in plugin settings",
+@@ -367,19 +384,19 @@ window.__ModuleLoader__.load({
+ 			installTitle: "Add plugin",
+ 			installDescription: "Enter the plugin's package name, GitHub repository address, or local directory path.",
+ 			installSpecLabel: "Package name or address",
+-			installSpecPlaceholder: "for example dsh-plugin-whale-pet",
++			installSpecPlaceholder: "for example luokui-ai-plugin-whale-pet",
+ 			installGuideToggle: "Install guide and examples",
+ 			installGuideHide: "Hide the guide",
+ 			installGuideIdTitle: "Enter the plugin's npm package name",
+-			installGuideIdExample: "dsh-plugin-whale-pet",
+-			installGuideIdHint: "The plugin package name is the npm package name (like dsh-xxx or @author/plugin): the part after dsh plugin add or pnpm add in a community plugin's README install command.",
++			installGuideIdExample: "luokui-ai-plugin-whale-pet",
++			installGuideIdHint: "The plugin package name is the npm package name (like luokui-ai-xxx or @author/plugin): the part after luokui-ai plugin add or pnpm add in a community plugin's README install command.",
+ 			installGuideExampleLabel: "Example: ",
+ 			installGitTemplateHint: "Replace this with the actual Git repository address.",
+ 			installPathTemplateHint: "Replace this with the actual path to your local plugin directory.",
+ 			installGuideFill: "Use example",
+ 			installGuideFillAria: "Use the example {example}",
+-			installGuideSafety: "Install only plugins you trust: they run with your permissions and can damage DeepSeek Harness or leak your data.",
+-			installUpgradeNotice: "On-demand Official plugins offer Update when their version differs from DSH. To update other plugins, uninstall and reinstall them.",
++			installGuideSafety: "Install only plugins you trust: they run with your permissions and can damage LUOKUI-AI or leak your data.",
++			installUpgradeNotice: "On-demand Official plugins offer Update when their version differs from LUOKUI-AI. To update other plugins, uninstall and reinstall them.",
+ 			registryToggle: "Registry",
+ 			registryLegend: "The npm registry the plugin is downloaded from",
+ 			registryDefault: "Default registry",
+@@ -397,7 +414,7 @@ window.__ModuleLoader__.load({
+ 			installConfirmedRefused: "This plugin cannot be installed",
+ 			installProblemInvalid: "This is not a package name or address that can be installed: {reason}",
+ 			installProblemInstalled: "This plugin is already installed. To upgrade it, uninstall it and install it again",
+-			installProblemShipped: "This plugin ships with DSH; upgrading DSH updates it",
++			installProblemShipped: "This plugin ships with LUOKUI-AI; upgrading LUOKUI-AI updates it",
+ 			installProblemNotFound: "No such plugin was found",
+ 			installProblemNotPackage: "The path does not exist or is not a valid plugin package",
+ 			installProblemNotBundle: "This package declares no bundle, so it cannot be installed as a plugin: {reason}",
+@@ -410,8 +427,8 @@ window.__ModuleLoader__.load({
+ 			statusMissingFiles: "Package unavailable",
+ 			statusUpdateAvailable: "Update available",
+ 			sourceNotInstalled: "Not installed",
+-			sourceTargetSpec: "Source for this DSH",
+-			sourceTargetVersion: "Version for this DSH",
++			sourceTargetSpec: "Source for this LUOKUI-AI",
++			sourceTargetVersion: "Version for this LUOKUI-AI",
+ 			update: "Update",
+ 			updateLabel: "Update {name}",
+ 			installFailedTitle: "The plugin could not be installed",
+@@ -485,7 +502,7 @@ window.__ModuleLoader__.load({
+ 			terminalSignal: "signal {signal}",
+ 			terminalNoExitCode: "no exit code",
+ 			installDoneNothing: "Install finished with no new dependency.",
+-			installDoneRestart: "Installed; restart DSH to load it. {reason}",
++			installDoneRestart: "Installed; restart LUOKUI-AI to load it. {reason}",
+ 			installDoneApproved: "Install scripts allowed for {names}",
+ 			installDoneOtherVersion: "Under pnpm's supply-chain security policy (minimumReleaseAge), versions published more recently than the required age are not installed automatically, so this installation used {installed} instead of the latest version {version}. A newly published version has not completed this waiting period and may contain undetected malicious code or defects. If you need {version}, uninstall the current version and then install {exact} to request that version.",
+ 			installApprovalTitle: "Install scripts need permission",
+@@ -512,14 +529,17 @@ window.__ModuleLoader__.load({
+ 			reasonAmbiguousInstall: "Which package was installed cannot be told from the dependency change.",
+ 			reasonNotBundle: "This package declares no bundle, so it cannot be managed as a plugin.",
+ 			reasonNotRemovable: "This package is not owned by the profile, or plugin management needs it.",
+-			reasonStopProfile: "This profile runs without HMR; stop it and uninstall the package with dsh plugin.",
++			reasonStopProfile: "This profile runs without HMR; stop it and uninstall the package with luokui-ai plugin.",
+ 			reasonBundleInUse: "Other configuration still uses this bundle's components; switch them off first.",
+ 			reasonStaleApproval: "The pending script approvals changed; install again to refresh them.",
+-			reasonIncompatibleVersion: "{plugin} is incompatible with DSH {runtime} (requires {requirements}); running it may cause crashes or data loss.",
+-			reasonIncompatibleVersionUnnamed: "This plugin is incompatible with the running DSH version; running it may cause crashes or data loss.",
+-			reasonIncompatibleInstall: "Install a plugin version compatible with this DSH.",
+-			reasonIncompatibleInstalled: "Uninstall it and install a version compatible with this DSH.",
 -			reasonOperationError: "The Host reported an error."
++			reasonIncompatibleVersion: "{plugin} is incompatible with LUOKUI-AI {runtime} (requires {requirements}); running it may cause crashes or data loss.",
++			reasonIncompatibleVersionUnnamed: "This plugin is incompatible with the running LUOKUI-AI version; running it may cause crashes or data loss.",
++			reasonIncompatibleInstall: "Install a plugin version compatible with this LUOKUI-AI.",
++			reasonIncompatibleInstalled: "Uninstall it and install a version compatible with this LUOKUI-AI.",
 +			reasonOperationError: "The Host reported an error.",
 +			reasonPolicyPlugins: "This enterprise has not opened network plugin installation",
 +			reasonPolicyWorkbenches: "This enterprise has not opened network workbench installation",
@@ -26,7 +216,7 @@ index 329f011..14e50b2 100644
  		};
  		//#endregion
  		//#region lib/types/client/sanitize-install-input.js
-@@ -629,6 +635,23 @@ window.__ModuleLoader__.load({
+@@ -629,6 +649,23 @@ window.__ModuleLoader__.load({
  			rowDisable: "failedRowDisable"
  		};
  		/**
@@ -50,7 +240,7 @@ index 329f011..14e50b2 100644
  		* What a management error reads as: the code's sentence; for an incompatibility, one sentence per
  		* package it names, then the remedy for an install or for an installed plugin; or, for an operation error, the Host's diagnostic as it is.
  		* @param error - the Host's code, its diagnostic, and the packages an incompatibility names.
-@@ -645,7 +668,7 @@ window.__ModuleLoader__.load({
+@@ -645,7 +682,7 @@ window.__ModuleLoader__.load({
  				})), t(error.installing ? "reasonIncompatibleInstall" : "reasonIncompatibleInstalled")].join(t("sentenceSeparator"));
  			}
  			if (error.code !== "operation-error") return t(CODE_KEYS[error.code]);
@@ -59,7 +249,23 @@ index 329f011..14e50b2 100644
  		}
  		/**
  		* Compact a package name to what a person calls it.
-@@ -3059,7 +3082,7 @@ window.__ModuleLoader__.load({
+@@ -2128,6 +2165,7 @@ window.__ModuleLoader__.load({
+ 					anchor: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+ 						variant: "primary",
+ 						size: "sm",
++						iconOnly: true,
+ 						className: PluginManagerPage_module_css_default.addMore,
+ 						disabled,
+ 						"aria-label": t("chooseAddMethod"),
+@@ -2865,6 +2903,7 @@ window.__ModuleLoader__.load({
+ 								pkg.installed || pkg.removable ? (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+ 									variant: "outline",
+ 									size: "sm",
++									danger: true,
+ 									className: PluginManagerPage_module_css_default.danger,
+ 									icon: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconTrashOutlineRegular, { size: 13 }),
+ 									"aria-label": t("uninstallLabel", { name: title }),
+@@ -3059,7 +3098,7 @@ window.__ModuleLoader__.load({
  		/** A check no registry answered names every registry asked; any other refusal reads by its problem. */
  		function inputProblemSentence(problem, t, resolved) {
  			const asked = problem.registries ?? [];
@@ -68,3 +274,120 @@ index 329f011..14e50b2 100644
  		}
  		/** The registries asked, by name, in the dictionary's list form. */
  		function registryList(registries, t, resolved) {
+@@ -3599,7 +3638,7 @@ window.__ModuleLoader__.load({
+ 							disabled: !stoppable,
+ 							onClick: onCancel,
+ 							children: [(0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconChevronLeftOutlineMedium, { "aria-hidden": "true" }), (0, react_jsx_runtime.jsx)("span", { children: t(install.confirmed !== void 0 ? "cancel" : pending ? "installCancelAndEdit" : "installEdit") })]
+-						}), (0, react_jsx_runtime.jsx)("button", {
++						}), (0, react_jsx_runtime.jsx)(PluginIconButton, {
+ 							type: "button",
+ 							className: PluginManagerPage_module_css_default.wizardClose,
+ 							"aria-label": t(cancellable ? "installCloseCancels" : "close"),
+@@ -3820,6 +3859,7 @@ window.__ModuleLoader__.load({
+ 					children: t("cancel")
+ 				}), (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+ 					variant: "primary",
++					danger: true,
+ 					className: PluginManagerPage_module_css_default.dangerButton,
+ 					onClick: onConfirm,
+ 					children: t("confirmUninstall")
+@@ -4001,6 +4041,7 @@ window.__ModuleLoader__.load({
+ 									children: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+ 										variant: "ghost",
+ 										size: "sm",
++										iconOnly: true,
+ 										className: PluginManagerPage_module_css_default.infoButton,
+ 										"aria-label": t("infoLabel"),
+ 										children: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconInfoOutlineRegular, {
+@@ -4020,7 +4061,7 @@ window.__ModuleLoader__.load({
+ 								side: "bottom",
+ 								portal: true,
+ 								disabled: !loaded || refreshing,
+-								children: (0, react_jsx_runtime.jsx)("button", {
++								children: (0, react_jsx_runtime.jsx)(PluginIconButton, {
+ 									type: "button",
+ 									className: PluginManagerPage_module_css_default.iconButton,
+ 									"aria-label": t("refresh"),
+@@ -4095,6 +4136,7 @@ window.__ModuleLoader__.load({
+ 						"data-window-drag": true,
+ 						children: [(0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+ 							size: "sm",
++							iconOnly: true,
+ 							className: PluginManagerPage_module_css_default.moreBack,
+ 							"aria-label": t("backToList"),
+ 							onClick: () => {
+@@ -4263,6 +4305,13 @@ window.__ModuleLoader__.load({
+ 				]
+ 			});
+ 		}
++		function PluginManagerWithControls(props) {
++			const render = (controls) => (0, react_jsx_runtime.jsx)(PluginControls.Provider, {
++				value: controls,
++				children: (0, react_jsx_runtime.jsx)(PluginManagerPage, props)
++			});
++			return props.renderSlot("plugins.controls", { render }, { fallback: render() });
++		}
+ 		//#endregion
+ 		//#region lib/types/client/PluginRefreshToast.js
+ 		/**
+@@ -4421,6 +4470,10 @@ window.__ModuleLoader__.load({
+ 					store,
+ 					inject: () => face,
+ 					children: {
++						"plugins.controls": {
++							kind: "single",
++							scope: "root"
++						},
+ 						"plugins.add.actions": {
+ 							kind: "list",
+ 							scope: "root"
+@@ -4458,7 +4511,7 @@ window.__ModuleLoader__.load({
+ 							scope: "root"
+ 						}
+ 					}
+-				}, PluginManagerPage);
++				}, PluginManagerWithControls);
+ 				yield ctx.layout.panelInfo.subscribe(() => {
+ 					if (ctx.layout.panelInfo.getSnapshot().activePanelId !== "plugins") instance.actions.setView({ kind: "list" });
+ 				});
+diff --git a/node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/types/client/PluginManagerPage.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/types/client/PluginManagerPage.d.ts
+--- a/node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/types/client/PluginManagerPage.d.ts
++++ b/node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/types/client/PluginManagerPage.d.ts
+@@ -12,7 +12,7 @@ import type { InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime, PropsStor
+ import type { createNavigationStore } from './navigation-store.ts';
+ import { type PluginManagerFace } from './manager-store.ts';
+ /** Full component props assembled by the main slot renderer. */
+-export type PluginManagerPageProps = PropsRuntime<'main'> & PropsLocale<'pluginManager'> & PropsRenderSlots<'plugins.item' | 'plugins.bundle.config' | 'plugins.row.config' | 'plugins.bundle.activation' | 'plugins.add.actions' | 'plugins.tab' | 'plugins.detail.actions' | 'plugins.detail.badge' | 'plugins.detail.section'> & InjectFace<PluginManagerFace> & PropsStore<ReturnType<typeof createNavigationStore>>;
++export type PluginManagerPageProps = PropsRuntime<'main'> & PropsLocale<'pluginManager'> & PropsRenderSlots<'plugins.controls' | 'plugins.item' | 'plugins.bundle.config' | 'plugins.row.config' | 'plugins.bundle.activation' | 'plugins.add.actions' | 'plugins.tab' | 'plugins.detail.actions' | 'plugins.detail.badge' | 'plugins.detail.section'> & InjectFace<PluginManagerFace> & PropsStore<ReturnType<typeof createNavigationStore>>;
+ /** Render the plugin manager: the official plugins and installed bundles, their pages, the install dialog, and the confirmation. */
+ export declare function PluginManagerPage(props: PluginManagerPageProps): ReactNode;
+ //# sourceMappingURL=PluginManagerPage.d.ts.map
+\ No newline at end of file
+diff --git a/node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/types/client/slot-contract.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/types/client/slot-contract.d.ts
+--- a/node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/types/client/slot-contract.d.ts
++++ b/node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/types/client/slot-contract.d.ts
+@@ -19,6 +19,12 @@
+  */
+ import type { BundleInfo } from '@deepseek-ai/dsh-api-remotes/client';
+ import type { ConfigForm, ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client';
++import type { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives';
++import type { ComponentProps, ComponentType, ReactNode } from 'react';
++interface PluginControls {
++    readonly PluginButton: ComponentType<ComponentProps<typeof Button> & { iconOnly?: boolean; danger?: boolean }>;
++    readonly Switch: ComponentType<ComponentProps<typeof Switch>>;
++}
+ /** The view the page asks a configuration entry for. */
+ export interface PluginConfigViewProps {
+     /** `summary` renders the one-liner alone, as text or inline nodes; `page` renders the form with its save control. */
+@@ -109,6 +115,11 @@ export interface PluginAddActionsProps {
+ }
+ declare module '@deepseek-ai/dsh-client-ui-slots' {
+     interface SlotMap {
++        'plugins.controls': {
++            kind: 'single';
++            scope: 'root';
++            owner: { render: (controls?: PluginControls) => ReactNode };
++        };
+         /** Additional MenuItemButton rows after installation: 72px high, with a title and a description capped at two lines. */
+         'plugins.add.actions': {
+             kind: 'list';

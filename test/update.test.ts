@@ -21,7 +21,7 @@ afterEach(async () => {
 })
 
 describe('desktop update policy', () => {
-  it('only installs a downloaded update after explicit user confirmation', () => {
+  it('keeps automatic installation disabled for browser updates', () => {
     expect(AUTO_INSTALL_ON_APP_QUIT).toBe(false)
   })
 
@@ -40,7 +40,7 @@ describe('desktop update policy', () => {
 })
 
 describe('macOS update metadata', () => {
-  it('merges both architectures and keeps only ZIP update payloads', async () => {
+  it('merges both architectures with ZIP payloads and verified DMG installation entries', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'dsh-update-metadata-'))
     temporaryRoots.push(root)
     const armPath = path.join(root, 'latest-mac-arm64.yml')
@@ -70,10 +70,12 @@ describe('macOS update metadata', () => {
     }
     expect(merged.version).toBe('0.2.0')
     expect(merged.files.map((file) => file.url)).toEqual([
-      'bisheng-mac-arm64.zip',
-      'bisheng-mac-x64.zip'
+      'luokui-ai-mac-arm64.dmg',
+      'luokui-ai-mac-arm64.zip',
+      'luokui-ai-mac-x64.dmg',
+      'luokui-ai-mac-x64.zip'
     ])
-    expect(merged.path).toBe('bisheng-mac-arm64.zip')
+    expect(merged.path).toBe('luokui-ai-mac-arm64.zip')
     expect(merged.releaseDate).toBe('2026-08-14T02:00:00.000Z')
   })
 })
@@ -83,12 +85,12 @@ function metadata(architecture: 'arm64' | 'x64', releaseDate: string) {
     version: '0.2.0',
     files: [
       {
-        url: `bisheng-mac-${architecture}.zip`,
+        url: `luokui-ai-mac-${architecture}.zip`,
         sha512: `zip-${architecture}`,
         size: 100
       },
       {
-        url: `bisheng-mac-${architecture}.dmg`,
+        url: `luokui-ai-mac-${architecture}.dmg`,
         sha512: `dmg-${architecture}`,
         size: 200
       }

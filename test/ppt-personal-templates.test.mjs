@@ -28,7 +28,7 @@ async function fixture(existingRoot) {
   const storage = path.join(root, 'storage');
   const workspace = path.join(root, 'workspace');
   await mkdir(workspace, { recursive: true });
-  const tools = new Map(); const routes = new Map(); let rpc;
+  const tools = new Map(); const routes = new Map(); let rpc; let attachmentCount = 0;
   const connection = {
     rpc: { handle: (_route, handler) => { rpc = handler; } },
     requestRejection: req => req.headers.authorization === 'Bearer test-session' ? undefined : 401
@@ -39,7 +39,12 @@ async function fixture(existingRoot) {
     sandboxPolicy: { resolve: () => ({ mode: 'workspace-write', workspaceRoot: workspace }) },
     effect(run) { run(); return () => {}; },
     webServer: { register(route) { routes.set(route.path, route); return () => routes.delete(route.path); } },
-    get(name) { if (name === 'connection') return connection; throw new Error(`Unexpected service: ${name}`); },
+    get(name) {
+      if (name === 'connection') return connection;
+      // Template reference images only need a durable reference value for these tests.
+      if (name === 'attachments') return { saveImage: async image => ({ attachmentId: `attachment-${++attachmentCount}`, mediaType: image.mediaType, bytes: image.data.length, width: 1920, height: 1080, name: image.name }) };
+      throw new Error(`Unexpected service: ${name}`);
+    },
     inject(_services, activate) { return activate(host); }, skills: { registerProvider() {} }, systemPrompt: { section() {} }, on() {},
     tools: { register: tool => tools.set(tool.name, tool) },
     connection
@@ -87,7 +92,8 @@ async function fixture(existingRoot) {
     });
     return response;
   }
-  return { root, storage, workspace, request, tool, rpc, httpRequest, httpRequestOversize };
+  const render = (name, args, value) => tools.get(name).output.render(args, value);
+  return { root, storage, workspace, request, tool, render, rpc, httpRequest, httpRequestOversize };
 }
 
 async function source(pages = 4) {
@@ -364,7 +370,10 @@ describe('personal PPT templates in the shipped runtime', () => {
     await f.request('template/select', { templateId: template.id, mode: 'ppt' }, 'session-b');
     const index = await f.tool('ppt_get_template_pages', { template_id: template.id });
     expect(index).toHaveLength(4);
+    expect(index[0].layoutSkeleton).toContain('骨架 960×540pt');
+    expect(index[0].layoutSkeleton).toContain('标题');
     const detail = await f.tool('ppt_get_template_pages', { template_id: template.id, slide_numbers: [2] });
+    expect(detail[0].layoutSkeleton).toBe(index[1].layoutSkeleton);
     expect(detail[0].pptdLayoutReference).toContain('Section overview');
     expect(detail[0].pptdLayoutReference).not.toContain('Company template 2');
     expect(template.templateSamples.representativePages).toEqual([1,2]);
@@ -392,8 +401,62 @@ describe('personal PPT templates in the shipped runtime', () => {
     expect(stored.equals(bytes)).toBe(true);
     const audit = await readFile(path.join(f.storage, 'audit.ndjson'), 'utf8');
     expect(audit).toContain('copy-personal-template');
-    await expect(f.tool('ppt_template_create_project', { template_id: template.id, output_directory: 'new-year' })).rejects.toThrow();
+    const repeated = await f.tool('ppt_template_create_project', { template_id: template.id, output_directory: 'new-year' });
+    expect(repeated.projectPath).toBe('new-year-2');
+    expect(await readFile(path.join(f.workspace, 'new-year', template.pageIndex[0].file), 'utf8')).toContain('Project overview');
     await expect(f.tool('ppt_template_create_project', { template_id: template.id, output_directory: '../escape' })).rejects.toThrow();
+  }, 30000);
+
+  it('copies the selected built-in group template into an editable project', async () => {
+    const f = await fixture();
+    const templateId = 'dsh-group-ppt-template';
+    await f.request('template/select', { templateId, mode: 'ppt' }, 'session-b');
+    const pages = await f.tool('ppt_get_template_pages', { template_id: templateId });
+    expect(pages).toHaveLength(22);
+    const agenda = pages.find(page => page.slideNumber === 2);
+    expect(agenda.family).toBe('agenda');
+    expect(agenda.layoutSkeleton).toContain('骨架 960×540pt');
+    expect(agenda.layoutSkeleton).toContain('标题');
+    expect(agenda.layoutSkeleton).toMatch(/×4 @/);
+    expect(agenda.layoutSkeleton.length).toBeLessThan(3000);
+    expect(pages.find(page => page.slideNumber === 5).layoutSkeleton).not.toBe(agenda.layoutSkeleton);
+    for (const slideNumber of [1, 2, 3, 7, 10, 13, 21, 22]) {
+      expect(pages.find(page => page.slideNumber === slideNumber).layoutLock).toBe('strict');
+    }
+    expect(pages.find(page => page.slideNumber === 4).layoutLock).toBe('flexible');
+    const rendered = f.render('ppt_get_template_pages', {}, pages);
+    expect(rendered[0].text).toContain('版式锁定：严格');
+    expect(rendered[0].text).toContain('结束页用源第 21 页');
+    expect(rendered[0].text).toContain('不要用正文页收尾');
+    const reference = await f.tool('ppt_get_template_reference', { template_id: templateId });
+    expect(reference.pageContracts).toHaveLength(22);
+    for (const contract of reference.pageContracts) {
+      expect(contract.pptdReference).toContain('骨架 960×540pt');
+      expect(contract.pptdReference.length).toBeLessThan(3000);
+    }
+    const result = await f.tool('ppt_template_create_project', { template_id: templateId, output_directory: 'group-ai-assistant' });
+    expect(result).toMatchObject({ templateId, projectPath: 'group-ai-assistant', manifestPath: 'group-ai-assistant/deck.pptd', slideCount: 22 });
+    const project = path.join(f.workspace, 'group-ai-assistant');
+    const manifest = await readFile(path.join(project, 'deck.pptd'), 'utf8');
+    expect(manifest).toContain('dsh-group-ppt-template');
+    expect(manifest).toContain('集团PPT模板');
+    expect((await readdir(path.join(project, 'pages'))).filter(name => name.endsWith('.page'))).toHaveLength(22);
+    expect(await readdir(path.join(project, 'media'))).not.toHaveLength(0);
+    const largePage = await f.tool('pptd_read_file', { project_path: 'group-ai-assistant', file_path: 'pages/page-19.page' });
+    expect(largePage.truncated).toBe(true);
+    expect(largePage.content).toContain('不要用截断内容覆盖原文件');
+    expect(largePage.content.length).toBeLessThan(31000);
+    const repeated = await f.tool('ppt_template_create_project', { template_id: templateId, output_directory: 'group-ai-assistant' });
+    expect(repeated.projectPath).toBe('group-ai-assistant-2');
+    expect(await readFile(path.join(project, 'deck.pptd'), 'utf8')).toContain('dsh-group-ppt-template');
+    const check = await f.tool('pptd_check', { project_path: 'group-ai-assistant' });
+    expect(check.pageCount).toBe(22);
+    expect(check.errorCount).toBe(0);
+    const render = await f.tool('pptd_render', { project_path: 'group-ai-assistant', output_file: 'group-ai-assistant.pptx' });
+    expect(render.status).toBe('exported');
+    expect(render.pageCount).toBe(22);
+    expect(render.nativeObjectCount).toBe(677);
+    expect(await readFile(path.join(f.storage, 'audit.ndjson'), 'utf8')).toContain('copy-built-in-template');
   }, 30000);
 
   it('reuses template page images through saving and enforces ownership, bounds and file confinement',async()=>{

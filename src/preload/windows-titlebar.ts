@@ -1,5 +1,6 @@
 import type { IpcRenderer } from 'electron'
 import { WINDOWS_TITLEBAR_HEIGHT } from '../shared/desktop-menu'
+import { documentThemeIsDark, readDocumentThemeSignals } from '../shared/window-theme'
 import { mountWindowsMenuBar } from './windows-menu-bar'
 
 const LAYOUT_STYLE_ID = 'dsh-desktop-windows-titlebar-layout-style'
@@ -42,22 +43,61 @@ export function markWindowsTitlebar(document: Document): void {
 export function mountWindowsTitlebarLayout(options: TitlebarLayoutMountOptions): void {
   const { document, ipcRenderer } = options
   markWindowsTitlebar(document)
+  watchTheme(document, ipcRenderer)
   if (!document.body) return
 
   installLayout(document)
   if (document.location.protocol === 'file:') installDragRegion(document)
   trackModals(document)
   mountWindowsMenuBar({ document, ipcRenderer })
+}
 
-  syncTheme(document, ipcRenderer)
-  const themeObserver = new MutationObserver(() => syncTheme(document, ipcRenderer))
-  themeObserver.observe(document.body, {
+/**
+ * Keeps the native caption glyphs on the same palette as the page. The
+ * workspace mirrors its palette onto `html.dark`, while Harness publishes
+ * `data-ds-dark-theme`/`data-ds-theme-source`, so both elements are observed;
+ * watching only the body missed every workspace theme switch.
+ */
+function watchTheme(document: Document, ipcRenderer: Pick<IpcRenderer, 'invoke'>): void {
+  let reported: boolean | undefined
+  const sync = (): void => {
+    const isDark = documentIsDark(document)
+    // Only cross the IPC boundary when the resolved appearance actually
+    // changes; attribute observers fire on unrelated style writes too.
+    if (isDark === reported) return
+    reported = isDark
+    void ipcRenderer.invoke('desktop-titlebar:set-theme', isDark).catch((error: unknown) => {
+      reported = undefined
+      console.warn('[desktop-titlebar] unable to synchronize native theme', error)
+    })
+  }
+  sync()
+
+  const observer = new MutationObserver(sync)
+  observer.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['data-ds-dark-theme', 'class', 'style']
+    attributeFilter: ['class', 'style', 'data-ds-dark-theme', 'data-ds-theme-source']
   })
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-    syncTheme(document, ipcRenderer)
-  })
+  const observeBody = (): boolean => {
+    if (document.body === null) return false
+    observer.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['class', 'style', 'data-ds-dark-theme']
+    })
+    return true
+  }
+  if (!observeBody()) {
+    // Preload can run before the parser creates <body>; attach the second
+    // target as soon as it exists instead of dropping theme sync entirely.
+    const bodyPresence = new MutationObserver(() => {
+      if (!observeBody()) return
+      bodyPresence.disconnect()
+      sync()
+    })
+    bodyPresence.observe(document.documentElement, { childList: true })
+  }
+
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', sync)
 }
 
 function installLayout(document: Document): void {
@@ -152,20 +192,6 @@ function trackModals(document: Document): void {
   update()
 }
 
-function syncTheme(document: Document, ipcRenderer: Pick<IpcRenderer, 'invoke'>): void {
-  const isDark = documentIsDark(document)
-  void ipcRenderer.invoke('desktop-titlebar:set-theme', isDark).catch((error: unknown) => {
-    console.warn('[desktop-titlebar] unable to synchronize native theme', error)
-  })
-}
-
 export function documentIsDark(document: Document): boolean {
-  if (document.body.hasAttribute('data-ds-dark-theme')) return true
-  const color = document.defaultView?.getComputedStyle(document.body).backgroundColor ?? ''
-  const channels = color.match(/[\d.]+/g)?.slice(0, 3).map(Number)
-  if (!channels || channels.length < 3 || channels.some(Number.isNaN)) {
-    return document.defaultView?.matchMedia('(prefers-color-scheme: dark)').matches ?? false
-  }
-  const [red = 255, green = 255, blue = 255] = channels
-  return red * 0.2126 + green * 0.7152 + blue * 0.0722 < 128
+  return documentThemeIsDark(readDocumentThemeSignals(document))
 }

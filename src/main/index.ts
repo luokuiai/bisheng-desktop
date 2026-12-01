@@ -1,4 +1,5 @@
 import { EnterpriseChatView } from './enterprise/chat-view'
+import { popupSidebarMenu } from './sidebar-menu'
 import { desktopFileUrl, navigateDesktopWindow } from './desktop-navigation'
 import { recoverStartupConfiguration } from './startup-config-recovery'
 import { initializeDesktopService, desktopDiagnostics } from './desktop-service'
@@ -28,6 +29,7 @@ import {
 } from 'electron'
 import { clearStaleLoopbackHttpCache } from './cache-maintenance'
 import { harnessPreferredPort, mobileBridgePort } from './desktop-ports'
+import { resolveDesktopUserData } from './desktop-user-data'
 import {
   extractFailureCause,
   extractPluginFailureReferences,
@@ -146,8 +148,7 @@ import {
 } from './state/plugin-removal'
 import {
   appBundlePathFromExecutable,
-  auditLaunchAgents,
-  quarantineAppBundleLaunchAgents
+  auditLaunchAgents
 } from './state/launch-agent-audit'
 import {
   clearStaleHarnessAuthCookies,
@@ -163,6 +164,7 @@ import { registerDesktopNotificationBridge } from './desktop-notification'
 import { configureNotificationIdentity } from './notification-identity'
 import {
   raiseWindowWithoutStealingFocus,
+  restoreMaximizedWindowOnFirstPaint,
   type WindowFocusIntent
 } from './window-raise'
 import {
@@ -182,6 +184,11 @@ import {
   isZoomMenuCommand,
   type DesktopMenuCommand
 } from '../shared/desktop-menu'
+import {
+  documentThemeIsDark,
+  readDocumentThemeSignals,
+  type DocumentThemeSignals
+} from '../shared/window-theme'
 import { buildPluginRecoveryViewModel } from './plugin-recovery-view'
 import {
   buildSafeModeViewModel,
@@ -233,6 +240,8 @@ const PLUGIN_RECOVERY_ACTIONS = new Set<PluginRecoveryAction>([
   'market-upgrade',
   'market-remove'
 ])
+
+const MOBILE_INTERNET_MODE_ENABLED = false
 
 let mainWindow: BrowserWindow | undefined
 let mobileWindow: BrowserWindow | undefined
@@ -556,17 +565,15 @@ function applyWindowChromeTheme(window: BrowserWindow, isDark: boolean): void {
 
 function configureAppIdentity(): void {
   configureNotificationIdentity(app, process.platform, developmentBuild)
-  if (developmentBuild) {
-    app.setName('BISHENG Dev')
-    app.setPath('userData', process.env.BISHENG_DEV_USER_DATA || join(app.getPath('appData'), 'bisheng-dev'))
-    return
-  }
-
-  app.setName('BISHENG')
+  app.setName('LUOKUI-AI')
   // Keep this directory explicit. Harness stores workspaces, sessions,
   // credentials, and custom presets below userData, so deriving the path from
   // app.getName() would make a later display-name change look like a fresh install.
-  app.setPath('userData', join(app.getPath('appData'), 'bisheng'))
+  app.setPath('userData', resolveDesktopUserData(
+    app.getPath('appData'),
+    developmentBuild,
+    process.env.BISHENG_DEV_USER_DATA
+  ))
 }
 
 async function syncNativeTheme(window: BrowserWindow): Promise<void> {
@@ -574,20 +581,56 @@ async function syncNativeTheme(window: BrowserWindow): Promise<void> {
 
   // Harness's marked chrome rows own window dragging. Its resolved body theme
   // also works when macOS renders a transparent page over native vibrancy.
-  const isDark = await window.webContents.executeJavaScript(
-    `(() => {
-      if (${process.platform === 'darwin'}) return document.body.hasAttribute('data-ds-dark-theme')
-      if (document.body.hasAttribute('data-ds-dark-theme')) return true
-      const color = getComputedStyle(document.body).backgroundColor
-      const channels = color.match(/[\\d.]+/g)?.slice(0, 3).map(Number)
-      if (!channels || channels.length < 3) {
-        return matchMedia('(prefers-color-scheme: dark)').matches
-      }
-      const [red, green, blue] = channels
-      return red * 0.2126 + green * 0.7152 + blue * 0.0722 < 128
-    })()`
-  )
+  // macOS keeps reading only the Harness palette marker; Windows additionally
+  // needs the workspace's `html.dark` palette and painted background, because
+  // the desktop workspace owns its own theme surface.
+  const signals = await readRendererThemeSignals(window)
+  const isDark = process.platform === 'darwin'
+    ? signals.bodyDarkAttribute
+    : documentThemeIsDark(signals)
   applyWindowChromeTheme(window, isDark)
+}
+
+function isDocumentThemeSignals(value: unknown): value is DocumentThemeSignals {
+  if (typeof value !== 'object' || value === null) return false
+  const record = value as Record<string, unknown>
+  return typeof record.htmlDarkClass === 'boolean'
+    && typeof record.htmlDarkAttribute === 'boolean'
+    && typeof record.bodyDarkAttribute === 'boolean'
+    && typeof record.themeSource === 'string'
+    && typeof record.colorScheme === 'string'
+    && Array.isArray(record.backgrounds)
+    && record.backgrounds.every((background) => typeof background === 'string')
+    && typeof record.prefersDark === 'boolean'
+}
+
+/**
+ * Reads the resolved page theme. The reader is injected from the shared module
+ * so the renderer and the main process cannot drift on how a palette is
+ * detected; unreadable pages fall back to the operating-system preference.
+ */
+async function readRendererThemeSignals(window: BrowserWindow): Promise<DocumentThemeSignals> {
+  const fallback: DocumentThemeSignals = {
+    htmlDarkClass: false,
+    htmlDarkAttribute: false,
+    bodyDarkAttribute: nativeTheme.shouldUseDarkColors,
+    themeSource: '',
+    colorScheme: '',
+    backgrounds: [],
+    prefersDark: nativeTheme.shouldUseDarkColors
+  }
+  try {
+    // `readDocumentThemeSignals` is deliberately import-free so its source can
+    // run inside the page.
+    const signals: unknown = await window.webContents.executeJavaScript(
+      `(${readDocumentThemeSignals.toString()})(document)`,
+      true
+    )
+    return isDocumentThemeSignals(signals) ? signals : fallback
+  } catch (error) {
+    runtime?.note(`[desktop] unable to read the page theme: ${String(error)}`)
+    return fallback
+  }
 }
 
 /**
@@ -987,10 +1030,10 @@ function ensureTray(): void {
 
   const locale = harnessLocale()
   tray = new Tray(desktopIconPath())
-  tray.setToolTip('BISHENG')
+  tray.setToolTip('LUOKUI-AI')
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: locale === 'zh' ? '显示 BISHENG' : 'Show BISHENG', click: restoreMainWindow },
+      { label: locale === 'zh' ? '显示 LUOKUI-AI' : 'Show LUOKUI-AI', click: restoreMainWindow },
       { type: 'separator' },
       { label: locale === 'zh' ? '退出' : 'Exit', click: () => app.quit() }
     ])
@@ -1010,7 +1053,7 @@ function createWindow(): BrowserWindow {
     minWidth: 900,
     minHeight: 640,
     show: false,
-    title: '',
+    title: app.name,
     icon: desktopIconPath(),
     ...(process.platform === 'darwin' ? {
       titleBarStyle: 'hiddenInset' as const,
@@ -1056,7 +1099,7 @@ function createWindow(): BrowserWindow {
   }
   windowStateManager.track(window)
   if (windowStateManager.getState().isMaximized) {
-    window.maximize()
+    restoreMaximizedWindowOnFirstPaint(window)
   }
   window.on('close', (event) => {
     desktopStorageManager?.flushSync()
@@ -1071,7 +1114,7 @@ function createWindow(): BrowserWindow {
   })
   window.on('page-title-updated', (event) => {
     event.preventDefault()
-    window.setTitle('')
+    window.setTitle(app.name)
   })
   window.webContents.on('console-message', (details) => {
     if (details.level !== 'error') return
@@ -1158,14 +1201,14 @@ async function openHarness(
 
 }
 
-async function showSplash(): Promise<void> {
+async function showSplash(stage?: 'keychain'): Promise<void> {
   if (quitting || gpuFallbackRelaunching) return
   clearProfileBootConfirmation()
   const window = mainWindow && !mainWindow.isDestroyed() ? mainWindow : createWindow()
   const navigationVersion = ++mainWindowNavigationVersion
   window.webContents.stop()
   const loaded = await loadDesktopResource(window, desktopResourcePath('splash.html'), {
-    query: { theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light', locale: harnessLocale() }
+    query: { theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light', locale: harnessLocale(), ...(stage ? { stage } : {}) }
   })
   if (!loaded) return
   if (quitting || gpuFallbackRelaunching || window.isDestroyed() || navigationVersion !== mainWindowNavigationVersion) return
@@ -1244,32 +1287,6 @@ async function auditInstalledLaunchAgents(dshHome: string): Promise<void> {
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
     runtime.note(`[desktop] launch agent audit failed: ${detail}`)
-  }
-}
-
-/**
- * A LaunchAgent executing anything from inside this application bundle races
- * an in-place update even when it is correctly configured as Node. Harness is
- * already stopped by the caller, so quarantine is durable for the update
- * window. Any failure aborts the install instead of risking a partial bundle.
- */
-async function quarantineInstalledLaunchAgentsForUpdate(dshHome: string): Promise<void> {
-  const appBundlePath = appBundlePathFromExecutable(process.execPath)
-  if (appBundlePath === undefined) return
-  const result = await quarantineAppBundleLaunchAgents({
-    dshHome,
-    appBundlePath,
-    log: (message) => runtime.note(message)
-  })
-  for (const finding of result.findings) {
-    const owner = finding.owner === undefined ? '' : ` installed by ${finding.owner}`
-    runtime.note(
-      `[desktop] quarantined the background service ${finding.label}${owner} before update`
-    )
-  }
-  if (result.failures.length > 0) {
-    for (const failure of result.failures) runtime.note(`[desktop] pre-update launch agent: ${failure}`)
-    throw new Error('Unable to stop background services before replacing BISHENG.')
   }
 }
 
@@ -1701,7 +1718,7 @@ function registerHarnessHandlers(): void {
     }
   })
 
-  for (const channel of ['enterprise-chat:present', 'enterprise-chat:state', 'enterprise-chat:retry', 'enterprise-chat:usage', 'enterprise-chat:history', 'enterprise-chat:open', 'enterprise-chat:remove', 'enterprise-chat:open-page', 'enterprise-chat:focus-settings']) ipcMain.removeHandler(channel)
+  for (const channel of ['enterprise-chat:present', 'enterprise-chat:state', 'enterprise-chat:retry', 'enterprise-chat:usage', 'enterprise-chat:profile', 'enterprise-chat:history', 'enterprise-chat:open', 'enterprise-chat:remove', 'enterprise-chat:open-page', 'enterprise-chat:focus-settings', 'enterprise-chat:close-hosted-app', 'enterprise-chat:retry-hosted-app']) ipcMain.removeHandler(channel)
   ipcMain.handle('enterprise-chat:focus-settings', (event) => {
     assertTrustedMainWindowEvent(event)
     enterpriseChat?.focusSettings()
@@ -1718,10 +1735,23 @@ function registerHarnessHandlers(): void {
     assertTrustedMainWindowEvent(event)
     enterpriseChat?.retry()
   })
+  ipcMain.handle('enterprise-chat:close-hosted-app', (event, restoreFocus: unknown) => {
+    assertTrustedMainWindowEvent(event)
+    if (restoreFocus !== undefined && typeof restoreFocus !== 'boolean') throw new Error('Invalid application focus preference.')
+    enterpriseChat?.closeHostedApp(restoreFocus)
+  })
+  ipcMain.handle('enterprise-chat:retry-hosted-app', (event) => {
+    assertTrustedMainWindowEvent(event)
+    return enterpriseChat?.retryHostedApp()
+  })
   ipcMain.handle('enterprise-chat:usage', (event) => {
     assertTrustedMainWindowEvent(event)
     if (!enterpriseChat) throw new Error('Enterprise usage unavailable.')
     return enterpriseChat.usage()
+  })
+  ipcMain.handle('enterprise-chat:profile', (event) => {
+    assertTrustedMainWindowEvent(event)
+    return enterpriseChat?.profile() ?? null
   })
   ipcMain.handle('enterprise-chat:history', (event, page: unknown) => {
     assertTrustedMainWindowEvent(event)
@@ -1743,7 +1773,7 @@ function registerHarnessHandlers(): void {
   ipcMain.removeHandler('harness:restart')
   ipcMain.handle('harness:restart', async (event) => {
     if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) {
-      throw new Error('Harness restart is only available from the BISHENG window.')
+      throw new Error('Harness restart is only available from the LUOKUI-AI window.')
     }
     if (runtime.snapshot().phase !== 'ready') {
       throw new Error('Harness is not ready to restart.')
@@ -1786,6 +1816,12 @@ function registerHarnessHandlers(): void {
     return { ok: true, enabled, restartRequired: true }
   })
 
+  ipcMain.removeHandler('desktop-sidebar:popup-menu')
+  ipcMain.handle('desktop-sidebar:popup-menu', (event, request: unknown) => {
+    assertTrustedMainWindowEvent(event)
+    return mainWindow ? popupSidebarMenu(mainWindow, request) : null
+  })
+
   ipcMain.removeHandler('desktop-titlebar:popup-menu')
   ipcMain.handle('desktop-titlebar:popup-menu', (event, name: unknown, x: unknown, y: unknown) => {
     assertTrustedMainWindowEvent(event)
@@ -1813,7 +1849,7 @@ function registerHarnessHandlers(): void {
   ipcMain.handle('desktop-titlebar:set-theme', (event, isDark: unknown) => {
     assertTrustedMainWindowEvent(event)
     if (typeof isDark !== 'boolean') {
-      throw new Error('The BISHENG titlebar theme must be a boolean.')
+      throw new Error('The LUOKUI-AI titlebar theme must be a boolean.')
     }
     if (mainWindow) {
       applyWindowChromeTheme(mainWindow, isDark)
@@ -1849,7 +1885,7 @@ function assertTrustedMainWindowEvent(event: IpcMainInvokeEvent): void {
     event.sender !== mainWindow.webContents ||
     event.senderFrame !== mainWindow.webContents.mainFrame
   ) {
-    throw new Error('This action is only available from the main BISHENG window.')
+    throw new Error('This action is only available from the main LUOKUI-AI window.')
   }
 }
 
@@ -1887,8 +1923,8 @@ async function showAbout(window: BrowserWindow): Promise<void> {
   const checkForUpdatesLabel = locale === 'zh' ? '检查更新' : 'Check for Updates'
   const result = await dialog.showMessageBox(window, {
     type: 'info',
-    title: 'BISHENG',
-    message: locale === 'zh' ? '关于 BISHENG' : 'About BISHENG',
+    title: 'LUOKUI-AI',
+    message: locale === 'zh' ? '关于 LUOKUI-AI' : 'About LUOKUI-AI',
     detail: aboutDetail(
       app.getVersion(),
       bundledHarnessVersion(bundledRuntimeRoot()),
@@ -2040,7 +2076,7 @@ function showUnexpectedError(error: unknown): void {
   void (async () => {
     while (!quitting && !gpuFallbackRelaunching) {
       const { response } = await dialog.showMessageBox({
-        type: 'error', title: 'BISHENG',
+        type: 'error', title: 'LUOKUI-AI',
         message: zh ? '应用窗口无法继续加载' : 'The application window could not load',
         detail: message, buttons: zh ? ['退出', '重新启动', '恢复配置'] : ['Quit', 'Restart', 'Recover Configuration'],
         defaultId: 0, cancelId: 0, noLink: true
@@ -2055,7 +2091,7 @@ function showUnexpectedError(error: unknown): void {
     }
   })().catch((failure: unknown) => {
     console.error('[desktop] native recovery failed', failure)
-    dialog.showErrorBox('BISHENG', message)
+    dialog.showErrorBox('LUOKUI-AI', message)
   }).finally(() => { nativeRecoveryActive = false })
 }
 
@@ -3239,7 +3275,7 @@ function installMenu(): void {
           label: app.name,
           submenu: [
             {
-              label: isChinese ? '关于 BISHENG' : 'About BISHENG',
+              label: isChinese ? '关于 LUOKUI-AI' : 'About LUOKUI-AI',
               click: () => {
                 if (mainWindow && !mainWindow.isDestroyed()) {
                   void showAbout(mainWindow).catch(showUnexpectedError)
@@ -3348,7 +3384,7 @@ async function showMobilePairing(): Promise<void> {
     const options: MessageBoxOptions = {
       type: 'info',
       message: zh ? 'Harness 仍在启动。' : 'Harness is still starting.',
-      detail: zh ? '请等待 BISHENG 就绪后再连接手机。' : 'Wait until BISHENG is ready, then connect your phone again.',
+      detail: zh ? '请等待 LUOKUI-AI 就绪后再连接手机。' : 'Wait until LUOKUI-AI is ready, then connect your phone again.',
       buttons: [zh ? '确定' : 'OK']
     }
     await (mainWindow ? dialog.showMessageBox(mainWindow, options) : dialog.showMessageBox(options))
@@ -3368,8 +3404,19 @@ async function showMobilePairing(): Promise<void> {
     return
   }
 
-  if (!snapshot.pairingUrl && !snapshot.tunnelActive && !snapshot.connected) {
+  if (MOBILE_INTERNET_MODE_ENABLED && !snapshot.pairingUrl && !snapshot.tunnelActive && !snapshot.connected) {
     snapshot = await mobileBridge.toggleTunnel(true)
+  }
+
+  if (!MOBILE_INTERNET_MODE_ENABLED && !snapshot.pairingUrl && !snapshot.connected) {
+    const options: MessageBoxOptions = {
+      type: 'warning',
+      message: zh ? '未找到可用于配对的局域网地址。' : 'No local network address is available for pairing.',
+      detail: zh ? '请将电脑和移动设备连接到同一个 Wi‑Fi 后重试。' : 'Connect the computer and phone to the same Wi-Fi and try again.',
+      buttons: [zh ? '确定' : 'OK']
+    }
+    await (mainWindow ? dialog.showMessageBox(mainWindow, options) : dialog.showMessageBox(options))
+    return
   }
 
   if (mobileWindow && !mobileWindow.isDestroyed()) mobileWindow.destroy()
@@ -3407,7 +3454,7 @@ async function bootstrap(): Promise<void> {
   installDesktopProtocol(desktopResourcePath)
   if (process.platform === 'darwin') app.dock?.setIcon(desktopIconPath())
   launchDirectory = await ensureLaunchRoot(app.getPath('userData'))
-  registerUpdateHandlers({ locale: harnessLocale })
+  registerUpdateHandlers({ locale: harnessLocale, assertTrusted: assertTrustedMainWindowEvent })
   nativeTheme.themeSource = harnessThemePreference()
   ensureTray()
   const dshHome = join(app.getPath('userData'), 'harness')
@@ -3416,7 +3463,6 @@ async function bootstrap(): Promise<void> {
       console.warn(`[desktop-storage] error during ${context}:`, error)
     }
   })
-  createWindow()
   runtime = new HarnessRuntime({
     // A packaged app's stdout may be a closed pipe; only mirror logs in development.
     echoLogs: !app.isPackaged,
@@ -3466,6 +3512,8 @@ async function bootstrap(): Promise<void> {
       }
     }
   })
+  registerHarnessHandlers()
+  createWindow()
   try {
     enterpriseDesktop = await startEnterpriseDesktop({
       desktopVersion: app.getVersion(),
@@ -3477,6 +3525,7 @@ async function bootstrap(): Promise<void> {
       },
       userDataPath: app.getPath('userData'),
       safeStorage,
+      ...(process.platform === 'darwin' ? { macKeychain: safeStorage, beforeKeychainAccess: () => showSplash('keychain') } : {}),
       fetchImpl: createElectronEnterpriseFetch(net.fetch.bind(net)),
       allowInsecureLoopback: allowInsecureEnterpriseLoopback(),
       note: (line) => runtime.note(line)
@@ -3487,7 +3536,6 @@ async function bootstrap(): Promise<void> {
   }
   if (enterpriseDesktop) enterpriseChat = new EnterpriseChatView(enterpriseDesktop, (line) => runtime.note(line), () => mainWindow)
   app.once('before-quit', () => enterpriseChat?.dispose())
-  registerHarnessHandlers()
   mobileBridge = new LanMobileBridge({
     harnessUrl: () => runtime.snapshot().url,
     harnessAuthToken: () => runtime.snapshot().authToken,
@@ -3497,6 +3545,7 @@ async function bootstrap(): Promise<void> {
       dark: dshBrandLogoPath('dark')
     },
     appIconPath: desktopIconPath(),
+    internetModeEnabled: MOBILE_INTERNET_MODE_ENABLED,
     cloudflaredCacheDir: join(app.getPath('userData'), 'bin'),
     forceCloudflareFailure: process.env.DSH_TUNNEL_FORCE_PINGGY === '1',
     tunnelLog: (message) => console.warn(message),
@@ -3792,20 +3841,7 @@ async function bootstrap(): Promise<void> {
   } else {
     await launchHarness()
   }
-  if (!developmentBuild) {
-    startUpdateManager({
-      prepareToInstall: async () => {
-        await Promise.all([runtime.stop(), enterpriseDesktop?.stop()])
-        const dshHome = join(app.getPath('userData'), 'harness')
-        await quarantineInstalledLaunchAgentsForUpdate(dshHome)
-        quitting = true
-        // NSIS may force-kill before will-quit; clear the marker so the next
-        // launch does not treat this intentional update as an unclean-exit.
-        desktopDiagnostics?.markCleanExit()
-        stopUpdateManager()
-      }
-    })
-  }
+  if (!developmentBuild) startUpdateManager()
 }
 
 if (isDaemonLaunch(process.env, process.platform)) {

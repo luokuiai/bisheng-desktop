@@ -104,9 +104,27 @@ The public tunnel is optional and forwards only the paired mobile surface; it do
 
 ## Updates
 
-The update manager remains in installed macOS and Windows builds, but online checks are disabled until a formal BISHENG release is mirrored and the installed-client flow is verified. The app reports that online updates are unavailable in existing packages.
+Installed production builds on macOS and Windows with a configured update source check the stable update feed on startup, periodically, after a sufficiently long sleep, and on manual request. Unpackaged and development builds keep online updates disabled. Downloads require user consent; prereleases and downgrades are not offered.
 
-The planned update source is `https://dshdesktop.com/work/updates/latest/`, which redirects individual asset requests to the public ModelScope path `alexyaojin/bisheng-work/releases/latest/`; the private GitHub Release remains the build and signing record. The native release workflow mirrors only formal `v*` releases to ModelScope, both at `releases/latest/` and `releases/archive/<version>/`. The About dialog no longer offers historical installs or downgrades. macOS arm64 and x64 metadata is merged before publication; the signed Windows installer has its blockmap and metadata regenerated after signing. Enable online checks only after the public metadata, installer downloads, and installed-client update flow are verified on both platforms.
+Production packaging reads `BISHENG_UPDATE_URL`, validates the public HTTP(S) update directory, and embeds it in `resources/app-update.yml`. Missing, empty, or whitespace-only values produce a package with online updates disabled. The builder embeds this enablement in application metadata, and the update manager checks it before initializing an updater or scheduling checks, including manual requests. Invalid nonempty URLs fail packaging. Release manifests remain available even for builds without an update source. No upstream feed is used when the value is missing. The packaged URL remains independent of the user's launch environment. Formal builds export verified ZIP, DMG, and YAML files as Actions artifacts; publishing these outputs to the enterprise update directory is a separate deployment step. The inherited test and prerelease publication channels retain their ModelScope flow.
+
+The merged `latest-mac.yml` contains both architectures' ZIP and DMG entries; `latest.yml` describes the Windows EXE. Both platforms use one updater adapter for version/feed checks. After an explicit Update click, a trusted main-window action selects the matching installer from the checked feed and opens its HTTP(S) URL in the default browser. macOS selects ARM64 under Rosetta. The renderer does not supply URLs or paths.
+
+The browser owns the download; the desktop reports only that the download link was opened and permits reopening it. It does not track browser download progress or completion, verify browser-downloaded package hashes, run an installer, quit, or replace the app. Users save their work, quit BISHENG, and install from the browser download themselves. Opening failures are displayed without interrupting the running client. Native browser handoff and installation acceptance remain required on both platforms.
+
+## Workspace navigation and embedded modules
+
+The desktop workspace chrome renders one flat destination list from `packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.js`. It does not group or replace the new workbench entries with the original platform menu. Each destination declares one of three kinds:
+
+| Kind | Route source | Content owner |
+| --- | --- | --- |
+| `local` | `/`, `/chat`, `/multi-agent-chat`, `/ai-chat`, `/ai-image-generation`, `/project-board` | `WorkspaceView` React page or the mapped Harness panel |
+| `panel` | `/plugins` | Existing Harness `main` panel `plugins` |
+| `remote` | `knowledge`, `channel`, `apps`, `skills`, `square` | `EnterpriseChatView` `WebContentsView` |
+
+Remote entries stay in the flat list from first paint so the menu never collapses to only the local items. Labels come from the enterprise navigation entry once it arrives; until that report exists the client uses its local fallback labels. After the report is received, entries the current account does not publish are removed. The enterprise document is loaded in the background even while its native view is hidden, because the workspace menu is built from its navigation report. Signing out or switching accounts clears `remotePageId` and returns the workspace to `/`.
+
+`DesktopModes` renders a dedicated content seat (`#dsh-panel-remote`) for embedded modules. The native view bounds are calculated from that seat and never from the window, because `WebContentsView` paints above DOM chrome regardless of `z-index`. The workspace toolbar and flat menu stay mounted during local, panel, and remote scenes, and the remote view is hidden whenever a host overlay, settings surface, or hosted app owns the content area.
 
 ## Desktop customization boundary
 

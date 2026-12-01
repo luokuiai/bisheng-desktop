@@ -1,0 +1,76 @@
+name: Build desktop installers
+
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+env:
+  BISHENG_UPDATE_URL: ${{ vars.BISHENG_UPDATE_URL }}
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: mac-arm64
+            runner: macos-15
+            arch: arm64
+            script: package:dev:mac:arm64
+            installer: luokui-ai-mac-arm64.dmg
+          - target: mac-x64
+            runner: macos-15-intel
+            arch: x64
+            script: package:dev:mac:x64
+            installer: luokui-ai-mac-x64.dmg
+          - target: windows-x64
+            runner: windows-2022
+            arch: x64
+            script: package:dev:win
+            installer: luokui-ai-windows-x64-setup.exe
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          architecture: ${{ matrix.arch }}
+          cache: npm
+      - run: npm ci --prefer-offline
+      - run: npm run typecheck
+      - run: npm run ${{ matrix.script }}
+        env:
+          CSC_FOR_PULL_REQUEST: ${{ runner.os == 'macOS' && github.event_name == 'pull_request' && 'true' || 'false' }}
+      - name: Prepare development update metadata
+        id: updates
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        run: node scripts/prepare-development-update-assets.mjs ${{ matrix.target }}
+      - name: Upload development installer
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.installer }}
+          path: dist-dev/${{ matrix.installer }}
+          if-no-files-found: error
+          retention-days: 1
+          archive: false
+          overwrite: true
+      - name: Upload development update metadata
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.updates.outputs.metadata }}
+          path: dist-dev/${{ steps.updates.outputs.metadata }}
+          if-no-files-found: error
+          retention-days: 1
+          archive: false
+          overwrite: true

@@ -1,12 +1,108 @@
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-layout/lib/client.js b/node_modules/@deepseek-ai/dsh-client-ui-layout/lib/client.js
-index a5096f4..45ad121 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-layout/lib/client.js
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-layout/lib/client.js
-@@ -313,6 +313,26 @@ window.__ModuleLoader__.load({
+@@ -298,13 +298,94 @@
+ 			}, [actions]);
+ 			const productTitle = "DeepSeek Harness";
+ 			const rightbarMax = cols.rightbar === 0 ? 0 : clampWidth(rightbarPreference, 300, viewport * RIGHTBAR_MAX_RATIO);
++			const [sidebarPreview, setSidebarPreview] = (0, react.useState)("closed");
++			const sidebarPreviewTimer = (0, react.useRef)(0);
++			const suppressSidebarHover = (0, react.useRef)(false);
++			const sidebarPreviewCol = (0, react.useRef)(null);
++			const sidebarLeading = (0, react.useRef)(null);
++			const previewVisible = darwin && sidebarCollapsed && sidebarPreview !== "closed";
++			const clearPreviewTimer = () => {
++				window.clearTimeout(sidebarPreviewTimer.current);
++				sidebarPreviewTimer.current = 0;
++			};
++			const closePreview = () => {
++				clearPreviewTimer();
++				setSidebarPreview(current => current === "open" ? "closing" : current);
++			};
++			const keepPreviewOpen = () => {
++				clearPreviewTimer();
++				setSidebarPreview(current => current === "closing" ? "open" : current);
++			};
++			const showPreview = (event) => {
++				if (suppressSidebarHover.current || event.pointerType === "touch" || document.querySelector("[data-dsh-bot-sidebar-toggle]")) return;
++				if (previewVisible) { keepPreviewOpen(); return; }
++				if (sidebarPreviewTimer.current) return;
++				sidebarPreviewTimer.current = window.setTimeout(() => { clearPreviewTimer(); setSidebarPreview("open"); }, 160);
++			};
++			const accountMenuFor = (target) => target instanceof Element &&
++				target.closest('[role="menu"]')?.querySelector('[data-dsh-sidebar-account-menu]') &&
++				sidebarPreviewCol.current?.querySelector('[data-dsh-account-launcher] [aria-expanded="true"]');
++			const isInSidebar = (target) => target instanceof Node &&
++				(sidebarPreviewCol.current?.contains(target) || sidebarLeading.current?.contains(target) || accountMenuFor(target));
++			const leavePreview = (event) => {
++				if (isInSidebar(event.relatedTarget)) return;
++				clearPreviewTimer();
++				sidebarPreviewTimer.current = window.setTimeout(closePreview, 220);
++			};
++			(0, react.useEffect)(() => {
++				if (!sidebarCollapsed) setSidebarPreview("closed");
++				return clearPreviewTimer;
++			}, [sidebarCollapsed]);
++			(0, react.useEffect)(() => {
++				if (!darwin || !sidebarCollapsed) return;
++				const releaseHover = (event) => {
++					if (!sidebarLeading.current?.querySelector("button")?.contains(event.target)) suppressSidebarHover.current = false;
++				};
++				document.addEventListener("pointermove", releaseHover, true);
++				return () => document.removeEventListener("pointermove", releaseHover, true);
++			}, [darwin, sidebarCollapsed]);
++			(0, react.useLayoutEffect)(() => {
++				if (!previewVisible || sidebarPreview !== "closing") return;
++				const transition = sidebarPreviewCol.current?.getAnimations?.().find(item => item.transitionProperty === "translate");
++				if (!transition) { setSidebarPreview("closed"); return; }
++				let active = true;
++				const finish = () => { if (active) setSidebarPreview(current => current === "closing" ? "closed" : current); };
++				void transition.finished.then(finish, finish);
++				return () => { active = false; };
++			}, [previewVisible, sidebarPreview]);
++			(0, react.useEffect)(() => {
++				if (!previewVisible) return;
++				const dismissOutside = (event) => { if (!isInSidebar(event.target)) closePreview(); };
++				const enterAccountMenu = (event) => { if (accountMenuFor(event.target)) keepPreviewOpen(); };
++				const leaveAccountMenu = (event) => { if (accountMenuFor(event.target)) leavePreview(event); };
++				const dismissOnEscape = (event) => {
++					if (event.key !== "Escape" || event.defaultPrevented) return;
++					if (sidebarPreviewCol.current?.contains(document.activeElement)) sidebarLeading.current?.querySelector("button")?.focus();
++					closePreview();
++				};
++				document.addEventListener("pointerdown", dismissOutside);
++				document.addEventListener("pointerover", enterAccountMenu);
++				document.addEventListener("pointerout", leaveAccountMenu);
++				document.addEventListener("keydown", dismissOnEscape);
++				window.addEventListener("blur", closePreview);
++				return () => {
++					document.removeEventListener("pointerdown", dismissOutside);
++					document.removeEventListener("pointerover", enterAccountMenu);
++					document.removeEventListener("pointerout", leaveAccountMenu);
++					document.removeEventListener("keydown", dismissOnEscape);
++					window.removeEventListener("blur", closePreview);
++				};
++			}, [previewVisible]);
++			const previewWidth = clampWidth(layoutInfo.sidebar || 280, 264, 420);
+ 			const sidebar = (0, react.useMemo)(() => renderSlot("sidebar", {
+-				collapsed: sidebarCollapsed,
+-				width: cols.sidebar
++				collapsed: sidebarCollapsed && !previewVisible,
++				width: previewVisible ? previewWidth : cols.sidebar
+ 			}), [
+ 				renderSlot,
+ 				sidebarCollapsed,
+-				cols.sidebar
++				cols.sidebar,
++				previewVisible,
++				previewWidth
+ 			]);
+ 			const main = (0, react.useMemo)(() => (0, react_jsx_runtime.jsx)(MainPanel, {
+ 				usePanelInfo,
+@@ -313,6 +394,25 @@
  			const overlays = (0, react.useMemo)(() => renderSlot("shell.overlay", {}), [renderSlot]);
  			const leading = (0, react.useMemo)(() => renderSlot("shell.leading", {}), [renderSlot]);
  			const leadingMounted = darwin && sidebarCollapsed;
-+			const contentColumns = `minmax(${cols.rightbar === 0 ? 0 : 400}px, 1fr) minmax(0px, ${rightbarMax}px)`;
 +			const work = (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsx)(CenterColumn, { children: main }), (0, react_jsx_runtime.jsx)(RightbarColumn, { children: renderSlot("rightbar", {
 +						width: normal.rightbar,
 +						viewportWidth: viewport,
@@ -14,7 +110,6 @@ index a5096f4..45ad121 100644
 +					}) })] });
 +			const resizeHandle = layoutInfo.rightbarShown && !layoutInfo.rightbarFullscreen && normal.rightbar > 0 && (0, react_jsx_runtime.jsx)(DragHandle, {
 +						side: "rightbar",
-+						left: viewport - cols.sidebar - normal.rightbar,
 +						onStart: onRightbarStart,
 +						onDrag: onRightbarDrag,
 +						onEnd: onDragEnd
@@ -26,11 +121,33 @@ index a5096f4..45ad121 100644
 +						onDrag: onRightbarDrag,
 +						onEnd: onDragEnd
 +					});
++			const fallback = (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [work, fallbackResizeHandle] });
  			return (0, react_jsx_runtime.jsxs)("div", {
  				ref: frameRef,
  				className: AppFrame_module_css_default.frame,
-@@ -336,11 +356,7 @@ window.__ModuleLoader__.load({
+@@ -321,6 +421,13 @@
+ 					gridTemplateColumns: `${cols.sidebar}px minmax(${cols.rightbar === 0 ? 0 : 400}px, 1fr) minmax(0px, ${rightbarMax}px)`
+ 				},
+ 				"data-sidebar-collapsed": sidebarCollapsed || void 0,
++				"data-dsh-sidebar-preview": previewVisible || void 0,
++				"data-dsh-sidebar-preview-closing": previewVisible && sidebarPreview === "closing" || void 0,
++				onClickCapture: (event) => {
++					if (darwin && !sidebarCollapsed && event.detail > 0 && event.target.closest?.(".hHd-Xa_toggle")) {
++						suppressSidebarHover.current = true;
++					}
++				},
+ 				"data-rightbar-collapsed": cols.rightbar === 0 || void 0,
+ 				"data-rightbar-fullscreen": layoutInfo.rightbarFullscreen || void 0,
+ 				"data-rightbar-instant": layoutInfo.rightbarInstant || void 0,
+@@ -333,14 +440,14 @@
+ 						usePanelInfo
+ 					}),
+ 					(0, react_jsx_runtime.jsx)("div", {
++						ref: sidebarPreviewCol,
  						className: AppFrame_module_css_default.sidebarCol,
++						style: previewVisible ? { width: `${previewWidth}px` } : void 0,
++						onPointerEnter: previewVisible ? keepPreviewOpen : void 0,
++						onPointerLeave: previewVisible ? leavePreview : void 0,
  						children: sidebar
  					}),
 -					(0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [(0, react_jsx_runtime.jsx)(CenterColumn, { children: main }), (0, react_jsx_runtime.jsx)(RightbarColumn, { children: renderSlot("rightbar", {
@@ -38,11 +155,30 @@ index a5096f4..45ad121 100644
 -						viewportWidth: viewport,
 -						canShow: normal.rightbar > 0
 -					}) })] }),
-+					renderSlot("desktop.mode.content", { work, columns: contentColumns, resizeHandle }, { fallback: (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [work, fallbackResizeHandle] }) }),
++					renderSlot("desktop.mode.content", { work, rightbarWidth: normal.rightbar, resizeHandle, fallback }, { fallback }),
  					(0, react_jsx_runtime.jsx)("div", {
  						className: AppFrame_module_css_default.bottomRow,
  						"data-shell-bottom": true,
-@@ -362,13 +378,6 @@ window.__ModuleLoader__.load({
+@@ -352,8 +459,18 @@
+ 						children: overlays
+ 					}),
+ 					leadingMounted && (0, react_jsx_runtime.jsx)("div", {
++						ref: sidebarLeading,
+ 						className: AppFrame_module_css_default.leadingSeat,
+ 						"data-shell-leading": true,
++						onPointerEnter: previewVisible ? clearPreviewTimer : void 0,
++						onPointerMove: (event) => {
++							if (event.target.closest("button") === sidebarLeading.current?.querySelector("button")) showPreview(event);
++						},
++						onPointerLeave: (event) => {
++							suppressSidebarHover.current = false;
++							if (previewVisible) leavePreview(event);
++							else clearPreviewTimer();
++						},
+ 						children: leading
+ 					}),
+ 					!sidebarCollapsed && (0, react_jsx_runtime.jsx)(DragHandle, {
+@@ -362,13 +479,6 @@
  						onStart: onSidebarStart,
  						onDrag: onSidebarDrag,
  						onEnd: onDragEnd
@@ -56,7 +192,7 @@ index a5096f4..45ad121 100644
  					})
  				]
  			});
-@@ -624,6 +633,7 @@ window.__ModuleLoader__.load({
+@@ -624,6 +734,7 @@
  					name: "root",
  					locale: "common",
  					children: {
@@ -65,7 +201,6 @@ index a5096f4..45ad121 100644
  							kind: "single",
  							scope: "root"
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-layout/lib/types/client/index.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-layout/lib/types/client/index.d.ts
-index a15af0e..d60aa49 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-layout/lib/types/client/index.d.ts
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-layout/lib/types/client/index.d.ts
 @@ -31,6 +31,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
@@ -73,7 +208,7 @@ index a15af0e..d60aa49 100644
      }
      interface SlotMap {
 +        /** Right content wrapper spanning columns two and three. Keep work mounted once. */
-+        'desktop.mode.content': { kind: 'single'; scope: 'root'; owner: { work: import('react').ReactNode; columns: string; resizeHandle: import('react').ReactNode } };
++        'desktop.mode.content': { kind: 'single'; scope: 'root'; owner: { work: import('react').ReactNode; rightbarWidth: number; resizeHandle: import('react').ReactNode; fallback: import('react').ReactNode } };
          /**
           * The whole left column. OCCUPIED by ui-sidebar's SidebarRoot, which
           * declares the workspace and settings seats inside it — registering here

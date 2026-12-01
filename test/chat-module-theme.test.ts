@@ -1,6 +1,14 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { FRAME_DARK_CSS, MODULE_ROUTE_PATTERN, MODULE_THEME_CSS, darkDeclaration, moduleThemePaletteCss, moduleThemeScript } from '../src/main/enterprise/chat-module-theme'
+import { chatLayoutCss } from '../src/main/enterprise/chat-layout'
 import type { EnterprisePalette } from '../src/shared/enterprise-chat-view'
+
+const palette: EnterprisePalette = {
+  surface: [44, 44, 46], raised: [53, 54, 56], strong: [97, 102, 107],
+  labelPrimary: [249, 250, 251], labelSecondary: [207, 211, 214], labelTertiary: [173, 178, 184],
+  borderBase: [71, 71, 73], borderDeep: [85, 85, 87], composer: [40, 41, 45]
+}
 
 interface FakeStyle { id: string; textContent: string; isConnected: boolean; remove: () => void }
 /** The host script writes a style element, so every sandbox document owns a head it can reach. */
@@ -19,6 +27,12 @@ function fakeHead() {
 }
 
 describe('enterprise module page theme', () => {
+  it('keeps embedded module controls clickable in the macOS caption', () => {
+    const mac = chatLayoutCss('darwin')
+    expect(mac).toMatch(/#dsh-module-caption-drag \{[^}]*block-size: 50px;[^}]*-webkit-app-region: drag;/u)
+    expect(mac).toMatch(/\[data-dsh-page\] #root :is\([^)]*button[^)]*input[\s\S]*?\) \{ -webkit-app-region: no-drag; \}/u)
+    expect(chatLayoutCss('win32')).not.toContain('dsh-module-caption-drag')
+  })
   it('matches module routes but never conversation routes', () => {
     const route = new RegExp(MODULE_ROUTE_PATTERN, 'u')
     // Embedded settings pages, approvals included, sit inside host panels and share the module scope.
@@ -78,11 +92,6 @@ describe('enterprise module page theme', () => {
   })
 
   it('moves the embedded page onto the host palette and withdraws it when the host cannot sample one', () => {
-    const palette: EnterprisePalette = {
-      surface: [44, 44, 46], raised: [53, 54, 56], strong: [97, 102, 107],
-      labelPrimary: [249, 250, 251], labelSecondary: [207, 211, 214], labelTertiary: [173, 178, 184],
-      borderBase: [71, 71, 73], borderDeep: [85, 85, 87], composer: [40, 41, 45]
-    }
     const css = moduleThemePaletteCss(palette)
     // The page reads `rgb(var(--token))`, so the host writes channels and never a color function.
     expect(css.startsWith('html.dsh-host-dark:root{')).toBe(true)
@@ -111,9 +120,9 @@ describe('enterprise module page theme', () => {
     // The shell re-declares the ramp on its layout root under the chat-theme attribute it derives
     // from the host; the override lands there too, or the embedded settings page keeps its own dark.
     const rules = css.split('\n')
-    expect(rules).toHaveLength(3)
-    expect(rules[1]).toMatch(/^html\.dsh-module-dark body\[data-dsh-chat-theme\] :is\(\.dsh-web-chat,/u)
-    expect(rules[1]?.slice(rules[1].indexOf('{'))).toBe(rules[0]?.slice(rules[0].indexOf('{')))
+    const layoutRule = rules.find(rule => rule.startsWith('html.dsh-module-dark body[data-dsh-chat-theme] :is(.dsh-web-chat,'))
+    const rootRule = rules.find(rule => rule.startsWith('html.dsh-host-dark:root{'))
+    expect(layoutRule?.slice(layoutRule.indexOf('{'))).toBe(rootRule?.slice(rootRule.indexOf('{')))
 
     const head = fakeHead()
     const className = new Set<string>()
@@ -131,6 +140,39 @@ describe('enterprise module page theme', () => {
     expect(head.children[0]?.textContent).toContain('--bg-page:20 20 22')
     run('dark')
     expect(head.children).toHaveLength(0)
+  })
+
+  it('matches the dark subscription main surface to its host across theme and route changes', () => {
+    const frame = document.body.appendChild(document.createElement('iframe'))
+    try {
+      const guest = frame.contentWindow
+      const doc = frame.contentDocument
+      if (!guest || !doc) throw new Error('Embedded document did not mount')
+      doc.head.appendChild(doc.createElement('style')).textContent = `
+        body[data-dsh-chat-theme=light] .dsh-web-chat > main { --bg-page: 255 255 255 }
+        body[data-dsh-chat-theme=dark] .dsh-web-chat > main { --bg-page: 20 20 22 }
+      `
+      const layout = doc.body.appendChild(doc.createElement('div'))
+      layout.className = 'dsh-web-chat'
+      const main = layout.appendChild(doc.createElement('main'))
+      const surface = () => guest.getComputedStyle(main).getPropertyValue('--bg-page').trim()
+      const location = { pathname: '/workspace/c/new' }
+      const appearance = (theme: 'light' | 'dark', pathname: string) => {
+        location.pathname = pathname
+        doc.body.dataset.dshChatTheme = theme
+        new Function('window', 'document', 'location', moduleThemeScript(theme, palette))(guest, doc, location)
+      }
+      appearance('dark', '/workspace/c/new')
+      expect(surface()).toBe('20 20 22')
+      appearance('dark', '/workspace/channel')
+      expect(surface()).toBe('44 44 46')
+      appearance('light', '/workspace/channel')
+      expect(surface()).toBe('255 255 255')
+      appearance('dark', '/workspace/channel/feed-id')
+      expect(surface()).toBe('44 44 46')
+      appearance('dark', '/workspace/c/new')
+      expect(surface()).toBe('20 20 22')
+    } finally { frame.remove() }
   })
 
   it('styles reachable srcdoc frames on dark module routes and clears them again', () => {

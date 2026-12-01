@@ -1,10 +1,16 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
+import { runInNewContext } from 'node:vm'
 import { afterEach, expect, it } from 'vitest'
 import YAML from 'yaml'
+import { findFile, parseUpdateInfo, resolveFiles } from 'electron-updater/out/providers/Provider.js'
 import { developmentAssets } from '../scripts/stage-development-assets.mjs'
+import { prepareDevelopmentUpdateAssets } from '../scripts/prepare-development-update-assets.mjs'
 
 const temporaryDirectories = []
 async function temporaryDirectory() {
@@ -17,28 +23,160 @@ afterEach(async () => {
 })
 
 it.each([
-  ['arm64', ['bisheng-dev-mac-arm64.dmg', 'bisheng-dev-mac-arm64.zip']],
-  ['x64', ['bisheng-dev-mac-x64.dmg', 'bisheng-dev-mac-x64.zip']],
-  ['windows', ['bisheng-dev-windows-x64-setup.exe']]
+  ['arm64', ['luokui-ai-mac-arm64.dmg', 'luokui-ai-mac-arm64.zip']],
+  ['x64', ['luokui-ai-mac-x64.dmg', 'luokui-ai-mac-x64.zip']],
+  ['windows', ['luokui-ai-windows-x64-setup.exe']]
 ])('requires the %s installers while allowing absent updater metadata', async (platform, names) => {
   const directory = await temporaryDirectory()
   await expect(developmentAssets(directory, platform)).rejects.toThrow()
   for (const name of names) await writeFile(path.join(directory, name), 'installer')
   expect(await developmentAssets(directory, platform)).toEqual(names.map(name => path.join(directory, name)))
-  const metadata = platform === 'windows' ? 'latest.yml' : `bisheng-dev-mac-${platform}.zip.blockmap`
+  const metadata = platform === 'windows' ? 'latest.yml' : `luokui-ai-mac-${platform}.zip.blockmap`
   await writeFile(path.join(directory, metadata), 'metadata')
   expect(await developmentAssets(directory, platform)).toContain(path.join(directory, metadata))
   await writeFile(path.join(directory, names[0]), '')
   await expect(developmentAssets(directory, platform)).rejects.toThrow('empty development installer')
 })
 
-it('forbids Actions artifact transfers in every workflow', async () => {
-  const directory = path.resolve(import.meta.dirname, '../.github/workflows')
-  for (const name of await readdir(directory)) {
-    if (!/\.ya?ml$/.test(name)) continue
-    const source = await readFile(path.join(directory, name), 'utf8')
-    expect(source).not.toMatch(/actions\/(?:upload|download)-artifact@|gh\s+run\s+download|\/actions\/artifacts/)
+it('keeps release handoff on draft Releases', async () => {
+  const source = await readFile(path.resolve(import.meta.dirname, '../.github/workflows/release.yml'), 'utf8')
+  expect(source).not.toMatch(/actions\/download-artifact@|gh\s+run\s+download|\/actions\/artifacts/)
+  const { jobs } = YAML.parse(source)
+  for (const name of ['macos', 'windows-x64']) {
+    expect(jobs[name].steps.some(step => step.uses?.startsWith('actions/upload-artifact@'))).toBe(false)
+    expect(jobs[name].steps.some(step => step.run?.includes('gh release upload'))).toBe(true)
   }
+})
+
+it.each([
+  ['mac-arm64', ['luokui-ai-mac-arm64.dmg', 'luokui-ai-mac-arm64.zip'], 'latest-mac-arm64.yml', 'zip'],
+  ['mac-x64', ['luokui-ai-mac-x64.dmg', 'luokui-ai-mac-x64.zip'], 'latest-mac-x64.yml', 'zip'],
+  ['windows-x64', ['luokui-ai-windows-x64-setup.exe'], 'latest.yml', 'exe']
+])('exports %s metadata matching the actual updater package', async (target, names, metadataName, extension) => {
+  const directory = await temporaryDirectory()
+  for (const name of names) await writeFile(path.join(directory, name), `package bytes for ${name}`)
+  const assets = await prepareDevelopmentUpdateAssets(directory, target, '1.2.3-dev.7')
+  const updatePackage = names.at(-1)
+  const bytes = await readFile(path.join(directory, updatePackage))
+  const digest = createHash('sha512').update(bytes).digest('base64')
+  expect(assets).toEqual({ metadata: path.join(directory, metadataName), updatePackage: path.join(directory, updatePackage) })
+  const contents = await readFile(assets.metadata, 'utf8')
+  const baseUrl = new URL('https://updates.example.test/development/')
+  const info = parseUpdateInfo(contents, metadataName, baseUrl)
+  expect(info).toMatchObject({
+    version: '1.2.3-dev.7',
+    files: [{ url: updatePackage, sha512: digest, size: bytes.length }],
+    path: updatePackage,
+    sha512: digest
+  })
+  expect(Number.isNaN(Date.parse(info.releaseDate))).toBe(false)
+  expect(findFile(resolveFiles(info, baseUrl), extension).url.href).toBe(new URL(updatePackage, baseUrl).href)
+  await prepareDevelopmentUpdateAssets(directory, target, '1.2.3-dev.7')
+  expect(await readFile(assets.metadata, 'utf8')).toBe(contents)
+})
+
+it('rejects missing or empty update packages and unsupported targets', async () => {
+  const directory = await temporaryDirectory()
+  await writeFile(path.join(directory, 'luokui-ai-mac-arm64.dmg'), 'installer')
+  await expect(prepareDevelopmentUpdateAssets(directory, 'mac-arm64', '1.2.3')).rejects.toMatchObject({ code: 'ENOENT' })
+  await writeFile(path.join(directory, 'luokui-ai-mac-arm64.zip'), '')
+  await expect(prepareDevelopmentUpdateAssets(directory, 'mac-arm64', '1.2.3')).rejects.toThrow('empty development installer')
+  await expect(prepareDevelopmentUpdateAssets(directory, 'linux-x64', '1.2.3')).rejects.toThrow('Unknown development target')
+  await expect(readFile(path.join(directory, 'latest-mac-arm64.yml'))).rejects.toMatchObject({ code: 'ENOENT' })
+})
+
+it('exports artifact step outputs and reads the application version in the CLI', async () => {
+  const directory = await temporaryDirectory()
+  await writeFile(path.join(directory, 'luokui-ai-windows-x64-setup.exe'), 'installer')
+  const output = path.join(directory, 'step-output')
+  execFileSync(process.execPath, [
+    path.resolve(import.meta.dirname, '../scripts/prepare-development-update-assets.mjs'), 'windows-x64', directory
+  ], { env: { ...process.env, GITHUB_OUTPUT: output } })
+  expect(await readFile(output, 'utf8')).toBe('metadata=latest.yml\n')
+  const metadata = YAML.parse(await readFile(path.join(directory, 'latest.yml'), 'utf8'))
+  const application = JSON.parse(await readFile(path.resolve(import.meta.dirname, '../package.json'), 'utf8'))
+  expect(metadata.version).toBe(application.version)
+})
+
+it.each([undefined, '', '  ', 'test-cert.p12'])('uses ad-hoc macOS signing regardless of CSC_LINK=%j', certificate => {
+  const configPath = path.resolve(import.meta.dirname, '../electron-builder.dev.cjs')
+  const source = readFileSync(configPath, 'utf8')
+  const require = createRequire(configPath)
+  const module = { exports: {} }
+  runInNewContext(source, { require, module, process: { platform: 'darwin', env: { CSC_LINK: certificate } } })
+  expect(module.exports.mac).toMatchObject({ identity: '-', forceCodeSigning: true, notarize: false })
+  expect(module.exports.afterSign).toBeUndefined()
+})
+
+it('packages PRs and develop pushes, and uploads original-format assets only on develop pushes', async () => {
+  const source = await readFile(path.resolve(import.meta.dirname, '../.github/workflows/desktop-build.yml'), 'utf8')
+  const workflow = YAML.parse(source)
+  expect(workflow.on).toEqual({
+    pull_request: { branches: ['develop'] },
+    push: { branches: ['develop'] }
+  })
+  const build = workflow.jobs.build
+  expect(build.strategy.matrix.include.map(({ script, installer }) => [script, installer])).toEqual([
+    ['package:dev:mac:arm64', 'luokui-ai-mac-arm64.dmg'],
+    ['package:dev:mac:x64', 'luokui-ai-mac-x64.dmg'],
+    ['package:dev:win', 'luokui-ai-windows-x64-setup.exe']
+  ])
+  const packageStep = build.steps.findIndex(step => step.run === 'npm run ${{ matrix.script }}')
+  const artifactStep = build.steps.findIndex(step => step.uses?.startsWith('actions/upload-artifact@'))
+  expect(packageStep).toBeGreaterThanOrEqual(0)
+  expect(build.steps[packageStep].if).toBeUndefined()
+  expect(build.steps[packageStep].env).toEqual({
+    CSC_FOR_PULL_REQUEST: "${{ runner.os == 'macOS' && github.event_name == 'pull_request' && 'true' || 'false' }}"
+  })
+  expect(source).not.toMatch(/codesign\s+--(?:verify|display)|Signature=adhoc/)
+  expect(artifactStep).toBeGreaterThan(packageStep)
+  const upload = build.steps[artifactStep]
+  expect(upload.uses).toBe('actions/upload-artifact@v7')
+  expect(upload.with).toMatchObject({
+    name: '${{ matrix.installer }}',
+    path: 'dist-dev/${{ matrix.installer }}',
+    archive: false,
+    overwrite: true,
+    'retention-days': 1,
+    'if-no-files-found': 'error'
+  })
+  const shouldUpload = new Function('github', `return (${upload.if})`)
+  expect(shouldUpload({ event_name: 'pull_request', ref: 'refs/pull/1/merge' })).toBe(false)
+  expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/develop' })).toBe(true)
+  expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/main' })).toBe(false)
+})
+
+it('only adds update YAML artifacts with the installer retention rules', async () => {
+  const { steps } = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/desktop-build.yml'), 'utf8')).jobs.build
+  const prepare = steps.find(step => step.id === 'updates')
+  expect(prepare.run).toBe('node scripts/prepare-development-update-assets.mjs ${{ matrix.target }}')
+  const shouldPrepare = new Function('github', `return (${prepare.if})`)
+  expect(shouldPrepare({ event_name: 'pull_request', ref: 'refs/pull/1/merge' })).toBe(false)
+  expect(shouldPrepare({ event_name: 'push', ref: 'refs/heads/develop' })).toBe(true)
+  expect(shouldPrepare({ event_name: 'push', ref: 'refs/heads/main' })).toBe(false)
+  expect(steps.indexOf(prepare)).toBeGreaterThan(steps.findIndex(step => step.run === 'npm run ${{ matrix.script }}'))
+  const uploads = steps.filter(step => step.uses === 'actions/upload-artifact@v7')
+  expect(uploads).toHaveLength(2)
+  for (const upload of uploads) {
+    expect(steps.indexOf(upload)).toBeGreaterThan(steps.indexOf(prepare))
+    expect(upload.with).toMatchObject({ archive: false, overwrite: true, 'retention-days': 1 })
+    const shouldUpload = new Function('github', `return (${upload.if})`)
+    expect(shouldUpload({ event_name: 'pull_request', ref: 'refs/pull/1/merge' })).toBe(false)
+    expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/develop' })).toBe(true)
+    expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/main' })).toBe(false)
+  }
+  const metadata = steps.find(step => step.name === 'Upload development update metadata')
+  expect(metadata.with).toMatchObject({ name: '${{ steps.updates.outputs.metadata }}', path: 'dist-dev/${{ steps.updates.outputs.metadata }}', 'if-no-files-found': 'error' })
+  expect(uploads.map(step => step.with.path)).toEqual(['dist-dev/${{ matrix.installer }}', 'dist-dev/${{ steps.updates.outputs.metadata }}'])
+})
+
+it('does not expose commercial signing secrets to PR or develop packaging', async () => {
+  const source = await readFile(path.resolve(import.meta.dirname, '../.github/workflows/desktop-build.yml'), 'utf8')
+  const { steps } = YAML.parse(source).jobs.build
+  const env = steps.find(step => step.run === 'npm run ${{ matrix.script }}').env
+  expect(env.CSC_LINK).toBeUndefined()
+  expect(env.CSC_KEY_PASSWORD).toBeUndefined()
+  expect(source).not.toMatch(/secrets\.DESKTOP_(CSC|APPLE|WINDOWS_SIGNING)/)
 })
 
 it.skipIf(process.platform === 'win32').each([
@@ -95,9 +233,7 @@ it('stages every signed and prerelease target before Windows signing', async () 
       expect(evaluate(prepare.if, mode, target)).toBe(true)
       for (const [job, name] of [
         ['windows-x64', 'Stage unsigned Windows assets in draft release'],
-        ['sign-windows', 'Download unsigned Windows assets from draft release'],
-        ['sign-windows', 'Stage signed Windows assets in draft release'],
-        ['macos', 'Stage signed ${{ matrix.label }} assets in draft release']
+        ['macos', 'Stage ad-hoc ${{ matrix.label }} assets in draft release']
       ]) {
         expect(evaluate(jobs[job].steps.find(step => step.name === name).if, mode, target)).toBe(mode !== 'development')
       }
@@ -107,7 +243,7 @@ it('stages every signed and prerelease target before Windows signing', async () 
 
 it.skipIf(process.platform === 'win32')('uploads validated development files and propagates upload failures', async () => {
   const directory = await temporaryDirectory()
-  const installer = path.join(directory, 'bisheng-dev-windows-x64-setup.exe')
+  const installer = path.join(directory, 'luokui-ai-windows-x64-setup.exe')
   await writeFile(installer, 'installer')
   await writeFile(path.join(directory, 'gh'), `#!/usr/bin/env node
 require('node:fs').writeFileSync(process.env.CALLS, JSON.stringify(process.argv.slice(2)))

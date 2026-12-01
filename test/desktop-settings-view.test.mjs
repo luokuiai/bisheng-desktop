@@ -9,13 +9,15 @@ import { JSDOM } from 'jsdom'
 import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, expect, it, vi } from 'vitest'
+import * as usageProfile from '../packages/dsh-desktop-client-ui/workspace/usage-profile'
+import { createWorkspaceChrome } from '../packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.js'
 
 const source = await readFile(new URL('../packages/dsh-desktop-settings/client.js', import.meta.url), 'utf8')
 const usageData = ({ storage, ...summary }) => ({ summary: { status: 'ready', data: summary }, storage: { status: 'ready', data: storage } })
 let cleanup
 afterEach(async () => { await cleanup?.(); cleanup = undefined; vi.unstubAllGlobals() })
 
-async function fixture(language = 'zh', settingsProtocolVersion = 1, signedIn = true) {
+async function fixture(language = 'zh', settingsProtocolVersion = 1, signedIn = true, board = false) {
   const dom = new JSDOM('<html><head></head><body><div id="root"></div></body></html>', { url: 'http://localhost/' })
   vi.stubGlobal('window', dom.window)
   vi.stubGlobal('document', dom.window.document)
@@ -38,9 +40,10 @@ async function fixture(language = 'zh', settingsProtocolVersion = 1, signedIn = 
         open && React.createElement('span', { role: 'tooltip' }, label))
     },
     SegmentedControl: ({ id, value, options, onChange, label }) => React.createElement('div', { role: 'tablist', 'aria-label': label }, options.map(option => React.createElement('button', { key: option.value, role: 'tab', id: `${id}-${option.value}`, 'aria-selected': option.value === value, onClick: () => onChange(option.value) }, option.label))),
-    Menu: ({ open, anchor, children, listClassName }) => React.createElement('div', null, anchor, open && React.createElement('div', { role: 'menu', className: listClassName }, children)),
+    Menu: vi.fn(({ open, anchor, children, listClassName }) => React.createElement('div', null, anchor, open && React.createElement('div', { role: 'menu', className: listClassName }, children))),
     MenuItemButton: ({ children, onSelect, disabled }) => React.createElement('button', { type: 'button', role: 'menuitem', disabled, onClick: onSelect }, children),
-    Modal: ({ open, onClose, title, description, children, footer }) => open ? React.createElement('div', { role: 'dialog', 'aria-label': title, onKeyDown: event => { if (event.key === 'Escape') onClose() } }, description, children, footer) : null,
+    Modal: ({ open, onClose, title, description, children, footer, className }) => open ? React.createElement('div', { role: 'dialog', 'aria-label': title, className, onKeyDown: event => { if (event.key === 'Escape') onClose() } }, description, children, footer) : null,
+    StateDot: ({ state, size }) => React.createElement('svg', { 'aria-hidden': true, 'data-state': state, width: size }),
     ...Object.fromEntries(['IconSettingsOutlineRegular', 'IconChecklistOutlineRegular', 'IconChecklistOutlineMedium', 'IconPaperPlaneOutlineMedium', 'IconAlarmClockOutlineMedium', 'IconGaugeOutlineMedium', 'IconApiOutlineMedium', 'IconInfoOutlineMedium', 'IconUserOutlineMedium', 'IconChevronDownOutlineRegular', 'IconCloseOutlineRegular'].map(name => [name, () => React.createElement('svg', { 'aria-hidden': true, 'data-icon': name })]))
   }
   const registrations = [], effects = [], dictionaries = new Map()
@@ -49,8 +52,35 @@ async function fixture(language = 'zh', settingsProtocolVersion = 1, signedIn = 
   dom.window.dshDesktop = { openPhonePairing: vi.fn(async () => {}), settingsInfo: async () => ({ desktopVersion: '1.0.1', harnessVersion: '0.2.0-rc.2' }), settingsAction: vi.fn(async () => {}) }
   dom.window.__ModuleLoader__ = { load: entry => { definition = entry } }
   const resize = vi.fn()
-  vm.runInNewContext(source, { window: dom.window, document: dom.window.document, AbortController, fetch: request, CustomEvent: dom.window.CustomEvent, ResizeObserver: class { observe = resize; disconnect = vi.fn() } })
-  const plugin = definition.factory(id => { if (id === 'react') return React; if (id === '@deepseek-ai/dsh-client-ui-primitives') return primitives; throw new Error(id) })
+  const ResizeObserver = class { observe = resize; disconnect = vi.fn() }
+  if (board) {
+    const sheet = document.head.appendChild(document.createElement('link'))
+    sheet.href = '/desktop-workspace/workspace.css'
+    dom.window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
+    vi.stubGlobal('ResizeObserver', ResizeObserver)
+    const measure = dom.window.HTMLElement.prototype.getBoundingClientRect
+    dom.window.HTMLElement.prototype.getBoundingClientRect = function () {
+      return this.classList.contains('recharts-responsive-container')
+        ? new dom.window.DOMRect(0, 0, 520, 200)
+        : measure.call(this)
+    }
+  }
+  const client = board ? source
+    .replaceAll("import('/desktop-workspace/host-runtime.js')", 'loadHost()')
+    .replace("import('/desktop-workspace/usage-profile.js')", 'loadUsageProfile()')
+    : source
+  vm.runInNewContext(client, {
+    window: dom.window, document: dom.window.document, AbortController, fetch: request,
+    CustomEvent: dom.window.CustomEvent, ResizeObserver,
+    loadHost: async () => ({ bindHost() {} }),
+    loadUsageProfile: async () => usageProfile
+  })
+  const plugin = definition.factory(id => {
+    if (id === 'react') return React
+    if (id === 'react-dom') return { createPortal }
+    if (id === '@deepseek-ai/dsh-client-ui-primitives') return primitives
+    throw new Error(id)
+  })
   await act(async () => plugin.apply({
     locale: { register: (ns, values) => { dictionaries.set(ns, values) }, bind: ns => (key, params = {}) => dictionaries.get(ns)[language][key]?.replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? '')) },
     effect: fn => { const dispose = fn(); if (dispose) effects.push(dispose) },
@@ -78,63 +108,110 @@ async function fixture(language = 'zh', settingsProtocolVersion = 1, signedIn = 
   return { mount, renderSlot, render, registrations, primitives, update: next => subscribers.forEach(listener => listener(next)), root, dom, unregister, request, subscribers, setAccount: next => { account = next } }
 }
 
-it.each(['zh', 'en'])('renders native usage with enterprise data, switching metrics and clearing identity (%s)', async language => {
-  const f = await fixture(language)
+it.each(['zh', 'en'])('renders the enterprise identity, metrics, rolling heatmap and trend (%s)', async language => {
+  const f = await fixture(language, 1, true, true)
   const totals = { total_tokens: 1200, input_tokens: 1000, output_tokens: 200, message_count: 12, missing_usage_count: 1 }
-  window.dshEnterpriseChat.usage = vi.fn(async () => usageData({ totals, storage: { used: 0.05, limit: -1 }, points: [{ ...totals, start_at: '2026-10-22T00:00:00+08:00', end_at: '2026-10-23T00:00:00+08:00' }] }))
+  const end = Date.parse('2026-11-26T00:00:00+08:00')
+  const points = Array.from({ length: 40 }, (_, index) => {
+    const start = new Date(end - (39 - index) * 86400000).toISOString()
+    return { ...totals, start_at: start, end_at: new Date(Date.parse(start) + 86400000).toISOString() }
+  })
+  const usage = vi.fn(async () => usageData({ totals, storage: { used: 0.05, limit: -1 }, points }))
+  window.dshEnterpriseChat.usage = usage
+  window.dshEnterpriseChat.profile = vi.fn(async () => ({ avatar: 'https://example.test/avatar.png', department_name: '临时访客' }))
   const surface = vi.fn()
   window.addEventListener('dsh-desktop:settings-surface', surface)
   const entry = f.registrations.find(row => row.options.id === 'desktop-usage')
-  await f.mount(entry.Component, entry.options.inject())
-  expect(document.querySelector('[role=tablist]')).not.toBeNull()
+  await f.mount(entry.Component, { ...entry.options.inject(), identity: { username: 'zhangsan', display_name: '张三' } })
   const ownedStyle = document.querySelector('style[data-plugin-css="dsh-desktop-settings"]')
   expect(ownedStyle.dataset.plugin).toBe('dsh-desktop-settings')
-  // Match the module loader's claim + HMR removal behavior for an unrelated lazy factory.
   for (const style of document.querySelectorAll('style:not([data-plugin])')) style.dataset.plugin = 'unrelated-lazy-plugin'
   document.querySelectorAll('style[data-plugin="unrelated-lazy-plugin"]').forEach(style => style.remove())
   expect(ownedStyle.isConnected).toBe(true)
+  expect(ownedStyle.textContent).toContain('prefers-reduced-motion')
+  expect(document.querySelector('[data-usage-identity]')).not.toBeNull()
+  expect(document.querySelector('[data-usage-display-name]').textContent).toBe('zhangsan')
+  expect(document.querySelector('.dshUsageHandle').textContent).toBe('@临时访客')
+  expect(document.querySelector('.dshUsageAvatar img').getAttribute('src')).toBe('https://example.test/avatar.png')
+  expect(document.querySelector('.dshUsageCover').getAttribute('aria-hidden')).toBe('true')
+  expect(document.querySelector('.dshUsageCover img').getAttribute('src')).toBe('/desktop-workspace/templates/ai-profile-cover.png')
+  expect(document.querySelector('[data-usage-contribution]').textContent).toContain('480')
+  expect([...document.querySelectorAll('[data-usage-metric]')].map(node => node.dataset.usageMetric)).toEqual(language === 'zh'
+    ? ['累计词元', '峰值词元', '最长连续记录']
+    : ['Total tokens', 'Peak tokens', 'Longest streak'])
+  expect(document.querySelectorAll('.dshUsageHeatmap [data-date]')).toHaveLength(266)
+  expect(document.querySelector('.dshUsageHeatmap').style.getPropertyValue('--dsh-usage-columns')).toBe('38')
   expect(document.querySelector('.dshUsageStorage').textContent).toContain('51.2 MB')
-  expect(document.querySelectorAll('.dshUsageOverview dd')[1].textContent).toBe(language === 'zh' ? '0.1万' : '1.2K')
-   expect(entry.options.name).toBe('desktop.account.usage')
-   expect(f.registrations.some(row => row.options.name === 'settings.section' && row.options.id === 'desktop-usage')).toBe(false)
-  const day = document.querySelector('[role=listitem]')
-  await act(async () => day.dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true })))
-  expect(document.querySelector('[role=tooltip]').textContent).toContain('2026-10-22')
-  expect(document.querySelector('[role=tooltip]').textContent).toContain(language === 'zh' ? '0.1万' : '1.2K')
-  await act(async () => day.dispatchEvent(new window.MouseEvent('mouseout', { bubbles: true })))
-  expect(document.querySelector('[role=tooltip]')).toBeNull()
-  const breakdown = document.querySelector('.dshUsageFooter > p')
+  expect(document.body.textContent).not.toContain(language === 'zh' ? '剩余积分' : 'Credits remaining')
+  // Mode switches only re-grid the existing buckets.
+  const modes = () => [...document.querySelectorAll('.dshUsageModeSwitch button')]
+  expect(modes().map(button => button.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true'])
+  await click(modes()[1])
+  expect(modes().map(button => button.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])
+  expect(document.querySelectorAll('.dshUsageHeatmap [data-date]')).toHaveLength(42)
+  await click(modes()[0])
+  expect(document.querySelectorAll('.dshUsageHeatmap [data-date]')).toHaveLength(7)
+  expect(usage).toHaveBeenCalledTimes(1)
+  await click(modes()[2])
+  expect(document.querySelectorAll('.dshUsageHeatmap [data-date]')).toHaveLength(266)
+  const observed = document.querySelector('.dshUsageHeatmap [data-state="observed"]')
+  expect(observed.classList.contains('animate-cell-pop')).toBe(true)
+  expect(observed.getAttribute('data-tier')).toBe('5')
+  await act(async () => observed.dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true })))
+  expect(document.querySelector('[role=tooltip]').textContent).toContain(language === 'zh' ? '1,200 Token' : '1,200 tokens')
+  expect(document.querySelector('[role=tooltip]').textContent).toContain(language === 'zh' ? '12 条消息' : '12 messages')
+  const breakdown = document.querySelector('.dshUsageHeatmapFooter .dshUsageNote')
   expect(breakdown.style.visibility).toBe('visible')
-  await click(document.querySelectorAll('[role=tab]')[1])
-  expect(document.querySelector('.dshUsageFooter > p')).toBe(breakdown)
+  await click([...document.querySelectorAll('.dshUsageMetricSwitch button')][1])
   expect(breakdown.style.visibility).toBe('hidden')
   expect(breakdown.getAttribute('aria-hidden')).toBe('true')
-  expect(document.querySelectorAll('.dshUsageOverview dd')[2].textContent).toBe('12')
-  expect(document.querySelector('[role=listitem]').getAttribute('aria-label')).toContain('12')
-  await act(async () => document.querySelector('[role=listitem]').focus())
+  expect(observed.getAttribute('aria-label')).toContain('12')
+  await act(async () => observed.focus())
   expect(document.querySelector('[role=tooltip]').textContent).toContain('12')
-  expect(document.querySelector('[role=tooltip]').textContent).toContain(language === 'zh' ? '消息数' : 'Messages')
+  const trend = document.querySelector('[data-usage-trend]')
+  expect(trend.querySelector('.animate-chart-reveal')).not.toBeNull()
+  expect(trend.textContent).toContain(language === 'zh' ? '1,200' : '1.2K')
+  expect(trend.querySelector('svg')).not.toBeNull()
+  expect(trend.textContent).not.toContain('+9.4%')
   expect(surface).not.toHaveBeenCalled()
   await act(async () => f.update({ epoch: 2, connected: false }))
-  expect(document.querySelector('.dshUsageOverview')).toBeNull()
+  expect(document.querySelector('[data-usage-identity]')).toBeNull()
   expect(document.body.textContent).toContain(language === 'zh' ? '登录企业账号后可查看' : 'Sign in to view')
 })
 
-it.each(['zh', 'en'])('avoids overlapping month labels for a partial starting week (%s)', async language => {
-  const f = await fixture(language)
-  const totals = { total_tokens: 0, input_tokens: 0, output_tokens: 0, message_count: 0, missing_usage_count: 0 }
-  const start = Date.parse('2025-10-31T00:00:00Z')
-  const points = Array.from({ length: 365 }, (_, index) => ({ ...totals, start_at: new Date(start + index * 86400000).toISOString(), end_at: new Date(start + (index + 1) * 86400000).toISOString() }))
-  window.dshEnterpriseChat.usage = vi.fn(async () => usageData({ totals, storage: null, points }))
+it.each([false, true])('omits unavailable metrics and preserves a measured zero (daily buckets=%s)', async hasPoint => {
+  const f = await fixture('zh', 1, true, true)
+  const totals = { total_tokens: null, input_tokens: null, output_tokens: null, message_count: 0, missing_usage_count: 0 }
+  const points = hasPoint ? [{ ...totals, start_at: '2026-11-26T00:00:00+08:00', end_at: '2026-11-27T00:00:00+08:00' }] : []
+  window.dshEnterpriseChat.usage = async () => usageData({ totals, storage: null, points })
   const entry = f.registrations.find(row => row.options.id === 'desktop-usage')
   await f.mount(entry.Component, entry.options.inject())
-  const labels = [...document.querySelectorAll('.dshUsageMonths span')]
-  expect(labels[0].textContent).toBe(language === 'zh' ? '11月' : 'Nov')
-  const columns = labels.map(node => Number(node.style.gridColumn.split('/')[0]))
-  expect(columns.every((column, index) => index === 0 || column - columns[index - 1] >= 3)).toBe(true)
-  expect(labels.every(node => node.style.gridRow === '1')).toBe(true)
-  expect(document.querySelectorAll('.dshUsageGrid .dshUsageDay')).toHaveLength(365)
-  expect(document.querySelector('.dshUsageGrid').style.gridTemplateColumns).toContain('minmax(0, 1fr)')
+  expect(document.querySelector('[data-usage-trend]')).toBeNull()
+  expect(document.querySelector('.dshUsageStorage')).toBeNull()
+  expect(document.querySelector('.dshUsageMetricSwitch')).toBeNull()
+  expect([...document.querySelectorAll('[data-usage-metric]')].map(node => node.textContent))
+    .toEqual(hasPoint ? ['0 天最长连续记录'] : [])
+  if (hasPoint) {
+    expect(document.querySelector('.dshUsageHeatmap [data-state="observed"]').getAttribute('aria-label')).toBe('2026-11-26 · 0 条消息')
+    expect(document.querySelector('.dshUsageHeatmap [data-state="outside"]').getAttribute('aria-label')).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  } else {
+    expect(document.querySelector('.dshUsageHeatmap')).toBeNull()
+    expect(document.body.textContent).toContain('暂无用量记录')
+  }
+})
+
+it.each(['zh', 'en'])('degrades a missing profile to initials without an organization row (%s)', async language => {
+  const f = await fixture(language)
+  const totals = { total_tokens: 0, input_tokens: 0, output_tokens: 0, message_count: 0, missing_usage_count: 0 }
+  window.dshEnterpriseChat.usage = vi.fn(async () => usageData({ totals, storage: null, points: [] }))
+  window.dshEnterpriseChat.profile = vi.fn(async () => ({ avatar: null, department_name: null }))
+  const entry = f.registrations.find(row => row.options.id === 'desktop-usage')
+  await f.mount(entry.Component, { ...entry.options.inject(), identity: { display_name: '张三' } })
+  expect(document.querySelector('.dshUsageAvatar img')).toBeNull()
+  expect(document.querySelector('.dshUsageAvatar').textContent).toBe('张三')
+  expect(document.querySelector('.dshUsageHandle')).toBeNull()
+  expect(document.querySelector('.dshUsageHeatmap')).toBeNull()
+  expect(document.body.textContent).not.toContain(language === 'zh' ? '剩余积分' : 'Credits remaining')
 })
 
 it('retries native usage failures and ignores results finishing after identity change', async () => {
@@ -151,7 +228,7 @@ it('retries native usage failures and ignores results finishing after identity c
   await act(async () => f.update({ epoch: 5, connected: false }))
   await act(async () => finish({ totals: {}, points: [], storage: null }))
   expect(document.body.textContent).toContain('登录企业账号后可查看')
-  expect(document.querySelector('.dshUsageGrid')).toBeNull()
+  expect(document.querySelector('.dshUsageHeatmap')).toBeNull()
 })
 
 /** Exercise the installed DSH owners and their real fallbacks without copying their layouts. */
@@ -160,45 +237,199 @@ async function builtInComponents(packageName, names) {
   const path = require.resolve(`${packageName}/package.json`).replace('package.json', 'lib/client.js')
   const code = (await readFile(path, 'utf8')).replace('exports.apply = apply;', `${names.map(name => `exports.${name} = ${name};`).join(' ')} exports.apply = apply;`)
   let definition
-  vm.runInNewContext(code, { window: { __ModuleLoader__: { load: next => { definition = next } } }, document, CustomEvent: window.CustomEvent })
-  const icons = Object.fromEntries(['Settings', 'User', 'Data', 'AgentPreset', 'Personalization', 'Archive'].map(name => [`Icon${name}OutlineMedium`, () => React.createElement('svg')]))
+  const loader = window.__ModuleLoader__
+  try {
+    window.__ModuleLoader__ = { load: next => { definition = next } }
+    vm.runInNewContext(code, { window, document, CustomEvent: window.CustomEvent })
+  } finally { window.__ModuleLoader__ = loader }
+  const icons = Object.fromEntries(['Settings', 'User', 'Data', 'AgentPreset', 'Personalization', 'Archive', 'Light', 'Dark', 'Followsystem'].map(name => [`Icon${name}OutlineMedium`, () => React.createElement('svg')]))
   return definition.factory(id => ({
     react: React,
     'react/jsx-runtime': jsxRuntime,
     'react-dom': { createPortal },
-    '@deepseek-ai/dsh-client-ui-primitives': { ...icons, IconCloseOutlineRegular: () => React.createElement('svg'), useModalLayer() {} },
+    '@deepseek-ai/dsh-client-ui-primitives': { ...icons, IconCloseOutlineRegular: () => React.createElement('svg'), Tooltip: ({ children }) => children, ConnectionIndicator: () => null, useModalLayer() {} },
     '@deepseek-ai/dsh-client-ui-slots': {},
-    '@deepseek-ai/dsh-client-store': {}
+    '@deepseek-ai/dsh-client-store': { createSnapshotStore: () => ({}), defineStore: () => ({ create: () => ({}) }) }
   })[id])
 }
 
-it.each(['zh', 'en'])('uses DSH flat navigation, General rows and header actions with Bisheng sections (%s)', async language => {
+it.each(['zh', 'en'])('groups General rows without dropping extension sections or actions (%s)', async language => {
   const f = await fixture(language)
   const { SettingsPanel, GeneralSection } = await builtInComponents('@deepseek-ai/dsh-client-ui-settings-general', ['SettingsPanel', 'GeneralSection'])
-  const mounted = new Map(), selected = vi.fn()
+  const mounted = new Map(), selected = vi.fn(), close = vi.fn(), actionClicked = vi.fn()
   function Entry({ id }) {
     React.useEffect(() => { mounted.set(id, (mounted.get(id) || 0) + 1) }, [id])
     return React.createElement('div', { 'data-row': id }, id)
   }
-  const ids = ['language', 'appearance', 'font-size', 'shortcuts', 'permissions', 'plugin-extra']
-  const rows = ['general', 'models', 'plugins', 'enterprise-account', 'desktop-usage', 'agent-presets', 'third-party-extra', 'desktop-about'].map(id => ({ id, label: id }))
+  const ids = ['permission', 'language', 'appearance', 'font-size', 'shortcuts', 'composer-enter', 'plugin-extra', 'current-version']
+  const visibleIds = ids.filter(id => id !== 'current-version')
+  const generalTitle = language === 'zh' ? '常规' : 'General'
+  const rows = ['general', 'models', 'plugins', 'enterprise-account', 'desktop-usage', 'agent-presets', 'third-party-extra', 'desktop-about'].map(id => ({ id, label: id === 'general' ? generalTitle : id }))
+  const actionItems = ['open-document', 'third-party-action']
   const renderSlot = (name, props, options) => {
     if (name === 'settings.header') return language === 'zh' ? '设置' : 'Settings'
-    if (name === 'settings.action') return ['open-document', 'third-party-action'].map(id => React.createElement('button', { key: id, 'data-action': id }, id))
+    if (name === 'settings.action') return actionItems.filter(id => !options?.only || id === options.only)
+      .map(id => React.createElement('button', { key: id, 'data-action': id, onClick: () => actionClicked(id) }, id))
     if (name === 'settings.close') return 'Close'
-    if (name === 'settings.general.item') return ids.map(id => React.createElement(Entry, { key: id, id }))
+    if (name === 'settings.general.item') return ids.filter(id => !options?.only || id === options.only).map(id => React.createElement(Entry, { key: id, id }))
     if (name === 'settings.section') return React.createElement(GeneralSection, { useItems: fn => fn(ids), renderSlot })
     return f.renderSlot(name, props, options)
   }
-  await f.mount(SettingsPanel, { rows, activeId: 'general', actionItems: ['open-document', 'third-party-action'], renderSlot, onSelect: selected, onClose() {} })
+  await f.mount(SettingsPanel, { rows, activeId: 'general', actionItems, renderSlot, onSelect: selected, onClose: close })
   expect([...document.querySelectorAll('nav button')].map(node => node.textContent)).toEqual(rows.map(row => row.label))
+  expect(document.querySelector('[data-dsh-settings-title]').textContent).toBe(generalTitle)
   expect(document.querySelector('details')).toBeNull()
-  expect([...document.querySelectorAll('[data-row]')].map(node => node.dataset.row)).toEqual(ids)
-  expect([...mounted.values()]).toEqual(ids.map(() => 1))
-  expect(document.querySelectorAll('[data-action="open-document"]')).toHaveLength(1)
-  expect(document.querySelectorAll('[data-action="third-party-action"]')).toHaveLength(1)
+  expect([...document.querySelectorAll('[data-row]')].map(node => node.dataset.row)).toEqual(visibleIds)
+  const groups = [...document.querySelectorAll('.dshSettingsGeneralGroup')]
+  expect(groups.map(group => [...group.querySelectorAll('[data-row]')].map(row => row.dataset.row))).toEqual([
+    ['permission'], ['language', 'appearance', 'font-size'], ['shortcuts', 'composer-enter'], ['plugin-extra']
+  ])
+  expect([...document.querySelectorAll('.dshSettingsGeneralGroup > h3')].map(node => node.textContent)).toEqual(language === 'zh'
+    ? ['外观与语言', '交互'] : ['Appearance and language', 'Interaction'])
+  expect([...mounted.values()]).toEqual(visibleIds.map(() => 1))
+  expect([...document.querySelectorAll('[data-action]')].map(node => node.dataset.action)).toEqual(['third-party-action'])
+  await click(document.querySelector('[data-action="third-party-action"]'))
+  expect(actionClicked).toHaveBeenCalledWith('third-party-action')
+  await click(document.querySelector('[data-dsh-settings-close]'))
+  expect(close).toHaveBeenCalledOnce()
   await click([...document.querySelectorAll('nav button')].find(node => node.textContent === 'third-party-extra'))
   expect(selected).toHaveBeenCalledWith('third-party-extra')
+})
+
+it('keeps the three native appearance cards and their persisted selection', async () => {
+  const f = await fixture()
+  const { AppearanceRow } = await builtInComponents('@deepseek-ai/dsh-client-ui-theme', ['AppearanceRow'])
+  const setTheme = vi.fn()
+  const render = preference => f.mount(AppearanceRow, {
+    setTheme, t: key => key, useStore: read => read({ preference })
+  })
+  await render('system')
+  const buttons = [...document.querySelectorAll('button[aria-pressed]')]
+  expect(buttons[0].parentElement.previousElementSibling.textContent).toBe('appearance.title')
+  expect(buttons.map(button => button.textContent)).toEqual(['appearance.light', 'appearance.dark', 'appearance.system'])
+  expect(buttons.every(button => button.firstElementChild?.tagName === 'svg')).toBe(true)
+  expect(buttons.map(button => button.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true'])
+  await click(buttons[1])
+  expect(setTheme).toHaveBeenCalledExactlyOnceWith('dark')
+  await render('dark')
+  expect(buttons.map(button => button.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])
+})
+
+it('keeps the active settings section visible and inert during exit and cancels exit on reopen', async () => {
+  const f = await fixture()
+  const { SettingsPanel } = await builtInComponents('@deepseek-ai/dsh-client-ui-settings-general', ['SettingsPanel'])
+  window.matchMedia = () => ({ matches: true })
+  vi.useFakeTimers()
+  try {
+    const selected = vi.fn()
+    const visibility = vi.fn()
+    window.addEventListener('dsh-desktop:settings-visibility', visibility)
+    const render = (open, activeId) => f.mount(SettingsPanel, {
+      open, activeId, rows: [{ id: 'general', label: 'General' }, { id: 'models', label: 'Models' }],
+      actionItems: [], renderSlot: f.renderSlot, onSelect: selected
+    })
+    await render(true, 'models')
+    const panel = document.querySelector('[data-dsh-settings-section]')
+    await render(false, undefined)
+    expect(panel.getAttribute('data-dsh-settings-section')).toBe('models')
+    expect(panel.hasAttribute('data-dsh-settings-exiting')).toBe(true)
+    expect(panel.querySelector('nav').hasAttribute('inert')).toBe(true)
+    expect(visibility.mock.calls.at(-1)[0].detail.open).toBe(true)
+    await act(async () => vi.advanceTimersByTime(150))
+    await render(true, 'general')
+    await act(async () => vi.advanceTimersByTime(300))
+    expect(panel.isConnected).toBe(true)
+    expect(panel.querySelector('nav').hasAttribute('inert')).toBe(false)
+    await render(false, undefined)
+    await act(async () => vi.advanceTimersByTime(300))
+    expect(panel.isConnected).toBe(false)
+    expect(visibility.mock.calls.at(-1)[0].detail.open).toBe(false)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('passes desktop controls to feature-owned rows and keeps their settings writers', async () => {
+  const f = await fixture()
+  const { SettingsPanel, GeneralSection, DeveloperToolsRow } = await builtInComponents('@deepseek-ai/dsh-client-ui-settings-general', ['SettingsPanel', 'GeneralSection', 'DeveloperToolsRow'])
+  const { LanguageRow } = await builtInComponents('@deepseek-ai/dsh-client-locale', ['LanguageRow'])
+  const setLocale = vi.fn()
+  const setEnabled = vi.fn(async () => { throw new Error('Save failed') })
+  const controls = {
+    Select: ({ value, label, options, onChange }) => React.createElement('select', {
+      value, 'aria-label': label, onChange: event => onChange(event.target.value)
+    }, options.map(option => React.createElement('option', { key: option.id, value: option.id }, option.label))),
+    Switch: ({ disabled, checked, label, onChange }) => React.createElement('button', {
+      role: 'switch', disabled, 'aria-checked': checked, onClick: () => onChange(!checked)
+    }, label)
+  }
+  const items = {
+    language: props => React.createElement(LanguageRow, {
+      ...props, t: () => 'Language', setLocale,
+      useStore: select => select({ active: 'zh', options: [{ id: 'zh', label: '简体中文' }, { id: 'en', label: 'English' }] })
+    }),
+    'developer-tools': props => React.createElement(DeveloperToolsRow, {
+      ...props, t: key => key, useDeveloperTools: select => select(false), setEnabled
+    })
+  }
+  const renderSlot = (name, props, options) => {
+    if (name === 'settings.controls') return props.render(controls)
+    if (name === 'settings.section') return React.createElement(GeneralSection, { ...props, useItems: select => select(Object.keys(items)), renderSlot })
+    if (name === 'settings.general.item') return items[options?.only]?.(props)
+    return f.renderSlot(name, props, options)
+  }
+  await f.mount(SettingsPanel, { rows: [{ id: 'general', label: 'General' }], actionItems: [], activeId: 'general', renderSlot })
+  const panel = document.querySelector('[data-dsh-settings-section]')
+  const content = panel.querySelector('[data-dsh-settings-content]')
+  expect(window.getComputedStyle(panel).overflow).toBe('visible')
+  expect(window.getComputedStyle(content).overflowY).toBe('auto')
+  const language = document.querySelector('select[aria-label="Language"]')
+  expect(language.value).toBe('zh')
+  await act(async () => {
+    language.value = 'en'
+    language.dispatchEvent(new window.Event('change', { bubbles: true }))
+  })
+  expect(setLocale).toHaveBeenCalledExactlyOnceWith('en')
+  const toggle = document.querySelector('[role=switch]')
+  await click(toggle)
+  expect(setEnabled).toHaveBeenCalledExactlyOnceWith(true)
+  expect(toggle.getAttribute('aria-checked')).toBe('false')
+  expect(toggle.disabled).toBe(false)
+  expect(document.querySelector('[role=alert]').textContent).toBe('developerTools.error')
+})
+
+it('publishes the embedded settings bounds after the panel entrance finishes', async () => {
+  const f = await fixture()
+  const { SettingsPanel } = await builtInComponents('@deepseek-ai/dsh-client-ui-settings-general', ['SettingsPanel'])
+  const state = { connected: true, settingsProtocolVersion: 1, navigation: { settings: { aiAccess: true } } }
+  let resolveState
+  window.dshEnterpriseChat.state = () => new Promise(resolve => { resolveState = resolve })
+  await act(async () => f.update(state))
+  const surface = vi.fn()
+  window.addEventListener('dsh-desktop:settings-surface', surface)
+  const aiAccess = f.registrations.find(row => row.options.id === 'desktop-ai-access')
+  const controls = { Spinner: () => React.createElement('span') }
+  await f.mount(SettingsPanel, {
+    rows: [{ id: 'desktop-ai-access', label: 'AI 助手接入' }],
+    activeId: 'desktop-ai-access',
+    actionItems: [],
+    renderSlot: (name, props, options) => name === 'settings.section'
+      ? React.createElement(aiAccess.Component, { ...aiAccess.options.inject(), controls })
+      : f.renderSlot(name, props, options),
+    onClose() {}
+  })
+  const panel = document.querySelector('[data-dsh-settings-section]')
+  const entrance = { animationName: 'dshSettingsEnter', playState: 'running' }
+  panel.getAnimations = () => [entrance]
+  await act(async () => resolveState(state))
+  expect(panel.querySelector('.dshSettingsLoading [data-state="ongoing"]')?.getAttribute('width')).toBe('32')
+  expect(surface).not.toHaveBeenCalled()
+  entrance.playState = 'finished'
+  const end = new window.Event('animationend')
+  Object.defineProperty(end, 'animationName', { value: entrance.animationName })
+  panel.dispatchEvent(end)
+  expect(surface).toHaveBeenCalledOnce()
+  expect(surface.mock.calls[0][0].detail.section).toBe('ai-access')
 })
 
 it('gives the Bisheng sections their own nav glyphs through the shell\'s native rows', async () => {
@@ -222,10 +453,16 @@ it('gives the Bisheng sections their own nav glyphs through the shell\'s native 
   expect(selected).toHaveBeenCalledWith('desktop-usage')
 })
 
-it.each(['zh', 'en'])('shows recovery with the other About actions without disclosure (%s)', async language => {
+it.each(['zh', 'en'])('shows the desktop version and About actions without a divider (%s)', async language => {
   const f = await fixture(language)
   const entry = f.registrations.find(row => row.options.id === 'desktop-about')
   await f.mount(entry.Component, entry.options.inject())
+  const versions = document.querySelector('.dshSettingsVersions')
+  expect([...versions.children].map(node => node.textContent))
+    .toEqual([language === 'zh' ? 'LUOKUI-AI 版本' : 'LUOKUI-AI version', '1.0.1'])
+  const styles = document.querySelector('style[data-plugin-css="dsh-desktop-settings"]').sheet
+  const versionRule = [...styles.cssRules].find(rule => rule.selectorText === '.dshSettingsVersions')
+  expect(versionRule.style.getPropertyValue('border-bottom')).toBe('')
   expect(document.querySelector('details')).toBeNull()
   expect([...document.querySelectorAll('button')].map(node => node.textContent)).toEqual(language === 'zh' ? ['检查更新', '查看日志', '安全模式与插件恢复'] : ['Check for updates', 'Show logs', 'Safe Mode and plugin recovery'])
   await click(document.querySelectorAll('button')[2])
@@ -269,12 +506,13 @@ it('shows enterprise models natively and embeds no account page in Account and s
     await localeContext.fiber.dispose()
   }
   window.dshEnterpriseChat.usage = vi.fn(async () => usageData({ totals: { total_tokens: 900, input_tokens: 800, output_tokens: 100, message_count: 9, missing_usage_count: 0 }, points: [], storage: { used: 0.05, limit: 1 } }))
+  window.dshEnterpriseChat.profile = vi.fn(async () => ({ avatar: null, department_name: '研发部' }))
   const renderSlot = vi.fn((...args) => f.renderSlot(...args))
   await f.mount(EnterpriseSection, { t: key => key, renderSlot })
   expect(document.querySelector('.dshEnterpriseManagedModels').tagName).toBe('SECTION')
   expect(document.querySelector('.dshEnterpriseManagedModels h3').textContent).toBe('managedModels')
   const security = document.querySelector('.dshEnterpriseSecurity')
-  expect(document.querySelector('.dshEnterpriseManagedModels').nextElementSibling).toBe(document.querySelector('.dshUsageStorage'))
+  expect(document.querySelector('.dshUsageModels .dshEnterpriseManagedModels')).not.toBeNull()
   const logout = document.querySelector('.dshEnterpriseLogout')
   expect(document.querySelector('.dshUsage').nextElementSibling).toBe(logout)
   expect(document.querySelectorAll('.dshEnterpriseManagedModels')).toHaveLength(1)
@@ -286,10 +524,12 @@ it('shows enterprise models natively and embeds no account page in Account and s
   expect(renderSlot).toHaveBeenCalledOnce()
   expect(renderSlot.mock.calls[0][0]).toBe('desktop.account.usage')
   expect(document.querySelectorAll('.dshUsage')).toHaveLength(1)
-  expect(document.querySelectorAll('.dshUsageOverview dd')[1].textContent).toBe('0.1万')
+  expect(document.querySelector('[data-usage-display-name]').textContent).toBe('employee')
+  expect(document.querySelector('.dshUsageHandle').textContent).toBe('@研发部')
   expect(window.dshEnterpriseChat.usage).toHaveBeenCalledOnce()
   expect(document.querySelector('.dshUsageProgress').value).toBe(0.05)
-  expect(document.querySelector('.dshEnterpriseIdentity').textContent).toContain('employee')
+  expect(document.querySelector('.dshEnterpriseIdentity')).toBeNull()
+  expect(document.querySelectorAll('[data-usage-identity]')).toHaveLength(1)
   expect(document.querySelector('.dshSettingsRemote')).toBeNull()
   expect(f.registrations.some(row => row.options.name === 'desktop.settings.account')).toBe(false)
   expect(document.querySelector('details')).toBeNull()
@@ -348,6 +588,38 @@ it('uses DSH plugin tabs for inventory and enterprise contributions without an A
   expect([...mounted.values()]).toEqual([1, 1, 1])
 })
 
+it('delegates plugin tabs to Board UI and keeps visited contributions mounted', async () => {
+  const f = await fixture()
+  const { PluginsSettingsSection } = await builtInComponents('@deepseek-ai/dsh-client-ui-settings-plugins', ['PluginsSettingsSection'])
+  const rows = ['inventory', 'enterprise-market', 'desktop-workbenches'].map(id => ({ id, label: id }))
+  const controls = {
+    Tabs: vi.fn(({ value, items, onChange }) => React.createElement(React.Fragment, null,
+      items.map(({ id, label }) => React.createElement('button', { key: id, onClick: () => onChange(id) }, label)),
+      items.filter(item => item.id === value || item.keepMounted).map(item =>
+        React.createElement('div', { key: item.id, hidden: item.id !== value }, item.render()))))
+  }
+  const mounted = vi.fn()
+  function PluginPage({ id }) {
+    React.useEffect(() => { mounted(id) }, [id])
+    return id
+  }
+  await f.mount(PluginsSettingsSection, {
+    t: key => key,
+    controls,
+    useTabs: select => select(rows),
+    renderSlot: (name, props, options) => {
+      if (name !== 'settings.plugins.tab') return f.renderSlot(name, props, options)
+      expect(props.controls).toBe(controls)
+      return React.createElement(PluginPage, { id: options.only })
+    }
+  })
+  expect(controls.Tabs.mock.lastCall[0]).toMatchObject({ value: 'inventory', label: 'tabs' })
+  await click(document.querySelectorAll('button')[1])
+  expect(controls.Tabs.mock.lastCall[0]).toMatchObject({ value: 'enterprise-market' })
+  await click(document.querySelectorAll('button')[0])
+  expect(mounted.mock.calls).toEqual([['inventory'], ['enterprise-market']])
+})
+
 const click = async node => { expect(node).not.toBeNull(); await act(async () => node.click()) }
 const menuItem = label => [...document.querySelectorAll('[role=menuitem]')].find(node => node.textContent === label)
 
@@ -400,6 +672,133 @@ it.each([true, false])('dismisses the account menu when focus moves to native Ch
   await cleanup(); cleanup = undefined
   expect(remove.mock.calls.filter(([name]) => name === 'blur').length).toBe(removed + 1)
   remove.mockRestore()
+})
+
+it('renders one account launcher as the workspace footer appears, changes density and disappears', async () => {
+  const f = await fixture()
+  const openSettings = vi.fn()
+  function Launchers() {
+    const props = { wide: false, openSettings }
+    return React.createElement(React.Fragment, null, f.renderSlot('settings.launcher', props), f.renderSlot('settings.workspace.account', props))
+  }
+  await f.mount(Launchers)
+  expect(document.querySelectorAll('#root .dshAccountTriggerRail')).toHaveLength(1)
+  const signal = () => document.dispatchEvent(new window.Event('luokui:workspace-account-slot-ready'))
+  const seat = document.createElement('div')
+  seat.dataset.workspaceAccountSlot = 'expanded'
+  await act(async () => { document.body.append(seat); signal() })
+  const trigger = seat.querySelector('.dshAccountTrigger')
+  expect(document.querySelectorAll('.dshAccountTrigger')).toHaveLength(1)
+  expect(trigger.textContent).toContain('张三')
+  await click(trigger)
+  expect(seat.querySelector('[role="menu"]').classList.contains('dshAccountMenuWorkspace')).toBe(true)
+  expect(seat.querySelector('[role="menu"]').classList.contains('dshWorkspacePopup')).toBe(true)
+  expect(seat.querySelector('[role="menu"]').classList.contains('dshAccountMenuWide')).toBe(false)
+  expect(f.primitives.Menu.mock.lastCall[0].animatePresence).toBe(true)
+  const settings = [...seat.querySelectorAll('[role="menuitem"]')].find(item => item.textContent === '设置')
+  await click(settings)
+  expect(openSettings).toHaveBeenCalledOnce()
+  await act(async () => { seat.dataset.workspaceAccountSlot = 'compact'; signal() })
+  expect(seat.querySelector('.dshAccountTriggerRail')).toBe(trigger)
+  expect(trigger.querySelector('.dshAccountTriggerCopy')).toBeNull()
+  await click(trigger)
+  expect(seat.querySelector('[role="menu"].dshAccountMenuWorkspace')).not.toBeNull()
+  await click([...seat.querySelectorAll('[role="menuitem"]')].find(item => item.textContent === '设置'))
+  expect(openSettings).toHaveBeenCalledTimes(2)
+  await click(trigger)
+  await act(async () => { seat.remove(); signal() })
+  expect(document.querySelectorAll('#root .dshAccountTriggerRail')).toHaveLength(1)
+  expect(document.querySelector('[role="menu"]')).toBeNull()
+  await click(document.querySelector('#root .dshAccountTriggerRail'))
+  expect(document.querySelector('#root [role="menu"]').classList.contains('dshWorkspacePopup')).toBe(false)
+  expect(f.primitives.Menu.mock.lastCall[0].animatePresence).toBe(false)
+})
+
+it('preserves the workspace account and Team’s native settings action while Team overrides the launcher', async () => {
+  const f = await fixture()
+  vi.stubGlobal('Event', window.Event)
+  const settings = await builtInComponents('@deepseek-ai/dsh-client-ui-settings-general', [])
+  const Chrome = createWorkspaceChrome(React)
+  const core = new SlotCore()
+  core.register({ name: 'root', children: { 'sidebar.settings': { kind: 'single', scope: 'root' } } }, () => null)
+  settings.apply({
+    get: () => ({}), effect() {}, locale: { bind: () => key => key }, shortcuts: { register: () => () => {} }, remote: { $host: { isLoopback: false } },
+    slots: { inject: (name, register) => { if (name === 'sidebar.settings') register() }, register: (...args) => core.register(...args) }
+  })
+  const launchers = ['settings.launcher', 'settings.workspace.account']
+  for (const name of launchers) {
+    const desktop = f.registrations.find(entry => entry.options.name === name)
+    core.register(desktop.options, desktop.Component)
+  }
+  const [owner] = core.entriesOfSlot('sidebar.settings')
+  const team = {}
+  // Team 1.0.5 claims the public launcher just to retain the native actions.
+  function HostSettingsActions({ openSettings, openOnboarding }) {
+    React.useLayoutEffect(() => {
+      Object.assign(team, { openSettings, openOnboarding })
+      return () => { delete team.openSettings; delete team.openOnboarding }
+    }, [openSettings, openOnboarding])
+    return null
+  }
+  const rows = [{ id: 'general', label: 'General' }]
+  const snapshot = { mode: 'work', nativeWork: true }
+  const none = select => select([])
+  function Shell({ path }) {
+    const [open, setOpen] = React.useState(false)
+    React.useSyncExternalStore(listener => core.subscribe('settings.launcher', listener), () => core.getVersion('settings.launcher'))
+    const renderSlot = (name, props, options) => {
+      if (launchers.includes(name)) {
+        const [active] = core.entriesOfSlot(name)
+        return active && React.createElement(active.component, { ...active.inject?.(), ...props })
+      }
+      if (name === 'settings.controls') return options.fallback
+      return f.renderSlot(name, props, options)
+    }
+    return React.createElement(React.Fragment, null,
+      React.createElement(Chrome, { path, native: path === '/multi-agent-chat', t: key => key, navigation: { snapshot: () => snapshot } }),
+      React.createElement(owner.component, {
+        wide: true, useStore: select => select({ open, activeId: 'general' }), renderSlot,
+        actions: { open: () => setOpen(true), close: () => setOpen(false) }, t: key => key,
+        useShortcuts: none, useSections: select => select(rows), useActionItems: none, useOnboardingSteps: none,
+        useSessions: select => select({ phase: 'ready' }), useConnectionState: select => select('connected'), useDesktopUpdate: select => select({})
+      }))
+  }
+  const account = () => {
+    const buttons = document.querySelectorAll('.dshAccountTrigger')
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0].closest('[data-workspace-account-slot]')).not.toBeNull()
+    return buttons[0]
+  }
+  const checkSettings = async () => {
+    const dialogs = document.querySelectorAll('[role=dialog][data-dsh-settings-section=general]')
+    expect(dialogs).toHaveLength(1)
+    await click(dialogs[0].querySelector('[data-dsh-settings-close]'))
+    expect(document.querySelector('[role=dialog]')).toBeNull()
+  }
+  const openFromFooter = async () => {
+    await click(account())
+    await click([...document.querySelectorAll('[role=menuitem]')].find(item => item.textContent === '设置'))
+    await checkSettings()
+  }
+  await f.mount(Shell, { path: '/chat' })
+  await openFromFooter()
+  let leaveTeam
+  await act(async () => {
+    leaveTeam = core.register({ name: 'settings.launcher', priority: -100 }, HostSettingsActions)
+    await f.mount(Shell, { path: '/multi-agent-chat' })
+  })
+  expect(document.body.dataset.dshWorkspaceNative).toBe('agents')
+  expect(team.openOnboarding).toBeTypeOf('function')
+  for (const density of ['compact', 'expanded']) {
+    if (density === 'expanded') await click(document.querySelector('[data-workspace-sidebar-toggle]'))
+    expect(account().closest('[data-workspace-account-slot]').dataset.workspaceAccountSlot).toBe(density)
+    await openFromFooter()
+    await act(async () => team.openSettings())
+    await checkSettings()
+  }
+  await act(async () => { leaveTeam(); await f.mount(Shell, { path: '/chat' }) })
+  expect(team.openSettings).toBeUndefined()
+  await openFromFooter()
 })
 
 it('matches the expanded account menu to its trigger without shrinking the collapsed menu', async () => {
@@ -477,15 +876,21 @@ it('opens approvals outside Settings and releases the document surface when dism
   expect(surface.mock.calls.at(-1)[0].detail.section).toBe('my-tasks')
   const rail = [...document.querySelectorAll('[data-dsh-approvals-nav] button')]
   expect(rail.map(cell => cell.textContent)).toEqual(['我的审批', '我的申请', '通知'])
+  const title = document.querySelector('.dshApprovalsTitle')
+  expect(title.textContent).toBe('我的审批')
   expect(rail[0].getAttribute('aria-current')).toBe('true')
   await click(rail[1])
+  expect(title.textContent).toBe('我的申请')
   expect(surface.mock.calls.at(-1)[0].detail.section).toBe('my-requests')
   expect(rail[1].getAttribute('aria-current')).toBe('true')
   expect(rail[0].getAttribute('aria-current')).toBeNull()
   await act(async () => window.dispatchEvent(new window.CustomEvent('dsh-desktop:settings-focus', { detail: { section: 'my-requests', direction: 'previous' } })))
   expect(document.activeElement).toBe(rail[1])
   await act(async () => rail[1].dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })))
-  expect(surface.mock.calls.at(-1)[0].detail.section).toBe('notifications')
+  const notificationSurface = surface.mock.calls.at(-1)[0].detail
+  expect(title.textContent).toBe('通知')
+  expect(notificationSurface.section).toBe('notifications')
+  expect(notificationSurface.element).toBe(document.querySelector('[data-dsh-approvals-content] .dshSettingsRemote'))
   expect(document.activeElement).toBe(rail[2])
   await act(async () => window.dispatchEvent(new window.CustomEvent('dsh-desktop:settings-focus', { detail: { section: 'notifications', direction: 'next' } })))
   expect(document.activeElement).toBe(document.querySelector('[data-dsh-approvals-close]'))
@@ -499,6 +904,86 @@ it('opens approvals outside Settings and releases the document surface when dism
   await act(async () => window.dispatchEvent(new window.CustomEvent('dsh-desktop:close-settings')))
   expect(document.querySelector('[role=dialog]')).toBeNull()
   expect(document.activeElement).toBe(document.querySelector('.dshAccountTrigger'))
+})
+
+it.each(['animationend', 'animationcancel'])('publishes the message surface when the entrance emits %s', async eventName => {
+  const f = await fixture()
+  const surface = vi.fn()
+  const state = { connected: true, settingsProtocolVersion: 1 }
+  let resolveState
+  window.dshEnterpriseChat.state = () => new Promise(resolve => { resolveState = resolve })
+  window.addEventListener('dsh-desktop:settings-surface', surface)
+  await f.render('settings.launcher', { wide: true })
+  await click(document.querySelector('.dshAccountTrigger'))
+  await click(menuItem('消息'))
+  const dialog = document.querySelector('.dshApprovalsDialog')
+  const entrance = { animationName: 'dshSettingsEnter', playState: 'running' }
+  dialog.getAnimations = () => [entrance]
+  await act(async () => resolveState(state))
+  expect(surface).not.toHaveBeenCalled()
+  entrance.playState = eventName === 'animationend' ? 'finished' : 'idle'
+  const event = new window.Event(eventName, { bubbles: true })
+  Object.defineProperty(event, 'animationName', { value: entrance.animationName })
+  dialog.querySelector('.dshSettingsRemote').dispatchEvent(event)
+  expect(surface).not.toHaveBeenCalled()
+  dialog.dispatchEvent(event)
+  expect(surface).toHaveBeenCalledOnce()
+  expect(surface.mock.calls[0][0].detail.section).toBe('my-tasks')
+})
+
+it('withdraws the native message surface before the closing animation removes the modal', async () => {
+  const f = await fixture()
+  const surface = vi.fn(), visibility = vi.fn()
+  window.matchMedia = () => ({ matches: true })
+  window.addEventListener('dsh-desktop:settings-surface', surface)
+  window.addEventListener('dsh-desktop:approvals-visibility', visibility)
+  await f.render('settings.launcher', { wide: true })
+  await click(document.querySelector('.dshAccountTrigger'))
+  await click(menuItem('消息'))
+  vi.useFakeTimers()
+  try {
+    await click(document.querySelector('[data-dsh-approvals-close]'))
+    expect(document.querySelector('.dshSettingsExiting [data-dsh-approvals]').hasAttribute('inert')).toBe(true)
+    expect(surface.mock.calls.at(-1)[0].detail.close).toBe(true)
+    expect(visibility.mock.calls.at(-1)[0].detail.open).toBe(true)
+    await act(async () => vi.advanceTimersByTime(300))
+    expect(document.querySelector('.dshApprovalsDialog')).toBeNull()
+    expect(visibility.mock.calls.at(-1)[0].detail.open).toBe(false)
+    expect(document.activeElement).toBe(document.querySelector('.dshAccountTrigger'))
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it.each([
+  ['zh', '消息', '正在加载...'],
+  ['en', 'Messages', 'Loading...']
+])('shows one spinner above the shared loading label in each message section (%s)', async (language, messagesLabel, loadingLabel) => {
+  const f = await fixture(language)
+  await f.render('settings.launcher', { wide: true })
+  await click(document.querySelector('.dshAccountTrigger'))
+  await click(menuItem(messagesLabel))
+  const content = document.querySelector('[data-dsh-approvals-content]')
+  const buttons = [...document.querySelectorAll('[data-dsh-approvals-nav] button')]
+  expect(buttons).toHaveLength(3)
+  for (const button of buttons) {
+    await click(button)
+    const status = content.querySelector('[role=status]')
+    expect(status.children).toHaveLength(2)
+    expect(status.firstElementChild.getAttribute('data-state')).toBe('ongoing')
+    expect(status.firstElementChild.getAttribute('width')).toBe('32')
+    expect(status.lastElementChild.textContent).toBe(loadingLabel)
+  }
+
+  const state = { connected: true, settingsProtocolVersion: 1, settingsSection: 'notifications' }
+  await act(async () => f.update({ ...state, phase: 'error' }))
+  expect(content.querySelector('[data-state=ongoing]')).toBeNull()
+  await click(content.querySelector('[role=alert] button'))
+  expect(window.dshEnterpriseChat.retry).toHaveBeenCalledOnce()
+  expect(content.querySelector('[data-state=ongoing]')).not.toBeNull()
+
+  await act(async () => f.update({ ...state, phase: 'ready', settingsReady: true }))
+  expect(content.querySelector('[role=status]')).toBeNull()
 })
 
 it('uses native phone pairing and keeps a failed action retryable', async () => {
@@ -586,6 +1071,78 @@ it('retains the signed-in account after logout fails and discards profile reads 
   expect(document.querySelector('.dshAccountTrigger').textContent).not.toContain('旧账号')
 })
 
+it('shows the account avatar when available and falls back to the app logo', async () => {
+  const f = await fixture()
+  await f.render('settings.launcher', { wide: true })
+  const image = () => document.querySelector('.dshAccountTrigger .dshAccountAvatar img')
+  const logo = '/dsh-desktop-logo-light.png'
+  const first = 'https://example.test/avatar-one.png'
+  const second = 'https://example.test/avatar-two.png'
+  expect(image().getAttribute('src')).toBe(logo)
+  const setAvatar = async (avatarUrl) => {
+    f.setAccount(avatarUrl ? { connected: true, user: { display_name: '张三', avatar_url: avatarUrl } } : { connected: false })
+    await act(async () => window.dispatchEvent(new window.CustomEvent('dsh-desktop:enterprise-account-changed')))
+  }
+  await setAvatar(first)
+  expect(image().getAttribute('src')).toBe(first)
+  await act(async () => image().dispatchEvent(new window.Event('error')))
+  expect(image().getAttribute('src')).toBe(logo)
+  await setAvatar(second)
+  expect(image().getAttribute('src')).toBe(second)
+  await setAvatar(undefined)
+  expect(image().getAttribute('src')).toBe(logo)
+})
+
+it('loads the enterprise profile photo when the workspace account has no login avatar', async () => {
+  const f = await fixture()
+  const profilePhoto = 'https://example.test/employee-avatar.png'
+  window.dshEnterpriseChat.profile = vi.fn(async () => ({ avatar: profilePhoto }))
+  const seat = document.body.appendChild(document.createElement('div'))
+  seat.dataset.workspaceAccountSlot = 'expanded'
+  await f.render('settings.workspace.account', { wide: false })
+  const image = () => seat.querySelector('.dshAccountTrigger .dshAccountAvatar img')
+  expect(image().getAttribute('src')).toBe(profilePhoto)
+  const triggerImage = image()
+  const menuImage = () => seat.querySelector('.dshAccountMenuIdentity .dshAccountAvatar img')
+  for (let index = 0; index < 3; index++) {
+    await click(seat.querySelector('.dshAccountTrigger'))
+    expect(menuImage().getAttribute('src')).toBe(profilePhoto)
+    expect(image()).toBe(triggerImage)
+    await click(seat.querySelector('.dshAccountTrigger'))
+    expect(image()).toBe(triggerImage)
+  }
+  expect(window.dshEnterpriseChat.profile).toHaveBeenCalledOnce()
+  await click(seat.querySelector('.dshAccountTrigger'))
+  await act(async () => menuImage().dispatchEvent(new window.Event('error')))
+  const fallback = image()
+  expect(fallback.getAttribute('src')).toBe('/dsh-desktop-logo-light.png')
+  await click(seat.querySelector('.dshAccountTrigger'))
+  await click(seat.querySelector('.dshAccountTrigger'))
+  expect(image()).toBe(fallback)
+  expect(menuImage().getAttribute('src')).toBe('/dsh-desktop-logo-light.png')
+})
+
+it('discards a previous profile response and tries the login avatar before the default logo', async () => {
+  const f = await fixture()
+  const previous = Promise.withResolvers()
+  const profileAvatar = 'https://example.test/current-profile.png'
+  const loginAvatar = 'https://example.test/current-login.png'
+  window.dshEnterpriseChat.profile = vi.fn()
+    .mockReturnValueOnce(previous.promise)
+    .mockResolvedValue({ avatar: profileAvatar })
+  await f.render('settings.launcher', { wide: true })
+  expect(window.dshEnterpriseChat.profile).toHaveBeenCalledOnce()
+  f.setAccount({ connected: true, user: { id: 'next-account', display_name: '李四', avatar_url: loginAvatar } })
+  await act(async () => window.dispatchEvent(new window.CustomEvent('dsh-desktop:enterprise-account-changed')))
+  await act(async () => previous.resolve({ avatar: 'https://example.test/previous-avatar.png' }))
+  const image = () => document.querySelector('.dshAccountTrigger .dshAccountAvatar img')
+  expect(image().getAttribute('src')).toBe(profileAvatar)
+  await act(async () => image().dispatchEvent(new window.Event('error')))
+  expect(image().getAttribute('src')).toBe(loginAvatar)
+  await act(async () => image().dispatchEvent(new window.Event('error')))
+  expect(image().getAttribute('src')).toBe('/dsh-desktop-logo-light.png')
+})
+
 it('shows reported approvals on the account entry and the approvals action', async () => {
   const f = await fixture()
   await f.render('settings.launcher', { wide: true })
@@ -624,16 +1181,16 @@ it('retries the failed account read and the failed action from the menu', async 
 })
 
 
-it.each([[0, '0.0万'], [12057, '1.2万'], [1152049, '115.2万'], [99900000, '9990.0万'], [100000000, '1.0亿'], [230000000, '2.3亿']])('formats daily Token usage %s as %s', async (count, expected) => {
+it.each([[12057, '1.21万'], [100000000, '1亿'], [230000000, '2.3亿']])('formats daily Token usage %s as %s', async (count, expected) => {
   const f = await fixture('zh')
   const totals = { total_tokens: count, input_tokens: count, output_tokens: 0, message_count: 3, missing_usage_count: 0 }
   window.dshEnterpriseChat.usage = vi.fn(async () => usageData({ totals, storage: null, points: [{ ...totals, start_at: '2026-10-22T00:00:00+08:00', end_at: '2026-10-23T00:00:00+08:00' }] }))
   const entry = f.registrations.find(row => row.options.id === 'desktop-usage')
   await f.mount(entry.Component, entry.options.inject())
-  const day = document.querySelector('[role=listitem]')
+  const day = document.querySelector('.dshUsageHeatmap [data-state="observed"]')
   await act(async () => day.dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true })))
-  expect(document.querySelector('[role=tooltip]').textContent).toBe(`2026-10-22 · Token 用量: ${expected}`)
-  expect(document.querySelectorAll('.dshUsageOverview dd')[1].textContent).toBe(expected)
+  expect(document.querySelector('[role=tooltip]').textContent).toContain(new Intl.NumberFormat('zh-CN').format(count))
+  expect(document.querySelector('[data-usage-metric="累计词元"] .dshUsageTileValue').textContent).toBe(expected)
 })
 
 it('retries an errored Chat session through the host usage operation', async () => {
@@ -648,7 +1205,7 @@ it('retries an errored Chat session through the host usage operation', async () 
   await click(document.querySelector('.dshSettingsStatus button'))
   expect(usage).toHaveBeenCalledTimes(2)
   expect(document.querySelector('[role=alert]')).toBeNull()
-  expect(document.querySelector('.dshUsageOverview')).not.toBeNull()
+  expect(document.querySelector('[data-usage-identity]')).not.toBeNull()
 })
 
 it('loads after the same account epoch becomes ready and coalesces repeated ready events', async () => {
@@ -672,12 +1229,12 @@ it.each(['summary', 'storage'])('keeps the successful section visible when %s fa
   window.dshEnterpriseChat.usage = usage
   const entry = f.registrations.find(row => row.options.id === 'desktop-usage')
   await f.mount(entry.Component, entry.options.inject())
-  expect(document.querySelector(failed === 'storage' ? '.dshUsageOverview' : '.dshUsageStorage')).not.toBeNull()
+  expect(document.querySelector(failed === 'storage' ? '[data-usage-identity]' : '.dshUsageStorage')).not.toBeNull()
   expect(document.querySelector('[role=alert]').textContent).toContain(failed === 'storage' ? '存储空间加载失败' : '用量统计加载失败')
   await click(document.querySelector('[role=alert] button'))
   expect(document.querySelector('[role=alert]')).toBeNull()
   expect(document.querySelector('.dshUsageStorage')).not.toBeNull()
-  expect(document.querySelector('.dshUsageOverview')).not.toBeNull()
+  expect(document.querySelector('[data-usage-identity]')).not.toBeNull()
 })
 
 it('keeps a session failure bounded while the host publishes a new error epoch', async () => {

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 const projectRoot = path.resolve(import.meta.dirname, '..')
 
 interface Registration {
-  config: { name: string; id?: string; order?: number }
+  config: { name: string; id?: string; order?: number; inject?: () => Record<string, unknown> }
   component: (props: Record<string, unknown>) => unknown
 }
 
@@ -22,7 +22,7 @@ describe('BISHENG client slot occupants', () => {
         inject: string[]
       }
     } | undefined
-    const appended: Array<{ textContent?: string }> = []
+    const appended: Array<{ id?: string; textContent?: string }> = []
     const removeStyle = vi.fn()
     let disposeStyle: (() => void) | undefined
     const document = {
@@ -66,7 +66,13 @@ describe('BISHENG client slot occupants', () => {
             const dispose = effect()
             if (dispose) effectDisposers.push(dispose)
           },
-          useState: (initial: unknown) => [typeof initial === 'boolean' ? menuOpen : initial, setMenuOpen],
+          useLayoutEffect: (effect: () => void | (() => void)) => {
+            const dispose = effect()
+            if (dispose) effectDisposers.push(dispose)
+          },
+          useMemo: (calculate: () => unknown) => calculate(),
+          useRef: (initial: unknown) => ({ current: initial }),
+          useState: (initial: unknown) => [typeof initial === 'function' ? initial() : typeof initial === 'boolean' ? menuOpen : initial, setMenuOpen],
           useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot()
         }
       }
@@ -93,7 +99,10 @@ describe('BISHENG client slot occupants', () => {
         return () => undefined
       }
     }
+    let colorScheme = 'light'
     plugin.apply({
+      theme: { getTheme: () => ({ active: { colorScheme } }) },
+      on: vi.fn(),
       slots,
       locale: {
         register: () => () => undefined,
@@ -103,30 +112,53 @@ describe('BISHENG client slot occupants', () => {
       effect: (setup: () => (() => void) | undefined) => { disposeStyle = setup() }
     })
 
-    expect(plugin.inject).toEqual(['slots', 'locale', 'remote', 'remote.session', 'sessions', 'uiWorkspace', 'layout'])
+    expect(plugin.inject).toEqual(['slots', 'locale', 'remote', 'remote.session', 'sessions', 'uiWorkspace', 'layout', 'theme'])
     expect(registrations.map(({ config }) => config.name)).toEqual([
       'shell.overlay',
       'shell.overlay',
       'sidebar.primaryNavigation',
+      'sidebar.content',
+      'sidebar.workspaces.search',
+      'conversation.chat.runningStatus',
+      'conversation.input.decoration',
+      'conversation.input.model.picker',
+      'conversation.session.header.toolbar',
       'sidebar.workspaces.title',
       'desktop.mode.content',
       'sidebar.workspaces.collection',
       'sidebar.brand.mark',
       'sidebar.brand.name',
       'conversation.hero.brand.mark',
+      'conversation.chat.assistant-actions',
       'conversation.hero.brand.title',
       'sidebar.right.tab.document.unpreviewable',
       'sidebar.workspaces.session.menu.item',
       'sidebar.workspaces.session.menu.item',
       'sidebar.workspaces.session.menu.item'
     ])
-    // Desktop toolbar styles have an owned lifetime; branding stays in currentColor.
-    expect(appended).toHaveLength(2)
+    // Desktop shell + toolbar styles have owned lifetimes; branding stays in currentColor.
+    expect(appended).toHaveLength(3)
+    const uiStyle = appended.find(node => node.id === 'dsh-desktop-ui-style')
+    expect(uiStyle?.textContent).toContain('body[data-dsh-desktop-ui="dsh"] .dshModes')
+    expect(uiStyle?.textContent).toMatch(/\.wSkVaW_root\s*\{\s*background: var\(--dsk-content-surface\);/u)
+    expect(uiStyle?.textContent).toMatch(/\[data-composer-card\]\s*\{\s*background: var\(--dsk-card-surface\);/u)
+    expect(uiStyle?.textContent).toMatch(/body\[data-dsh-desktop-ui="dsh"\] \.dig-root\s*\{\s*--dig-accent: var\(--dsw-alias-button-primary-fill\);\s*--dig-accent-ink: var\(--dsw-alias-label-primary-foreground\);\s*--dig-focus: var\(--dsw-alias-state-business-primary\);/u)
+    expect(uiStyle?.textContent).toMatch(/\.dig-root \.dig-btn-primary:hover:not\(:disabled\)\s*\{\s*background: var\(--dsw-alias-button-primary-hover\);/u)
+    expect(uiStyle?.textContent).toContain('html, body {')
+    expect(uiStyle?.textContent).toMatch(/html\[data-platform="darwin"\] body\[data-dsh-desktop-ui="dsh"\] \.pI_x6G_frame\s*\{\s*box-sizing: border-box;/u)
+    expect(uiStyle?.textContent).toMatch(/html\[data-platform="darwin"\]:not\(\[data-fullscreen="true"\]\)[^{]*\.pI_x6G_frame:not\(:has\(\.dshModes > :is\(\.dshModesHeader, #dsh-panel-chat:not\(\[hidden\]\)\)\)\)::before\s*\{[^}]*inset: 0 0 auto 88px;[^}]*-webkit-app-region: drag;/u)
+    expect(uiStyle?.textContent).toMatch(/html\[data-platform="darwin"\] [^{]*\.pI_x6G_frame:not\(\[data-sidebar-collapsed\]\) \.hHd-Xa_topStrip\s*\{[^}]*position: fixed;[^}]*top: 11px;\s*left: 88px;[^}]*-webkit-app-region: no-drag;/u)
+    expect(uiStyle?.textContent).toMatch(/html\[data-platform="darwin"\] [^{]*\.pI_x6G_frame\[data-sidebar-collapsed\] \.hHd-Xa_topStrip\s*\{\s*display: none;/u)
+    expect(uiStyle?.textContent).toMatch(/html\[data-platform="darwin"\]:not\(\[data-fullscreen="true"\]\)[^{]*\[data-sidebar-collapsed\][^{]*> \.hHd-Xa_newSession\s*\{\s*display: none;/u)
+    const fullscreenScope = 'html[data-platform="darwin"][data-fullscreen="true"] body[data-dsh-desktop-ui="dsh"]'
+    expect(uiStyle?.textContent).toContain(`${fullscreenScope} .pI_x6G_frame:not([data-sidebar-collapsed]) .hHd-Xa_topStrip {\n        position: absolute;\n        inset: 11px 12px auto auto;`)
+    expect(uiStyle?.textContent).toContain(`${fullscreenScope} .pI_x6G_frame[data-sidebar-collapsed]:not([data-dsh-sidebar-preview]) .hHd-Xa_topStrip {\n        display: flex;\n        justify-content: center;`)
+    const toolbarStyle = appended.find(node => node.textContent?.includes('.dshPrimaryNavigation'))
     // Match Harness panelList spacing without changing navigation's outer padding.
-    expect(appended[0]?.textContent).toContain('.dshPrimaryNavigation{display:flex;flex-direction:column;flex:none;gap:4px;padding:0 0 12px}')
-    expect(appended[0]?.textContent).toContain('.dshPrimaryNavigation[data-wide=false]{gap:12px}')
+    expect(toolbarStyle?.textContent).toContain('.dshPrimaryNavigation{display:flex;flex-direction:column;flex:none;gap:4px;padding:0 0 12px}')
+    expect(toolbarStyle?.textContent).toContain('.dshPrimaryNavigation[data-wide=false]{gap:12px}')
     // The in-place dropdown fills its trigger wrapper instead of shrink-wrapping its labels.
-    expect(appended[0]?.textContent).toContain('.dshNavigationMenu .dshNavigationMenuList{width:100%;min-width:0;max-width:100%;box-sizing:border-box}')
+    expect(toolbarStyle?.textContent).toContain('.dshNavigationMenu .dshNavigationMenuList{width:100%;min-width:0;max-width:100%;box-sizing:border-box}')
     const primaryNavigation = registrations.find(({ config }) => config.name === 'sidebar.primaryNavigation')!.component
     for (const wide of [true, false]) {
       const nav = primaryNavigation({
@@ -147,7 +179,7 @@ describe('BISHENG client slot occupants', () => {
     setMenuOpen.mockClear()
     windowEvents.dispatchEvent(new Event('blur'))
     expect(setMenuOpen).not.toHaveBeenCalled()
-    expect(appended[1]?.textContent).toContain("[data-dsh-preset-search]")
+    expect(appended.find(node => node.textContent?.includes('[data-dsh-preset-search]'))).toBeDefined()
     disposeStyle?.()
     expect(removeStyle).toHaveBeenCalledOnce()
 
@@ -156,52 +188,45 @@ describe('BISHENG client slot occupants', () => {
     )!.component({})
     expect(sidebarName).toBeNull()
 
-    const sidebarMark = registrations.find(
+    const sidebarRegistration = registrations.find(
       ({ config }) => config.name === 'sidebar.brand.mark'
-    )!.component({ size: 24 }) as { type: unknown; props: Record<string, unknown> }
-    expect(sidebarMark.type).toBe('svg')
+    )!
+    const themeProps = sidebarRegistration.config.inject?.() ?? {}
+    const sidebarMark = sidebarRegistration.component({ ...themeProps, size: 24 }) as { type: unknown; props: Record<string, unknown> }
+    expect(sidebarMark.type).toBe('img')
     expect(sidebarMark.props.width).toBe(17)
     expect(sidebarMark.props.height).toBe(17)
-    const [markField, ...markPaths] = sidebarMark.props.children as Array<{
-      type: unknown
-      props: Record<string, unknown>
-    }>
-    expect(markField?.type).toBe('rect')
-    expect(markField?.props.fill).toBe('#000000')
-    expect(markPaths).toHaveLength(8)
-    expect(markPaths.every(({ type, props }) => type === 'path' && props.fill === 'white')).toBe(true)
+    expect(sidebarMark.props.src).toBe('/dsh-desktop-logo-light.png')
+    expect(sidebarMark.props.alt).toBe('')
 
     const heroMark = registrations.find(
       ({ config }) => config.name === 'conversation.hero.brand.mark'
-    )!.component({ size: 48, className: 'hero-mark', navigation: { subscribe: vi.fn(), snapshot: () => ({}) } }) as {
+    )!.component({ ...themeProps, size: 48, className: 'hero-mark', navigation: { subscribe: vi.fn(), snapshot: () => ({}) } }) as {
       type: unknown
       props: Record<string, unknown>
     }
-    expect(heroMark.type).toBe('svg')
+    expect(heroMark.type).toBe('img')
     expect(heroMark.props.width).toBe(48)
     expect(heroMark.props.height).toBe(48)
-    expect(heroMark.props.viewBox).toBe('0 0 2400 2400')
-    expect(heroMark.props.fill).toBe('none')
+    expect(heroMark.props.src).toBe('/dsh-desktop-logo-light.png')
     expect(heroMark.props.className).toBe('hero-mark')
     expect(heroMark.props.size).toBeUndefined()
-    const heroChildren = heroMark.props.children as Array<{
-      type: unknown
-      props: Record<string, unknown>
-    }>
-    const [heroField, ...heroPaths] = heroChildren
-    expect(heroField?.type).toBe('rect')
-    expect(heroField?.props.fill).toBe('#000000')
-    expect(heroPaths).toHaveLength(8)
-    expect(heroPaths.every(({ type, props }) => type === 'path' && props.fill === 'white')).toBe(true)
+    colorScheme = 'dark'
+    const darkSidebar = sidebarRegistration.component(themeProps) as { props: Record<string, unknown> }
+    expect(darkSidebar.props.src).toBe('/dsh-desktop-logo-dark.png')
+    const darkHero = registrations.find(({ config }) => config.name === 'conversation.hero.brand.mark')!.component({ ...themeProps, size: 48, navigation: { subscribe: vi.fn(), snapshot: () => ({}) } }) as { props: Record<string, unknown> }
+    expect(darkHero.props.src).toBe('/dsh-desktop-logo-dark.png')
+    colorScheme = 'light'
+    expect((sidebarRegistration.component(themeProps) as { props: Record<string, unknown> }).props.src).toBe('/dsh-desktop-logo-light.png')
     const branding = { welcomeMessage: 'Team workspace', assistantIcon: { enabled: true, image: 'https://enterprise.example/custom.svg' } }
     const navigation = { subscribe: vi.fn(), snapshot: () => ({ navigation: { branding } }) }
-    const configuredMark = registrations.find(({ config }) => config.name === 'conversation.hero.brand.mark')!.component({ size: 34, navigation }) as { type: unknown; props: Record<string, unknown> }
+    const configuredMark = registrations.find(({ config }) => config.name === 'conversation.hero.brand.mark')!.component({ ...themeProps, size: 34, navigation }) as { type: unknown; props: Record<string, unknown> }
     expect(configuredMark.type).toBe('img')
     expect(configuredMark.props.src).toBe(branding.assistantIcon.image)
     const configuredTitle = registrations.find(({ config }) => config.name === 'conversation.hero.brand.title')!.component({ navigation, t: (key: string) => key }) as { props: Record<string, unknown> }
     expect(configuredTitle.props.children).toEqual(['Team workspace'])
     branding.assistantIcon.enabled = false
-    expect(registrations.find(({ config }) => config.name === 'conversation.hero.brand.mark')!.component({ size: 34, navigation })).toBeNull()
+    expect(registrations.find(({ config }) => config.name === 'conversation.hero.brand.mark')!.component({ ...themeProps, size: 34, navigation })).toBeNull()
 
   })
 

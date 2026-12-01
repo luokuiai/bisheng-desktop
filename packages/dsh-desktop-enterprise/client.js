@@ -10,7 +10,6 @@ window.__ModuleLoader__.load({
     const LAST_BASE_KEY = 'dshDesktopEnterprise.lastBase'
     const MANUAL_FALLBACK_DELAY_MS = 8_000
     const ENTERPRISE_SECTION_ID = 'enterprise-account'
-    const LEARN_MORE_URL = 'https://dshdesktop.com/zh/enterprise/deployment/'
     const OPEN_SETTINGS_SECTION_EVENT = 'dsh-desktop:open-settings-section'
     const NS = 'settings.desktopEnterprise'
     const SAFETY_NS = 'enterprise.contentSafety'
@@ -66,7 +65,6 @@ window.__ModuleLoader__.load({
       nav: '账号与用量',
       title: '账号与用量',
       managedModels: '企业提供的模型',
-      accountLabel: '当前账号',
       platform: '企业平台地址',
       signInTitle: '登录企业账号',
       signInIntro: '登录后可使用聊天，以及企业为你授权的模型、工具和技能。',
@@ -77,11 +75,8 @@ window.__ModuleLoader__.load({
       login: '在浏览器中登录',
       loginAgain: '重新登录',
       loggingIn: '等待浏览器授权…',
-      learnMore: '了解企业版',
       vision: '视觉',
       visionHint: '企业已开启图片输入',
-      usageLabel: '剩余积分',
-      creditsHelp: 'Chat 和 Work 共用积分，每月重置。',
       ticket: '一次性登录码',
       submitTicket: '完成登录',
       refresh: '刷新',
@@ -89,8 +84,6 @@ window.__ModuleLoader__.load({
       models: '可用模型',
       modelAvailable: '可用',
       noModels: '暂无可用模型，请联系管理员授权。',
-      usageUnavailable: '用量暂不可用',
-      limitZero: '剩余 0 分',
       secureUnavailable: '系统安全存储不可用，企业登录已停用。',
       confirmTitle: '确认企业平台',
       confirmLead: '确认后将切换到以下企业平台，并在浏览器中登录。',
@@ -133,7 +126,6 @@ window.__ModuleLoader__.load({
       nav: 'Account and usage',
       title: 'Account and usage',
       managedModels: 'Models provided by your enterprise',
-      accountLabel: 'Current account',
       platform: 'Enterprise platform URL',
       signInTitle: 'Sign in to your enterprise account',
       signInIntro: 'Sign in to use Chat and the models, tools, and skills authorized by your organization.',
@@ -144,11 +136,8 @@ window.__ModuleLoader__.load({
       login: 'Sign in in browser',
       loginAgain: 'Sign in again',
       loggingIn: 'Waiting for browser authorization…',
-      learnMore: 'Learn about Enterprise',
       vision: 'Vision',
       visionHint: 'Image input enabled by your enterprise',
-      usageLabel: 'Credits remaining',
-      creditsHelp: 'Chat and Work share credits, reset monthly.',
       ticket: 'One-time code',
       submitTicket: 'Complete sign-in',
       refresh: 'Refresh',
@@ -156,8 +145,6 @@ window.__ModuleLoader__.load({
       models: 'Available models',
       modelAvailable: 'Available',
       noModels: 'No models are available. Ask your administrator to authorize one.',
-      usageUnavailable: 'Usage unavailable',
-      limitZero: 'Limit is 0; model calls are disabled',
       secureUnavailable: 'Operating-system secure storage is unavailable. Enterprise sign-in is disabled.',
       confirmTitle: 'Confirm enterprise platform',
       confirmLead: 'Continue to switch to this enterprise platform and sign in through your browser.',
@@ -286,73 +273,22 @@ window.__ModuleLoader__.load({
           opacity: .5;
           cursor: default;
         }
-        .dshEnterpriseLearnMoreShell {
-          display: inline-flex;
-        }
-        .dshEnterpriseLearnMore {
-          display: inline-flex;
-          align-items: center;
-          gap: 5px;
-          min-height: 32px;
-          padding: 4px 8px;
-          border: 0;
-          border-radius: 6px;
-          color: var(--dsw-alias-label-secondary);
-          background: transparent;
-          font: inherit;
-          font-size: 12px;
-          cursor: pointer;
-          white-space: nowrap;
-        }
-        .dshEnterpriseLearnMore:hover {
-          color: var(--dsw-alias-label-primary);
-          background: var(--dsw-alias-interactive-bg-hover);
-        }
-        .dshEnterpriseLearnMore:focus-visible,
         .dshEnterpriseLogout:focus-visible,
         .dshEnterpriseIconButton:focus-visible {
           outline: 2px solid var(--dsw-alias-label-primary);
           outline-offset: 2px;
-        }
-        .dshEnterpriseIdentity {
-          display: flex;
-          align-items: center;
-          flex-direction: column;
-          gap: 12px;
-          padding: 20px 0 28px;
-          text-align: center;
-        }
-        .dshEnterpriseAvatar {
-          display: grid;
-          place-items: center;
-          flex: none;
-          width: 64px;
-          height: 64px;
-          border-radius: 50%;
-          font-size: 22px;
-          font-weight: 500;
-          color: var(--dsw-alias-label-secondary);
-          background: var(--dsw-alias-interactive-bg-hover);
         }
         /* Keep sign-out as the final, explicitly destructive account action. */
         .dshEnterprise .dshEnterpriseLogout {
           margin: 16px 0 8px;
           color: var(--dsw-alias-state-error-primary);
         }
+        .dshEnterpriseBoardLogout {
+          margin: 16px 0 8px;
+        }
         .dshEnterprise .dshEnterpriseLogout:hover:not(:disabled),
         .dshEnterprise .dshEnterpriseLogout:focus-visible:not(:disabled) {
           background: var(--dsw-alias-interactive-bg-hover-danger);
-        }
-        .dshEnterpriseAccount {
-          display: grid;
-          gap: 4px;
-          min-width: 0;
-          font-size: 14px;
-          overflow-wrap: anywhere;
-        }
-        .dshEnterpriseAccountLabel {
-          color: var(--dsw-alias-label-secondary);
-          font-size: 12px;
         }
         .dshEnterpriseSectionHeader {
           display: flex;
@@ -403,7 +339,6 @@ window.__ModuleLoader__.load({
         }
         .dshEnterpriseModels {
           display: grid;
-          gap: 8px;
           margin: 12px 0 0;
           padding: 0;
           list-style: none;
@@ -411,12 +346,15 @@ window.__ModuleLoader__.load({
         .dshEnterpriseModels li {
           box-sizing: border-box;
           min-width: 0;
-          border: .5px solid var(--dsw-alias-settings-card-stroke);
-          border-radius: var(--dsw-radius-xl);
-          background: var(--dsw-alias-settings-card-fill);
-          padding: 12px 14px;
+          border: 0;
+          border-top: 1px solid var(--dsw-alias-border-l2);
+          background: transparent;
+          padding: 12px 2px;
           font-size: 14px;
           line-height: 22px;
+        }
+        .dshEnterpriseModels li:first-child {
+          border-top: 0;
         }
         .dshEnterpriseModelIdentity {
           display: grid;
@@ -554,13 +492,20 @@ window.__ModuleLoader__.load({
         .dshEnterpriseMarket{color:var(--dsw-alias-label-primary);display:grid;gap:18px;min-width:0;container-type:inline-size}
         .dshEnterpriseMarketHead{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.dshEnterpriseMarketHead strong{font-size:15px;overflow-wrap:anywhere}.dshEnterpriseMarket p{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1.6}.dshEnterpriseMarketHead p{margin-top:5px}.dshEnterpriseMarketHead button{flex-shrink:0}
         .dshEnterpriseMarketList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}.dshEnterpriseMarketCard{box-sizing:border-box;min-width:0;min-height:180px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;padding:16px;background:var(--dsw-alias-bg-layer-3);display:flex;flex-direction:column;gap:12px}.dshEnterpriseMarketCardHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.dshEnterpriseMarketCardTitle{min-width:0;flex:1}.dshEnterpriseMarketCard h3{margin:2px 0 4px;font-size:15px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dshEnterpriseMarketPublisher{font-size:12px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dshEnterpriseMarketCardControls{display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0;gap:6px}.dshEnterpriseMarketCardControls>.primary{min-width:62px;text-align:center}.dshEnterpriseMarketDescription{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;min-height:42px}.dshEnterpriseMarketCardFooter{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto}.dshEnterpriseMarketVersion{font-size:11px;color:var(--dsw-alias-label-secondary);border:1px solid var(--dsw-alias-border-l2);border-radius:4px;padding:2px 6px}.dshEnterpriseMarketInstalled{font-size:12px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
-        .dshEnterpriseMarketActions{display:flex;align-items:center;gap:6px}.dshEnterpriseMarket button{font:inherit;font-size:12px;cursor:pointer;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;padding:7px 12px;background:transparent;color:inherit}.dshEnterpriseMarket button.primary{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);border-color:transparent}.dshEnterpriseMarket button:disabled{opacity:.5;cursor:default}.dshEnterpriseMarket button:focus-visible{outline:2px solid var(--dsw-alias-border-l3);outline-offset:2px}.dshEnterpriseMarket .dshEnterpriseMarketError{color:var(--dsw-alias-state-error-primary);font-size:12px;overflow-wrap:anywhere}.dshEnterpriseMarketActions button{padding:4px 8px;white-space:nowrap}
+        .dshEnterpriseMarketActions{display:flex;align-items:center;gap:6px}
+        .dshEnterpriseMarket button:not(.dshSettingsControl *){font:inherit;font-size:12px;cursor:pointer;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;padding:7px 12px;background:transparent;color:inherit}
+        .dshEnterpriseMarket button.primary{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);border-color:transparent}
+        .dshEnterpriseMarket button:not(.dshSettingsControl *):disabled{opacity:.5;cursor:default}
+        .dshEnterpriseMarket button:not(.dshSettingsControl *):focus-visible{outline:2px solid var(--dsw-alias-border-l3);outline-offset:2px}
+        .dshEnterpriseMarket .dshEnterpriseMarketError{color:var(--dsw-alias-state-error-primary);font-size:12px;overflow-wrap:anywhere}
+        .dshEnterpriseMarketActions button:not(.dshSettingsControl *){padding:4px 8px;white-space:nowrap}
         @container(max-width:480px){.dshEnterpriseMarketList{grid-template-columns:minmax(0,1fr)}}
       `
       document.head.appendChild(style)
     }
 
-    function EnterpriseMarketTab({ account }) {
+    function EnterpriseMarketTab({ account, controls }) {
+      const Button = controls?.Button ?? 'button'
       const marketCopy = marketLabels()
       const [catalog, setCatalog] = useState(null)
       const [loading, setLoading] = useState(true)
@@ -645,7 +590,7 @@ window.__ModuleLoader__.load({
       return h('section', { className: 'dshEnterpriseMarket' },
         h('div', { className: 'dshEnterpriseMarketHead' },
           h('div', null, h('strong', null, catalog?.tenant?.name || account.tenant.name), showEmpty ? null : h('p', null, marketCopy.intro)),
-          h('button', { type: 'button', disabled: loading, onClick: refresh }, marketCopy.refresh)),
+          h(Button, { type: 'button', disabled: loading, onClick: refresh }, marketCopy.refresh)),
         loading ? h('p', { role: 'status' }, marketCopy.loading) : null,
         error ? h('div', { role: 'alert', className: 'dshEnterpriseMarketError' }, error) : null,
         catalog && !catalog.installReady && !showEmpty ? h('p', null, marketCopy.setup) : null,
@@ -665,10 +610,10 @@ window.__ModuleLoader__.load({
                 h('h3', { title: plugin.display_name }, plugin.display_name),
                 metadata?.publisher ? h('div', { className: 'dshEnterpriseMarketPublisher', title: metadata.publisher }, metadata.publisher) : null),
               h('div', { className: 'dshEnterpriseMarketCardControls' },
-                (!local || update) && current ? h('button', { type: 'button', className: 'primary', title: supported ? undefined : marketCopy.incompatible, disabled: busy || !supported || !catalog.installReady, 'aria-busy': activeAction === 'install', onClick: () => operate('install', plugin, current) }, activeAction === 'install' ? (update ? marketCopy.updating : marketCopy.installing) : supported ? (update ? marketCopy.update : marketCopy.install) : marketCopy.unsupported) : null,
+                (!local || update) && current ? h(Button, { type: 'button', ...(controls?.Button ? { variant: 'primary' } : { className: 'primary' }), title: supported ? undefined : marketCopy.incompatible, disabled: busy || !supported || !catalog.installReady, 'aria-busy': activeAction === 'install', onClick: () => operate('install', plugin, current) }, activeAction === 'install' ? (update ? marketCopy.updating : marketCopy.installing) : supported ? (update ? marketCopy.update : marketCopy.install) : marketCopy.unsupported) : null,
                 local ? h('div', { className: 'dshEnterpriseMarketActions' },
-                  h('button', { type: 'button', disabled: busy || (!local.enabled && !catalog.installReady), 'aria-busy': activeAction === 'enable' || activeAction === 'disable', onClick: () => operate(local.enabled ? 'disable' : 'enable', plugin) }, activeAction === 'enable' ? marketCopy.enabling : activeAction === 'disable' ? marketCopy.disabling : local.enabled ? marketCopy.disable : marketCopy.enable),
-                  h('button', { type: 'button', disabled: busy, 'aria-busy': activeAction === 'uninstall', onClick: () => operate('uninstall', plugin) }, activeAction === 'uninstall' ? marketCopy.uninstalling : marketCopy.uninstall)) : null)),
+                  h(Button, { type: 'button', disabled: busy || (!local.enabled && !catalog.installReady), 'aria-busy': activeAction === 'enable' || activeAction === 'disable', onClick: () => operate(local.enabled ? 'disable' : 'enable', plugin) }, activeAction === 'enable' ? marketCopy.enabling : activeAction === 'disable' ? marketCopy.disabling : local.enabled ? marketCopy.disable : marketCopy.enable),
+                  h(Button, { type: 'button', variant: controls?.Button ? 'danger' : undefined, disabled: busy, 'aria-busy': activeAction === 'uninstall', onClick: () => operate('uninstall', plugin) }, activeAction === 'uninstall' ? marketCopy.uninstalling : marketCopy.uninstall)) : null)),
             h('p', { className: 'dshEnterpriseMarketDescription', title: plugin.description }, plugin.description),
             (operation?.error || local?.error) ? h('p', { role: 'alert', className: 'dshEnterpriseMarketError' }, operation?.error || local.error) : null,
             h('div', { className: 'dshEnterpriseMarketCardFooter' },
@@ -695,7 +640,7 @@ window.__ModuleLoader__.load({
           disposeTab?.(); disposeTab = undefined; identity = next
           if (next) disposeTab = ctx.slots.inject('settings.plugins.tab', () => ctx.slots.register({
             name: 'settings.plugins.tab', id: 'enterprise-market', order: 20, label: () => marketLabels().tab
-          }, () => h(EnterpriseMarketTab, { key: next, account: currentAccount })))
+          }, ({ controls } = {}) => h(EnterpriseMarketTab, { key: next, account: currentAccount, controls })))
         } catch {
           if (!disposed && currentRevision === revision) { disposeTab?.(); disposeTab = undefined; identity = null }
         }
@@ -762,16 +707,6 @@ window.__ModuleLoader__.load({
       return payload
     }
 
-    function usageText(usage, language, t) {
-      if (!usage || usage.source === 'unavailable' || usage.quota_state === 'unavailable') {
-        return t('usageUnavailable')
-      }
-      const formatter = new Intl.NumberFormat(language || 'en', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-      if (usage.limit === 0) return formatter.format(0)
-      if (usage.used === null || usage.limit === null) return t('usageUnavailable')
-      return formatter.format(Math.max(0, usage.limit - usage.used) / 1_000_000)
-    }
-
     function readLastBase() {
       try {
         return localStorage.getItem(LAST_BASE_KEY) || ''
@@ -822,6 +757,7 @@ window.__ModuleLoader__.load({
       'model not allowed': 'model_not_allowed',
       'too many requests': 'too_many_requests',
       'internal error': 'internal_error',
+      'could not reach the enterprise platform': 'network_error',
       'could not reach the bisheng platform': 'network_error',
       'bisheng dsh contract version is incompatible with this desktop build': 'contract_incompatible',
       'enterprise credential vault could not be decrypted': 'vault_decrypt_failed'
@@ -884,15 +820,6 @@ window.__ModuleLoader__.load({
         h('circle', { cx: 12, cy: 12, r: 3 }))
     }
 
-    function renderLearnMoreButton(t) {
-      return h('span', { className: 'dshEnterpriseLearnMoreShell' },
-        h('button', {
-          className: 'dshEnterpriseLearnMore',
-          type: 'button',
-          onClick: () => window.open(LEARN_MORE_URL, '_blank', 'noopener,noreferrer')
-        }, t('learnMore'), h('span', { 'aria-hidden': 'true' }, '↗')))
-    }
-
     function modelDisplayParts(displayName) {
       const separator = displayName.indexOf(' / ')
       if (separator > 0 && displayName.slice(separator + 3).trim()) {
@@ -941,7 +868,15 @@ window.__ModuleLoader__.load({
             vision) : null))
     }
 
-    function EnterpriseSection({ t, renderSlot }) {
+    function EnterpriseInput({ label, onChange, ...props }) {
+      return h('label', { className: 'dshEnterpriseLabel' }, label,
+        h('input', { ...props, className: 'dshEnterpriseInput', onChange: event => onChange(event.target.value) }))
+    }
+
+    function EnterpriseSection({ t, renderSlot, controls }) {
+      const Button = controls?.Button ?? 'button'
+      const Input = controls?.Input ?? EnterpriseInput
+      const buttonStyle = (variant, className) => controls?.Button ? { variant } : { className }
       const [state, setState] = useState(null)
       const [base, setBase] = useState(readLastBase)
       const [ticket, setTicket] = useState('')
@@ -1049,32 +984,24 @@ window.__ModuleLoader__.load({
 
       const connected = state?.connected === true
       const models = Array.isArray(state?.models) ? state.models : []
-      const userLabel = state?.user?.display_name || state?.user?.username || state?.user?.id || '—'
       const language = readUiLanguage()
 
-      const logoutButton = connected && h(require('@deepseek-ai/dsh-client-ui-primitives').Button, {
-        variant: 'ghost', size: 'md',
-        className: 'dshEnterpriseLogout', disabled: busy,
+      const logoutButton = connected && h(controls?.Button ?? require('@deepseek-ai/dsh-client-ui-primitives').Button, {
+        variant: controls?.Button ? 'danger' : 'ghost', size: controls?.Button ? 'small' : 'md',
+        className: controls?.Button ? 'dshEnterpriseBoardLogout' : 'dshEnterpriseLogout',
+        disabled: busy,
         onClick: () => run(async () => {
           const next = await api('/api/enterprise.logout', {})
           setConfirmation(null)
           applyAccountState(next)
         })
       }, t('logout'))
-      const status = connected
-        ? h('div', { className: 'dshEnterpriseIdentity' },
-          h('span', { className: 'dshEnterpriseAvatar', 'aria-hidden': 'true' }, String(userLabel).slice(0, 2).toLocaleUpperCase()),
-          h('div', { className: 'dshEnterpriseAccount' },
-            h('strong', null, userLabel),
-            h('span', { className: 'dshEnterpriseAccountLabel' }, state?.user?.username || t('accountLabel'))))
-        : null
-
       const accountContent = connected
         ? h(React.Fragment, null,
           h('div', { className: 'dshEnterpriseSectionHeader' },
             h('h3', null, t('managedModels')),
-            h('button', {
-              className: 'dshEnterpriseIconButton',
+            h(Button, {
+              ...buttonStyle('ghost', 'dshEnterpriseIconButton'),
               type: 'button',
               title: t('refresh'),
               'aria-label': t('refresh'),
@@ -1086,19 +1013,18 @@ window.__ModuleLoader__.load({
               ...models.map((model) => renderModelRow(model, state, language, t)))
             : h('p', { className: 'dshEnterpriseHint' }, t('noModels')))
         : h(React.Fragment, null,
-          h('label', { className: 'dshEnterpriseLabel', style: { marginTop: 16 } },
-            t('platform'),
-            h('input', {
-              className: 'dshEnterpriseInput',
+          h('div', { style: { marginTop: 16 } },
+            h(Input, {
+              label: t('platform'),
               type: 'url',
               inputMode: 'url',
               autoComplete: 'url',
               'aria-describedby': 'dsh-enterprise-platform-help',
-              placeholder: 'https://bisheng.example.com',
+              placeholder: 'https://platform.example.com',
               value: base,
-              onChange: (event) => {
-                setBase(event.target.value)
-                rememberBase(event.target.value)
+              onChange: value => {
+                setBase(value)
+                rememberBase(value)
               }
             })),
           h('p', { id: 'dsh-enterprise-platform-help', className: 'dshEnterpriseLoginHelp' }, t('platformHelp')),
@@ -1113,8 +1039,8 @@ window.__ModuleLoader__.load({
                   h('span', { className: 'dshEnterprisePendingSpinner', 'aria-hidden': 'true' }, '↻'))
                 : h('p', { className: 'dshEnterpriseLoginHelp' }, t('browserHelp')),
               h('div', { className: 'dshEnterpriseActions' },
-                h('button', {
-                  className: 'dshEnterpriseButton login',
+                h(Button, {
+                  ...buttonStyle('primary', 'dshEnterpriseButton login'),
                   disabled: busy || !base.trim(),
                   onClick: () => run(async () => {
                     rememberBase(base)
@@ -1132,18 +1058,16 @@ window.__ModuleLoader__.load({
       const manualFallback = !connected && manualFallbackReady
         ? h('div', { className: 'dshEnterpriseManual' },
           h('p', { className: 'dshEnterpriseLoginHelp' }, t('manualHelp')),
-          h('label', { className: 'dshEnterpriseLabel' },
-            t('ticket'),
-            h('input', {
-              className: 'dshEnterpriseInput',
-              type: 'text',
-              autoComplete: 'one-time-code',
-              value: ticket,
-              onChange: (event) => setTicket(event.target.value)
-            })),
+          h(Input, {
+            label: t('ticket'),
+            type: 'text',
+            autoComplete: 'one-time-code',
+            value: ticket,
+            onChange: setTicket
+          }),
           h('div', { className: 'dshEnterpriseActions' },
-            h('button', {
-              className: 'dshEnterpriseButton',
+            h(Button, {
+              ...buttonStyle('secondary', 'dshEnterpriseButton'),
               type: 'button',
               disabled: busy || !ticket.trim(),
               onClick: () => run(async () => {
@@ -1166,8 +1090,8 @@ window.__ModuleLoader__.load({
           h('p', { className: 'dshEnterpriseHint' }, confirmation.insecurePrivateHttp ? t('insecureLead') : t('confirmLead')),
           h('strong', null, confirmation.base),
           h('div', { className: 'dshEnterpriseActions' },
-            h('button', {
-              className: 'dshEnterpriseButton primary',
+            h(Button, {
+              ...buttonStyle('primary', 'dshEnterpriseButton primary'),
               disabled: busy,
               onClick: () => run(async () => {
                 const path = confirmation.fromDeepLink
@@ -1184,8 +1108,8 @@ window.__ModuleLoader__.load({
                 await refreshState()
               })
             }, confirmation.insecurePrivateHttp ? t('insecureConfirm') : t('confirm')),
-            h('button', {
-              className: 'dshEnterpriseButton',
+            h(Button, {
+              ...buttonStyle('secondary', 'dshEnterpriseButton'),
               disabled: busy,
               onClick: () => setConfirmation(null)
             }, t('cancel'))))
@@ -1193,16 +1117,13 @@ window.__ModuleLoader__.load({
 
       return h('section', { className: 'dshEnterprise' },
         h('div', { className: 'dshEnterpriseTitleRow' },
-          h('h2', null, t(connected ? 'title' : 'signInTitle')),
-          renderLearnMoreButton(t)),
+          h('h2', null, t(connected ? 'title' : 'signInTitle'))),
         connected ? null : h('p', { className: 'dshEnterpriseLoginIntro' }, t('signInIntro')),
-        status,
         connected && renderSlot?.('desktop.account.usage', {
-          credits: usageText(state.usage, document.documentElement.lang, t),
-          creditsLabel: t('usageLabel'), creditsHelp: t('creditsHelp'),
+          identity: state.user,
+          controls,
           models: h('section', { className: 'dshEnterpriseManagedModels' }, accountContent)
         }, { fallback: h(React.Fragment, null,
-          h('p', { title: t('creditsHelp') }, `${t('usageLabel')}: ${usageText(state.usage, document.documentElement.lang, t)}`),
           h('section', { className: 'dshEnterpriseManagedModels' }, accountContent)) }),
         connected ? logoutButton : accountContent,
         manualFallback,

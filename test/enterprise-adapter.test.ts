@@ -7,9 +7,9 @@ import { skillContentHash } from '../packages/dsh-desktop-enterprise/work-skills
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { requestImageDimensions } from '@deepseek-ai/dsh-attachment'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFile } from 'node:fs/promises'
-import { apply as applyEnterprise } from '../packages/dsh-desktop-enterprise/index.js'
+import { apply as applyEnterprise, enterpriseGatewayFailure } from '../packages/dsh-desktop-enterprise/index.js'
 import { startEnterpriseCredentialBroker } from '../src/main/enterprise/credential-broker'
 import { createEnterpriseFetch } from '../src/main/enterprise/platform-fetch'
 import { EnterpriseService } from '../src/main/enterprise/enterprise-service'
@@ -26,6 +26,18 @@ type RegisteredRoute = {
   requestBody?: string
   fetch: (request: Request) => Promise<Response>
 }
+
+describe('enterprise gateway failure copy', () => {
+  it('keeps the transport cause instead of reporting a missing login', () => {
+    const cause = Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' })
+    const failure = enterpriseGatewayFailure(cause, 6 * 1024 * 1024) as Error & { status: number; cause: unknown }
+    expect(failure.status).toBe(503)
+    expect(failure.message).toContain('ECONNRESET')
+    expect(failure.message).toContain('6144 KB')
+    expect(failure.message).not.toContain('login is not available')
+    expect(failure.cause).toBe(cause)
+  })
+})
 
 function createPluginContext(
   llm?: { registerAdapter: (...args: never[]) => unknown },
@@ -162,16 +174,16 @@ describe('enterprise adapter without a Broker', () => {
   it('inspects a deep link locally and rejects login until the Broker exists', async () => {
     const routes = createPluginContext()
     const inspected = await invoke(routes, '/api/enterprise.deep-link.inspect', 'POST', {
-      url: 'bisheng://login?server=https%3A%2F%2Fbisheng.example.com'
+      url: 'luokuiai://login?server=https%3A%2F%2Fplatform.example.com'
     })
     expect(inspected.status).toBe(200)
-    await expect(inspected.json()).resolves.toEqual({ base: 'https://bisheng.example.com' })
+    await expect(inspected.json()).resolves.toEqual({ base: 'https://platform.example.com' })
 
     const inspectedBase = await invoke(routes, '/api/enterprise.base.inspect', 'POST', {
-      base: 'https://bisheng.example.com'
+      base: 'https://platform.example.com'
     })
     expect(inspectedBase.status).toBe(200)
-    await expect(inspectedBase.json()).resolves.toEqual({ base: 'https://bisheng.example.com' })
+    await expect(inspectedBase.json()).resolves.toEqual({ base: 'https://platform.example.com' })
 
     const inspectedPrivate = await invoke(routes, '/api/enterprise.base.inspect', 'POST', {
       base: 'http://192.168.106.119:30006'
@@ -183,7 +195,7 @@ describe('enterprise adapter without a Broker', () => {
     })
 
     const started = await invoke(routes, '/api/enterprise.login.start', 'POST', {
-      base: 'https://bisheng.example.com'
+      base: 'https://platform.example.com'
     })
     expect(started.status).toBe(503)
     await expect(started.json()).resolves.toMatchObject({
@@ -194,6 +206,49 @@ describe('enterprise adapter without a Broker', () => {
 })
 
 describe('enterprise adapter with a Broker', () => {
+  it('starts plugin authorization as soon as the account becomes connected', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'enterprise-market-login-'))
+    vi.stubEnv('DSH_HOME', directory)
+    process.env.DSH_DESKTOP_ENTERPRISE_BROKER_URL = 'http://127.0.0.1:43219'
+    process.env.DSH_DESKTOP_ENTERPRISE_BROKER_CAPABILITY = 'market-fixture-capability'
+    let state: Record<string, unknown> = { connected: false, revision: 1, models: [] }
+    let stateReads = 0
+    let capabilityChecks = 0
+    let finishCapability = () => {}
+    const capability = new Promise<void>(resolve => { finishCapability = resolve })
+    const broker = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const path = new URL(String(input)).pathname
+      if (path === '/v1/state') { stateReads++; return Response.json(state) }
+      if (path === '/v1/market') {
+        const request = JSON.parse(String(init?.body))
+        expect(request).toMatchObject({ path: '/api/v1/dsh/market/capabilities', connectionKey: 'fixture-account' })
+        capabilityChecks++
+        await capability
+        return Response.json({ status_code: 200, data: { enabled: false, contract_version: 2 } })
+      }
+      throw new Error(`Unexpected broker route: ${path}`)
+    })
+    adapterCleanups.push(async () => {
+      broker.mockRestore()
+      vi.unstubAllEnvs()
+      await rm(directory, { recursive: true, force: true })
+    })
+    try {
+      const routes = createPluginContext()
+      await waitFor(() => stateReads > 0)
+      expect(capabilityChecks).toBe(0)
+      state = { ...state, connectionKey: 'fixture-account', base: 'https://enterprise.example',
+        tenant: { id: 'tenant' }, user: { id: 'user' }, revision: 2 }
+      await invoke(routes, '/api/enterprise.state')
+      expect(capabilityChecks).toBe(0)
+      state = { ...state, connected: true, revision: 3 }
+      const replies = await Promise.all(Array.from({ length: 3 }, () => invoke(routes, '/api/enterprise.state')))
+      for (const reply of replies) await expect(reply.json()).resolves.toMatchObject({ connected: true })
+      await waitFor(() => capabilityChecks > 0, 1000)
+      expect(capabilityChecks).toBe(1)
+    } finally { finishCapability() }
+  })
+
   it('loads skill catalogs and complete bundles after consuming the owner capability', async () => {
     const home = await mkdtemp(join(tmpdir(), 'enterprise-skill-broker-'))
     const previousHome = process.env.DSH_HOME
@@ -458,13 +513,21 @@ describe('enterprise chat failure copy', () => {
 
   it('localizes the generic status fallback and known local 409 reasons', async () => {
     const formatEnterpriseChatFailure = await loadFormatEnterpriseChatFailure()
-    expect(formatEnterpriseChatFailure(409, {}, 'zh-CN')).toBe('毕昇模型请求失败（409）。')
-    expect(formatEnterpriseChatFailure(409, {}, 'en-US')).toBe('BiSheng model request failed (409).')
+    expect(formatEnterpriseChatFailure(409, {}, 'zh-CN')).toBe('平台模型请求失败（409）。')
+    expect(formatEnterpriseChatFailure(409, {}, 'en-US')).toBe('Platform model request failed (409).')
     expect(formatEnterpriseChatFailure(409, { error: 'Enterprise models are unavailable.' }, 'zh-CN'))
       .toBe('企业模型暂不可用。')
     expect(formatEnterpriseChatFailure(409, { error: 'Enterprise session changed.' }, 'en-US'))
       .toBe('Enterprise session changed.')
   })
+
+  it.each(['Could not reach the enterprise platform.', 'Could not reach the BiSheng platform.'])(
+    'localizes the connection failure from %s', async (error) => {
+      const formatEnterpriseChatFailure = await loadFormatEnterpriseChatFailure()
+      expect(formatEnterpriseChatFailure(502, { error }, 'zh-CN')).toBe('无法连接企业平台。')
+      expect(formatEnterpriseChatFailure(502, { error }, 'en-US')).toBe('Could not reach the enterprise platform.')
+    }
+  )
 
   it('classifies a desktop header timeout without replacing an upstream error code', async () => {
     const source = await readFile(join(import.meta.dirname, '../packages/dsh-desktop-enterprise/openai.js'), 'utf8')

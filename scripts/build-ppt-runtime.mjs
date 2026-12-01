@@ -32,8 +32,10 @@ for (const category of await fs.readdir(templateRoot)) {
     specs.push(JSON.parse(await fs.readFile(path.join(templateRoot, category, directory, 'metadata.json'), 'utf8')))
   }
 }
-specs.sort((a, b) => a.definition.id.localeCompare(b.definition.id))
-if (specs.length !== 16) throw Error('Expected exactly sixteen maintained templates')
+const galleryOrder = definition => Number.isInteger(definition.galleryOrder) ? definition.galleryOrder : Number.MAX_SAFE_INTEGER
+specs.sort((a, b) => galleryOrder(a.definition) - galleryOrder(b.definition) || a.definition.id.localeCompare(b.definition.id))
+const expectedTemplateCount = 17
+if (specs.length !== expectedTemplateCount) throw Error(`Expected exactly ${expectedTemplateCount} maintained templates`)
 
 const fullPreviews = {}
 const previews = {}

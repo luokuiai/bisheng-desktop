@@ -145,7 +145,7 @@ export async function requestEnterpriseStream(
   } catch (error) {
     if (options.signal?.aborted) throw error
     console.warn('[enterprise] platform request failed', { path, requestId }, error)
-    throw new EnterprisePlatformError('Could not reach the BiSheng platform.', {
+    throw new EnterprisePlatformError('Could not reach the enterprise platform.', {
       code: 'network_error'
     })
   }
@@ -197,7 +197,7 @@ export async function requestEnterpriseJson(
   } catch (error) {
     if (options.signal?.aborted) throw error
     console.warn('[enterprise] platform request failed', { path, requestId }, error)
-    throw new EnterprisePlatformError('Could not reach the BiSheng platform.', {
+    throw new EnterprisePlatformError('Could not reach the enterprise platform.', {
       code: 'network_error',
       uncertain: options.uncertainOnTransport === true
     })

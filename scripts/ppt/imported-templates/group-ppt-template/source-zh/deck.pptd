@@ -1,0 +1,48 @@
+version: v2
+title: "贵州高速集团PPT模板（第七版）"
+size:
+  - 935.375
+  - 538.625
+theme:
+  colors:
+    primary: '#0068B7'
+    accent: '#0068B7'
+    text: '#4A5E71'
+    muted: '#8A949D'
+    background: '#FFFFFF'
+  textStyles:
+    title:
+      fontFamily: Microsoft YaHei
+      fontSize: 36
+      bold: true
+      color: $text
+    body:
+      fontFamily: Microsoft YaHei
+      fontSize: 18
+      color: $text
+pages:
+  - pages/page-1.page
+  - pages/page-2.page
+  - pages/page-3.page
+  - pages/page-4.page
+  - pages/page-5.page
+  - pages/page-6.page
+  - pages/page-7.page
+  - pages/page-8.page
+  - pages/page-9.page
+  - pages/page-10.page
+  - pages/page-11.page
+  - pages/page-12.page
+  - pages/page-13.page
+  - pages/page-14.page
+  - pages/page-15.page
+  - pages/page-16.page
+  - pages/page-17.page
+  - pages/page-18.page
+  - pages/page-19.page
+  - pages/page-20.page
+  - pages/page-21.page
+  - pages/page-22.page
+template:
+  id: dsh-group-ppt-template
+  name: "贵州高速集团PPT模板（第七版）"

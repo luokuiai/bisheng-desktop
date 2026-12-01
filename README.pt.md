@@ -46,6 +46,7 @@ As versões instaladas verificam atualizações logo após a inicialização e a
 
 O DeepSeek Harness já fornece o Agent Runtime e a Web UI. O DSH Desktop acrescenta os recursos nativos necessários para um produto desktop:
 
+- Inicia na visão geral do LUOKUI-AI, com chat de IA, espaços de trabalho, modelos e biblioteca de componentes. Os plugins instalados de agentes, imagens, código e quadro de tarefas abrem no espaço correspondente.
 - Inicia e encerra o Harness sem uma CLI separada ou outra aba do navegador
 - Usa o seletor de diretórios do sistema para adicionar e gerenciar espaços de trabalho
 - Oferece suporte aos modelos oficiais da DeepSeek e a provedores de terceiros populares
@@ -61,7 +62,7 @@ O DeepSeek Harness já fornece o Agent Runtime e a Web UI. O DSH Desktop acresce
 
 ## Criação de PPT
 
-Ative o botão **PPT**, escolha um modelo e descreva a apresentação desejada. O catálogo inclui **16 modelos e 192 layouts**, com exportação para PPTX editável. As prévias são em inglês; as apresentações podem ser geradas em inglês ou chinês, com configurações de fontes para ambos. O idioma da prévia não determina o idioma do resultado.
+Ative o botão **PPT**, escolha um modelo e descreva a apresentação desejada. O catálogo integrado inclui **17 modelos e 214 layouts**, com exportação para PPTX editável. Dezesseis pacotes mantidos usam prévias em inglês; o modelo de marca corporativa importado mantém suas prévias em chinês. As apresentações podem ser geradas em inglês ou chinês, com configurações de fontes para ambos. O idioma da prévia não determina o idioma do resultado.
 
 O PPT vem pré-instalado e suas instruções automáticas se aplicam apenas às sessões com o botão PPT ativado. Consulte o [guia de PPT](packages/ppt-runtime/README.md) para detalhes sobre modelos, validação e fontes de referência.
 

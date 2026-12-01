@@ -15,12 +15,12 @@ window.__ModuleLoader__.load({
     const en = {
       nav: 'Plugin market',
       title: 'Plugin market',
-      intro: 'Install dsh-market to browse, search, install, and manage community plugins inside BISHENG.',
-      community: 'dsh-market is maintained by its community. Installing and using community plugins requires network access, and those plugins are not reviewed by BISHENG.',
+      intro: 'Install dsh-market to browse, search, install, and manage community plugins inside LUOKUI-AI.',
+      community: 'dsh-market is maintained by its community. Installing and using community plugins requires network access, and those plugins are not reviewed by LUOKUI-AI.',
       version: 'Recommended version',
       install: 'Install plugin market',
       installing: 'Installing plugin market…',
-      installingHint: 'This can take a few minutes. Keep BISHENG open while pnpm downloads and configures the plugin.',
+      installingHint: 'This can take a few minutes. Keep LUOKUI-AI open while pnpm downloads and configures the plugin.',
       installed: 'Plugin market installed',
       installedHint: 'Restart Harness once to load the complete market interface.',
       restart: 'Restart Harness',
@@ -33,7 +33,7 @@ window.__ModuleLoader__.load({
       repositoryButton: 'View on GitHub',
       futureUpdates: 'After installation, dsh-market will notify you when its own updates are available.',
       managementTab: 'Plugin market',
-      managementIntro: 'Manage the optional dsh-market integration installed by BISHENG.',
+      managementIntro: 'Manage the optional dsh-market integration installed by LUOKUI-AI.',
       installedVersion: 'Installed version',
       uninstall: 'Uninstall plugin market',
       uninstalling: 'Uninstalling plugin market…',
@@ -51,12 +51,12 @@ window.__ModuleLoader__.load({
     const zh = {
       nav: '插件市场',
       title: '插件市场',
-      intro: '安装 dsh-market，在 BISHENG 内浏览、搜索、安装并管理社区插件。',
-      community: 'dsh-market 由社区维护。安装和使用社区插件需要联网，这些插件不由 BISHENG 审核。',
+      intro: '安装 dsh-market，在 LUOKUI-AI 内浏览、搜索、安装并管理社区插件。',
+      community: 'dsh-market 由社区维护。安装和使用社区插件需要联网，这些插件不由 LUOKUI-AI 审核。',
       version: '推荐版本',
       install: '安装插件市场',
       installing: '正在安装插件市场…',
-      installingHint: '下载和配置可能需要几分钟，请保持 BISHENG 处于打开状态。',
+      installingHint: '下载和配置可能需要几分钟，请保持 LUOKUI-AI 处于打开状态。',
       installed: '插件市场已安装',
       installedHint: '重启一次 Harness，即可加载完整的插件市场界面。',
       restart: '重启 Harness',
@@ -69,7 +69,7 @@ window.__ModuleLoader__.load({
       repositoryButton: '在 GitHub 查看',
       futureUpdates: '安装后，dsh-market 会在有新版本时提示并提供升级。',
       managementTab: '插件市场',
-      managementIntro: '管理由 BISHENG 安装的可选 dsh-market 集成。',
+      managementIntro: '管理由 LUOKUI-AI 安装的可选 dsh-market 集成。',
       installedVersion: '当前版本',
       uninstall: '卸载插件市场',
       uninstalling: '正在卸载插件市场…',
@@ -151,7 +151,14 @@ window.__ModuleLoader__.load({
       return Array.isArray(entries) && entries.some((entry) => entry?.id === 'dshmarket')
     }
 
-    function BuiltInImageControl({ t }) {
+    function marketButton(controls, variant) {
+      return controls?.Button
+        ? { variant }
+        : { className: `dshDesktopMarketButton ${variant === 'secondary' ? 'dshDesktopMarketSecondary' : 'dshDesktopMarketPrimary'}` }
+    }
+
+    function BuiltInImageControl({ t, controls }) {
+      const Button = controls?.Button ?? 'button'
       const [state, setState] = React.useState(null)
       const [busy, setBusy] = React.useState(false)
       const [restart, setRestart] = React.useState(false)
@@ -167,8 +174,7 @@ window.__ModuleLoader__.load({
         return () => { active = false }
       }, [retry])
       if (!state && !error) return null
-      const enable = async event => {
-        event.preventDefault()
+      const enable = async () => {
         setBusy(true); setError('')
         try {
           const result = await globalThis.dshDesktop.setBuiltInImageGenerationEnabled(true)
@@ -190,11 +196,14 @@ window.__ModuleLoader__.load({
         React.createElement('span', { className: 'dshDesktopBuiltInImageTitle' }, t('builtInImageTitle')),
         state && React.createElement('p', { className: 'dshDesktopBuiltInImageHint' }, t(restart ? 'builtInImagePending' : state.enabled ? 'builtInImageEnabled' : 'builtInImageDisabled')),
         state?.marketActive && !restart && !state.enabled && React.createElement('p', { className: 'dshDesktopBuiltInImageHint' }, t('builtInImageConflict')),
-        state && !state.enabled && React.createElement('label', { className: 'dshDesktopBuiltInImageLabel' },
-          React.createElement('input', { type: 'checkbox', role: 'switch', checked: restart, disabled: busy || restart || state.marketActive, onChange: enable }), t('builtInImageEnable')),
+        state && !state.enabled && (controls?.Switch
+          ? React.createElement('div', { className: 'dshDesktopBuiltInImageLabel' },
+            React.createElement(controls.Switch, { label: t('builtInImageEnable'), checked: restart, disabled: busy || restart || state.marketActive, onChange: enable }), t('builtInImageEnable'))
+          : React.createElement('label', { className: 'dshDesktopBuiltInImageLabel' },
+            React.createElement('input', { type: 'checkbox', role: 'switch', checked: restart, disabled: busy || restart || state.marketActive, onChange: enable }), t('builtInImageEnable'))),
         error && React.createElement('p', { className: 'dshDesktopMarketError', role: 'alert' }, t(error)),
-        !state && error && React.createElement('button', { className: 'dshDesktopMarketButton dshDesktopMarketSecondary', type: 'button', onClick: () => { setError(''); setRetry(value => value + 1) } }, t('builtInImageRetry')),
-        restart && React.createElement('button', { className: 'dshDesktopMarketButton dshDesktopMarketSecondary', type: 'button', disabled: busy, onClick: restartHarness }, t('builtInImageRestart')))
+        !state && error && React.createElement(Button, { ...marketButton(controls, 'secondary'), type: 'button', onClick: () => { setError(''); setRetry(value => value + 1) } }, t('builtInImageRetry')),
+        restart && React.createElement(Button, { ...marketButton(controls, 'secondary'), type: 'button', disabled: busy, onClick: restartHarness }, t('builtInImageRestart')))
     }
 
     async function readStatus() {
@@ -208,7 +217,8 @@ window.__ModuleLoader__.load({
       return payload
     }
 
-    function UninstallConfirm({ t, busy, onCancel, onConfirm }) {
+    function UninstallConfirm({ t, busy, onCancel, onConfirm, controls }) {
+      const Button = controls?.Button ?? 'button'
       React.useEffect(() => {
         const onKeyDown = (event) => {
           if (event.key === 'Escape' && !busy) onCancel()
@@ -256,20 +266,20 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'dshDesktopMarketModalActions' },
             React.createElement(
-              'button',
+              Button,
               {
                 type: 'button',
-                className: 'dshDesktopMarketButton dshDesktopMarketSecondary',
+                ...marketButton(controls, 'secondary'),
                 disabled: busy,
                 onClick: onCancel
               },
               t('cancel')
             ),
             React.createElement(
-              'button',
+              Button,
               {
                 type: 'button',
-                className: 'dshDesktopMarketButton dshDesktopMarketPrimary',
+                ...marketButton(controls, 'danger'),
                 disabled: busy,
                 onClick: onConfirm,
                 autoFocus: true
@@ -281,7 +291,8 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function MarketManagementTab({ t }) {
+    function MarketManagementTab({ t, controls }) {
+      const Button = controls?.Button ?? 'button'
       const [status, setStatus] = React.useState()
       const [error, setError] = React.useState()
       const [confirming, setConfirming] = React.useState(false)
@@ -474,20 +485,20 @@ window.__ModuleLoader__.load({
               { className: 'dshDesktopMarketActions' },
               removed
                 ? React.createElement(
-                    'button',
+                    Button,
                     {
                       type: 'button',
-                      className: 'dshDesktopMarketButton dshDesktopMarketPrimary',
+                      ...marketButton(controls, 'primary'),
                       disabled: restarting,
                       onClick: () => void restart()
                     },
                     restarting ? t('restarting') : t('restart')
                   )
                 : React.createElement(
-                    'button',
+                    Button,
                     {
                       type: 'button',
-                      className: 'dshDesktopMarketButton dshDesktopMarketSecondary',
+                      ...marketButton(controls, 'secondary'),
                       disabled: uninstalling || !status,
                       onClick: () => setConfirming(true)
                     },
@@ -510,6 +521,7 @@ window.__ModuleLoader__.load({
         confirming
           ? React.createElement(UninstallConfirm, {
               t,
+              controls,
               busy: uninstalling,
               onCancel: () => setConfirming(false),
               onConfirm: () => void uninstall()
@@ -518,7 +530,8 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function MarketInstallerSection({ t }) {
+    function MarketInstallerSection({ t, controls }) {
+      const Button = controls?.Button ?? 'button'
       const [status, setStatus] = React.useState()
       const [error, setError] = React.useState()
       const [restarting, setRestarting] = React.useState(false)
@@ -701,20 +714,20 @@ window.__ModuleLoader__.load({
             { className: 'dshDesktopMarketActions' },
             installed
               ? React.createElement(
-                  'button',
+                  Button,
                   {
                     type: 'button',
-                    className: 'dshDesktopMarketButton dshDesktopMarketPrimary',
+                    ...marketButton(controls, 'primary'),
                     disabled: restarting,
                     onClick: () => void restart()
                   },
                   restarting ? t('restarting') : t('restart')
                 )
               : React.createElement(
-                  'button',
+                  Button,
                   {
                     type: 'button',
-                    className: 'dshDesktopMarketButton dshDesktopMarketPrimary',
+                    ...marketButton(controls, 'primary'),
                     disabled: busy || (!status && !error),
                     onClick: () => void install()
                   },

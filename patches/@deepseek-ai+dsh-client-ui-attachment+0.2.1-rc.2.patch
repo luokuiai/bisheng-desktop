@@ -60,7 +60,15 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-attachment/lib/client.js b/
  			const [dragActive, setDragActive] = (0, react.useState)(false);
  			const dragDepth = (0, react.useRef)(0);
  			const closePreview = (0, react.useCallback)(() => {
-@@ -649,9 +652,12 @@
+@@ -632,6 +635,7 @@
+ 				}),
+ 				railItems.length > 0 && (0, react_jsx_runtime.jsx)("div", {
+ 					className: ComposerAttachments_module_css_default.rail,
++					"data-dsh-composer-attachments": true,
+ 					children: (0, react_jsx_runtime.jsx)(AttachmentRail, {
+ 						items: railItems,
+ 						labels: attachmentRailLabels(t),
+@@ -649,10 +653,14 @@
  										onRemoveAttachment(attachment.id);
  									},
  									onRetry: () => {
@@ -74,3 +82,5 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-attachment/lib/client.js b/
  							}
  							return (0, react_jsx_runtime.jsxs)("div", {
  								className: ComposerAttachments_module_css_default.imageItem,
++								"data-dsh-composer-image": true,
+ 								children: [(0, react_jsx_runtime.jsx)("button", {

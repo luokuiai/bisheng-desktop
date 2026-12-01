@@ -1,9 +1,34 @@
+export interface EnterpriseViewBounds {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface EnterpriseRailHint {
+  text: string
+  bounds: EnterpriseViewBounds
+}
+
 export interface EnterpriseChatPresentation {
   visible: boolean
-  bounds: { x: number; y: number; width: number; height: number }
+  /** Account-published module requested by the workspace navigation. */
+  workspaceModule?: string
+  /** The windowed macOS rail ends before the caption button, which lives in the guest. */
+  showNavigationToggle?: boolean
+  backdrop?: boolean
+  bounds: EnterpriseViewBounds
+  /** Left portion covered by the host sidebar, in CSS pixels. */
+  coveredLeft?: number
+  /** Compact navigation label and its painted bounds in the host viewport's CSS pixels. */
+  railHint?: EnterpriseRailHint
+  hostedAppBounds?: EnterpriseViewBounds
   theme: 'light' | 'dark'
   locale?: 'zh' | 'en'
   settings?: EnterpriseSettingsSection
+  /** Corner radius of the host card the native view fills; 0 keeps square corners. */
+  radius?: number
+  workspaceCard?: boolean
   /** Host surfaces and ink resolved from the active Harness theme; absent when they cannot be sampled. */
   palette?: EnterprisePalette
 }
@@ -63,6 +88,7 @@ export interface EnterpriseChatViewState {
   path?: string
   epoch?: number
   landing?: boolean
+  workspaceDockOpen?: boolean
   conversationId?: string
   connected?: boolean
   phase: 'idle' | 'loading' | 'ready' | 'error'
@@ -70,6 +96,36 @@ export interface EnterpriseChatViewState {
   settingsSection?: EnterpriseSettingsSection
   settingsReady?: boolean
   settingsFailure?: 'load' | 'unsupported'
+  hostedApp?: EnterpriseHostedAppState
+}
+
+/** `knowledge-file` reuses the application surface for in-client file previews. */
+export type EnterpriseHostedAppKind = 'app' | 'knowledge-file'
+
+export interface EnterpriseHostedAppState {
+  kind: EnterpriseHostedAppKind
+  /** App slug or knowledge file id; the host uses it as the surface identity. */
+  slug: string
+  phase: 'loading' | 'ready' | 'error'
+}
+
+function parseViewBounds(value: unknown): EnterpriseViewBounds {
+  if (!value || typeof value !== 'object') throw new Error('Invalid Chat bounds.')
+  const bounds = value as Record<string, unknown>
+  if (['x', 'y', 'width', 'height'].some((key) =>
+    typeof bounds[key] !== 'number' || !Number.isFinite(bounds[key]) || Number(bounds[key]) < 0 || Number(bounds[key]) > 20000
+  )) throw new Error('Invalid Chat bounds.')
+  return { x: Number(bounds.x), y: Number(bounds.y), width: Number(bounds.width), height: Number(bounds.height) }
+}
+
+function parseRailHint(value: unknown): EnterpriseRailHint | undefined {
+  if (value === undefined) return undefined
+  if (!value || typeof value !== 'object' || !('text' in value) || !('bounds' in value) ||
+    typeof value.text !== 'string' || !value.text.trim() || value.text.length > 120 ||
+    /[\p{Cc}\u2028\u2029]/u.test(value.text)) throw new Error('Invalid navigation hint.')
+  const bounds = parseViewBounds(value.bounds)
+  if (!bounds.width || !bounds.height || bounds.width > 512 || bounds.height > 64) throw new Error('Invalid navigation hint bounds.')
+  return { text: value.text.trim(), bounds }
 }
 
 export function parseChatPresentation(value: unknown): EnterpriseChatPresentation {
@@ -82,18 +138,37 @@ export function parseChatPresentation(value: unknown): EnterpriseChatPresentatio
     throw new Error('Invalid Chat locale.')
   }
   const settings = input.settings === undefined ? undefined : parseEnterpriseSettingsSection(input.settings)
+  if (input.backdrop !== undefined && typeof input.backdrop !== 'boolean') throw new Error('Invalid Chat backdrop.')
+  if (input.showNavigationToggle !== undefined && typeof input.showNavigationToggle !== 'boolean') throw new Error('Invalid navigation toggle.')
   const palette = parseEnterprisePalette(input.palette)
-  const bounds = input.bounds as Record<string, unknown> | undefined
-  if (!bounds || ['x', 'y', 'width', 'height'].some((key) =>
-    typeof bounds[key] !== 'number' || !Number.isFinite(bounds[key]) || Number(bounds[key]) < 0 || Number(bounds[key]) > 20000
-  )) throw new Error('Invalid Chat bounds.')
+  const workspaceCard = input.workspaceCard
+  if (workspaceCard !== undefined && typeof workspaceCard !== 'boolean') throw new Error('Invalid Chat workspace card.')
+  const radius = input.radius
+  if (radius !== undefined && (typeof radius !== 'number' || !Number.isInteger(radius) || radius < 0 || radius > 64)) {
+    throw new Error('Invalid Chat radius.')
+  }
+  const hostedAppBounds = input.hostedAppBounds === undefined ? undefined : parseViewBounds(input.hostedAppBounds)
+  const bounds = parseViewBounds(input.bounds)
+  const railHint = parseRailHint(input.railHint)
+  const coveredLeft = input.coveredLeft
+  if (coveredLeft !== undefined && (typeof coveredLeft !== 'number' || !Number.isFinite(coveredLeft) || coveredLeft < 0 || coveredLeft > bounds.width)) {
+    throw new Error('Invalid Chat coverage.')
+  }
   return {
     visible: input.visible,
+    ...(input.workspaceModule === undefined ? {} : { workspaceModule: parseChatId(input.workspaceModule) }),
+    ...(input.showNavigationToggle === true ? { showNavigationToggle: true } : {}),
     theme: input.theme as 'light' | 'dark',
     locale: input.locale,
     settings,
+    ...(input.backdrop === true ? { backdrop: true } : {}),
+    ...(radius === undefined ? {} : { radius }),
+    ...(workspaceCard === true ? { workspaceCard } : {}),
     ...(palette ? { palette } : {}),
-    bounds: { x: Number(bounds.x), y: Number(bounds.y), width: Number(bounds.width), height: Number(bounds.height) }
+    ...(hostedAppBounds ? { hostedAppBounds } : {}),
+    ...(railHint ? { railHint } : {}),
+    ...(coveredLeft ? { coveredLeft } : {}),
+    bounds
   }
 }
 

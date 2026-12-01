@@ -139,8 +139,20 @@ function unavailable() {
   throw Object.assign(new Error('Enterprise login is not available yet.'), { status: 503 })
 }
 
+/** A broker transport failure is not a login failure; keep the cause and request size visible to the user. */
+export function enterpriseGatewayFailure(error, requestBytes) {
+  const cause = error?.cause
+  const code = cause?.code ?? error?.code ?? cause?.errno ?? error?.name
+  const size = Number.isFinite(requestBytes) ? `; request ${Math.round(requestBytes / 1024)} KB` : ''
+  return Object.assign(
+    new Error(`Enterprise model gateway request failed${code ? ` (${code})` : ''}${size}. This is a network or gateway problem, not a login problem; retry the turn or shorten the request.`),
+    { status: 503, cause: error }
+  )
+}
+
 async function brokerChat(broker, body, signal, attribution, connectionKey) {
   if (!broker) unavailable()
+  const payload = JSON.stringify({ request: body, attribution, ...(connectionKey === undefined ? {} : { connectionKey }) })
   let response
   try {
     response = await fetch(new URL(connectionKey === undefined ? '/v1/chat' : '/v1/responses', `${broker.origin}/`), {
@@ -151,12 +163,12 @@ async function brokerChat(broker, body, signal, attribution, connectionKey) {
         authorization: `Bearer ${broker.capability}`,
         'content-type': 'application/json'
       },
-      body: JSON.stringify({ request: body, attribution, ...(connectionKey === undefined ? {} : { connectionKey }) })
+      body: payload
     })
   } catch (error) {
     if (signal?.aborted) throw error
     console.warn('[enterprise] broker model request failed', error)
-    unavailable()
+    throw enterpriseGatewayFailure(error, Buffer.byteLength(payload))
   }
   return response
 }
@@ -202,6 +214,7 @@ export function apply(ctx) {
   let workResources
   let workCapabilities
   let ingestEnterpriseState = () => undefined
+  let accountUpdate = Promise.resolve()
   const thirdPartyFlags = () => {
     const snap = capabilityPolicy?.snapshot()
     const connected = account.connected === true && snap?.connected === true && snap?.connectionKey === account.connectionKey
@@ -210,18 +223,34 @@ export function apply(ctx) {
       allowThirdPartyWorkbenches: connected && snap.allowThirdPartyWorkbenches === true
     }
   }
+  const applyAccountState = (state) => {
+    const update = accountUpdate.then(async () => {
+      if (Number.isInteger(state.revision) && state.revision < account.revision) return account
+      const identityChanged = account.connectionKey !== state.connectionKey
+      const signedOut = !state.connected && account.connected
+      const restore = state.connected && (identityChanged || !account.connected)
+      if (identityChanged || signedOut) {
+        await market?.stop()
+        await workbenches?.stop()
+        capabilityPolicy?.reset()
+        workResources?.clear()
+        workSkills?.clear()
+        workCapabilities?.clear()
+      }
+      account = state
+      ingestEnterpriseState(state)
+      if (restore) market?.restore()
+      return state
+    })
+    accountUpdate = update.catch(error => {
+      ctx.logger?.warn?.('Enterprise account update failed: %s', error.message)
+    })
+    return update
+  }
   const readBrokerState = async () => {
-    const state = broker ? await brokerJson('/v1/state') : disabledState()
-    if (account.connectionKey !== state.connectionKey) {
-      await market?.stop()
-      await workbenches?.stop()
-      capabilityPolicy?.reset()
-    }
-    if ((!state.connected && account.connected) || account.connectionKey !== state.connectionKey) { workResources?.clear(); workSkills?.clear(); workCapabilities?.clear() }
-    account = state
+    const state = await applyAccountState(broker ? await brokerJson('/v1/state') : disabledState())
     if (!state.connected) capabilityPolicy?.reset()
     else void capabilityPolicy?.refresh(state.connectionKey).catch(() => undefined)
-    ingestEnterpriseState(state)
     return { ...state, ...thirdPartyFlags() }
   }
   const marketRequest = async (path, body, binary = false) => {
@@ -376,15 +405,7 @@ export function apply(ctx) {
   })
   registerJsonRoute(connection, LOCAL_PATHS.manual, ['POST'], async (request) => {
     const body = await readJson(request)
-    const state = await brokerJson('/v1/login/manual', { identityTicket: String(body?.identityTicket ?? '') })
-    if (account.connectionKey !== state.connectionKey) {
-      await market?.stop()
-      await workbenches?.stop()
-      capabilityPolicy?.reset()
-    }
-    if ((!state.connected && account.connected) || account.connectionKey !== state.connectionKey) { workResources?.clear(); workSkills?.clear(); workCapabilities?.clear() }
-    account = state
-    ingestEnterpriseState(state)
+    const state = await applyAccountState(await brokerJson('/v1/login/manual', { identityTicket: String(body?.identityTicket ?? '') }))
     if (state.connected) await capabilityPolicy?.refresh(state.connectionKey).catch(() => undefined)
     return { ...state, ...thirdPartyFlags() }
   })
@@ -417,19 +438,14 @@ export function apply(ctx) {
   registerJsonRoute(connection, LOCAL_PATHS.logout, ['POST'], async (request) => {
     await readJson(request)
     if (!broker) return disabledState()
-    const state = await brokerJson('/v1/logout', {})
-    await market.stop()
-    await workbenches?.stop()
-    capabilityPolicy?.reset()
-    if ((!state.connected && account.connected) || account.connectionKey !== state.connectionKey) { workResources?.clear(); workSkills?.clear(); workCapabilities?.clear() }
-    account = state
-    ingestEnterpriseState(state)
+    const state = await applyAccountState(await brokerJson('/v1/logout', {}))
     return { ...state, allowThirdPartyPlugins: false, allowThirdPartyWorkbenches: false }
   })
   const llm = ctx.llm
   if (llm && broker) {
     const handle = startEnterpriseLlm(ctx, llm, broker)
     ingestEnterpriseState = handle.ingest
+    ctx.provide?.('desktopEnterpriseModelDefaults', { resolve: handle.resolveDefault })
     if (typeof ctx.effect === 'function') {
       ctx.effect(() => handle.dispose, 'dsh-desktop-enterprise: poll broker state')
     }
@@ -553,6 +569,11 @@ function startEnterpriseLlm(ctx, llm, broker) {
   }
   void poll()
   return {
+    resolveDefault(configured) {
+      if (stopped || !latest.connected || !modelsAvailable || !registration) return undefined
+      if (configured.provider === BISHENG_PROVIDER_ROUTE && models.some(model => model.id === configured.model)) return configured
+      return { provider: BISHENG_PROVIDER_ROUTE, model: models[0].id }
+    },
     ingest(state) {
       if (stopped) return
       try {

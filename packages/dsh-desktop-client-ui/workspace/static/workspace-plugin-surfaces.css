@@ -1,0 +1,209 @@
+/* The installed plugins own the controls, breakpoints and widths inside these
+   surfaces. Match their outer navigation and content edges to the routed shell. */
+body[data-dsh-workspace-native=code] .cwl-embedded .cwl-page {
+  --cwl-nav-track: var(--cwl-nav-width);
+  background: var(--dsh-workspace-main-surface);
+}
+body[data-dsh-workspace-native=code] .cwl-embedded .cwl-columns {
+  padding: 0;
+}
+body[data-dsh-workspace-native=code] .cwl-embedded .cwl-projects {
+  anchor-name: --dsh-workspace-list;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--dsh-workspace-sidebar-surface);
+}
+body[data-dsh-workspace-native=code] .cwl-embedded .cwl-conversation {
+  border-radius: 0;
+  background: var(--dsh-workspace-main-surface);
+}
+body[data-dsh-workspace-native=code] .cwl-native [data-conversation-content] {
+  background: var(--dsh-workspace-main-surface);
+}
+body[data-dsh-workspace-native=code] .cwl-native [data-content-phase=active] [data-composer-seat] {
+  /* Match the native sticky composer's fade to the conversation behind it. */
+  background: linear-gradient(to bottom, transparent, var(--dsh-workspace-main-surface) 36px);
+}
+@container cwl-workspace (width < 1024px) {
+  body[data-dsh-workspace-native=code] .cwl-embedded .cwl-projects {
+    inset-block: 0;
+    inset-inline-start: 0;
+  }
+  body[data-dsh-workspace-native=code] .cwl-embedded .cwl-page:not([data-mobile-nav=true]) .cwl-projects {
+    anchor-name: none;
+  }
+}
+
+body[data-dsh-workspace-native=image] .dig-body > .dig-project-nav {
+  anchor-name: --dsh-workspace-list;
+  padding: 0;
+  background: var(--dsh-workspace-sidebar-surface);
+}
+body[data-dsh-workspace-native=image] .dig-project-nav > .dig-project-surface {
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--dsh-workspace-sidebar-surface);
+}
+body[data-dsh-workspace-native=image] .dig-page .dig-studio {
+  padding: 0;
+  background: var(--dsh-workspace-main-surface);
+}
+body[data-dsh-workspace-native=image] .dig-studio > .dig-center {
+  border-radius: 0;
+  background: var(--dsh-workspace-main-surface);
+}
+
+body[data-dsh-workspace-native=board][data-dsh-workspace-density=expanded] .sk-workspace-layout > [data-luokui-board-nav] {
+  anchor-name: --dsh-workspace-list;
+  background: var(--dsh-workspace-sidebar-surface);
+}
+body[data-dsh-workspace-native=board] .sk-workspace-layout > [data-luokui-board-nav] > div {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--dsh-workspace-sidebar-surface);
+}
+body[data-dsh-workspace-native=board] .sk-workspace-layout > .sk-page,
+body[data-dsh-workspace-native=board] [data-luokui-board] [dir] > main {
+  background: var(--dsh-workspace-main-surface);
+}
+
+/* Team portals its sidebar to body. Its drawer is a separate, floating surface;
+   only a docked column extends the sidebar colour into the window caption. */
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] {
+  --bt-workspace-left-inset: 0px;
+  --bt-workspace-right-inset: 0px;
+}
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-leftcol:is([data-left=open], [data-left=rail]) {
+  bottom: 0;
+  animation-name: none;
+  padding: 0 !important;
+  border: 0;
+  border-radius: 0;
+  background: var(--dsh-workspace-sidebar-surface) !important;
+  box-shadow: none;
+}
+/* The portal paints its own title-bar extension in the same layer as its
+   slide. An outer shadow also follows the width while the portal clips its content. */
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents][data-dsh-workspace-nav-density] > .bt-leftcol:is([data-left=open], [data-left=rail]):not([aria-hidden=true], [hidden], [inert]) {
+  box-shadow: 0 calc(-1 * var(--dsh-workspace-bar)) var(--dsh-workspace-sidebar-surface);
+}
+/* Team paints its dock at z-index 25 and casts a caption-coloured shadow over
+   the toolbar row. Raise the shell overlay that hosts the toolbar above it on
+   every platform, otherwise the collapsed-navigation toggle disappears under
+   the dock shadow. */
+body[data-dsh-workspace-native=agents] [data-shell-overlay]:has(.dshWorkspaceToolbar) {
+  z-index: 26;
+}
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-leftcol:is([data-left=open], [data-left=rail]) > .bt-side {
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none !important;
+  background: var(--dsh-workspace-sidebar-surface) !important;
+}
+body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-leftcol[data-left=open] > .bt-leftcol-grip {
+  right: -4px;
+}
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents][data-dsh-workspace-density=expanded] [data-dsh-team-workspace] [data-dsh-team-chat]:has(.bt-head):not([hidden]) {
+  margin-block: 0;
+  margin-left: max(0px, var(--bt-team-left-room, 0px) - var(--dsh-plugin-rail-inset, 0px)) !important;
+  border-radius: 0 !important;
+  background: var(--dsh-workspace-main-surface) !important;
+}
+body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] [data-dsh-team-chat] [data-slot="main.conversation"] > * {
+  border-radius: 0;
+}
+body[data-dsh-workspace-native=agents] [data-dsh-team-chat] header:has(.bt-head)::before {
+  background-image: linear-gradient(to bottom, var(--dsh-workspace-main-surface), transparent);
+}
+body[data-dsh-workspace-native=agents] [data-dsh-team-chat] [data-composer-card]:has(.bt-plus) > :has(> [data-input-scroll]) {
+  block-size: auto;
+  min-block-size: 52px;
+  border-radius: 24px;
+}
+body[data-dsh-workspace-native=agents] [data-dsh-team-chat] [data-composer-card] [data-input-scroll] {
+  max-block-size: calc(8lh + 12px);
+  overscroll-behavior-y: contain;
+}
+/* The pill grows with the draft, so anchor both keys to its bottom edge the same
+   way the AI chat composer does; centering them left multiline drafts with the
+   controls stranded in the middle of the box. */
+body[data-dsh-workspace-native=agents] [data-dsh-team-chat] [data-composer-card]:has(.bt-plus)
+  :is(.bt-plus, .uV2eYG_primary) {
+  top: calc(anchor(bottom) - 44px);
+}
+body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] .dshModes {
+  background: var(--dsh-workspace-main-surface) !important;
+}
+body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-panel {
+  background: var(--dsh-workspace-main-surface);
+  max-inline-size: calc(100% - var(--dsh-workspace-nav-width));
+}
+
+/* The board module paints the workspace avatar twice (sidebar identity row and
+   the board breadcrumb). The navigation brand already carries the mark, so the
+   duplicated logos are hidden here. */
+.sk-workspace-layout aside img.size-8.rounded-lg { display: none; }
+.dshWorkContent li button img.size-full.object-cover { display: none; }
+
+/* Board page: keep the breadcrumb and title flush with the workspace area
+   instead of the 24px page gutter. */
+.sk-workspace-layout main { padding-inline-start: 8px; }
+
+/* Keep the original plugin controls and their menu anchors in the caption. */
+/* The code workbench root is a keyboard focus target for the entire pane.
+   Its focusability must not subtract the entire pane from native dragging. */
+html[data-platform=darwin] body[data-dsh-workspace-native=code] .dshWorkContent .cwl-embedded[role=region] {
+  -webkit-app-region: initial;
+}
+html[data-platform=darwin] body[data-dsh-workspace-native] :is(
+  .cwl-conversation-header, .dig-studio-crumb, .dig-wall-head, .bt-head
+) {
+  box-sizing: border-box;
+  min-block-size: var(--dsh-workspace-bar);
+}
+html[data-platform=darwin] body[data-dsh-workspace-native] :is(.dig-studio-crumb, .cwl-conversation-header) {
+  padding-block: 0;
+}
+html[data-platform=darwin] body[data-dsh-workspace-native=agents] [data-dsh-team-chat] header.wSkVaW_header:has(.bt-head) {
+  padding-block-start: 0 !important;
+}
+html[data-platform=darwin] body[data-dsh-workspace-native=board] .sk-workspace-layout main:has(header h1) {
+  padding-block-start: 0;
+}
+html[data-platform=darwin] body[data-dsh-workspace-native=board] .sk-workspace-layout main header > div:has(h1) {
+  order: -1;
+  align-items: center;
+  min-block-size: var(--dsh-workspace-bar);
+}
+/* The project lists still begin below the macOS window controls. */
+html[data-platform=darwin] body[data-dsh-workspace-native] :is(
+  .cwl-embedded .cwl-projects, .dig-body > .dig-project-nav, .sk-workspace-layout > [data-luokui-board-nav]
+) {
+  margin-block-start: var(--dsh-workspace-bar);
+}
+
+/* In fullscreen the docked lists paint up to the top edge. Keep the shell's
+   caption fill behind its own navigation so it cannot cover plugin controls. */
+html[data-platform=darwin][data-fullscreen=true] body:is(
+  [data-dsh-workspace-native=agents], [data-dsh-workspace-native=board],
+  [data-dsh-workspace-native=image], [data-dsh-workspace-native=code]
+)::after {
+  display: none;
+}
+html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-native=agents] > .bt-leftcol:is([data-left=open], [data-left=rail]) {
+  top: 0 !important;
+}
+html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-native] :is(
+  .cwl-embedded .cwl-projects, .dig-body > .dig-project-nav, .sk-workspace-layout > [data-luokui-board-nav]
+) {
+  margin-block-start: 0;
+}

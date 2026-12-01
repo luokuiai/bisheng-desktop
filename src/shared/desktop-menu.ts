@@ -1,7 +1,7 @@
-// Matches the 40 DIP caption row of the upstream Desktop (apps/desktop
-// windows-layout.ts). Harness 0.1.7 sizes its layout, sidebar toggle and
-// right panels from this value through --dsh-windows-titlebar-height.
-export const WINDOWS_TITLEBAR_HEIGHT = 40
+// Caption row height for the frameless window. Windows 11 draws its own
+// controls at ~32 DIP, so the overlay, the workspace bar and the injected
+// --dsh-windows-titlebar-height all follow this single value.
+export const WINDOWS_TITLEBAR_HEIGHT = 32
 
 export const desktopMenuCommands = [
   'connect-phone',

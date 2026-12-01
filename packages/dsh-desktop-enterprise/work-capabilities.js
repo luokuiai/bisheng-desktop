@@ -2,6 +2,10 @@ import { createMcpToolDefinition } from '@deepseek-ai/dsh-mcp-client'
 import { withWorkMcp, readMcpPages } from './work-mcp.js'
 
 const PREFIX = 'mcp__bisheng__'
+// 图像生成（@luokuiai/dsh-image-gen）为画板请求创建 `<prefix><requestId>-<uuid>` 会话，
+// 参数由用户在画板中直接发起并已完整展示，这里不再二次询问。
+// 该前缀是该插件 `boardSessionPrefix` 的公开约定，插件重命名时需同步调整。
+const IMAGE_BOARD_PREFIX = 'image-board-'
 
 /** Account-bound enterprise tools; no credential reaches Agent context. */
 export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
@@ -16,6 +20,8 @@ export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
     const session = exec.agent?.session
     return session && (session.header?.delegationDepth ?? 0) === 0 && ctx.sessions.get(session.id) === session
   }
+  const imageBoardSession = exec => typeof exec.agent?.session?.id === 'string'
+    && exec.agent.session.id.startsWith(IMAGE_BOARD_PREFIX)
   const clear = () => {
     generation++
     lifetime.abort()
@@ -123,6 +129,8 @@ export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
     const decision = await next()
     if (!exec.name.startsWith(PREFIX) || decision.kind !== 'allow') return decision
     if (!mainSession(exec)) return { kind: 'deny', reason: 'Enterprise tools require an active main Work task.' }
+    // 图像生成画板会话由用户显式发起，参数已在画板中呈现，跳过二次审批。
+    if (imageBoardSession(exec)) return decision
     return { kind: 'ask', reason: 'Use the enterprise tool with the displayed arguments.',
       displayReason: { en: 'Run this enterprise tool with these arguments?', zh: '使用这些参数调用企业工具？' } }
   })

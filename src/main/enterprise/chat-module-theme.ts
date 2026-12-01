@@ -17,12 +17,18 @@ export const MODULE_ROUTE_PATTERN = '^/workspace/(capabilities|knowledge|channel
  * (utility overrides apply there too, Chat included); `dsh-module-dark` is the module-only
  * scope where the host owns `html.dark`.
  */
-export function moduleThemeScript(theme: EnterpriseChatPresentation['theme'], palette?: EnterprisePalette): string {
+export function moduleThemeScript(theme: EnterpriseChatPresentation['theme'], palette?: EnterprisePalette, chatSurface?: EnterprisePalette['surface']): string {
+  const paletteCss = palette ? moduleThemePaletteCss(palette) : ''
+  const chatCss = chatSurface
+    ? `html[data-dsh-host-theme] body .dsh-web-chat{--bg-page:${chatSurface.join(' ')};background-color:rgb(var(--bg-page))}
+html[data-dsh-host-theme] body .dsh-web-chat > main{--bg-page:${chatSurface.join(' ')}}
+html[data-dsh-host-theme] body .dsh-web-chat .dsh-chat-surface{--dsh-chat-background:rgb(${chatSurface.join(' ')})}`
+    : ''
   return `(() => {
     const root = document.documentElement;
     root.dataset.dshHostTheme = '${theme}';
     // The palette follows the host theme, so it is rewritten on every delivery rather than once.
-    const paletteCss = ${JSON.stringify(palette ? moduleThemePaletteCss(palette) : '')};
+    const paletteCss = ${JSON.stringify(`${paletteCss}\n${chatCss}`.trim())};
     const paletteStyle = document.getElementById('dsh-host-palette');
     if (paletteCss) {
       const style = paletteStyle || document.createElement('style');
@@ -171,6 +177,9 @@ export function moduleThemePaletteCss(palette: EnterprisePalette): string {
   return [
     `html.dsh-host-dark:root{${body}}`,
     `html.dsh-module-dark body[data-dsh-chat-theme] :is(${CHAT_LAYOUT_SCOPES}){${body}}`,
+    // The deployed shell also declares --bg-page directly on main. Module
+    // content must inherit its host surface across that local declaration.
+    'html.dsh-module-dark body[data-dsh-chat-theme] .dsh-web-chat > main{--bg-page:inherit}',
     ...(palette.composer ? [`html[data-dsh-host-theme=dark] body[data-dsh-chat-theme=dark] .dsh-web-chat{--dsh-composer-bg:${palette.composer.join(' ')}}`] : [])
   ].join('\n')
 }

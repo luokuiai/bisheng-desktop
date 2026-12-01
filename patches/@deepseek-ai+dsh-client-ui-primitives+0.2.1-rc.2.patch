@@ -1,7 +1,13 @@
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/index.js b/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/index.js
 --- a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/index.js
-@@ -5591,8 +5591,22 @@
+@@ -4963,4 +4963,5 @@ function HoverCard({ anchor, content, openDelayMs = 500, disabled = false, groupe
+ 		ref: cardRef,
+ 		className: clsx(css$17.card, variant === "preview" && css$17.preview, inline && css$17.media, copyable && css$17.copyable, copied && css$17.feedback),
++		"data-dsh-hover-card": "",
+ 		"data-closing": closing || void 0,
+ 		style: {
+@@ -5591,8 +5592,22 @@
  * @param props - Reference kind, optional size, and optional CSS class.
  * @returns The corresponding decorative current-color SVG glyph.
  */
@@ -24,7 +30,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/index.js b/n
  		case "session": return jsx(ChatLinesOutlineArtwork, {
  			size,
  			className,
-@@ -11523,7 +11537,7 @@
+@@ -11523,7 +11538,7 @@
  				"aria-label": mention.label,
  				onClick: mention.open,
  				children: [jsx(LinkIconMedium, {
@@ -60,3 +66,33 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/markdo
      } | undefined;
  }
  /**
+diff --git a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/Tooltip.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/Tooltip.d.ts
+--- a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/Tooltip.d.ts
++++ b/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/Tooltip.d.ts
+@@ -20,7 +20,7 @@
+ type TooltipLabel = string | (() => string);
+ /**
+  * Attach a hover/focus tooltip to an anchor element.
+- * @param props.label - bubble text, or a resolver evaluated only while visible; an empty string shows only shortcut keys.
++ * @param props.label - bubble text, a lazy text resolver, or an element for a tooltip without keycaps.
+  * @param props.shortcutKeys - effective key labels rendered as platform-formatted keycaps after optional text.
+  * @param props.side - placement relative to the anchor (default 'right').
+  * @param props.align - horizontal anchor-edge alignment for 'bottom'/'top' bubbles: 'end' pins
+@@ -46,8 +46,6 @@
+  * interaction (a closing menu refocusing its trigger) never raises it.
+  */
+ export declare function Tooltip({ label, shortcutKeys, side, align, delayMs, focusDelayMs, gap, disabled, portal, maxWidth, openOnClick, children }: {
+-    label: TooltipLabel;
+-    shortcutKeys?: readonly string[] | undefined;
+     side?: TooltipSide;
+     align?: 'center' | 'end';
+     delayMs?: number;
+@@ -58,6 +56,6 @@
+     maxWidth?: number;
+     openOnClick?: boolean;
+     children: ReactElement<AnchorProps>;
+-}): import("react").JSX.Element;
++} & ({ label: TooltipLabel; shortcutKeys?: readonly string[] | undefined } | { label: ReactElement; shortcutKeys?: never })): import("react").JSX.Element;
+ export {};
+ //# sourceMappingURL=Tooltip.d.ts.map
+\ No newline at end of file
