@@ -51,11 +51,15 @@ it('keeps release handoff on draft Releases', async () => {
 it.each([
   ['mac-arm64', ['luokui-ai-mac-arm64.dmg', 'luokui-ai-mac-arm64.zip'], 'latest-mac-arm64.yml', 'zip'],
   ['mac-x64', ['luokui-ai-mac-x64.dmg', 'luokui-ai-mac-x64.zip'], 'latest-mac-x64.yml', 'zip'],
-  ['windows-x64', ['luokui-ai-windows-x64-setup.exe'], 'latest.yml', 'exe']
+  ['windows-x64', ['luokui-ai-windows-x64-setup.exe'], 'latest.yml', 'exe'],
+  ['mac-arm64', ['tantan-ai-mac-arm64.dmg', 'tantan-ai-mac-arm64.zip'], 'latest-mac-arm64.yml', 'zip'],
+  ['mac-x64', ['tantan-ai-mac-x64.dmg', 'tantan-ai-mac-x64.zip'], 'latest-mac-x64.yml', 'zip'],
+  ['windows-x64', ['tantan-ai-windows-x64-setup.exe'], 'latest.yml', 'exe']
 ])('exports %s metadata matching the actual updater package', async (target, names, metadataName, extension) => {
   const directory = await temporaryDirectory()
   for (const name of names) await writeFile(path.join(directory, name), `package bytes for ${name}`)
-  const assets = await prepareDevelopmentUpdateAssets(directory, target, '1.2.3-dev.7')
+  const prefix = names[0].startsWith('tantan-ai-') ? 'tantan-ai' : 'luokui-ai'
+  const assets = await prepareDevelopmentUpdateAssets(directory, target, '1.2.3-dev.7', prefix)
   const updatePackage = names.at(-1)
   const bytes = await readFile(path.join(directory, updatePackage))
   const digest = createHash('sha512').update(bytes).digest('base64')
@@ -71,7 +75,7 @@ it.each([
   })
   expect(Number.isNaN(Date.parse(info.releaseDate))).toBe(false)
   expect(findFile(resolveFiles(info, baseUrl), extension).url.href).toBe(new URL(updatePackage, baseUrl).href)
-  await prepareDevelopmentUpdateAssets(directory, target, '1.2.3-dev.7')
+  await prepareDevelopmentUpdateAssets(directory, target, '1.2.3-dev.7', prefix)
   expect(await readFile(assets.metadata, 'utf8')).toBe(contents)
 })
 
@@ -108,18 +112,30 @@ it.each([undefined, '', '  ', 'test-cert.p12'])('uses ad-hoc macOS signing regar
   expect(module.exports.afterSign).toBeUndefined()
 })
 
-it('packages PRs and develop pushes, and uploads original-format assets only on develop pushes', async () => {
+it('packages PRs and pushes on the standard and DTT branches', async () => {
   const source = await readFile(path.resolve(import.meta.dirname, '../.github/workflows/desktop-build.yml'), 'utf8')
   const workflow = YAML.parse(source)
   expect(workflow.on).toEqual({
-    pull_request: { branches: ['develop'] },
-    push: { branches: ['develop'] }
+    pull_request: { branches: ['develop', 'dtt**'] },
+    push: { branches: ['develop', 'dtt**'] }
   })
+  const resolvePrefix = new Function('github', 'startsWith', `return (${workflow.env.DESKTOP_ARTIFACT_PREFIX.slice(3, -2)})`)
+  for (const [ref, baseRef, expected] of [
+    ['refs/heads/develop', '', 'luokui-ai'],
+    ['refs/heads/dtt', '', 'tantan-ai'],
+    ['refs/heads/dtt-develop', '', 'tantan-ai'],
+    ['refs/heads/dtt/feature', '', 'tantan-ai'],
+    ['refs/pull/42/merge', 'dtt', 'tantan-ai'],
+    ['refs/pull/42/merge', 'dtt-develop', 'tantan-ai'],
+    ['refs/pull/42/merge', 'develop', 'luokui-ai']
+  ]) {
+    expect(resolvePrefix({ ref, base_ref: baseRef }, (value, prefix) => value.startsWith(prefix))).toBe(expected)
+  }
   const build = workflow.jobs.build
   expect(build.strategy.matrix.include.map(({ script, installer }) => [script, installer])).toEqual([
-    ['package:dev:mac:arm64', 'luokui-ai-mac-arm64.dmg'],
-    ['package:dev:mac:x64', 'luokui-ai-mac-x64.dmg'],
-    ['package:dev:win', 'luokui-ai-windows-x64-setup.exe']
+    ['package:dev:mac:arm64', 'mac-arm64.dmg'],
+    ['package:dev:mac:x64', 'mac-x64.dmg'],
+    ['package:dev:win', 'windows-x64-setup.exe']
   ])
   const packageStep = build.steps.findIndex(step => step.run === 'npm run ${{ matrix.script }}')
   const artifactStep = build.steps.findIndex(step => step.uses?.startsWith('actions/upload-artifact@'))
@@ -133,8 +149,8 @@ it('packages PRs and develop pushes, and uploads original-format assets only on 
   const upload = build.steps[artifactStep]
   expect(upload.uses).toBe('actions/upload-artifact@v7')
   expect(upload.with).toMatchObject({
-    name: '${{ matrix.installer }}',
-    path: 'dist-dev/${{ matrix.installer }}',
+    name: '${{ env.DESKTOP_ARTIFACT_PREFIX }}-${{ matrix.installer }}',
+    path: 'dist-dev/${{ env.DESKTOP_ARTIFACT_PREFIX }}-${{ matrix.installer }}',
     archive: false,
     overwrite: true,
     'retention-days': 1,
@@ -143,7 +159,7 @@ it('packages PRs and develop pushes, and uploads original-format assets only on 
   const shouldUpload = new Function('github', `return (${upload.if})`)
   expect(shouldUpload({ event_name: 'pull_request', ref: 'refs/pull/1/merge' })).toBe(false)
   expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/develop' })).toBe(true)
-  expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/main' })).toBe(false)
+  expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/dtt' })).toBe(true)
 })
 
 it('only adds update YAML artifacts with the installer retention rules', async () => {
@@ -153,7 +169,7 @@ it('only adds update YAML artifacts with the installer retention rules', async (
   const shouldPrepare = new Function('github', `return (${prepare.if})`)
   expect(shouldPrepare({ event_name: 'pull_request', ref: 'refs/pull/1/merge' })).toBe(false)
   expect(shouldPrepare({ event_name: 'push', ref: 'refs/heads/develop' })).toBe(true)
-  expect(shouldPrepare({ event_name: 'push', ref: 'refs/heads/main' })).toBe(false)
+  expect(shouldPrepare({ event_name: 'push', ref: 'refs/heads/dtt' })).toBe(true)
   expect(steps.indexOf(prepare)).toBeGreaterThan(steps.findIndex(step => step.run === 'npm run ${{ matrix.script }}'))
   const uploads = steps.filter(step => step.uses === 'actions/upload-artifact@v7')
   expect(uploads).toHaveLength(2)
@@ -163,11 +179,14 @@ it('only adds update YAML artifacts with the installer retention rules', async (
     const shouldUpload = new Function('github', `return (${upload.if})`)
     expect(shouldUpload({ event_name: 'pull_request', ref: 'refs/pull/1/merge' })).toBe(false)
     expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/develop' })).toBe(true)
-    expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/main' })).toBe(false)
+    expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/dtt-develop' })).toBe(true)
   }
   const metadata = steps.find(step => step.name === 'Upload development update metadata')
   expect(metadata.with).toMatchObject({ name: '${{ steps.updates.outputs.metadata }}', path: 'dist-dev/${{ steps.updates.outputs.metadata }}', 'if-no-files-found': 'error' })
-  expect(uploads.map(step => step.with.path)).toEqual(['dist-dev/${{ matrix.installer }}', 'dist-dev/${{ steps.updates.outputs.metadata }}'])
+  expect(uploads.map(step => step.with.path)).toEqual([
+    'dist-dev/${{ env.DESKTOP_ARTIFACT_PREFIX }}-${{ matrix.installer }}',
+    'dist-dev/${{ steps.updates.outputs.metadata }}'
+  ])
 })
 
 it('does not expose commercial signing secrets to PR or develop packaging', async () => {
@@ -183,7 +202,10 @@ it.skipIf(process.platform === 'win32').each([
   ['development', 'refs/heads/main', 'dev-123-2'],
   ['signed', 'refs/heads/main', '1.0.3-test.1'],
   ['prerelease', 'refs/heads/main', '1.0.3-rc.1'],
-  ['prerelease', 'refs/tags/v1.0.3', 'v1.0.3']
+  ['prerelease', 'refs/tags/v1.0.3', 'v1.0.3'],
+  ['', 'refs/tags/dtt-v1.0.3', 'dtt-v1.0.3'],
+  ['signed', 'refs/heads/dtt', 'dtt-1.0.3-test.1'],
+  ['prerelease', 'refs/heads/dtt-develop', 'dtt-1.0.3-rc.1']
 ])('prepares the correct draft for %s at %s and rejects published releases', async (mode, ref, expectedTag) => {
   const directory = await temporaryDirectory()
   const workflow = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/release.yml'), 'utf8'))
@@ -207,6 +229,8 @@ if (args[1] === 'view') {
   const env = {
     ...process.env, PATH: `${directory}${path.delimiter}${process.env.PATH}`, CALLS: calls,
     MODE: mode, GITHUB_REF: ref, GITHUB_REF_NAME: ref.split('/').at(-1),
+    DESKTOP_ARTIFACT_PREFIX: ref.startsWith('refs/tags/dtt-') || ref.startsWith('refs/heads/dtt') ? 'tantan-ai' : 'luokui-ai',
+    DTT_DRAFT_TAG_PREFIX: ref.startsWith('refs/heads/dtt') ? 'dtt-' : '',
     SIGNED_VERSION: '1.0.3-test.1', PRERELEASE_TAG: '1.0.3-rc.1', DEV_RELEASE_TAG: 'dev-123-2',
     GITHUB_REPOSITORY: 'example/desktop', GITHUB_SHA: 'example-sha', GITHUB_RUN_ID: '123',
     GITHUB_SERVER_URL: 'https://github.com', GITHUB_STEP_SUMMARY: path.join(directory, 'summary'), PUBLISHED: 'false'
@@ -216,6 +240,7 @@ if (args[1] === 'view') {
   const create = invocations.find(args => args[1] === 'create')
   expect(create.slice(0, 3)).toEqual(['release', 'create', expectedTag])
   expect(create).toContain('--draft')
+  expect(create).toContain(`${env.DESKTOP_ARTIFACT_PREFIX.toUpperCase()} ${expectedTag}`)
   expect(await readFile(env.GITHUB_STEP_SUMMARY, 'utf8')).toContain(`[${expectedTag}](https://github.com/example/desktop/releases/tag/untagged-test)`)
   expect(() => execFileSync('bash', [script], { env: { ...env, PUBLISHED: 'true' }, stdio: 'pipe' }))
     .toThrow()

@@ -9,10 +9,10 @@ import { developmentAssets } from './stage-development-assets.mjs'
 
 const PLATFORMS = { 'mac-arm64': 'arm64', 'mac-x64': 'x64', 'windows-x64': 'windows' }
 
-export async function prepareDevelopmentUpdateAssets(directory, target, version) {
+export async function prepareDevelopmentUpdateAssets(directory, target, version, prefix) {
   assert(Object.hasOwn(PLATFORMS, target), `Unknown development target: ${target}`)
   const platform = PLATFORMS[target]
-  const assets = await developmentAssets(directory, platform)
+  const assets = await developmentAssets(directory, platform, prefix)
   const updatePackage = assets.find(file => file.endsWith(platform === 'windows' ? '.exe' : '.zip'))
   assert(updatePackage, `Missing development update package: ${target}`)
   const hash = createHash('sha512')

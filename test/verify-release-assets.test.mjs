@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { stringify } from 'yaml'
@@ -17,17 +17,17 @@ async function writeFixture(root, name, content) {
   return { url: name, size: content.length, sha512: await digest(content) }
 }
 
-async function createFixture(root) {
-  const armZip = await writeFixture(root, 'luokui-ai-mac-arm64.zip', Buffer.from('PK-arm'))
-  const x64Zip = await writeFixture(root, 'luokui-ai-mac-x64.zip', Buffer.from('PK-x64'))
-  const windows = await writeFixture(root, 'luokui-ai-windows-x64-setup.exe', Buffer.from('MZ-win'))
+async function createFixture(root, prefix = 'luokui-ai') {
+  const armZip = await writeFixture(root, `${prefix}-mac-arm64.zip`, Buffer.from('PK-arm'))
+  const x64Zip = await writeFixture(root, `${prefix}-mac-x64.zip`, Buffer.from('PK-x64'))
+  const windows = await writeFixture(root, `${prefix}-windows-x64-setup.exe`, Buffer.from('MZ-win'))
   const dmg = Buffer.concat([Buffer.alloc(512), Buffer.from('koly')])
-  const armDmg = await writeFixture(root, 'luokui-ai-mac-arm64.dmg', dmg)
-  const x64Dmg = await writeFixture(root, 'luokui-ai-mac-x64.dmg', dmg)
+  const armDmg = await writeFixture(root, `${prefix}-mac-arm64.dmg`, dmg)
+  const x64Dmg = await writeFixture(root, `${prefix}-mac-x64.dmg`, dmg)
   await Promise.all([
-    writeFile(path.join(root, 'luokui-ai-mac-arm64.zip.blockmap'), 'blockmap'),
-    writeFile(path.join(root, 'luokui-ai-mac-x64.zip.blockmap'), 'blockmap'),
-    writeFile(path.join(root, 'luokui-ai-windows-x64-setup.exe.blockmap'), 'blockmap'),
+    writeFile(path.join(root, `${prefix}-mac-arm64.zip.blockmap`), 'blockmap'),
+    writeFile(path.join(root, `${prefix}-mac-x64.zip.blockmap`), 'blockmap'),
+    writeFile(path.join(root, `${prefix}-windows-x64-setup.exe.blockmap`), 'blockmap'),
     writeFile(path.join(root, 'latest-mac.yml'), stringify({ version: '1.2.3', files: [armZip, x64Zip, armDmg, x64Dmg] })),
     writeFile(path.join(root, 'latest.yml'), stringify({ version: '1.2.3', files: [windows] }))
   ])
@@ -50,6 +50,21 @@ describe('release asset verification', () => {
     try {
       await createFixture(root)
       await expect(verifyReleaseAssets(root, '1.2.3', { minimumBytes })).resolves.toBeUndefined()
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('accepts TANTAN-AI assets and rejects a manifest pointing to the standard installer', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'dtt-release-assets-'))
+    try {
+      await createFixture(root, 'tantan-ai')
+      await expect(verifyReleaseAssets(root, '1.2.3', { minimumBytes, prefix: 'tantan-ai' })).resolves.toBeUndefined()
+      const manifest = path.join(root, 'latest.yml')
+      const metadata = await readFile(manifest, 'utf8')
+      await writeFile(manifest, metadata.replace('tantan-ai-windows', 'luokui-ai-windows'))
+      await expect(verifyReleaseAssets(root, '1.2.3', { minimumBytes, prefix: 'tantan-ai' }))
+        .rejects.toThrow('latest.yml has no valid entry for tantan-ai-windows-x64-setup.exe')
     } finally {
       await rm(root, { recursive: true, force: true })
     }

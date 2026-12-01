@@ -106,9 +106,18 @@ it.each([undefined, 'https://updates.example.com/desktop/'])('keeps development 
   expect(config.extraMetadata.dshDesktopUpdatesEnabled).toBe(false)
 })
 
-it('passes the repository update URL variable into both GitHub packaging workflows', async () => {
-  for (const filename of ['release.yml', 'desktop-build.yml']) {
-    const workflow = parse(await readFile(path.join(projectRoot, '.github/workflows', filename), 'utf8'))
-    expect(workflow.env.BISHENG_UPDATE_URL).toBe('${{ vars.BISHENG_UPDATE_URL }}')
-  }
+it.each([undefined, 'https://updates.example.com/dtt'])('keeps the DTT update feed independent with URL %s', value => {
+  vi.stubEnv('DESKTOP_ARTIFACT_PREFIX', 'tantan-ai')
+  vi.stubEnv('BISHENG_UPDATE_URL', 'https://updates.example.com/desktop/')
+  vi.stubEnv('DTT_UPDATE_URL', value)
+  const config = { publish: [{ provider: 'generic' }] }
+  configureUpdateFeed({ packager: { config } })
+  expect(config.publish).toEqual([{ provider: 'generic', url: value ? `${value}/` : '' }])
+  expect(config.extraMetadata.dshDesktopUpdatesEnabled).toBe(Boolean(value))
+})
+
+it('passes the separate repository update variables into the release workflow', async () => {
+  const { env } = parse(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8'))
+  expect(env.BISHENG_UPDATE_URL).toBe('${{ vars.BISHENG_UPDATE_URL }}')
+  expect(env.DTT_UPDATE_URL).toBe('${{ vars.DTT_UPDATE_URL }}')
 })

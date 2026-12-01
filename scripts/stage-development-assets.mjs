@@ -3,16 +3,15 @@ import { execFileSync } from 'node:child_process'
 import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { desktopArtifactPrefix, desktopInstallerNames } from './desktop-artifacts.cjs'
 
-const PLATFORM_FILES = {
-  arm64: ['luokui-ai-mac-arm64.dmg', 'luokui-ai-mac-arm64.zip'],
-  x64: ['luokui-ai-mac-x64.dmg', 'luokui-ai-mac-x64.zip'],
-  windows: ['luokui-ai-windows-x64-setup.exe']
-}
-
-export async function developmentAssets(directory, platform) {
-  const required = PLATFORM_FILES[platform]
-  assert(required, `Unknown development platform: ${platform}`)
+export async function developmentAssets(directory, platform, prefix = desktopArtifactPrefix()) {
+  const installers = desktopInstallerNames(desktopArtifactPrefix(prefix))
+  assert(['arm64', 'x64', 'windows'].includes(platform), `Unknown development platform: ${platform}`)
+  const required = platform === 'windows' ? [installers.windowsX64] : [
+    platform === 'arm64' ? installers.macArm64 : installers.macX64,
+    `${prefix}-mac-${platform}.zip`
+  ]
   const files = []
   for (const name of required) {
     const file = path.join(directory, name)
@@ -22,8 +21,8 @@ export async function developmentAssets(directory, platform) {
   }
   // Development builds disable publishing, so electron-builder may omit updater metadata.
   const optional = platform === 'windows'
-    ? ['luokui-ai-windows-x64-setup.exe.blockmap', 'latest.yml']
-    : [`luokui-ai-mac-${platform}.zip.blockmap`]
+    ? [`${installers.windowsX64}.blockmap`, 'latest.yml']
+    : [`${prefix}-mac-${platform}.zip.blockmap`]
   for (const name of optional) {
     const file = path.join(directory, name)
     try {
