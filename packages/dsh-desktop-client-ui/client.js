@@ -647,7 +647,25 @@ window.__ModuleLoader__.load({
       let active = false, revision = 0, historyRequest = 0, historyDirty = false
       let pendingRemoteId
       let resumeChatAfterSignIn = false
-      const publish = (patch) => { value = { ...value, ...patch }; listeners.forEach(fn => fn()) }
+      const publish = (patch) => {
+        const next = { ...value, ...patch }
+        const routeChanged = next.mode !== value.mode || next.workspacePath !== value.workspacePath ||
+          next.remotePageId !== value.remotePageId || next.pageId !== value.pageId ||
+          next.panelOpen !== value.panelOpen || next.activePanelId !== value.activePanelId ||
+          next.conversationId !== value.conversationId || next.settingsOpen !== value.settingsOpen ||
+          next.signInPromptOpen !== value.signInPromptOpen || next.approvalsOpen !== value.approvalsOpen ||
+          next.accountDialogOpen !== value.accountDialogOpen ||
+          next.settingsSurface?.token !== value.settingsSurface?.token ||
+          next.hostedApp?.slug !== value.hostedApp?.slug
+        // Non-modal overlays are portaled to body and outlive the panel they
+        // belong to. Close them before a route or workspace switch hides the
+        // trigger, including switches driven by native menus or the embedded view.
+        if (routeChanged && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('luokui:close-transient-overlays', { detail: { source: 'desktop-navigation' } }))
+        }
+        value = next
+        listeners.forEach(fn => fn())
+      }
       const currentWorkSession = list => Object.values(list.byId).find(row => (row.retainedBy.mainView ?? 0) > 0)
       const isBlankWorkSession = (current, live) => live
         ? live.blank && live.pendingSubmissions.length === 0 && !live.running && !live.awaitingFirstTurn
