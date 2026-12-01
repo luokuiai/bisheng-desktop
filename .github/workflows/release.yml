@@ -292,7 +292,7 @@ jobs:
       - name: Build ad-hoc ${{ matrix.label }} release package
         if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))
         run: node scripts/verify-target.mjs darwin ${{ matrix.arch }} && npx --no-install electron-builder --mac --${{ matrix.arch }} --publish never --config electron-builder.release.cjs --config.directories.output="$MACOS_OUTPUT_DIR"
-      - name: Build isolated ${{ matrix.label }} development package
+      - name: Build ${{ matrix.label }} branch package
         if: ${{ github.ref_type != 'tag' && (github.event_name != 'workflow_dispatch' || inputs.mode == 'development') }}
         run: node scripts/verify-target.mjs darwin ${{ matrix.arch }} && npx --no-install electron-builder --mac --${{ matrix.arch }} --publish never --config electron-builder.dev.cjs --config.directories.output="$MACOS_OUTPUT_DIR"
       - name: Preserve ${{ matrix.label }} update metadata
@@ -418,7 +418,7 @@ jobs:
       - name: Build Windows release package
         if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))
         run: node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.release.cjs
-      - name: Build isolated Windows development package
+      - name: Build Windows branch package
         if: ${{ github.ref_type != 'tag' && (github.event_name != 'workflow_dispatch' || inputs.mode == 'development') }}
         run: node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs
       - name: Smoke test packaged Windows Harness
@@ -426,7 +426,7 @@ jobs:
         shell: pwsh
         env:
           SMOKE_EXE: ${{ (github.ref_type == 'tag' || inputs.mode == 'signed' || inputs.mode == 'prerelease') && 'dist\win-unpacked\TanTan-AI.exe' || 'dist-dev\win-unpacked\TanTan-AI.exe' }}
-          SMOKE_USERDATA: ${{ (github.ref_type == 'tag' || inputs.mode == 'signed' || inputs.mode == 'prerelease') && 'luokuiai-eai' || 'luokuiai-dev' }}
+          SMOKE_USERDATA: tantanai
         run: |
           $userData = Join-Path $env:APPDATA $env:SMOKE_USERDATA
           $env:BISHENG_DEV_USER_DATA = $userData

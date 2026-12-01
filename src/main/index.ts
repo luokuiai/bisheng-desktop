@@ -422,20 +422,7 @@ function appendPluginRecoveryDetectionLog(plugins: readonly string[]): void {
   }
 }
 
-function isDevelopmentBuild(): boolean {
-  if (!app.isPackaged) return true
-
-  try {
-    const metadata = JSON.parse(
-      readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')
-    ) as { dshDesktopChannel?: unknown }
-    return metadata.dshDesktopChannel === 'development'
-  } catch {
-    return false
-  }
-}
-
-const developmentBuild = isDevelopmentBuild()
+const developmentBuild = !app.isPackaged
 
 /**
  * Record a renderer/GPU process loss in the harness log so the cause survives
