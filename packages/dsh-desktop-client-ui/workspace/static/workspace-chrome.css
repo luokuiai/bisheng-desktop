@@ -632,7 +632,9 @@ body[data-dsh-workspace-scene=chat] .dshWorkPickerBelow:dir(rtl) { transform-ori
 .dshWorkspaceRail :is(.dshWorkspaceRoute,.dshWorkspaceNavBrand) {
   flex:none; display:grid; place-items:center; width:35px; height:33px; border-radius:8px; color:var(--dsw-alias-label-secondary);
 }
-.dshWorkspaceRail .dshWorkspaceNavBrand img { width:23px; height:23px; }
+.dshWorkspaceRail .dshWorkspaceRoute > :is(svg, img) { inline-size: 21px; block-size: 21px; }
+.dshWorkspaceRail .dshWorkspaceMultiAgentIcon { scale: 1.15; }
+.dshWorkspaceRail .dshWorkspaceNavBrand img { inline-size: 27px; block-size: 27px; }
 :is(.dshWorkspaceRail,.dshWorkspaceDirectory)[aria-hidden=true] { transform:translateX(-100%); visibility:hidden; }
 @media (max-width:1023px) {
   body[data-dsh-workspace-scene=chat] { --dsh-workspace-context-width:clamp(156px,21vw,216px); }
