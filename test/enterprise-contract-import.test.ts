@@ -31,8 +31,8 @@ describe('enterprise contract package export', () => {
 
   it('can dynamically import deep-link helpers from the package export', async () => {
     const deepLink = await import('dsh-desktop-enterprise/deep-link')
-    expect(deepLink.ENTERPRISE_LOGIN_PROTOCOL).toBe('luokuiai')
-    expect(deepLink.ENTERPRISE_LOGIN_DEV_PROTOCOL).toBe('luokuiai-dev')
+    expect(deepLink.ENTERPRISE_LOGIN_PROTOCOL).toBe('tantanai')
+    expect(deepLink.ENTERPRISE_LOGIN_DEV_PROTOCOL).toBe('tantanai-dev')
     expect(deepLink.normalizeEnterpriseServerUrl('https://platform.example.com')).toBe(
       'https://platform.example.com'
     )
@@ -58,7 +58,7 @@ describe('enterprise contract package export', () => {
       deepLink.ENTERPRISE_LOGIN_PROTOCOL
     )
 
-    const developmentAppPath = await mkdtemp(path.join(tmpdir(), 'luokuiai-login-channel-'))
+    const developmentAppPath = await mkdtemp(path.join(tmpdir(), 'tantanai-login-channel-'))
     try {
       await writeFile(path.join(developmentAppPath, 'package.json'), JSON.stringify(developmentConfig.extraMetadata))
       electronApp.getAppPath.mockReturnValue(developmentAppPath)

@@ -1,5 +1,5 @@
-export declare const ENTERPRISE_LOGIN_PROTOCOL = "luokuiai"
-export declare const ENTERPRISE_LOGIN_DEV_PROTOCOL = "luokuiai-dev"
+export declare const ENTERPRISE_LOGIN_PROTOCOL = "tantanai"
+export declare const ENTERPRISE_LOGIN_DEV_PROTOCOL = "tantanai-dev"
 export interface EnterpriseLoginDeepLink {
   url: string
   serverUrl: string

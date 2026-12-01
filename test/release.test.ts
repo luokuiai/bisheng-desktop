@@ -362,7 +362,7 @@ describe('GitHub release contract', () => {
     expect(packageJson.build.productName).toBe('LUOKUI-AI')
     expect(packageJson.build.win.executableName).toBe('LUOKUI-AI')
     expect(packageJson.build.protocols).toEqual([
-      { name: 'LUOKUI-AI Enterprise Login', schemes: ['luokuiai'] }
+      { name: 'LUOKUI-AI Enterprise Login', schemes: ['tantanai'] }
     ])
     expect(packageJson.build.publish).toEqual([
       {
@@ -445,7 +445,7 @@ describe('GitHub release contract', () => {
     expect(developmentConfig.productName).toBe('LUOKUI-AI')
     expect(developmentConfig.extraMetadata.productName).toBe('LUOKUI-AI')
     expect(developmentConfig.protocols).toEqual([
-      { name: 'LUOKUI-AI Enterprise Login', schemes: ['luokuiai-dev'] }
+      { name: 'LUOKUI-AI Enterprise Login', schemes: ['tantanai-dev'] }
     ])
     expect(developmentConfig.directories.output).toBe('dist-dev')
     expect(developmentConfig.extraMetadata.dshDesktopChannel).toBe('development')

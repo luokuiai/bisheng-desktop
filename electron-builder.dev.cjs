@@ -7,7 +7,7 @@ module.exports = {
   protocols: [
     {
       name: packageJson.build.protocols[0].name,
-      schemes: ['luokuiai-dev']
+      schemes: ['tantanai-dev']
     }
   ],
   directories: {
