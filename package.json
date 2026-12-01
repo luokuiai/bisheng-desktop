@@ -344,7 +344,7 @@
     "koffi": "3.1.5"
   },
   "build": {
-    "appId": "com.luokuiai.eai",
+    "appId": "com.tantanai.eai",
     "productName": "TanTan-AI",
     "asar": true,
     "asarUnpack": [
