@@ -701,6 +701,12 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 
 .contribution-cell[data-tier="0"] { background-color: var(--contribution-tier-0); }
+/* On dark surfaces the empty tier shares the card fill, so the grid loses its
+   lines. Outline the empty cells the way the light surface already reads. */
+.dark .contribution-cell[data-tier="0"],
+body[data-ds-dark-theme] .contribution-cell[data-tier="0"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 22%, transparent);
+}
 .contribution-cell[data-tier="1"] { background-color: var(--contribution-tier-1); }
 .contribution-cell[data-tier="2"] { background-color: var(--contribution-tier-2); }
 .contribution-cell[data-tier="3"] { background-color: var(--contribution-tier-3); }
