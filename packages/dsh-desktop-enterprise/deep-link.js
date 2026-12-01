@@ -1,5 +1,5 @@
-export const ENTERPRISE_LOGIN_PROTOCOL = 'luokuiai'
-export const ENTERPRISE_LOGIN_DEV_PROTOCOL = 'luokuiai-dev'
+export const ENTERPRISE_LOGIN_PROTOCOL = 'tantanai'
+export const ENTERPRISE_LOGIN_DEV_PROTOCOL = 'tantanai-dev'
 
 function isEnterpriseLoginProtocol(protocol) {
   return protocol === `${ENTERPRISE_LOGIN_PROTOCOL}:` || protocol === `${ENTERPRISE_LOGIN_DEV_PROTOCOL}:`

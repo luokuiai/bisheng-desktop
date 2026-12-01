@@ -4,7 +4,7 @@
 
 本仓库是独立的私有仓库，保留上游 Git 历史。初始化基线为上游 `main` 的 `a23788a7817b4f3980e3c4aa96ed48e24e653e74`。协作与同步方式见 [私有仓库开发说明](docs/bisheng-work.md)。
 
-LUOKUI-AI 的 Windows 可执行文件为 `LUOKUI-AI.exe`，发布资产使用 `luokui-ai` 文件名前缀。企业登录入口为 `luokuiai://login`，开发通道使用 `luokuiai-dev://login`。安装标识和 Profile 兼容策略见 [发布手册](docs/release-runbook.md)。生产包通过 `BISHENG_UPDATE_URL` 设置更新地址，留空时关闭在线更新。正式版更新资产导出至 Actions artifacts，测试和预发布渠道仍使用 ModelScope。**以下下载、发布及产品介绍均属于上游 DSH Desktop。** 上游及第三方代码保留各自许可，新增非开源功能应明确其授权范围。
+LUOKUI-AI 的 Windows 可执行文件为 `LUOKUI-AI.exe`，发布资产使用 `luokui-ai` 文件名前缀。企业登录入口为 `tantanai://login`，开发通道使用 `tantanai-dev://login`。安装标识和 Profile 兼容策略见 [发布手册](docs/release-runbook.md)。生产包通过 `BISHENG_UPDATE_URL` 设置更新地址，留空时关闭在线更新。正式版更新资产导出至 Actions artifacts，测试和预发布渠道仍使用 ModelScope。**以下下载、发布及产品介绍均属于上游 DSH Desktop。** 上游及第三方代码保留各自许可，新增非开源功能应明确其授权范围。
 
 ---
 
