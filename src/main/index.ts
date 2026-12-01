@@ -565,7 +565,7 @@ function applyWindowChromeTheme(window: BrowserWindow, isDark: boolean): void {
 
 function configureAppIdentity(): void {
   configureNotificationIdentity(app, process.platform, developmentBuild)
-  app.setName('LUOKUI-AI')
+  app.setName('TanTan-AI')
   // Keep this directory explicit. Harness stores workspaces, sessions,
   // credentials, and custom presets below userData, so deriving the path from
   // app.getName() would make a later display-name change look like a fresh install.
@@ -1030,10 +1030,10 @@ function ensureTray(): void {
 
   const locale = harnessLocale()
   tray = new Tray(desktopIconPath())
-  tray.setToolTip('LUOKUI-AI')
+  tray.setToolTip('TanTan-AI')
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: locale === 'zh' ? '显示 LUOKUI-AI' : 'Show LUOKUI-AI', click: restoreMainWindow },
+      { label: locale === 'zh' ? '显示 TanTan-AI' : 'Show TanTan-AI', click: restoreMainWindow },
       { type: 'separator' },
       { label: locale === 'zh' ? '退出' : 'Exit', click: () => app.quit() }
     ])
@@ -1773,7 +1773,7 @@ function registerHarnessHandlers(): void {
   ipcMain.removeHandler('harness:restart')
   ipcMain.handle('harness:restart', async (event) => {
     if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) {
-      throw new Error('Harness restart is only available from the LUOKUI-AI window.')
+      throw new Error('Harness restart is only available from the TanTan-AI window.')
     }
     if (runtime.snapshot().phase !== 'ready') {
       throw new Error('Harness is not ready to restart.')
@@ -1849,7 +1849,7 @@ function registerHarnessHandlers(): void {
   ipcMain.handle('desktop-titlebar:set-theme', (event, isDark: unknown) => {
     assertTrustedMainWindowEvent(event)
     if (typeof isDark !== 'boolean') {
-      throw new Error('The LUOKUI-AI titlebar theme must be a boolean.')
+      throw new Error('The TanTan-AI titlebar theme must be a boolean.')
     }
     if (mainWindow) {
       applyWindowChromeTheme(mainWindow, isDark)
@@ -1885,7 +1885,7 @@ function assertTrustedMainWindowEvent(event: IpcMainInvokeEvent): void {
     event.sender !== mainWindow.webContents ||
     event.senderFrame !== mainWindow.webContents.mainFrame
   ) {
-    throw new Error('This action is only available from the main LUOKUI-AI window.')
+    throw new Error('This action is only available from the main TanTan-AI window.')
   }
 }
 
@@ -1923,8 +1923,8 @@ async function showAbout(window: BrowserWindow): Promise<void> {
   const checkForUpdatesLabel = locale === 'zh' ? '检查更新' : 'Check for Updates'
   const result = await dialog.showMessageBox(window, {
     type: 'info',
-    title: 'LUOKUI-AI',
-    message: locale === 'zh' ? '关于 LUOKUI-AI' : 'About LUOKUI-AI',
+    title: 'TanTan-AI',
+    message: locale === 'zh' ? '关于 TanTan-AI' : 'About TanTan-AI',
     detail: aboutDetail(
       app.getVersion(),
       bundledHarnessVersion(bundledRuntimeRoot()),
@@ -2076,7 +2076,7 @@ function showUnexpectedError(error: unknown): void {
   void (async () => {
     while (!quitting && !gpuFallbackRelaunching) {
       const { response } = await dialog.showMessageBox({
-        type: 'error', title: 'LUOKUI-AI',
+        type: 'error', title: 'TanTan-AI',
         message: zh ? '应用窗口无法继续加载' : 'The application window could not load',
         detail: message, buttons: zh ? ['退出', '重新启动', '恢复配置'] : ['Quit', 'Restart', 'Recover Configuration'],
         defaultId: 0, cancelId: 0, noLink: true
@@ -2091,7 +2091,7 @@ function showUnexpectedError(error: unknown): void {
     }
   })().catch((failure: unknown) => {
     console.error('[desktop] native recovery failed', failure)
-    dialog.showErrorBox('LUOKUI-AI', message)
+    dialog.showErrorBox('TanTan-AI', message)
   }).finally(() => { nativeRecoveryActive = false })
 }
 
@@ -3275,7 +3275,7 @@ function installMenu(): void {
           label: app.name,
           submenu: [
             {
-              label: isChinese ? '关于 LUOKUI-AI' : 'About LUOKUI-AI',
+              label: isChinese ? '关于 TanTan-AI' : 'About TanTan-AI',
               click: () => {
                 if (mainWindow && !mainWindow.isDestroyed()) {
                   void showAbout(mainWindow).catch(showUnexpectedError)
@@ -3384,7 +3384,7 @@ async function showMobilePairing(): Promise<void> {
     const options: MessageBoxOptions = {
       type: 'info',
       message: zh ? 'Harness 仍在启动。' : 'Harness is still starting.',
-      detail: zh ? '请等待 LUOKUI-AI 就绪后再连接手机。' : 'Wait until LUOKUI-AI is ready, then connect your phone again.',
+      detail: zh ? '请等待 TanTan-AI 就绪后再连接手机。' : 'Wait until TanTan-AI is ready, then connect your phone again.',
       buttons: [zh ? '确定' : 'OK']
     }
     await (mainWindow ? dialog.showMessageBox(mainWindow, options) : dialog.showMessageBox(options))

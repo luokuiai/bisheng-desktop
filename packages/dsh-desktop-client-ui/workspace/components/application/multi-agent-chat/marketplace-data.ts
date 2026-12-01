@@ -18,7 +18,7 @@ const plugin = (id: NonNullable<MarketplaceItem["logo"]>, name: string, category
   apps: [name], skills: [{ name: skill, description }],
 });
 const bot = (id: string, name: string, category: string, description: string, detail: string, avatar: Partial<AvatarConfig>, skills: MarketplaceItem["skills"]): MarketplaceItem => ({
-  id, name, kind: "bot", category, description, detail, developer: "LUOKUI-AI", website: "/", avatar: { ...FOLD_CONFIG, ...avatar }, apps: [], skills,
+  id, name, kind: "bot", category, description, detail, developer: "TanTan-AI", website: "/", avatar: { ...FOLD_CONFIG, ...avatar }, apps: [], skills,
 });
 
 /** A local demo catalog. Adding a plugin does not authenticate a third-party account. */

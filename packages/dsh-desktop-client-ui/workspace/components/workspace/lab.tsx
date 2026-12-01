@@ -254,7 +254,7 @@ export function ComponentLab() {
     <main className="mx-auto flex w-full max-w-[1336px] flex-col gap-7 px-5 py-7 sm:px-8 lg:px-9 lg:py-9">
       <div className="flex flex-col gap-2">
         <h1 className="text-display-4-semibold">组件实验室</h1>
-        <p className="text-headline-regular text-text-secondary">试用 LUOKUI-AI 的组件。这里的上传、检索和执行事件使用示例数据。</p>
+        <p className="text-headline-regular text-text-secondary">试用 TanTan-AI 的组件。这里的上传、检索和执行事件使用示例数据。</p>
       </div>
       <nav aria-label="组件分类" className="flex flex-wrap gap-2">
         {sections.map(({ id, title }) => <a key={id} href={`#${id}`} className="rounded-xl border border-border-button-default px-3 py-2 text-body-medium text-text-secondary transition-colors duration-150 hover:bg-background-secondary-hover focus-visible:outline-2 focus-visible:outline-border-focus-ring">{title}</a>)}

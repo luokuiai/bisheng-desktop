@@ -88,7 +88,7 @@ import { DashboardShell } from "@/components/application/dashboard/dashboard-she
 export const metadata: Metadata = {
   title: "首页仪表盘模板",
   description:
-    "LUOKUI-AI 仪表盘模板，包含导航、指标卡、柱状图和客户表格。",
+    "TanTan-AI 仪表盘模板，包含导航、指标卡、柱状图和客户表格。",
 };
 
 const PREVIEW_CODE = \`import { DashboardShell } from "@/components/application/dashboard/dashboard-shell";
@@ -104,7 +104,7 @@ export default function HomeDashboardDetail() {
     <ComponentDetail
       wide
       breadcrumb={[
-        { label: "LUOKUI-AI", href: "/" },
+        { label: "TanTan-AI", href: "/" },
         { label: "Components", href: "/components" },
         { label: "首页仪表盘" },
       ]}

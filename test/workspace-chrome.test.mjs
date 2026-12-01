@@ -131,7 +131,7 @@ it('shows the brand without a home action and keeps native and enterprise destin
     const brand = visible.querySelector('.dshWorkspaceNavBrand')
     expect(brand.closest('button, a, [role=button], [tabindex]')).toBeNull()
     expect(brand.querySelector('img').getAttribute('src')).toBe('/desktop-workspace/luokui-ai-logo.png')
-    expect(brand.textContent).toBe(compact ? '' : 'LUOKUI-AI')
+    expect(brand.textContent).toBe(compact ? '' : 'TanTan-AI')
     expect(visible.querySelector('[data-workspace-route="/"]')).toBeNull()
     brand.click()
     expect(navigate).not.toHaveBeenCalled()

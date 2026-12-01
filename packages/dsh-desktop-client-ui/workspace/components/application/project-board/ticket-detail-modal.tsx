@@ -134,7 +134,7 @@ export function TicketDetailModal({ isOpen, dialogRef, ticket, column, columns, 
           <header className="flex shrink-0 items-center justify-between gap-3 px-6 pt-6 pb-5 max-sm:px-4 max-sm:pt-4">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <div className="flex min-w-0 items-center gap-0.5 text-body-2-medium text-text-secondary">
-                <span className="shrink-0">LUOKUI-AI 设计任务</span>
+                <span className="shrink-0">TanTan-AI 设计任务</span>
                 <RiArrowRightSLine className="size-[15px] shrink-0 rtl:rotate-180" aria-hidden />
                 <span className="shrink-0">{ticket.code}</span>
                 <RiArrowRightSLine className="size-[15px] shrink-0 rtl:rotate-180" aria-hidden />
@@ -241,7 +241,7 @@ export function TicketDetailModal({ isOpen, dialogRef, ticket, column, columns, 
                         </Checkbox>)}
                       </DropdownPopover>
                     </Dropdown>
-                    <PropertySelect label="所属项目" value={ticket.project} options={["vibl", "firstview", "LUOKUI-AI"].map((project) => ({ id: project, label: displayProjectName(project) }))} onChange={(project) => onUpdate({ project })}
+                    <PropertySelect label="所属项目" value={ticket.project} options={["vibl", "firstview", "TanTan-AI"].map((project) => ({ id: project, label: displayProjectName(project) }))} onChange={(project) => onUpdate({ project })}
                       renderValue={<span className="flex items-center gap-1.5"><RiFolder6Line className="size-[18px] text-foreground-icon-secondary" aria-hidden />{displayProjectName(ticket.project)}</span>} />
                   </div>
                 </div>

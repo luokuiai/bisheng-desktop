@@ -497,6 +497,11 @@ body[data-dsh-workspace-scene]:not(:has(.dshWorkspaceAccount > *))
 .dshWorkspaceDirectory .dshWorkspaceRoute svg { width:16px; height:16px; }
 .dshWorkspaceDirectory .dshWorkspaceMultiAgentIcon { margin-inline: -2px; }
 .dshWorkspaceDirectory .dshWorkspaceNavBrand img { width:20px; height:20px; flex:none; object-fit:contain; }
+/* The brand ships a separate inverse symbol for dark surfaces, so the mark is
+   artwork rather than a tint token. Both images keep the same box. */
+.dshWorkspaceNavBrand img.dshWorkspaceNavMarkDark { display:none; }
+body[data-ds-dark-theme] .dshWorkspaceNavBrand img.dshWorkspaceNavMarkLight { display:none; }
+body[data-ds-dark-theme] .dshWorkspaceNavBrand img.dshWorkspaceNavMarkDark { display:block; }
 .dshWorkspaceDirectory .dshWorkspaceNavBrand strong {
   color:var(--dsw-alias-label-primary); font-weight:650; letter-spacing:-.025em;
 }

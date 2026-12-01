@@ -238,7 +238,7 @@ export function DashboardTeamMenu({
 
           {/* Footer */}
           <div className="flex w-full items-center justify-between px-2 pt-1 pb-2">
-            <span className="text-body-2-medium whitespace-nowrap text-text-tertiary">LUOKUI-AI</span>
+            <span className="text-body-2-medium whitespace-nowrap text-text-tertiary">TanTan-AI</span>
             <span className="inline-flex items-center justify-center rounded-sm bg-background-tertiary-default px-1 py-px text-body-2-medium whitespace-nowrap text-text-tertiary">
               v1.0.1
             </span>
