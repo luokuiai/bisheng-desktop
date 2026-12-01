@@ -1223,7 +1223,8 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       const fit = () => {
         let right = bounds?.x ?? 0
         let railHint
-        const floating = bounds ? [...document.querySelectorAll(floatingSelector)] : []
+        // The account menu overlays the page instead of drawing beside it.
+        const floating = bounds ? [...document.querySelectorAll(floatingSelector)].filter(element => !element.matches('.dshAccountMenu')) : []
         for (const element of offsets.keys()) {
           if (floating.includes(element)) continue
           element.style.removeProperty(offsetProperty)
@@ -1606,6 +1607,10 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           const chatVisible = nativeChat && !modalPresent && !safeModePageOpen && !hostOverlayOpen && botSidebarMode !== 'drawer'
           const remotePageVisible = remotePage && !modalPresent && !safeModePageOpen && !hostOverlayOpen && botSidebarMode !== 'drawer'
           const settingsVisible = remote && !hostOverlayOpen && state.connected && remote.bounds.width > 0 && remote.bounds.height > 0
+          // The account menu is host DOM above the native view. Capture the page
+          // under it instead of narrowing the viewport, which reflows the page.
+          const accountMenuOpen = state.phase === 'ready' && (nativeChat || remotePage) &&
+            [...document.querySelectorAll('body > .dshAccountMenu')].some(menu => menu.checkVisibility({ checkVisibilityCSS: true }))
           const wideSidebar = chatVisible && document.querySelector('[data-dsh-sidebar-root][data-dsh-sidebar-wide="true"]')?.getBoundingClientRect()
           const overlayBounds = settingsVisible ? remote.bounds
             : chatVisible ? { x: Math.max(baseX, previewRight), y, height, wideSidebar }
@@ -1626,6 +1631,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
               ? { showNavigationToggle: true } : {}),
             ...(railHint ? { railHint } : {}),
             ...(modalPresent && !safeModePageOpen && (nativeChat || remotePage) ? { backdrop: true } : {}),
+            ...(accountMenuOpen && !modalPresent && !safeModePageOpen ? { backdrop: true } : {}),
             ...(remote ? { settings: remote.section } : {}),
             ...(palette ? { palette } : {}),
             ...(workspaceCard ? { workspaceCard } : {}),
@@ -1698,6 +1704,13 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           }
         })
         railMount.observe(document.body, { childList: true, subtree: true })
+        // The account menu portals on open and unmounts on close.
+        const accountMenuMount = new MutationObserver(records => {
+          const affectsMenu = node => node.nodeType === 1 &&
+            (node.matches('.dshAccountMenu') || node.querySelector('.dshAccountMenu') !== null)
+          if (records.some(record => [...record.addedNodes, ...record.removedNodes].some(affectsMenu))) present()
+        })
+        accountMenuMount.observe(document.body, { childList: true })
         syncRails()
         if (modes) resize.observe(modes)
         if (panel.current) resize.observe(panel.current)
@@ -1730,6 +1743,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         return () => {
           modes?.removeAttribute('data-workspace-narrow-dock')
           railMount.disconnect()
+          accountMenuMount.disconnect()
           sidebarPreviewColumn?.removeEventListener('transitionrun', onPreviewMotion)
           for (const rail of rails) observeRailMotion(rail, false)
           if (railFrame !== null) cancelAnimationFrame(railFrame)
@@ -2970,11 +2984,11 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       .pI_x6G_frame[data-sidebar-collapsed] > .pI_x6G_sidebarCol {
         visibility: hidden;
       }
-      html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]
+      html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene])
       .pI_x6G_frame[data-sidebar-collapsed]:not([data-dsh-sidebar-preview]) > .pI_x6G_sidebarCol {
         visibility: hidden;
       }
-      html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]
+      html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene])
       .pI_x6G_frame[data-dsh-sidebar-preview] > .pI_x6G_sidebarCol {
         position: absolute;
         inset-block: 0;
@@ -2994,7 +3008,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"] .pI_x6G_frame[data-animating]:not([data-dragging]) {
           transition: grid-template-columns 150ms cubic-bezier(.25,.75,.25,1);
         }
-        html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]
+        html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene])
         .pI_x6G_frame[data-sidebar-collapsed]:not([data-dsh-sidebar-preview]) > .pI_x6G_sidebarCol {
           transition: visibility 0s linear 150ms;
           pointer-events: none;
@@ -3003,17 +3017,17 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           opacity: 1;
           transition: none;
         }
-        html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]
+        html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene])
         .pI_x6G_frame[data-dsh-sidebar-preview] > .pI_x6G_sidebarCol {
           translate: 0 0;
           transition: translate 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
         }
-        html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]
+        html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene])
         .pI_x6G_frame[data-sidebar-collapsed]:is(:not([data-dsh-sidebar-preview]), [data-dsh-sidebar-preview-closing]) > .pI_x6G_sidebarCol {
           translate: calc(-100% - 8px) 0;
         }
       }
-      html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]
+      html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene])
       .pI_x6G_frame[data-dsh-sidebar-preview] [data-dsh-sidebar-root] {
         max-inline-size: 100%;
         padding-block-start: 8px;
@@ -3523,7 +3537,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           body[data-dsh-desktop-ui="dsh"] .dshWorkContent .t-XoWW_pageHeading {
             padding-block-start: 0 !important;
           }
-          html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]
+          html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene])
           .pI_x6G_frame[data-sidebar-collapsed]:has(> [data-shell-leading]) .dshWorkContent :is(
             [data-plugin-panel] > header[data-window-drag], [data-testid="task-manager-page"] .t-XoWW_pageHeading, .dshWbMarketHeader, .workspace-template > header, .dig-head
           ) {

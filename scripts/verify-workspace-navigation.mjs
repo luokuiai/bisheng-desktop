@@ -120,6 +120,10 @@ try {
       await win.loadFile(${JSON.stringify(sidebarFixture)})
       const run = js => win.webContents.executeJavaScript(js)
       const expandedWidth = await run('parseFloat(getComputedStyle(document.body).getPropertyValue("--dsh-workspace-sidebar-width"))')
+      const navIcons = await run('Array.from(document.querySelectorAll(".dshWorkspaceRail, .dshWorkspaceDirectory"), nav => { const button = document.createElement("button"); button.className = "dshWorkspaceRoute"; button.innerHTML = "<svg></svg>"; nav.append(button); const width = getComputedStyle(button.firstElementChild).width; button.remove(); return [nav.className, width] })')
+      assert.deepEqual(Object.fromEntries(navIcons), { dshWorkspaceDirectory: '16px', dshWorkspaceRail: '21px' })
+      const ghost = await run('(() => { const panel = document.createElement("section"); panel.dataset.pluginPanel = ""; const button = document.createElement("button"); button.className = "bg-button-ghost-background"; button.textContent = "Refresh"; panel.append(button); document.body.append(panel); const style = getComputedStyle(button); const result = [style.backgroundColor, style.color]; panel.remove(); return result })()')
+      assert.deepEqual(ghost, ['rgba(0, 0, 0, 0)', 'rgb(51, 51, 51)'], 'Plugin toolbar ghost buttons stay neutral')
       const pixel = async (x, y=100) => Array.from((await win.webContents.capturePage({x,y,width:1,height:1})).toBitmap().subarray(0,3))
       let sidebarFrames = 0
       for (const theme of ['light','dark']) {
@@ -196,12 +200,17 @@ try {
         'const modes = document.querySelector(".dshModes"); modes.innerHTML = "<section class=dshRemoteContent></section>";' +
         'const toolbar = document.querySelector(".dshWorkspaceToolbar"); const regions = () => [getComputedStyle(modes).marginBlockStart, getComputedStyle(toolbar).webkitAppRegion];' +
         'const windowed = regions(); document.documentElement.dataset.fullscreen = "true"; return [windowed, regions()] })()')
-      assert.deepEqual(remoteCaption, [['-50px', 'drag'], ['-40px', 'drag']], 'Remote modules occupy their own caption without an extra host row')
+      assert.deepEqual(remoteCaption, [['-50px', 'drag'], ['-32px', 'drag']], 'Remote modules occupy their own caption without an extra host row')
       await win.loadFile(${JSON.stringify(join(temporary, 'host.html'))})
       win.show()
       win.focus()
       const view = new WebContentsView({webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}})
       win.contentView.addChildView(view)
+      view.setBounds({x:200,y:0,width:700,height:600})
+      await view.webContents.loadURL('data:text/html,' + encodeURIComponent('<!doctype html><html data-bisheng-surface="desktop" data-dsh-page="apps"><style>body{margin:0}.luokui-app-catalog-heading{display:flex;flex-direction:column;align-items:center;padding-inline:18px}.luokui-app-search{width:220px}</style><main id="root" class="dsh-web-chat luokui-app-catalog" data-catalog="mine"><header class="luokui-app-catalog-heading"><div class="luokui-app-catalog-heading-copy">Recently used</div><input class="luokui-app-search" aria-label="Search apps"></header></main></html>'))
+      await view.webContents.insertCSS(chatLayoutCss('darwin'))
+      const appHeading = await view.webContents.executeJavaScript('(() => { const h = document.querySelector("header"); const [label, search] = h.children; const center = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2 }; return { direction: getComputedStyle(h).flexDirection, centerGap: Math.abs(center(search) - center(label)), searchRegion: getComputedStyle(search).webkitAppRegion } })()')
+      assert.deepEqual(appHeading, { direction: 'row', centerGap: 0, searchRegion: 'no-drag' })
       view.setBounds({x:420,y:48,width:600,height:560})
       const contentMotion = ${JSON.stringify(contentMotion)}
       await win.webContents.insertCSS(contentMotion)
