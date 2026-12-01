@@ -19,14 +19,31 @@ export function useDismissOnOutsidePress(
   useEffect(() => {
     if (!isOpen) return;
 
+    const dismiss = () => onDismiss();
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       if (refs.some((ref) => ref.current?.contains(target))) return;
-      onDismiss();
+      dismiss();
+    };
+    // Electron's embedded enterprise view focuses outside this document, so a
+    // pointerdown never reaches us. A blur or an explicit navigation request
+    // must dismiss a non-modal surface before its anchor is hidden.
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") dismiss();
     };
 
     document.addEventListener("pointerdown", handlePointerDown, true);
-    return () => document.removeEventListener("pointerdown", handlePointerDown, true);
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("blur", dismiss);
+    window.addEventListener("pagehide", dismiss);
+    window.addEventListener("luokui:close-transient-overlays", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("blur", dismiss);
+      window.removeEventListener("pagehide", dismiss);
+      window.removeEventListener("luokui:close-transient-overlays", dismiss);
+    };
   }, [isOpen, onDismiss, refs]);
 }
 
