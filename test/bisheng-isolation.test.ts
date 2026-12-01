@@ -7,7 +7,7 @@ import { resolveDesktopUserData } from '../src/main/desktop-user-data'
 
 const projectRoot = path.resolve(import.meta.dirname, '..')
 
-describe('LUOKUI-AI installation identity', () => {
+describe('TanTan-AI installation identity', () => {
   it('clears the production session marker only from the production installer', async () => {
     const installer = await readFile(path.join(projectRoot, 'build', 'installer.nsh'), 'utf8')
 
@@ -23,7 +23,7 @@ describe('LUOKUI-AI installation identity', () => {
     expect(main).not.toContain('shouldOfferWebHomeImport')
     expect(main).toMatch(/app\.setPath\('userData', resolveDesktopUserData\(\s*app\.getPath\('appData'\),\s*developmentBuild,\s*process\.env\.BISHENG_DEV_USER_DATA\s*\)\)/)
     expect(main).not.toContain("join(app.getPath('appData'), 'dsh-desktop')")
-    expect(main).toContain("app.setName('LUOKUI-AI')")
+    expect(main).toContain("app.setName('TanTan-AI')")
     expect(main).toContain('title: app.name')
     expect(main).toContain('window.setTitle(app.name)')
   })

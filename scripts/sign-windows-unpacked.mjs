@@ -66,7 +66,7 @@ export function buildJsignArgs({
   pinFile,
   targetFile,
   tsaUrl = 'http://timestamp.digicert.com',
-  name = 'LUOKUI-AI',
+  name = 'TanTan-AI',
   url = 'https://www.dshdesktop.com'
 }) {
   return [

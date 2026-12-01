@@ -30,10 +30,10 @@ const brandedKeys = [
   'reasonIncompatibleInstalled'
 ]
 
-it('uses the LUOKUI-AI brand throughout the add-plugin flow', () => {
+it('uses the TanTan-AI brand throughout the add-plugin flow', () => {
   for (const copy of [zh, en]) {
     for (const key of brandedKeys) {
-      expect(copy[key], key).toContain('LUOKUI-AI')
+      expect(copy[key], key).toContain('TanTan-AI')
       expect(copy[key], key).not.toMatch(/DeepSeek Harness|\bDSH\b/)
     }
     expect(copy.installSpecPlaceholder).toContain('luokui-ai-plugin-whale-pet')

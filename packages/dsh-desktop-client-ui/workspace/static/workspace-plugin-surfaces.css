@@ -207,3 +207,16 @@ html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-native]
 ) {
   margin-block-start: 0;
 }
+/* Installed plugins without their own artwork fall back to the shell glyph.
+   Show the product mark instead, and swap to the brand's inverse artwork on
+   dark surfaces rather than tinting a single file. */
+[data-plugin-group="bundles"] [class*="cardIcon"]:has(> svg),
+[data-plugin-row] [class*="rowIcon"]:has(> svg) {
+  background: url('/dsh-desktop-logo-light.png') center / contain no-repeat;
+}
+[data-plugin-group="bundles"] [class*="cardIcon"]:has(> svg) > svg,
+[data-plugin-row] [class*="rowIcon"]:has(> svg) > svg { display: none; }
+body[data-ds-dark-theme] [data-plugin-group="bundles"] [class*="cardIcon"]:has(> svg),
+body[data-ds-dark-theme] [data-plugin-row] [class*="rowIcon"]:has(> svg) {
+  background-image: url('/dsh-desktop-logo-dark.png');
+}

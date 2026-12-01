@@ -29,7 +29,7 @@ export type NewProjectTicket = {
 };
 
 const priorities: TicketPriority[] = ["Low", "Medium", "High", "Urgent"];
-const projects = ["vibl", "firstview", "LUOKUI-AI"];
+const projects = ["vibl", "firstview", "TanTan-AI"];
 const priorityStyles: Record<TicketPriority, string> = {
   Low: "bg-indigo-200 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300",
   Medium: "bg-status-yellow-background text-status-yellow-text",
@@ -107,7 +107,7 @@ export function CreateTicketModal({ isOpen, onClose, initialColumnId, columns, c
               onCreate({
                 title: title.trim(), description: description.trim(),
                 columnId: columnId ?? "todo", priority: priority ?? "Low",
-                project: project ?? "LUOKUI-AI", assignees: member ? [member.id] : [],
+                project: project ?? "TanTan-AI", assignees: member ? [member.id] : [],
               });
               if (keepCreating) {
                 setTitle("");
@@ -119,7 +119,7 @@ export function CreateTicketModal({ isOpen, onClose, initialColumnId, columns, c
             <div className="flex flex-col gap-2.5">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-0.5 text-body-2-medium text-text-secondary">
-                  <span className="truncate">LUOKUI-AI 设计任务</span>
+                  <span className="truncate">TanTan-AI 设计任务</span>
                   <RiArrowRightSLine className="size-[15px] shrink-0 text-foreground-icon-tertiary rtl:rotate-180" aria-hidden />
                   <span>{code}</span>
                   <RiArrowRightSLine className="size-[15px] shrink-0 text-foreground-icon-tertiary rtl:rotate-180" aria-hidden />

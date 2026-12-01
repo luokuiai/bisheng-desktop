@@ -221,7 +221,7 @@ function downloadUsage(runs: Run[]) {
   const url = URL.createObjectURL(new Blob(["\uFEFF", data], { type: "text/csv;charset=utf-8" }));
   const download = document.createElement("a");
   download.href = url;
-  download.download = "LUOKUI-AI-用量记录.csv";
+  download.download = "TanTan-AI-用量记录.csv";
   download.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }

@@ -1,1 +1,1 @@
-export const teamName = "LUOKUI-AI 团队";
+export const teamName = "TanTan-AI 团队";

@@ -172,7 +172,7 @@ jobs:
           fi
           release_title='LUOKUI-AI'
           if [[ "$DESKTOP_ARTIFACT_PREFIX" == tantan-ai ]]; then
-            release_title='TANTAN-AI'
+            release_title='TanTan-AI'
           fi
           if gh release view "$release_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             test "$(gh release view "$release_tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true || {
@@ -425,7 +425,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         env:
-          SMOKE_EXE: ${{ (github.ref_type == 'tag' || inputs.mode == 'signed' || inputs.mode == 'prerelease') && 'dist\win-unpacked\LUOKUI-AI.exe' || 'dist-dev\win-unpacked\LUOKUI-AI.exe' }}
+          SMOKE_EXE: ${{ (github.ref_type == 'tag' || inputs.mode == 'signed' || inputs.mode == 'prerelease') && 'dist\win-unpacked\TanTan-AI.exe' || 'dist-dev\win-unpacked\TanTan-AI.exe' }}
           SMOKE_USERDATA: ${{ (github.ref_type == 'tag' || inputs.mode == 'signed' || inputs.mode == 'prerelease') && 'luokuiai-eai' || 'luokuiai-dev' }}
         run: |
           $userData = Join-Path $env:APPDATA $env:SMOKE_USERDATA
@@ -477,7 +477,7 @@ jobs:
             $endpoint = $null
             while ((Get-Date) -lt $deadline) {
               if ($desktop.HasExited) {
-                throw "LUOKUI-AI exited before Harness was ready (exit code $($desktop.ExitCode))."
+                throw "TanTan-AI exited before Harness was ready (exit code $($desktop.ExitCode))."
               }
               if (Test-Path $logPath) {
                 $log = Get-Content -Raw $logPath
@@ -547,7 +547,7 @@ jobs:
               throw 'Harness process exited after workspace and session creation.'
             }
             if ($desktop.HasExited) {
-              throw "LUOKUI-AI exited after workspace and session creation (exit code $($desktop.ExitCode))."
+              throw "TanTan-AI exited after workspace and session creation (exit code $($desktop.ExitCode))."
             }
             Write-Host 'Packaged Windows Harness smoke test passed.'
           } finally {

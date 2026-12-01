@@ -17,7 +17,11 @@ const appIconCanvasSize = 1024
 const appIconMarkSize = 824
 
 const markSvg = await readFile(markSource)
-const darkMarkSvg = await readFile(path.join(buildDirectory, 'app-icon-dark.svg'))
+// The product mark is a separate asset from the application tile: the tile is
+// the OS entry, while headers and mobile shells show the bare symbol on the
+// theme's own background. Dark surfaces use the inverse artwork.
+const brandMarkSvg = await readFile(path.join(buildDirectory, 'brand-mark.svg'))
+const brandMarkDarkSvg = await readFile(path.join(buildDirectory, 'brand-mark-dark.svg'))
 
 async function rasterise(svg, width, height, destination) {
   await sharp(svg)
@@ -51,8 +55,8 @@ async function rasterisePaddedAppIcon(svg, destination) {
 
 await rasterisePaddedAppIcon(markSvg, appIcon)
 await rasterise(markSvg, 1024, 1024, webIcon)
-await rasterise(markSvg, 240, 240, path.join(buildDirectory, 'logo-light.png'))
-await rasterise(darkMarkSvg, 240, 240, path.join(buildDirectory, 'logo-dark.png'))
+await rasterise(brandMarkSvg, 240, 240, path.join(buildDirectory, 'logo-light.png'))
+await rasterise(brandMarkDarkSvg, 240, 240, path.join(buildDirectory, 'logo-dark.png'))
 const icnsFrames = []
 for (const [type, size] of [
   ['icp4', 16], ['icp5', 32], ['icp6', 64], ['ic07', 128],

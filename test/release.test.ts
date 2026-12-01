@@ -359,10 +359,10 @@ describe('GitHub release contract', () => {
 
     expect(packageJson.dependencies['electron-updater']).toBeTruthy()
     expect(packageJson.build.appId).toBe('com.luokuiai.eai')
-    expect(packageJson.build.productName).toBe('LUOKUI-AI')
-    expect(packageJson.build.win.executableName).toBe('LUOKUI-AI')
+    expect(packageJson.build.productName).toBe('TanTan-AI')
+    expect(packageJson.build.win.executableName).toBe('TanTan-AI')
     expect(packageJson.build.protocols).toEqual([
-      { name: 'LUOKUI-AI Enterprise Login', schemes: ['tantanai'] }
+      { name: 'TanTan-AI Enterprise Login', schemes: ['tantanai'] }
     ])
     expect(packageJson.build.publish).toEqual([
       {
@@ -396,7 +396,7 @@ describe('GitHub release contract', () => {
       'stage-development-assets.mjs ${{ matrix.arch }} "$MACOS_OUTPUT_DIR"'
     )
     expect(workflow).not.toContain('dist/${{ matrix.app-directory }}/BISHENG.app')
-    expect(workflow).toContain('dist\\win-unpacked\\LUOKUI-AI.exe')
+    expect(workflow).toContain('dist\\win-unpacked\\TanTan-AI.exe')
     expect(workflow).toContain('--title "$release_title $release_tag"')
   })
 
@@ -442,10 +442,10 @@ describe('GitHub release contract', () => {
     expect(packageJson.scripts['package:dev:win']).toContain('electron-builder.dev.cjs')
     expect(packageJson.scripts['package:dev:win']).toContain('--publish never')
     expect(developmentConfig.appId).toBe('com.luokuiai.eai.dev')
-    expect(developmentConfig.productName).toBe('LUOKUI-AI')
-    expect(developmentConfig.extraMetadata.productName).toBe('LUOKUI-AI')
+    expect(developmentConfig.productName).toBe('TanTan-AI')
+    expect(developmentConfig.extraMetadata.productName).toBe('TanTan-AI')
     expect(developmentConfig.protocols).toEqual([
-      { name: 'LUOKUI-AI Enterprise Login', schemes: ['tantanai-dev'] }
+      { name: 'TanTan-AI Enterprise Login', schemes: ['tantanai-dev'] }
     ])
     expect(developmentConfig.directories.output).toBe('dist-dev')
     expect(developmentConfig.extraMetadata.dshDesktopChannel).toBe('development')
@@ -471,7 +471,7 @@ describe('GitHub release contract', () => {
     expect(workflow).toContain('$executable = Join-Path $isolatedApp $sourceExecutable.Name')
     expect(workflow).toContain('-WorkingDirectory $isolatedApp')
     expect(workflow).toContain('Packaged koffi native binding failed (exit code')
-    expect(workflow).toContain("'dist-dev\\win-unpacked\\LUOKUI-AI.exe'")
+    expect(workflow).toContain("'dist-dev\\win-unpacked\\TanTan-AI.exe'")
     expect(workflow).toContain('if (-not [string]::IsNullOrEmpty($log))')
     expect(workflow).toContain("dsh web: (http://127\\.0\\.0\\.1:\\d+/\\?token=[^\\s]+)")
     expect(workflow).toContain('-SessionVariable harnessSession')

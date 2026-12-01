@@ -595,3 +595,15 @@ body[data-dsh-workspace-scene=chat] .wSkVaW_root .Sixlwa_bubble { border: none; 
   cursor: pointer; height: 28px; width: 28px;
 }
 .dshWorkSpeak:hover,.dshWorkSpeak[aria-pressed=true] { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+/* The work conversation header keeps the message column's width instead of
+   stretching to the panel edges: the title row and its controls sit above the
+   conversation, so both edges should line up with the replies below. */
+body[data-dsh-workspace-scene=chat] #dsh-panel-work header[class*="_header"] {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: clamp(680px, calc(100% * .64), 920px);
+  margin-inline: auto;
+  /* The old full-width bar relied on this inset; at column width it showed up
+     as dead space before the title, so the title now starts on the edge. */
+  padding-inline: 0;
+}
