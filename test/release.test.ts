@@ -358,7 +358,7 @@ describe('GitHub release contract', () => {
     )
 
     expect(packageJson.dependencies['electron-updater']).toBeTruthy()
-    expect(packageJson.build.appId).toBe('com.luokuiai.eai')
+    expect(packageJson.build.appId).toBe('com.tantanai.eai')
     expect(packageJson.build.productName).toBe('TanTan-AI')
     expect(packageJson.build.win.executableName).toBe('TanTan-AI')
     expect(packageJson.build.protocols).toEqual([
@@ -441,7 +441,7 @@ describe('GitHub release contract', () => {
     expect(packageJson.scripts['package:dev:win']).toContain('verify-target.mjs win32 x64')
     expect(packageJson.scripts['package:dev:win']).toContain('electron-builder.dev.cjs')
     expect(packageJson.scripts['package:dev:win']).toContain('--publish never')
-    expect(developmentConfig.appId).toBe('com.luokuiai.eai.dev')
+    expect(developmentConfig.appId).toBe('com.tantanai.eai.dev')
     expect(developmentConfig.productName).toBe('TanTan-AI')
     expect(developmentConfig.extraMetadata.productName).toBe('TanTan-AI')
     expect(developmentConfig.protocols).toEqual([

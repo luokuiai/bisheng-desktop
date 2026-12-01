@@ -13,7 +13,7 @@ describe('TanTan-AI installation identity', () => {
 
     expect(installer).not.toContain('$APPDATA\\dsh-desktop')
     expect(installer).not.toContain('$APPDATA\\bisheng')
-    expect(installer).toMatch(/!if "\$\{APP_ID\}" == "com\.luokuiai\.eai"\s+Delete "\$APPDATA\\luokuiai-eai\\desktop-service\\session\.json"\s+!endif/)
+    expect(installer).toMatch(/!if "\$\{APP_ID\}" == "com\.tantanai\.eai"\s+Delete "\$APPDATA\\luokuiai-eai\\desktop-service\\session\.json"\s+!endif/)
   })
 
   it('does not import an existing ~/.dsh home during startup', async () => {
