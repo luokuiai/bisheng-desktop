@@ -4,19 +4,7 @@ import { open, readFile, stat } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
-
-const REQUIRED_ASSETS = [
-  'luokui-ai-mac-arm64.dmg',
-  'luokui-ai-mac-arm64.zip',
-  'luokui-ai-mac-arm64.zip.blockmap',
-  'luokui-ai-mac-x64.dmg',
-  'luokui-ai-mac-x64.zip',
-  'luokui-ai-mac-x64.zip.blockmap',
-  'luokui-ai-windows-x64-setup.exe',
-  'luokui-ai-windows-x64-setup.exe.blockmap',
-  'latest-mac.yml',
-  'latest.yml'
-]
+import { desktopArtifactPrefix, desktopInstallerNames } from './desktop-artifacts.cjs'
 
 // A complete DSH Desktop runtime is substantially larger than these floors.
 // These catch truncated/corrupt artifacts without pinning normal release sizes.
@@ -97,8 +85,19 @@ async function assertUpdateEntry(root, metadataName, version, assetName) {
 export async function verifyReleaseAssets(releaseDir, version, options = {}) {
   const root = resolve(releaseDir)
   const minimumBytes = { ...DEFAULT_MINIMUM_BYTES, ...options.minimumBytes }
+  const prefix = desktopArtifactPrefix(options.prefix)
+  const installers = desktopInstallerNames(prefix)
+  const macZips = [`${prefix}-mac-arm64.zip`, `${prefix}-mac-x64.zip`]
+  const requiredAssets = [
+    ...Object.values(installers),
+    ...macZips,
+    ...macZips.map(name => `${name}.blockmap`),
+    `${installers.windowsX64}.blockmap`,
+    'latest-mac.yml',
+    'latest.yml'
+  ]
 
-  for (const name of REQUIRED_ASSETS) {
+  for (const name of requiredAssets) {
     const kind = assetKind(name)
     const file = join(root, name)
     const fileStat = await stat(file).catch(() => undefined)
@@ -109,11 +108,10 @@ export async function verifyReleaseAssets(releaseDir, version, options = {}) {
     await assertFileHeader(file, kind, fileStat.size)
   }
 
-  await assertUpdateEntry(root, 'latest.yml', version, 'luokui-ai-windows-x64-setup.exe')
-  await assertUpdateEntry(root, 'latest-mac.yml', version, 'luokui-ai-mac-arm64.zip')
-  await assertUpdateEntry(root, 'latest-mac.yml', version, 'luokui-ai-mac-x64.zip')
-  await assertUpdateEntry(root, 'latest-mac.yml', version, 'luokui-ai-mac-arm64.dmg')
-  await assertUpdateEntry(root, 'latest-mac.yml', version, 'luokui-ai-mac-x64.dmg')
+  await assertUpdateEntry(root, 'latest.yml', version, installers.windowsX64)
+  for (const name of [...macZips, installers.macArm64, installers.macX64]) {
+    await assertUpdateEntry(root, 'latest-mac.yml', version, name)
+  }
 }
 
 async function main() {

@@ -1,7 +1,8 @@
 const packageJson = require('./package.json')
+const build = require('./electron-builder.release.cjs')
 
 module.exports = {
-  ...packageJson.build,
+  ...build,
   appId: `${packageJson.build.appId}.dev`,
   protocols: [
     {
