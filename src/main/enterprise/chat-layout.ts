@@ -182,6 +182,18 @@ html[data-bisheng-surface="desktop"] .dsh-web-chat :is(header:has(> [data-module
   padding-block: 0;
 }
 html[data-bisheng-surface="desktop"] .luokui-app-catalog-heading-copy { padding-block-start: 0; }
+/* The embedded desktop pane can be narrower than the mobile breakpoint. */
+html[data-bisheng-surface="desktop"][data-dsh-page="apps"] .luokui-app-catalog[data-catalog="mine"] .luokui-app-catalog-heading {
+  flex-direction: row;
+  gap: 12px;
+}
+html[data-bisheng-surface="desktop"][data-dsh-page="apps"] .luokui-app-catalog[data-catalog="mine"] .luokui-app-catalog-heading-copy {
+  flex: 1;
+  min-inline-size: 0;
+}
+html[data-bisheng-surface="desktop"][data-dsh-page="apps"] .luokui-app-catalog[data-catalog="mine"] .luokui-app-search {
+  max-inline-size: min(220px, 60%);
+}
 html[data-bisheng-surface="desktop"][data-dsh-page="square"] .dsh-web-chat [class~="pt-[18px]"]:has(> div [role="radiogroup"]),
 html[data-bisheng-surface="desktop"][data-dsh-page="square"] .dsh-web-chat [class~="pt-[18px]"]:has(> div [role="tablist"]) {
   box-sizing: border-box;

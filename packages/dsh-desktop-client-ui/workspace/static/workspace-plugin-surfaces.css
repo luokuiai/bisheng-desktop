@@ -90,6 +90,18 @@ html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-left
   background: var(--dsh-workspace-sidebar-surface) !important;
   box-shadow: none;
 }
+/* Plugin panel toolbars use the same ghost buttons as the rest of the shell.
+   Their inherited accent tint reads as a selected state, so keep them neutral. */
+body[data-dsh-workspace-scene] [data-plugin-panel] button.bg-button-ghost-background,
+body[data-dsh-workspace-scene] [data-plugin-panel] button.bg-button-ghost-background:active:not(:disabled) {
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+}
+body[data-dsh-workspace-scene] [data-plugin-panel] button.bg-button-ghost-background:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
 /* The portal paints its own title-bar extension in the same layer as its
    slide. An outer shadow also follows the width while the portal clips its content. */
 html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents][data-dsh-workspace-nav-density] > .bt-leftcol:is([data-left=open], [data-left=rail]):not([aria-hidden=true], [hidden], [inert]) {

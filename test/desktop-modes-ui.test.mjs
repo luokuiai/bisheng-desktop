@@ -2749,6 +2749,30 @@ it('fits sidebar tooltips and conversation menus beside Chat without hiding it',
   expect(present.mock.calls.every(([value]) => value.visible)).toBe(true)
 })
 
+it('captures the remote page under the account menu instead of resizing it', async () => {
+  const measure = HTMLElement.prototype.getBoundingClientRect
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+    if (this.id === 'dsh-panel-remote') return new DOMRect(80, 0, 860, 700)
+    return measure.call(this)
+  })
+  const ui = await mount(true, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true })
+  await ui.navigation([{ id: 'capabilities', label: 'Tools', path: '/capabilities', primary: true, active: false }], '/capabilities')
+  await act(async () => { await ui.controller.openRemoteModule('capabilities') })
+  const present = window.dshEnterpriseChat.present
+  const original = { visible: true, bounds: { x: 80, y: 0, width: 860, height: 700 } }
+  expect(present.mock.lastCall[0]).toMatchObject(original)
+  present.mockClear()
+  const menu = document.createElement('div')
+  menu.className = 'dshAccountMenu'
+  menu.setAttribute('role', 'menu')
+  menu.getBoundingClientRect = () => new DOMRect(12, 400, 280, 240)
+  await act(async () => document.body.append(menu))
+  expect(present.mock.lastCall[0]).toMatchObject({ ...original, backdrop: true })
+  await act(async () => menu.remove())
+  expect(present.mock.lastCall[0]).toMatchObject(original)
+  expect(present.mock.lastCall[0].backdrop).toBeUndefined()
+})
+
 it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the native %s view without moving its content', async surface => {
   const Tooltip = await installedWorkspaceTooltip()
   let content = new DOMRect(60, 64, 900, 650)
