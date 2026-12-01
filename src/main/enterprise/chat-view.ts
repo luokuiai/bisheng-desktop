@@ -1,10 +1,11 @@
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { app, session, shell, WebContentsView, type BrowserWindow, type Session } from 'electron'
+import { app, session, shell, WebContentsView, type BrowserWindow, type Session, type WebContents } from 'electron'
 import { parseEnterpriseNavigation, parseChatPage, parseChatId, parseChatPresentation, type EnterpriseChatHistory, type EnterpriseChatPresentation, type EnterpriseChatViewState, type EnterpriseViewBounds } from '../../shared/enterprise-chat-view'
 import type { EnterpriseDesktopRuntime } from './enterprise-desktop'
 import { MODULE_ROUTE_PATTERN, MODULE_THEME_CSS, moduleThemeScript } from './chat-module-theme'
 import { chatDialogViewportScript } from './chat-dialog-viewport'
+import { closeTransientOverlaysScript } from './dismiss-overlays'
 import { chatLocaleScript } from './chat-locale'
 import { chatLayoutCss } from './chat-layout'
 import { parseUsageSummary, parseUsageStorage, type EnterpriseUsage, type UsageSection } from '../../shared/enterprise-usage'
@@ -85,6 +86,9 @@ function windowBounds(bounds: EnterpriseViewBounds, zoom: number, width: number,
 export class EnterpriseChatView {
   private modalOpen = false
   private dialogViewport?: string
+  private viewportVisible = false
+  /** Set while a hide waits for the embedded exit animations to settle. */
+  private hidingForOverlays = false
   private landing?: boolean
   private workspaceDockPath?: string
   private navigation?: ReturnType<typeof parseEnterpriseNavigation>
@@ -409,11 +413,15 @@ export class EnterpriseChatView {
     const request = ++this.navigationRequest
     if (current.pathname + current.search === route) return
     this.dismissRailHint()
+    await this.closeTransientOverlays(view.webContents)
     const accepted = await view.webContents.executeJavaScript(`(() => {
       const event = new CustomEvent('dsh:navigate', { detail: { path: ${JSON.stringify(route.slice('/workspace'.length))} }, cancelable: true });
       window.dispatchEvent(event);
       return event.defaultPrevented;
     })()`)
+    // The route re-render can unmount the composer after the dismissal above.
+    // Sweep once more so a layer that exits late cannot stay behind.
+    void this.closeTransientOverlays(view.webContents)
     if (request !== this.navigationRequest || epoch !== this.generation || this.view !== view || accepted === true) return
     this.state = { phase: 'loading' }
     this.layout()
@@ -438,9 +446,38 @@ export class EnterpriseChatView {
     this.railTooltip.hide()
   }
 
+  /**
+   * Remote Chat owns its composer overlays. Close them before the native view
+   * is hidden or the host changes its in-document route; the embedded build
+   * cannot observe clicks that land on the desktop rail.
+   */
+  private async closeTransientOverlays(contents?: WebContents): Promise<void> {
+    const target = contents ?? this.view?.webContents
+    if (!target || target.isDestroyed()) return
+    await target.executeJavaScript(closeTransientOverlaysScript()).catch(() => false)
+  }
+
   private layout(): void {
     if (!this.view || !this.owner || this.owner.isDestroyed() || !this.presentation) return
     const { bounds, visible, theme, hostedAppBounds, coveredLeft, settings, backdrop } = this.presentation
+    // An open composer overlay must finish its exit animation while the view
+    // still paints: hiding first drops the animation and strands the layer.
+    if (this.viewportVisible && !visible) {
+      if (this.hidingForOverlays) return
+      this.hidingForOverlays = true
+      void this.closeTransientOverlays()
+        .catch(() => this.note('[enterprise-chat] dismiss_overlays_failed'))
+        .finally(() => {
+          this.hidingForOverlays = false
+          this.viewportVisible = false
+          this.layout()
+          // A view that no longer paints cannot finish its exit animations;
+          // this second pass masks whatever the first one could not settle.
+          void this.closeTransientOverlays()
+        })
+      return
+    }
+    this.viewportVisible = visible
     const zoom = this.owner.webContents.getZoomFactor()
     const [width = 0, height = 0] = this.owner.getContentSize()
     if (settings || backdrop || !visible || this.modalOpen) this.dismissRailHint()

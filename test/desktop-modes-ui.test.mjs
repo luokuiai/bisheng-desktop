@@ -371,6 +371,20 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
 }
 const mountWorkspaceRoutes = (connected = false) => mount(connected, {}, false, undefined, false, { workspaceRoutes: true })
 
+it('closes transient overlays before the workspace destination changes', async () => {
+  const close = vi.fn()
+  window.addEventListener('luokui:close-transient-overlays', close)
+  disposers.push(() => window.removeEventListener('luokui:close-transient-overlays', close))
+  const { navigation } = await mountWorkspaceRoutes()
+  close.mockClear()
+  navigation.navigate('/model')
+  expect(close).toHaveBeenCalledOnce()
+  expect(close.mock.calls[0][0].detail).toEqual({ source: 'desktop-navigation' })
+  close.mockClear()
+  navigation.select('chat')
+  expect(close).toHaveBeenCalledOnce()
+})
+
 it('renders the shared agents above the Work welcome only on a blank Harness conversation', async () => {
   const { HeroAgents } = await vi.importActual('../packages/dsh-desktop-client-ui/workspace/components/workspace/hero-agents')
   const { navigation, brandTitle } = await mount(false, {}, false, undefined, false, {

@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { shell } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EnterpriseChatView } from '../src/main/enterprise/chat-view'
+import { closeTransientOverlaysScript } from '../src/main/enterprise/dismiss-overlays'
 import { EnterprisePlatformError } from '../src/main/enterprise/enterprise-request'
 import { parseChatPresentation } from '../src/shared/enterprise-chat-view'
 import { parseWebSession } from '../src/main/enterprise/web-session'
@@ -596,8 +597,11 @@ describe('enterprise Chat host boundary', () => {
       expect(fake.sessions[0].cookies.set).toHaveBeenCalledWith(expect.objectContaining({ httpOnly: true, sameSite: 'lax', secure: true, name: 'bs_credits_3007' }))
       expect(fake.views[0].webContents.loadURL).toHaveBeenCalledWith('https://enterprise.example/workspace/?embed=dsh&dshTheme=dark')
       f.host.present(f.owner, { ...presentation, visible: false })
+      // Hiding waits for the embedded overlays to finish their exit animation.
+      await flush()
       expect(fake.views[0].setVisible).toHaveBeenLastCalledWith(false)
       f.host.present(f.owner, presentation)
+      await flush()
       expect(fake.views).toHaveLength(1)
       expect(fake.views[0].setVisible).toHaveBeenLastCalledWith(true)
       f.change({ connected: false, connectionKey: 'tenant-a' })
@@ -688,7 +692,9 @@ it('carries host language on first load and updates a hidden document without re
     expect(view.webContents.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/?embed=dsh&dshTheme=dark&dshLocale=zh')
     view.setBounds.mockClear()
     f.host.present(f.owner, { ...presentation, visible: false, locale: 'en' })
-    expect(view.webContents.executeJavaScript).toHaveBeenLastCalledWith(expect.stringContaining('dshHostLocale = "en"'))
+    await flush()
+    expect(view.webContents.executeJavaScript.mock.calls.map(([script]: [string]) => String(script))
+      .some((script: string) => script.includes('dshHostLocale = "en"'))).toBe(true)
     expect(view.setBounds).not.toHaveBeenCalled()
     expect(view.webContents.loadURL).toHaveBeenCalledTimes(1)
     await f.host.open('new')
@@ -748,6 +754,48 @@ it('uses in-document conversation navigation and preserves view geometry while W
     expect(fake.views).toHaveLength(1)
     expect(view.setVisible).toHaveBeenLastCalledWith(true)
   } finally { f.host.dispose() }
+})
+
+it('dismisses embedded transient overlays before in-document navigation and hiding', async () => {
+  const f = fixture()
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    await f.host.history(1)
+    const view = fake.views[0]
+    view.webContents.executeJavaScript.mockResolvedValue(true)
+    view.webContents.executeJavaScript.mockClear()
+    await f.host.open('cloud-a')
+    const calls = view.webContents.executeJavaScript.mock.calls.map(([script]: [string]) => String(script))
+    const dismiss = calls.findIndex((script: string) => script.includes("new PointerEvent('pointerdown'"))
+    const navigate = calls.findIndex((script: string) => script.includes('dsh:navigate'))
+    expect(dismiss).toBeGreaterThanOrEqual(0)
+    expect(navigate).toBeGreaterThan(dismiss)
+    view.webContents.executeJavaScript.mockClear()
+    f.host.present(f.owner, { ...presentation, visible: false })
+    expect(view.webContents.executeJavaScript).toHaveBeenCalledWith(expect.stringContaining("new PointerEvent('pointerdown'"))
+    await flush()
+    // A hidden view drops the exit animation React waits on, so the same script
+    // finishes it in place before the view is hidden.
+    expect(view.webContents.executeJavaScript).toHaveBeenCalledWith(expect.stringContaining('[data-exiting="true"]'))
+  } finally { f.host.dispose() }
+})
+
+it('settles only the layers React has already marked as exiting', () => {
+  const script = closeTransientOverlaysScript()
+  expect(script).toContain('[data-exiting="true"]')
+  expect(script).toContain('getAnimations')
+  expect(script).toContain("new PointerEvent('pointerdown'")
+  // Untrusted pointerdown does not synthesize the compatibility mouse events,
+  // and listbox/menu pickers are portaled as often as dialogs.
+  expect(script).toContain("new MouseEvent('mousedown'")
+  expect(script).toContain("new MouseEvent('click'")
+  expect(script).toContain('[role="listbox"]')
+  expect(script).toContain('luokui:close-transient-overlays')
+  // Open surfaces are untouched: only a pending unmount may be forced, never a
+  // live dialog pulled out from under the app.
+  expect(script).not.toContain('removeChild')
+  expect(script).not.toContain('.remove()')
 })
 
 it('discards a navigation completion after the enterprise identity changes', async () => {
