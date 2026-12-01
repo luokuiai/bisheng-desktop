@@ -68,7 +68,7 @@ it('builds and stages unsigned Windows installers directly and preserves develop
   expect(build).toBe('node scripts/verify-target.mjs win32 x64 && npm run build')
   expect(step('windows-x64', 'Build Windows release package').run)
     .toBe('node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.release.cjs')
-  expect(step('windows-x64', 'Build isolated Windows development package').run).toBe('node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs')
+  expect(step('windows-x64', 'Build Windows branch package').run).toBe('node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs')
   const upload = step('windows-x64', 'Stage unsigned Windows assets in draft release').run
   for (const asset of ['$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe', '$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe.blockmap', 'latest.yml']) {
     expect(upload).toContain(`dist/${asset}`)

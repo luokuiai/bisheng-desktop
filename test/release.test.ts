@@ -418,7 +418,7 @@ describe('GitHub release contract', () => {
     }
   })
 
-  it('packages an isolated development channel from the current workspace', async () => {
+  it('packages branch builds with the production installation identity', async () => {
     const packageJson = JSON.parse(
       await readFile(path.join(projectRoot, 'package.json'), 'utf8')
     ) as { scripts: Record<string, string> }
@@ -427,7 +427,7 @@ describe('GitHub release contract', () => {
       productName: string
       protocols: Array<{ name: string; schemes: string[] }>
       directories: { output: string }
-      extraMetadata: { productName: string; dshDesktopChannel: string }
+      extraMetadata: { productName: string; name?: string; dshDesktopChannel?: string }
       artifactName: string
       nsis: { artifactName: string }
     }
@@ -441,14 +441,15 @@ describe('GitHub release contract', () => {
     expect(packageJson.scripts['package:dev:win']).toContain('verify-target.mjs win32 x64')
     expect(packageJson.scripts['package:dev:win']).toContain('electron-builder.dev.cjs')
     expect(packageJson.scripts['package:dev:win']).toContain('--publish never')
-    expect(developmentConfig.appId).toBe('com.tantanai.eai.dev')
+    expect(developmentConfig.appId).toBe('com.tantanai.eai')
     expect(developmentConfig.productName).toBe('TanTan-AI')
     expect(developmentConfig.extraMetadata.productName).toBe('TanTan-AI')
     expect(developmentConfig.protocols).toEqual([
-      { name: 'TanTan-AI Enterprise Login', schemes: ['tantanai-dev'] }
+      { name: 'TanTan-AI Enterprise Login', schemes: ['tantanai'] }
     ])
     expect(developmentConfig.directories.output).toBe('dist-dev')
-    expect(developmentConfig.extraMetadata.dshDesktopChannel).toBe('development')
+    expect(developmentConfig.extraMetadata.name).toBeUndefined()
+    expect(developmentConfig.extraMetadata.dshDesktopChannel).toBeUndefined()
     expect(developmentConfig.artifactName).toBe('luokui-ai-${os}-${arch}.${ext}')
     expect(developmentConfig.nsis.artifactName).toBe('luokui-ai-windows-${arch}-setup.${ext}')
   })
