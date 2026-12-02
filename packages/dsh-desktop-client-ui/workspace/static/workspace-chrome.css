@@ -495,6 +495,10 @@ body[data-dsh-workspace-scene]:not(:has(.dshWorkspaceAccount > *))
   white-space: nowrap;
 }
 .dshWorkspaceDirectory .dshWorkspaceRoute svg { width:16px; height:16px; }
+/* Match the workspace sprite's 1.65-unit stroke on its 24-unit viewBox. */
+.dshWorkspaceRoute svg[viewBox="0 0 16 16"][fill="none"][stroke-width="1"] {
+  stroke-width: 1.1;
+}
 .dshWorkspaceDirectory .dshWorkspaceMultiAgentIcon { margin-inline: -2px; }
 .dshWorkspaceDirectory .dshWorkspaceNavBrand img { width:20px; height:20px; flex:none; object-fit:contain; }
 .dshWorkspaceDirectory .dshWorkspaceNavBrand strong {
@@ -633,6 +637,10 @@ body[data-dsh-workspace-scene=chat] .dshWorkPickerBelow:dir(rtl) { transform-ori
   flex:none; display:grid; place-items:center; width:35px; height:33px; border-radius:8px; color:var(--dsw-alias-label-secondary);
 }
 .dshWorkspaceRail .dshWorkspaceRoute > :is(svg, img) { inline-size: 21px; block-size: 21px; }
+/* Panel slots wrap their SVGs, so those icons use the 17px shell size. */
+.dshWorkspaceRail .dshWorkspaceRoute > :not(svg) svg[viewBox="0 0 16 16"][fill="none"][stroke-width="1"] {
+  stroke-width: 1.36;
+}
 .dshWorkspaceRail .dshWorkspaceMultiAgentIcon { scale: 1.15; }
 .dshWorkspaceRail .dshWorkspaceNavBrand img { inline-size: 27px; block-size: 27px; }
 :is(.dshWorkspaceRail,.dshWorkspaceDirectory)[aria-hidden=true] { transform:translateX(-100%); visibility:hidden; }
