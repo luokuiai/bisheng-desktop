@@ -46,7 +46,7 @@ it.each(feedCases)('embeds the build-time feed and enablement for $platform with
     getResourcesDir: () => directory
   }
   const beforePack = await resolveFunction('module', config.beforePack, 'beforePack', projectRoot)
-  await beforePack({ packager })
+  await beforePack({ packager, electronPlatformName: platform })
   const transform = createTransformer(projectRoot, config, config.extraMetadata)
   const metadata = JSON.parse(await transform(path.join(projectRoot, 'package.json')))
   expect(metadata.dshDesktopUpdatesEnabled).toBe(Boolean(value?.trim()))
@@ -95,6 +95,14 @@ it.each(['not-a-url', '/updates/', 'file:///updates/',
   vi.stubEnv('BISHENG_UPDATE_URL', value)
   expect(() => configureUpdateFeed({ packager: { config: { publish: [{ provider: 'generic' }] } } }))
     .toThrow(/BISHENG_UPDATE_URL/)
+})
+
+it('requires HTTPS for unsigned Windows in-app updates', () => {
+  vi.stubEnv('BISHENG_UPDATE_URL', 'http://updates.example.com/desktop/')
+  const config = { publish: [{ provider: 'generic' }] }
+  const packager = { config }
+  expect(() => configureUpdateFeed({ packager, electronPlatformName: 'win32' })).toThrow(/HTTPS/)
+  expect(() => configureUpdateFeed({ packager, electronPlatformName: 'darwin' })).not.toThrow()
 })
 
 it.each([undefined, 'https://updates.example.com/desktop/'])('keeps development packages without an update feed with URL %s', async value => {

@@ -20,5 +20,8 @@ module.exports = function configureUpdateFeed(context) {
     throw new Error('BISHENG_UPDATE_URL must be an HTTP(S) directory URL without credentials, query or fragment.')
   }
   if (!url.pathname.endsWith('/')) url.pathname += '/'
+  if (context.electronPlatformName === 'win32' && url.protocol !== 'https:') {
+    throw new Error('BISHENG_UPDATE_URL must use HTTPS for Windows in-app updates.')
+  }
   config.publish = [{ provider: 'generic', url: url.href }]
 }

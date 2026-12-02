@@ -63,6 +63,35 @@ afterEach(() => {
 const status = (phase: UpdateStatus['phase'], extra: Partial<UpdateStatus> = {}): UpdateStatus => ({ phase, currentVersion: '1.0.0', manual: true, presentationId: 7, ...extra })
 
 describe('desktop update presentation at the IPC boundary', () => {
+  it.each(['zh', 'en'] as const)('offers quit-and-install after the Windows download in %s', async locale => {
+    const ui = await mount(Promise.resolve(status('idle', { manual: false, locale })))
+    const offer = { manual: false, availableVersion: '1.1.0', downloadMode: 'in-app' as const, locale }
+    ui.emit(status('available', offer))
+    expect(ui.shadow.textContent).not.toMatch(/browser|浏览器/u)
+    const accept = required(ui.shadow.querySelector<HTMLButtonElement>('.primary'))
+    ipc.invoke.mockImplementation(async () => ui.emit(status('downloading', offer)))
+    accept.click()
+    expect(ipc.invoke).toHaveBeenLastCalledWith('updates:open-download')
+    expect(ui.shadow.textContent).toContain(locale === 'zh' ? '正在下载更新' : 'Downloading update')
+    expect(ui.shadow.querySelector('.primary')).toBeNull()
+    ui.emit(status('downloaded', offer))
+    const install = () => required(ui.shadow.querySelector<HTMLButtonElement>('.primary'))
+    const label = locale === 'zh' ? '退出并安装' : 'Quit and install'
+    await vi.waitFor(() => expect(install().textContent).toBe(label))
+    expect(ipc.invoke).not.toHaveBeenCalledWith('updates:quit-and-install')
+    ipc.invoke.mockRejectedValueOnce(new Error('Could not quit'))
+    install().click()
+    expect(install().disabled).toBe(true)
+    await vi.waitFor(() => expect(ui.shadow.textContent).toContain('Could not quit'))
+    expect(install().disabled).toBe(false)
+    ipc.invoke.mockResolvedValueOnce(undefined)
+    install().click()
+    expect(ipc.invoke).toHaveBeenLastCalledWith('updates:quit-and-install')
+    expect(install().disabled).toBe(true)
+    install().click()
+    expect(ipc.invoke.mock.calls.filter(([channel]) => channel === 'updates:quit-and-install')).toHaveLength(2)
+  })
+
   it.each(['zh', 'en'] as const)('opens the browser from an explicit %s action and permits reopening', async locale => {
     const ui = await mount(Promise.resolve(status('idle', { manual: false, locale })))
     const offer = { manual: false, availableVersion: '1.1.0', locale }

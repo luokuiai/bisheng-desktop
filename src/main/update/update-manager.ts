@@ -2,9 +2,9 @@ import { app, BrowserWindow, ipcMain, powerMonitor, type IpcMainInvokeEvent } fr
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BrowserUpdater } from './browser-updater'
+import type { WindowsUpdater } from './windows-updater'
 import type { UpdateStatus } from '../../shared/contracts'
 import {
-  AUTO_INSTALL_ON_APP_QUIT,
   shouldCheckAfterResume,
   supportsAutoUpdates,
   UPDATE_CHECK_INTERVAL_MS,
@@ -24,7 +24,7 @@ import {
   writeSkippedVersion
 } from './skipped-version'
 
-let autoUpdater: BrowserUpdater
+let autoUpdater: BrowserUpdater | WindowsUpdater
 let updaterReady = Promise.resolve()
 const TRANSIENT_STATUS_MS = 8_000
 const UPDATES_UNAVAILABLE_MESSAGE = 'Online updates are unavailable in this build.'
@@ -35,6 +35,7 @@ let intervalTimer: NodeJS.Timeout | undefined
 let checkPromise: Promise<unknown> | undefined
 let lastCheckedAt = 0
 let openingDownload = false
+let installQuitRequested = false
 let started = false
 let handlersRegistered = false
 let updateLocale: (() => 'en' | 'zh') | undefined
@@ -45,7 +46,7 @@ let manualCheckRequested = false
 let packagedFeedEnabled: boolean | undefined
 
 export function getUpdateStatus(): UpdateStatus {
-  return { ...status, locale: updateLocale?.() }
+  return { ...status, locale: updateLocale?.(), ...(process.platform === 'win32' ? { downloadMode: 'in-app' } : {}) }
 }
 
 export function registerUpdateHandlers(options: { locale?: () => 'en' | 'zh'; assertTrusted?: (event: IpcMainInvokeEvent) => void } = {}): void {
@@ -58,6 +59,19 @@ export function registerUpdateHandlers(options: { locale?: () => 'en' | 'zh'; as
     if (!options.assertTrusted) throw new Error('The update download handler requires a trusted main-window sender.')
     options.assertTrusted(event)
     return openUpdateDownload()
+  })
+  ipcMain.handle('updates:quit-and-install', event => {
+    if (!options.assertTrusted) throw new Error('The update install handler requires a trusted main-window sender.')
+    options.assertTrusted(event)
+    if (process.platform !== 'win32' || status.phase !== 'downloaded') throw new Error('No downloaded update is ready to install.')
+    if (installQuitRequested) return
+    installQuitRequested = true
+    try {
+      app.quit()
+    } catch (error) {
+      installQuitRequested = false
+      throw error
+    }
   })
   ipcMain.handle('updates:skip', (_event, version: unknown) => skipUpdate(version))
 }
@@ -81,7 +95,7 @@ function currentSkippedVersion(): string | undefined {
  * version they skipped.
  */
 export function skipUpdate(version: unknown): UpdateStatus {
-  if (openingDownload) return getUpdateStatus()
+  if (openingDownload || status.phase === 'downloaded') return getUpdateStatus()
   if (typeof version !== 'string' || !version) return getUpdateStatus()
   skippedVersion = version
   skipLoaded = true
@@ -103,8 +117,13 @@ export function startUpdateManager(): void {
   }
 
   updaterReady = (async () => {
-    const { BrowserUpdater } = await import('./browser-updater')
-    autoUpdater = new BrowserUpdater()
+    if (process.platform === 'win32') {
+      const { WindowsUpdater } = await import('./windows-updater')
+      autoUpdater = new WindowsUpdater()
+    } else {
+      const { BrowserUpdater } = await import('./browser-updater')
+      autoUpdater = new BrowserUpdater()
+    }
     configureUpdater()
   })().catch(error => transition({ type: 'error', message: errorMessage(error) }))
   startupTimer = setTimeout(
@@ -140,7 +159,7 @@ export async function checkForUpdates(manual = false, source: UpdateStatus['sour
     await checkPromise
     return getUpdateStatus()
   }
-  if (openingDownload || (!manual && status.phase === 'available')) {
+  if (openingDownload || status.phase === 'downloaded' || (!manual && status.phase === 'available')) {
     if (manual) {
       manualCheck = true
       transition({ type: 'present-manual' })
@@ -166,7 +185,7 @@ export async function checkForUpdates(manual = false, source: UpdateStatus['sour
   return getUpdateStatus()
 }
 
-/** Open only the installer offered by the checked feed, after an explicit click. */
+/** Act only on the installer offered by the checked feed, after an explicit click. */
 export async function openUpdateDownload(): Promise<UpdateStatus> {
   const canOpen = (): boolean => ['available', 'external-download'].includes(status.phase)
   if (!canOpen() || openingDownload) return getUpdateStatus()
@@ -175,8 +194,14 @@ export async function openUpdateDownload(): Promise<UpdateStatus> {
   if (!canOpen() || status.availableVersion !== expectedVersion || openingDownload) return getUpdateStatus()
   openingDownload = true
   try {
-    await autoUpdater.openDownload()
-    transition({ type: 'external-download' })
+    if ('openDownload' in autoUpdater) {
+      await autoUpdater.openDownload()
+      transition({ type: 'external-download' })
+    } else {
+      transition({ type: 'downloading' })
+      await autoUpdater.downloadUpdate()
+      transition({ type: 'downloaded' })
+    }
   } catch (error) {
     transition({ type: 'error', message: errorMessage(error) }, true)
   } finally {
@@ -194,10 +219,9 @@ export function stopUpdateManager(): void {
 }
 
 function configureUpdater(): void {
-  // Feed checks never launch the browser or start an internal package download.
   autoUpdater.autoDownload = false
   autoUpdater.allowDowngrade = false
-  autoUpdater.autoInstallOnAppQuit = AUTO_INSTALL_ON_APP_QUIT
+  autoUpdater.autoInstallOnAppQuit = process.platform === 'win32'
   autoUpdater.allowPrerelease = false
   autoUpdater.logger = {
     info: (...args: unknown[]) => console.info('[updater]', ...args),
@@ -215,14 +239,13 @@ function configureUpdater(): void {
       transition({ type: 'reset' })
       return
     }
-    // Offer metadata first; opening the browser requires an explicit user action.
     transition({ type: 'available', version: info.version, releaseNotes: normalizeReleaseNotes(info.releaseNotes) })
   })
   autoUpdater.on('update-not-available', () => {
     transition({ type: 'not-available' })
   })
   autoUpdater.on('error', (error) => {
-    transition({ type: 'error', message: errorMessage(error) })
+    if (!openingDownload) transition({ type: 'error', message: errorMessage(error) })
   })
 }
 

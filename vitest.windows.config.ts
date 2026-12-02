@@ -26,6 +26,7 @@ export default defineConfig({
       'test/update*.test.ts',
       'test/update-feed-config.test.mjs',
       'test/browser-updater.test.mjs',
+      'test/windows-directory-installer.test.ts',
       'test/package-signing-policy.test.mjs',
       'test/workspace-assets.test.mjs',
       'test/runtime.test.ts',
