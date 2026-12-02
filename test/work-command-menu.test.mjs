@@ -54,6 +54,51 @@ describe('Work command menus', () => {
     vi.unstubAllGlobals()
   })
 
+  it('matches web composer typography without shrinking other workspace menus', () => {
+    const style = document.head.appendChild(document.createElement('style'))
+    const host = document.body.appendChild(document.createElement('div'))
+    try {
+      style.textContent = ['workspace-chrome', 'work-conversation'].map(name =>
+        readFileSync(`packages/dsh-desktop-client-ui/workspace/static/${name}.css`, 'utf8')).join('\n')
+      host.innerHTML = `
+        <div data-trigger-menu="/">
+          <div role="presentation">添加</div>
+          <div role="listbox"><button role="option">
+            <span aria-hidden="true"><svg></svg></span><span>目标</span>
+            <span data-trigger-detail="alias">goal</span>
+            <span data-trigger-detail="description">设置或查看长期任务目标</span>
+          </button></div>
+        </div>
+        <div data-dsh-command-popup>
+          <input aria-label="Search commands">
+          <div role="listbox"><button role="option">
+            <span>Word</span><span data-dsh-command-detail>Create a document</span>
+          </button></div>
+        </div>
+        <div class="dshWorkspacePopup"><button class="dshWorkspacePopupRow">Settings</button></div>`
+      for (const row of host.querySelectorAll('[role=option]')) {
+        expect(getComputedStyle(row).fontSize).toBe('13px')
+        expect(getComputedStyle(row).fontWeight).toBe('400')
+        expect(getComputedStyle(row).lineHeight).toBe('20px')
+      }
+      expect(getComputedStyle(host.querySelector('[role=presentation]')).fontSize).toBe('13px')
+      expect(getComputedStyle(host.querySelector('[role=presentation]')).fontWeight).toBe('400')
+      expect(getComputedStyle(host.querySelector('input')).fontSize).toBe('13px')
+      for (const detail of host.querySelectorAll('[data-trigger-detail], [data-dsh-command-detail]')) {
+        expect(getComputedStyle(detail).fontSize).toBe('12px')
+        expect(getComputedStyle(detail).fontWeight).toBe('400')
+      }
+      for (const icon of host.querySelectorAll('[aria-hidden=true], svg')) {
+        expect(getComputedStyle(icon).width).toBe('16px')
+        expect(getComputedStyle(icon).height).toBe('16px')
+      }
+      expect(getComputedStyle(host.querySelector('.dshWorkspacePopupRow')).fontSize).toBe('14px')
+    } finally {
+      style.remove()
+      host.remove()
+    }
+  })
+
   it('omits the footer controls from command candidates only in Work', async () => {
     const runtime = Object.create(CommandUiRuntime.prototype)
     runtime.directory = { ensureReady: async () => [{ name: 'permission' }, { name: 'compact' }] }

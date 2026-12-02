@@ -138,6 +138,28 @@ try {
       return { ...initial, firstVisible, lastVisible, keyboardLast, keyboardFirst,
         picked: window.picked, draft: document.querySelector('textarea').value }
     }
+    window.checkWorkMenuTypography = async () => {
+      document.body.dataset.dshWorkspaceScene = 'chat'
+      await window.setup({ font: 13, phase: 'hero', theme: 'light' })
+      state = { ...state, hit: { trigger: '/' }, groups: [{ source: 'commands', status: 'ready', items: [{
+        name: 'goal', label: '目标', description: '设置或查看长期任务目标', section: '添加',
+        icon: () => <svg width="14" height="14" />
+      }] }] }
+      listeners.forEach(fn => fn())
+      await settle()
+      const row = document.querySelector('[data-trigger-menu="/"] [role=option]')
+      const name = [...row.children].find(child => child.textContent === '目标')
+      const section = document.querySelector('[data-trigger-menu="/"] [role=presentation]')
+      const description = row.querySelector('[data-trigger-detail=description]')
+      const alias = row.querySelector('[data-trigger-detail=alias]')
+      return {
+        nameFont: getComputedStyle(name).fontSize, nameWeight: getComputedStyle(name).fontWeight,
+        descriptionFont: getComputedStyle(description).fontSize, descriptionWeight: getComputedStyle(description).fontWeight,
+        aliasFont: getComputedStyle(alias).fontSize, aliasWeight: getComputedStyle(alias).fontWeight,
+        sectionFont: getComputedStyle(section).fontSize, sectionWeight: getComputedStyle(section).fontWeight,
+        iconSize: getComputedStyle(row.querySelector('svg')).width
+      }
+    }
     window.resizeCheck = async () => { await settle(); return measure() }
     window.growCheck = async () => {
       document.querySelector('textarea').style.height = '170px'
@@ -173,6 +195,10 @@ try {
         material: cardStyle.getPropertyValue('--dsw-menu-backdrop-filter').trim(),
         focused: document.activeElement === search, searchShape: getComputedStyle(search).cornerShape,
         rowFont: getComputedStyle(card.querySelector('[role=option]')).fontSize,
+        labelFont: getComputedStyle(card.querySelector('[role=option] > span > span')).fontSize,
+        labelWeight: getComputedStyle(card.querySelector('[role=option] > span > span')).fontWeight,
+        detailFont: getComputedStyle(card.querySelector('[data-dsh-command-detail]')).fontSize,
+        detailWeight: getComputedStyle(card.querySelector('[data-dsh-command-detail]')).fontWeight,
         radioShapes: [...radio.children].map(layer => getComputedStyle(layer).cornerShape),
         radioSize: radio.offsetWidth, markerTop: marker.offsetTop, markerLeft: marker.offsetLeft
       }
@@ -489,6 +515,12 @@ try {
       assert.equal(failures.length, 0, 'Menu and every scroll destination fit the actual clipping boundary')
       window.setSize(1280, 900)
       window.webContents.setZoomFactor(1)
+      const typography = await window.webContents.executeJavaScript('window.checkWorkMenuTypography()')
+      assert.deepEqual(typography, {
+        nameFont: '13px', nameWeight: '400', descriptionFont: '12px', descriptionWeight: '400',
+        aliasFont: '12px', aliasWeight: '400', sectionFont: '13px', sectionWeight: '400', iconSize: '16px'
+      }, 'The rendered command text matches the web menu typography')
+      console.log(JSON.stringify({ typography }))
       const composerLight = await window.webContents.executeJavaScript('window.checkComposerLight()')
       assert.deepEqual(composerLight, [[1, false], [2, true], [8, true], [9, true], [24, false]].map(([lines, running]) => {
         const height = 24 * Math.min(lines, 8) + 28 + (lines > 1 ? 40 : 0)
@@ -507,7 +539,7 @@ try {
       })), 'Template selection preserves composer sizing for both single-line and multiline drafts')
       const workspace = await window.webContents.executeJavaScript('window.checkWorkspaceMenus()')
       assert.deepEqual(workspace, { menuWidth: 361, radius: '16px', animation: 'dsh-workspace-popup-enter',
-        material: 'none', focused: true, searchShape: 'round', rowFont: '14px',
+        material: 'none', focused: true, searchShape: 'round', rowFont: '13px', labelFont: '13px', labelWeight: '400', detailFont: '12px', detailWeight: '400',
         radioShapes: ['round', 'round', 'round'], radioSize: 14, markerTop: 5, markerLeft: 5 })
       const attachments = await window.webContents.executeJavaScript('window.checkComposerAttachments()')
       const thumbnail = { width: 48, height: 48, gap: 6 }
