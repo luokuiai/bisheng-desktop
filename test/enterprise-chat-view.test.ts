@@ -1302,7 +1302,7 @@ it('pushes connection failures and logout to mounted settings without waiting fo
 })
 
 
-it.each(['/workspace/c/new', '/workspace/capabilities', '/workspace/skills', '/workspace/knowledge'])('presents body dialogs across the window on %s and restores the content region', async (path) => {
+it.each(['/workspace/c/new', '/workspace/knowledge'])('presents body dialogs across the window on %s and restores the content region', async (path) => {
   const f = fixture()
   try {
     const region = { x: 240, y: 56, width: 860, height: 744 }
@@ -1328,6 +1328,25 @@ it.each(['/workspace/c/new', '/workspace/capabilities', '/workspace/skills', '/w
     wc.emit('did-navigate-in-page', {}, 'https://enterprise.example/workspace/c/other', true)
     expect(view.setBounds).toHaveBeenLastCalledWith(region)
   } finally { f.host.dispose() }
+})
+
+it.each(['/workspace/capabilities', '/workspace/skills', '/workspace/square'])('keeps Windows detail dialogs in the content region on %s', async path => {
+  vi.stubGlobal('process', { ...process, platform: 'win32' })
+  const f = fixture()
+  try {
+    const bounds = { x: 240, y: 56, width: 860, height: 744 }
+    f.host.present(f.owner, { ...presentation, bounds })
+    await flush()
+    const view = fake.views[0], wc = view.webContents
+    await wc.loadURL('https://enterprise.example' + path)
+    view.setBounds.mockClear()
+    for (const open of [true, false]) {
+      wc.emit('ipc-message', { senderFrame: wc.mainFrame }, 'enterprise-chat:modal', { open, path })
+    }
+    expect(view.setBounds.mock.calls).toEqual([[bounds], [bounds]])
+    expect(wc.focus).toHaveBeenCalledTimes(1)
+    expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#141416')
+  } finally { f.host.dispose(); vi.unstubAllGlobals() }
 })
 
 it.each(['light', 'dark'] as const)('uses the workspace surface on %s Chat routes and restores it after a modal', async theme => {
