@@ -591,6 +591,31 @@ it('keeps the Team conversation and window canvas on the current theme when the 
   }
 })
 
+it('normalizes thin outline icons only inside workspace routes', async () => {
+  const style = document.head.appendChild(document.createElement('style'))
+  const fixture = document.body.appendChild(document.createElement('div'))
+  try {
+    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    fixture.innerHTML = `
+      <button class="dshWorkspaceRoute">
+        <svg id="outline" viewBox="0 0 16 16" fill="none" stroke-width="1"></svg>
+        <svg id="filled" viewBox="0 0 16 16" fill="currentColor" stroke-width="1"></svg>
+      </button>
+      <div class="dshWorkspaceRail"><button class="dshWorkspaceRoute"><span>
+        <svg id="wrapped" viewBox="0 0 16 16" fill="none" stroke-width="1"></svg>
+      </span></button></div>
+      <svg id="outside" viewBox="0 0 16 16" fill="none" stroke-width="1"></svg>`
+    const stroke = id => getComputedStyle(fixture.querySelector(id)).getPropertyValue('stroke-width')
+    expect(stroke('#outline')).toBe('1.1')
+    expect(stroke('#wrapped')).toBe('1.36')
+    expect(stroke('#filled')).not.toBe('1.1')
+    expect(stroke('#outside')).not.toBe('1.1')
+  } finally {
+    fixture.remove()
+    style.remove()
+  }
+})
+
 it('removes redundant toolbar titles and keeps template parent navigation', async () => {
   const Chrome = createWorkspaceChrome(React, vi.fn())
   const navigate = vi.fn()
