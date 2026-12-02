@@ -27,6 +27,9 @@ vi.mock('electron-updater', () => ({ default: { get autoUpdater() { mocks.defaul
 vi.mock('../src/main/update/browser-updater', () => ({
   BrowserUpdater: class { constructor() { return Object.assign(mocks.updater, { openDownload: mocks.openDownload }) } }
 }))
+vi.mock('../src/main/update/windows-updater', () => ({
+  WindowsUpdater: class { constructor() { return mocks.updater } }
+}))
 vi.mock('electron', () => ({
   app: {
     isPackaged: true,
@@ -66,6 +69,7 @@ beforeEach(async () => {
   vi.resetAllMocks()
   mocks.ipc.clear()
   mocks.listeners.clear()
+  Reflect.deleteProperty(mocks.updater, 'openDownload')
   mocks.supported = true
   mocks.userData = await mkdtemp(join(tmpdir(), 'bisheng-update-'))
   await writeFile(join(mocks.userData, 'package.json'), JSON.stringify({ dshDesktopUpdatesEnabled: true }))
@@ -94,7 +98,7 @@ it('checks the stable feed on manual request and reports the current version', a
   expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
   expect(manager.getUpdateStatus()).toMatchObject({ phase: 'up-to-date', manual: true })
   expect(mocks.updater).toMatchObject({
-    autoDownload: false, allowDowngrade: false, allowPrerelease: false, autoInstallOnAppQuit: false
+    autoDownload: false, allowDowngrade: false, allowPrerelease: false, autoInstallOnAppQuit: true
   })
 })
 
@@ -152,8 +156,8 @@ it('keeps packages without an explicit update policy disabled', async () => {
   expect(mocks.updater.checkForUpdates).not.toHaveBeenCalled()
 })
 
-it.each(['darwin', 'win32'])('opens the browser on %s only after a trusted explicit click and permits reopening', async platform => {
-  Object.defineProperty(process, 'platform', { value: platform })
+it('opens the browser on macOS only after a trusted explicit click and permits reopening', async () => {
+  Object.defineProperty(process, 'platform', { value: 'darwin' })
   start()
   mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.2' }))
   await manager.checkForUpdates(true)
@@ -179,6 +183,7 @@ it.each(['darwin', 'win32'])('opens the browser on %s only after a trusted expli
   expect(manager.getUpdateStatus().phase).toBe('external-download')
   await open?.(trusted)
   expect(mocks.openDownload).toHaveBeenCalledTimes(2)
+  expect(mocks.updater.autoInstallOnAppQuit).toBe(false)
   expect(mocks.defaultUpdaterAccess).not.toHaveBeenCalled()
   expect(mocks.updater.downloadUpdate).not.toHaveBeenCalled()
   expect(mocks.updater.quitAndInstall).not.toHaveBeenCalled()
@@ -192,6 +197,7 @@ it('does not allow the browser action without trusted sender validation', () => 
 })
 
 it('continues periodic version checks after handing the download to the browser', async () => {
+  Object.defineProperty(process, 'platform', { value: 'darwin' })
   start()
   await vi.advanceTimersByTimeAsync(30_000)
   mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.2' }))
@@ -221,7 +227,7 @@ it('does not open a changed offer while an earlier consent waits for a manual ch
   finishCheck?.()
   await checking
   await opening
-  expect(mocks.openDownload).not.toHaveBeenCalled()
+  expect(mocks.updater.downloadUpdate).not.toHaveBeenCalled()
 })
 
 it('preserves a failed check and allows a manual retry', async () => {
@@ -234,6 +240,7 @@ it('preserves a failed check and allows a manual retry', async () => {
 })
 
 it('preserves a browser launch error and permits checking again', async () => {
+  Object.defineProperty(process, 'platform', { value: 'darwin' })
   start()
   mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.2' }))
   await manager.checkForUpdates(true)
@@ -242,6 +249,66 @@ it('preserves a browser launch error and permits checking again', async () => {
   expect(manager.getUpdateStatus()).toMatchObject({ phase: 'error', message: 'browser failed' })
   await manager.checkForUpdates(true)
   expect(manager.getUpdateStatus().phase).toBe('available')
+})
+
+it('downloads on Windows after a trusted click and only requests quit-and-install for a staged update', async () => {
+  const sender = {}
+  manager.registerUpdateHandlers({ assertTrusted: event => {
+    if (event !== sender) throw new Error('Untrusted update sender')
+  } })
+  start()
+  mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.2' }))
+  await manager.checkForUpdates(true)
+  expect(mocks.updater.downloadUpdate).not.toHaveBeenCalled()
+  const action = mocks.ipc.get('updates:open-download')
+  const install = mocks.ipc.get('updates:quit-and-install')
+  expect(install).toBeDefined()
+  expect(() => action?.({})).toThrow('Untrusted update sender')
+  expect(() => install?.(sender)).toThrow('No downloaded update')
+  let finish: (() => void) | undefined
+  mocks.updater.downloadUpdate.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve }))
+  const download = action?.(sender)
+  expect(manager.getUpdateStatus()).toMatchObject({ phase: 'downloading', downloadMode: 'in-app', availableVersion: '1.0.2' })
+  expect(() => install?.(sender)).toThrow('No downloaded update')
+  await action?.(sender)
+  await manager.checkForUpdates(true)
+  expect(mocks.updater.downloadUpdate).toHaveBeenCalledOnce()
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
+  finish?.()
+  await download
+  expect(manager.getUpdateStatus()).toMatchObject({ phase: 'downloaded', availableVersion: '1.0.2' })
+  await manager.checkForUpdates(true)
+  await action?.(sender)
+  expect(manager.skipUpdate('1.0.2').phase).toBe('downloaded')
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
+  expect(mocks.updater.downloadUpdate).toHaveBeenCalledOnce()
+  expect(mocks.updater.autoInstallOnAppQuit).toBe(true)
+  expect(mocks.quit).not.toHaveBeenCalled()
+  expect(mocks.openDownload).not.toHaveBeenCalled()
+  expect(() => install?.({})).toThrow('Untrusted update sender')
+  expect(mocks.quit).not.toHaveBeenCalled()
+  install?.(sender)
+  install?.(sender)
+  expect(mocks.quit).toHaveBeenCalledOnce()
+  expect(mocks.updater.quitAndInstall).not.toHaveBeenCalled()
+})
+
+it('reports Windows download failures and supports a new consent after retrying the check', async () => {
+  start()
+  mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.2' }))
+  await manager.checkForUpdates()
+  mocks.updater.downloadUpdate.mockImplementationOnce(async () => {
+    const error = new Error('Package hash mismatch')
+    emit('error', error)
+    throw error
+  })
+  await manager.openUpdateDownload()
+  expect(manager.getUpdateStatus()).toMatchObject({ phase: 'error', manual: true, message: 'Package hash mismatch' })
+  await manager.checkForUpdates(true)
+  mocks.updater.downloadUpdate.mockResolvedValueOnce(['installer.exe'])
+  await manager.openUpdateDownload()
+  expect(manager.getUpdateStatus().phase).toBe('downloaded')
+  expect(mocks.quit).not.toHaveBeenCalled()
 })
 
 it('honors a skipped version in the background and offers it again on manual request', async () => {

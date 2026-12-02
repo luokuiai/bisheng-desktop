@@ -12,6 +12,7 @@ import {
   shouldShowUpdate,
   updateHeadline,
   updateDownloadLabel,
+  updateInstallLabel,
   type UpdateLocale
 } from './update-view'
 import { isPluginLoadError } from './plugin-error-view'
@@ -762,6 +763,10 @@ function mount(): void {
 }
 
 function applyStatus(status: UpdateStatus): void {
+  if (status.phase === 'downloaded' && currentStatus?.phase === 'downloading') {
+    dismissedVersion = null
+    dismissedTransientPhase = null
+  }
   if (status.phase === 'error' && accepting) {
     dismissedVersion = null
     dismissedTransientPhase = null
@@ -808,27 +813,34 @@ function render(): void {
 
   // The failure's own words beat ours, when it has any.
   const description = element('p', 'description')
-  description.textContent =
-    status.phase === 'error' && status.message ? status.message : headline.description
+  const actionError = (status.phase === 'error' || status.phase === 'downloaded') && status.message
+  description.textContent = actionError || headline.description
   if (description.textContent) body.appendChild(description)
 
-  if (status.phase === 'available' || status.phase === 'external-download') {
+  const canInstall = status.phase === 'downloaded'
+  if (canInstall || status.phase === 'available' || status.phase === 'external-download') {
     const actions = element('div', 'actions')
-    const accept = button(updateDownloadLabel(status, locale, accepting), 'primary')
+    const accept = button(canInstall ? updateInstallLabel(locale, accepting) : updateDownloadLabel(status, locale, accepting), 'primary')
     accept.disabled = accepting
     accept.addEventListener('click', () => {
       if (accepting) return
       accepting = true
       render()
-      void ipcRenderer.invoke('updates:open-download').catch((error: unknown) => {
-        applyStatus({ ...(currentStatus ?? status), phase: 'error', manual: true, message: error instanceof Error ? error.message : (locale === 'zh' ? '操作失败，请重试。' : 'The update action failed. Please try again.') })
-        console.error('[updater] unable to open update download', error)
+      const channel = canInstall ? 'updates:quit-and-install' : 'updates:open-download'
+      void ipcRenderer.invoke(channel).catch((error: unknown) => {
+        const phase = canInstall ? 'downloaded' : 'error'
+        if (canInstall) accepting = false
+        applyStatus({ ...(currentStatus ?? status), phase, manual: true, message: error instanceof Error ? error.message : (locale === 'zh' ? '操作失败，请重试。' : 'The update action failed. Please try again.') })
+        console.error('[updater] update action failed', error)
       }).finally(() => {
-        accepting = false
-        render()
+        if (!canInstall) {
+          accepting = false
+          render()
+        }
       })
     })
-    actions.append(accept, skipButton(status))
+    actions.appendChild(accept)
+    if (!canInstall) actions.appendChild(skipButton(status))
     body.appendChild(actions)
   }
 
@@ -961,7 +973,7 @@ function dismissCurrent(): void {
 }
 
 function isBusy(status: UpdateStatus): boolean {
-  return status.phase === 'checking' || accepting
+  return status.phase === 'checking' || status.phase === 'downloading' || accepting
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(

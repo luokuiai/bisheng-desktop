@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRequire } from 'node:module'
+import lightArtwork from '../build/app-icon.svg?raw'
+import darkArtwork from '../build/app-icon-dark.svg?raw'
 
 // jsdom is an existing runtime test dependency without bundled declarations.
 // Keep the adapter limited to the browser APIs this harness exercises.
@@ -63,6 +65,35 @@ afterEach(() => {
 const status = (phase: UpdateStatus['phase'], extra: Partial<UpdateStatus> = {}): UpdateStatus => ({ phase, currentVersion: '1.0.0', manual: true, presentationId: 7, ...extra })
 
 describe('desktop update presentation at the IPC boundary', () => {
+  it.each(['zh', 'en'] as const)('offers quit-and-install after the Windows download in %s', async locale => {
+    const ui = await mount(Promise.resolve(status('idle', { manual: false, locale })))
+    const offer = { manual: false, availableVersion: '1.1.0', downloadMode: 'in-app' as const, locale }
+    ui.emit(status('available', offer))
+    expect(ui.shadow.textContent).not.toMatch(/browser|浏览器/u)
+    const accept = required(ui.shadow.querySelector<HTMLButtonElement>('.primary'))
+    ipc.invoke.mockImplementation(async () => ui.emit(status('downloading', offer)))
+    accept.click()
+    expect(ipc.invoke).toHaveBeenLastCalledWith('updates:open-download')
+    expect(ui.shadow.textContent).toContain(locale === 'zh' ? '正在下载更新' : 'Downloading update')
+    expect(ui.shadow.querySelector('.primary')).toBeNull()
+    ui.emit(status('downloaded', offer))
+    const install = () => required(ui.shadow.querySelector<HTMLButtonElement>('.primary'))
+    const label = locale === 'zh' ? '退出并安装' : 'Quit and install'
+    await vi.waitFor(() => expect(install().textContent).toBe(label))
+    expect(ipc.invoke).not.toHaveBeenCalledWith('updates:quit-and-install')
+    ipc.invoke.mockRejectedValueOnce(new Error('Could not quit'))
+    install().click()
+    expect(install().disabled).toBe(true)
+    await vi.waitFor(() => expect(ui.shadow.textContent).toContain('Could not quit'))
+    expect(install().disabled).toBe(false)
+    ipc.invoke.mockResolvedValueOnce(undefined)
+    install().click()
+    expect(ipc.invoke).toHaveBeenLastCalledWith('updates:quit-and-install')
+    expect(install().disabled).toBe(true)
+    install().click()
+    expect(ipc.invoke.mock.calls.filter(([channel]) => channel === 'updates:quit-and-install')).toHaveLength(2)
+  })
+
   it.each(['zh', 'en'] as const)('opens the browser from an explicit %s action and permits reopening', async locale => {
     const ui = await mount(Promise.resolve(status('idle', { manual: false, locale })))
     const offer = { manual: false, availableVersion: '1.1.0', locale }
@@ -270,36 +301,34 @@ describe('desktop update presentation at the IPC boundary', () => {
     const ui = await mount(Promise.resolve(status('idle', { manual: false })))
     ui.showAbout()
     ui.emit(status('available', { manual: false, availableVersion: '1.1.0' }))
-    for (const root of [ui.aboutShadow, ui.shadow]) {
-      const icon = required(root.querySelector('.app-icon svg'))
-      expect(icon.getAttribute('viewBox')).toBe('0 0 128 128')
-      expect(icon.querySelectorAll('circle')).toHaveLength(2)
-      expect(icon.querySelector('g')?.getAttribute('fill')).toBe('url(#product-blue)')
-      expect(icon.querySelector('stop')?.getAttribute('stop-color')).toBe('#3392FF')
-      expect(root.querySelector('style')?.textContent).not.toContain('.app-icon svg path { fill:currentColor; }')
+    const artwork = (source: string) => {
+      const template = document.createElement('template')
+      template.innerHTML = source
+      return required(template.content.querySelector('svg'))
     }
+    const light = artwork(lightArtwork)
+    const dark = artwork(darkArtwork)
+    const roots = [ui.aboutShadow, ui.shadow]
+    const icon = (root: ShadowRoot) => required(root.querySelector('.app-icon svg'))
+    const initialIcons = roots.map(root => icon(root))
+    expect(initialIcons.every(node => node.isEqualNode(light))).toBe(true)
     document.documentElement.style.colorScheme = 'dark'
     await Promise.resolve()
-    for (const root of [ui.aboutShadow, ui.shadow]) {
-      const icon = required(root.querySelector('.app-icon svg'))
-      expect(icon.querySelector('#metal-mark')).not.toBeNull()
-      expect(icon.querySelector('#backlight')).not.toBeNull()
-    }
+    const darkIcons = roots.map(root => icon(root))
+    expect(darkIcons.every((node, index) => node !== initialIcons[index] && node.isEqualNode(dark))).toBe(true)
     document.documentElement.style.colorScheme = 'light'
     await Promise.resolve()
-    for (const root of [ui.aboutShadow, ui.shadow]) {
-      expect(root.querySelector('.app-icon svg #metal-mark')).toBeNull()
-      expect(root.querySelector('.app-icon svg #product-blue')).not.toBeNull()
-    }
+    expect(roots.every((root, index) => icon(root) !== darkIcons[index] && icon(root).isEqualNode(light))).toBe(true)
     ui.emit(status('checking', { presentationId: 8 }))
     const spinner = required(ui.shadow.querySelector('.spinner'))
     document.documentElement.style.colorScheme = 'dark'
     await Promise.resolve()
     expect(ui.shadow.querySelector('.spinner')).toBe(spinner)
-    expect(ui.shadow.querySelector('.app-icon svg #metal-mark')).not.toBeNull()
+    const finalIcon = icon(ui.shadow)
+    expect(finalIcon.isEqualNode(dark)).toBe(true)
     window.dispatchEvent(new window.Event('unload'))
     document.documentElement.style.colorScheme = 'light'
     await Promise.resolve()
-    expect(ui.shadow.querySelector('.app-icon svg #metal-mark')).not.toBeNull()
+    expect(icon(ui.shadow)).toBe(finalIcon)
   })
 })
