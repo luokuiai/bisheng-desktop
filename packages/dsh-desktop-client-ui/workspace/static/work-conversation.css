@@ -173,6 +173,14 @@ body[data-dsh-workspace-scene=chat] .wSkVaW_header {
   border: 0;
   -webkit-app-region: no-drag;
 }
+/* Match the message column so the title and tabs start at its left edge. */
+body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_header {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: clamp(680px, calc(100% * .64), 920px);
+  margin-inline: auto;
+  padding-inline: 0;
+}
 body[data-dsh-workspace-scene=chat] .wSkVaW_headerBlank {
   height: 48px;
   min-height: 48px;
