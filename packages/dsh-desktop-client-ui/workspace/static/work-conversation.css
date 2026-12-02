@@ -181,6 +181,32 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_header {
   margin-inline: auto;
   padding-inline: 0;
 }
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header {
+  padding: 16px 20px 0;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header > :last-child {
+  gap: 8px;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header button[aria-label] {
+  width: 28px;
+  height: 28px;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header button[aria-label] > svg {
+  width: 16px;
+  height: 16px;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header button[aria-label]:last-child {
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header button[aria-label]:last-child:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-active);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header button:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
 body[data-dsh-workspace-scene=chat] .wSkVaW_headerBlank {
   height: 48px;
   min-height: 48px;

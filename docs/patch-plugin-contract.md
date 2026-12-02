@@ -2,6 +2,10 @@
 
 适用于 DSH Desktop 对 Harness 的宿主定制，以及为这些定制维护的第三方补丁。本文是跨目录规则的唯一维护位置；包加载和补丁重放的具体要求分别见 `packages/AGENTS.md`、`patches/AGENTS.md`。preload 能否直接改页面 DOM 的判定见 `src/preload/AGENTS.md`，不在本文重复。
 
+### Work 用户询问面板的标题边距
+
+会话标题对齐仅匹配 `.wSkVaW_header`，不能按 `header[class*="_header"]` 扩大到询问面板。询问面板通过上游 `data-question-key` 标记限定局部样式，标题左右留 20px，右上角操作间隔 8px，关闭按钮使用 28px 圆形触达区域。沿用 Harness 的问题、草稿、折叠、回答和关闭流程。回归见 `test/workspace-conversation.test.mjs`；`scripts/verify-work-question-panel.mjs` 用实际 QuestionFlow 验证深浅色、窄窗口及选择、提交、折叠和关闭。
+
 ### Chat 登录前说明（2026-10-26）
 
 `createChatNavigation` 管理未登录的 Chat 选择意图，以 `signInPromptOpen` 呈现原生 Harness Modal；显式登录操作打开既有 `enterprise-account` 设置区，关闭操作保留当前 Work。连接状态通过轮询或宿主订阅变为已登录时，清除提示；登录成功导航沿用既有账号状态同步。弹窗使用原生焦点、Esc 与遮罩行为，说明和按钮通过 `desktop.chatWork` 的中英文词典提供。账号页继续由企业插件拥有，新增说明随登录前/授权中/登录后状态切换。
