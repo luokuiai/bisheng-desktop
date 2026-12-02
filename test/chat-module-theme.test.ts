@@ -198,6 +198,9 @@ describe('enterprise module page theme', () => {
     run('dark')
     expect(article.contentDocument.head.children.map(child => child.id)).toEqual(['dsh-host-frame-dark'])
     expect(article.contentDocument.head.children[0]?.textContent).toBe(FRAME_DARK_CSS)
+    new Function(...Object.keys(sandbox), `return ${moduleThemeScript('dark', palette, undefined, 'win32')}`)(...Object.values(sandbox))
+    expect(article.contentDocument.head.children[0]?.textContent).toContain('background:rgb(44 44 46) !important;color-scheme:light')
+    expect(article.contentDocument.head.children).toHaveLength(1)
     expect(article.listeners).toHaveLength(1)
     expect(sandboxed.listeners).toHaveLength(1)
     // A reload replaces the frame document; the load listener styles the new one once.
