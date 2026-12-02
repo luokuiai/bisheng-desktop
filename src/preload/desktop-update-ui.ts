@@ -6,6 +6,7 @@ import {
   shouldShowUpdate,
   updateHeadline,
   updateDownloadLabel,
+  updateInstallLabel,
   comparePreloadVersions,
   rollbackReleases,
   rollbackEmptyMessage,
@@ -71,14 +72,15 @@ function applyStatus(status: UpdateStatus, delivery: 'event' | 'snapshot' = 'eve
   // A fresh automatic check is a new presentation, not a continuation of an
   // earlier manual result or an update detail the user left open.
   if (!status.manual && status.phase === 'checking') detailOpen = false
-  if (isNewManualPresentation(status, currentStatus, delivery)) {
+  const finishedDownload = status.phase === 'downloaded' && currentStatus?.phase === 'downloading'
+  if (finishedDownload || isNewManualPresentation(status, currentStatus, delivery)) {
     dismissedPresentationId = undefined
     dismissedVersion = null
     dismissedTransientPhase = null
-    detailOpen = true
+    if (!finishedDownload) detailOpen = true
   }
   const failedActiveUpdate = delivery === 'event' && status.phase === 'error' &&
-    (accepting || currentStatus?.phase === 'external-download')
+    (accepting || currentStatus?.phase === 'external-download' || currentStatus?.phase === 'downloading')
   if (failedActiveUpdate) {
     // A live failure is actionable even when the browser handoff was restored
     // from a snapshot or its card was dismissed. Historical errors stay quiet.
@@ -130,7 +132,7 @@ function render(): void {
   const row = element('div', 'row')
   const badge = appIcon()
   badge.setAttribute('aria-hidden', 'true')
-  if (status.phase === 'checking') badge.appendChild(element('span', 'spinner'))
+  if (status.phase === 'checking' || status.phase === 'downloading') badge.appendChild(element('span', 'spinner'))
   row.appendChild(badge)
 
   const headline = updateHeadline(status, locale)
@@ -142,8 +144,9 @@ function render(): void {
 
   // The failure's own words beat ours, when it has any.
   const description = element('p', 'description')
+  const actionError = (status.phase === 'error' || status.phase === 'downloaded') && status.message
   description.textContent =
-    status.phase === 'error' && status.message ? status.message : status.phase === 'up-to-date' ? (locale === 'zh' ? '当前已是最新版本' : 'You’re on the latest version') : !centered && status.phase === 'available' ? (status.releaseNotes?.split('\n').find(line => line.trim()) || headline.description) : headline.description
+    actionError || (status.phase === 'up-to-date' ? (locale === 'zh' ? '当前已是最新版本' : 'You’re on the latest version') : !centered && status.phase === 'available' ? (status.releaseNotes?.split('\n').find(line => line.trim()) || headline.description) : headline.description)
   if (description.textContent) body.appendChild(description)
 
   if (centered && (status.phase === 'available' || status.phase === 'external-download')) {
@@ -158,23 +161,28 @@ function render(): void {
     details.addEventListener('click', () => { detailOpen = true; render() })
     body.appendChild(details)
   }
-  if (status.phase === 'available' || status.phase === 'external-download') {
+  const canInstall = status.phase === 'downloaded'
+  if (canInstall || status.phase === 'available' || status.phase === 'external-download') {
     const actions = element('div', 'actions')
-    const accept = button(updateDownloadLabel(status, locale, accepting), 'primary')
+    const accept = button(canInstall ? updateInstallLabel(locale, accepting) : updateDownloadLabel(status, locale, accepting), 'primary')
     accept.disabled = accepting
     accept.addEventListener('click', () => {
       if (accepting) return
       accepting = true
       render()
-      void ipcRenderer.invoke('updates:open-download').catch((error: unknown) => {
+      const channel = canInstall ? 'updates:quit-and-install' : 'updates:open-download'
+      void ipcRenderer.invoke(channel).catch((error: unknown) => {
+        if (canInstall) accepting = false
         showActionError(error)
-        console.error('[updater] unable to open update download', error)
+        console.error('[updater] update action failed', error)
       }).finally(() => {
-        accepting = false
-        render()
+        if (!canInstall) {
+          accepting = false
+          render()
+        }
       })
     })
-    if (!centered) actions.appendChild(skipButton(status))
+    if (!centered && !canInstall) actions.appendChild(skipButton(status))
     actions.appendChild(accept)
     if (centered) body.appendChild(actions)
     else row.appendChild(actions)
@@ -438,7 +446,8 @@ function dismissCurrent(): void {
 function showActionError(error: unknown): void {
   if (!currentStatus) return
   detailOpen = true
-  applyStatus({ ...currentStatus, phase: 'error', message: error instanceof Error ? error.message : (locale === 'zh' ? '操作失败，请重试。' : 'The update action failed. Please try again.') })
+  const phase = currentStatus.phase === 'downloaded' ? 'downloaded' : 'error'
+  applyStatus({ ...currentStatus, phase, message: error instanceof Error ? error.message : (locale === 'zh' ? '操作失败，请重试。' : 'The update action failed. Please try again.') })
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(
