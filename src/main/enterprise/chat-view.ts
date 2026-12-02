@@ -503,7 +503,11 @@ export class EnterpriseChatView {
     // card's size, and the card clips the extra pixel.
     const contentBounds = windowBounds(bounds, zoom, width, height, Math.ceil)
     const { x, y } = contentBounds
-    const windowDialog = this.modalOpen
+    const pathname = new URL(this.view.webContents.getURL() || 'about:blank').pathname
+    // Catalog details already have a modal backdrop. On Windows, keep the
+    // catalog in the same native viewport while that backdrop enters and exits.
+    const catalogPane = process.platform === 'win32' && /^\/workspace\/(?:capabilities|skills|square)(?:\/|$)/u.test(pathname)
+    const windowDialog = this.modalOpen && !catalogPane
     const crop = !windowDialog && coveredLeft
       ? Math.min(contentBounds.width, Math.max(0, Math.round((bounds.x + coveredLeft) * zoom) - x))
       : 0
@@ -536,7 +540,6 @@ export class EnterpriseChatView {
         this.note('[enterprise-chat] dialog_viewport_failed')
       })
     }
-    const pathname = new URL(this.view.webContents.getURL() || 'about:blank').pathname
     this.view.webContents.send('enterprise-chat:navigation-toggle',
       this.canExpandWorkspaceNavigation(pathname) ? this.presentation.locale ?? 'en' : null)
     const surface = new RegExp(MODULE_ROUTE_PATTERN, 'u').test(pathname)
@@ -544,7 +547,7 @@ export class EnterpriseChatView {
       : this.workspaceChatSurface(pathname)
     this.view.setBackgroundColor(windowDialog || crop ? '#00000000' : surface ? `#${surface.map((channel) => channel.toString(16).padStart(2, '0')).join('')}` : theme === 'dark' ? '#141416' : '#ffffff')
     if (this.state.phase === 'ready') this.applyTheme()
-    if (!hosted && !windowDialog && this.state.phase === 'ready') this.playWorkspaceArrival(pathname)
+    if (!hosted && !this.modalOpen && this.state.phase === 'ready') this.playWorkspaceArrival(pathname)
     this.backdrop.clear()
   }
 
@@ -584,7 +587,7 @@ export class EnterpriseChatView {
     const palette = this.presentation?.palette
     const pathname = new URL(this.view.webContents.getURL() || 'about:blank').pathname
     const surface = this.workspaceChatSurface(pathname)
-    void this.view.webContents.executeJavaScript(moduleThemeScript(theme, palette, surface)).then((result: unknown) => {
+    void this.view.webContents.executeJavaScript(moduleThemeScript(theme, palette, surface, process.platform)).then((result: unknown) => {
       const summary = `theme=${theme} palette=${palette ? palette.surface.join(' ') : 'absent'} ${typeof result === 'string' ? result : 'unreported'}`
       if (summary === this.appearance) return
       this.appearance = summary

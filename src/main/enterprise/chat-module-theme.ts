@@ -17,8 +17,13 @@ export const MODULE_ROUTE_PATTERN = '^/workspace/(capabilities|knowledge|channel
  * (utility overrides apply there too, Chat included); `dsh-module-dark` is the module-only
  * scope where the host owns `html.dark`.
  */
-export function moduleThemeScript(theme: EnterpriseChatPresentation['theme'], palette?: EnterprisePalette, chatSurface?: EnterprisePalette['surface']): string {
+export function moduleThemeScript(theme: EnterpriseChatPresentation['theme'], palette?: EnterprisePalette, chatSurface?: EnterprisePalette['surface'], platform?: NodeJS.Platform): string {
   const paletteCss = palette ? moduleThemePaletteCss(palette) : ''
+  // Keep the frame canvas opaque and invert the article inside it. Light system
+  // colors become dark-theme colors after the filter.
+  const articleFrameCss = platform === 'win32' && palette
+    ? `\nhtml{filter:none;background:rgb(${palette.surface.join(' ')}) !important;color-scheme:light}\nbody{filter:invert(1) hue-rotate(180deg);color:#333}`
+    : ''
   const chatCss = chatSurface
     ? `html[data-dsh-host-theme] body .dsh-web-chat{--bg-page:${chatSurface.join(' ')};background-color:rgb(var(--bg-page))}
 html[data-dsh-host-theme] body .dsh-web-chat > main{--bg-page:${chatSurface.join(' ')}}
@@ -50,8 +55,11 @@ html[data-dsh-host-theme] body .dsh-web-chat .dsh-chat-surface{--dsh-chat-backgr
         if (!doc) return;
         const dark = root.classList.contains('dsh-module-dark') && !frame.closest('[data-document-canvas]');
         let style = doc.getElementById('dsh-host-frame-dark');
-        if (dark && !style) { style = doc.createElement('style'); style.id = 'dsh-host-frame-dark'; style.textContent = frameCss; (doc.head || doc.documentElement).appendChild(style); }
-        else if (!dark && style) style.remove();
+        if (dark) {
+          const css = frameCss + (root.dataset.dshPage === 'channel' ? window.__dshModuleTheme.articleFrameCss : '');
+          if (!style) { style = doc.createElement('style'); style.id = 'dsh-host-frame-dark'; (doc.head || doc.documentElement).appendChild(style); }
+          if (style.textContent !== css) style.textContent = css;
+        } else if (style) style.remove();
       };
       const watched = new WeakSet();
       const themeFrames = () => {
@@ -76,6 +84,7 @@ html[data-dsh-host-theme] body .dsh-web-chat .dsh-chat-surface{--dsh-chat-backgr
       new MutationObserver((records) => { if (records.some((record) => [...record.addedNodes].some((node) => node.nodeType === 1))) themeFrames(); }).observe(root, { childList: true, subtree: true });
       window.__dshModuleTheme = { apply };
     }
+    window.__dshModuleTheme.articleFrameCss = ${JSON.stringify(articleFrameCss)};
     window.__dshModuleTheme.apply();
     window.dispatchEvent(new CustomEvent('dsh:appearance', { detail: { theme: '${theme}' } }));
     // Report the resolved page surface so the host log shows whether its palette reached the page.
