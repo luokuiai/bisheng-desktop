@@ -98,15 +98,16 @@ it.each(['not-a-url', '/updates/', 'file:///updates/',
 })
 
 it.each([
-  ['luokui-ai', 'BISHENG_UPDATE_URL'],
-  ['tantan-ai', 'DTT_UPDATE_URL']
-])('requires HTTPS for Windows in-app updates for %s', (prefix, feedVariable) => {
+  ['win32', 'luokui-ai', 'BISHENG_UPDATE_URL'],
+  ['darwin', 'luokui-ai', 'BISHENG_UPDATE_URL'],
+  ['win32', 'tantan-ai', 'DTT_UPDATE_URL'],
+  ['darwin', 'tantan-ai', 'DTT_UPDATE_URL']
+])('requires HTTPS for %s in-app updates for %s', (platform, prefix, feedVariable) => {
   vi.stubEnv('DESKTOP_ARTIFACT_PREFIX', prefix)
   vi.stubEnv(feedVariable, 'http://updates.example.com/desktop/')
   const config = { publish: [{ provider: 'generic' }] }
   const packager = { config }
-  expect(() => configureUpdateFeed({ packager, electronPlatformName: 'win32' })).toThrow(`${feedVariable} must use HTTPS`)
-  expect(() => configureUpdateFeed({ packager, electronPlatformName: 'darwin' })).not.toThrow()
+  expect(() => configureUpdateFeed({ packager, electronPlatformName: platform })).toThrow(`${feedVariable} must use HTTPS`)
 })
 
 it.each([undefined, 'https://updates.example.com/desktop/'])('keeps development packages without an update feed with URL %s', async value => {

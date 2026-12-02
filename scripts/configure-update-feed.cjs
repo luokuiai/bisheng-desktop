@@ -23,8 +23,8 @@ module.exports = function configureUpdateFeed(context) {
     throw new Error(`${updateVariable} must be an HTTP(S) directory URL without credentials, query or fragment.`)
   }
   if (!url.pathname.endsWith('/')) url.pathname += '/'
-  if (context.electronPlatformName === 'win32' && url.protocol !== 'https:') {
-    throw new Error(`${updateVariable} must use HTTPS for Windows in-app updates.`)
+  if (url.protocol !== 'https:') {
+    throw new Error(`${updateVariable} must use HTTPS for in-app updates.`)
   }
   config.publish = [{ provider: 'generic', url: url.href }]
 }

@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, powerMonitor, type IpcMainInvokeEvent } from 'electron'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { BrowserUpdater } from './browser-updater'
+import type { MacUpdater } from './mac-updater'
 import type { WindowsUpdater } from './windows-updater'
 import type { UpdateStatus } from '../../shared/contracts'
 import {
@@ -24,7 +24,7 @@ import {
   writeSkippedVersion
 } from './skipped-version'
 
-let autoUpdater: BrowserUpdater | WindowsUpdater
+let autoUpdater: MacUpdater | WindowsUpdater
 let updaterReady = Promise.resolve()
 const TRANSIENT_STATUS_MS = 8_000
 const UPDATES_UNAVAILABLE_MESSAGE = 'Online updates are unavailable in this build.'
@@ -46,7 +46,7 @@ let manualCheckRequested = false
 let packagedFeedEnabled: boolean | undefined
 
 export function getUpdateStatus(): UpdateStatus {
-  return { ...status, locale: updateLocale?.(), ...(process.platform === 'win32' ? { downloadMode: 'in-app' } : {}) }
+  return { ...status, locale: updateLocale?.(), downloadMode: 'in-app' }
 }
 
 export function registerUpdateHandlers(options: { locale?: () => 'en' | 'zh'; assertTrusted?: (event: IpcMainInvokeEvent) => void } = {}): void {
@@ -63,11 +63,12 @@ export function registerUpdateHandlers(options: { locale?: () => 'en' | 'zh'; as
   ipcMain.handle('updates:quit-and-install', event => {
     if (!options.assertTrusted) throw new Error('The update install handler requires a trusted main-window sender.')
     options.assertTrusted(event)
-    if (process.platform !== 'win32' || status.phase !== 'downloaded') throw new Error('No downloaded update is ready to install.')
+    if (status.phase !== 'downloaded') throw new Error('No downloaded update is ready to install.')
     if (installQuitRequested) return
     installQuitRequested = true
     try {
-      app.quit()
+      if (process.platform === 'darwin') autoUpdater.quitAndInstall()
+      else app.quit()
     } catch (error) {
       installQuitRequested = false
       throw error
@@ -121,8 +122,8 @@ export function startUpdateManager(): void {
       const { WindowsUpdater } = await import('./windows-updater')
       autoUpdater = new WindowsUpdater()
     } else {
-      const { BrowserUpdater } = await import('./browser-updater')
-      autoUpdater = new BrowserUpdater()
+      const { MacUpdater } = await import('./mac-updater')
+      autoUpdater = new MacUpdater()
     }
     configureUpdater()
   })().catch(error => transition({ type: 'error', message: errorMessage(error) }))
@@ -187,21 +188,16 @@ export async function checkForUpdates(manual = false, source: UpdateStatus['sour
 
 /** Act only on the installer offered by the checked feed, after an explicit click. */
 export async function openUpdateDownload(): Promise<UpdateStatus> {
-  const canOpen = (): boolean => ['available', 'external-download'].includes(status.phase)
+  const canOpen = (): boolean => status.phase === 'available'
   if (!canOpen() || openingDownload) return getUpdateStatus()
   const expectedVersion = status.availableVersion
   if (checkPromise) await checkPromise
   if (!canOpen() || status.availableVersion !== expectedVersion || openingDownload) return getUpdateStatus()
   openingDownload = true
   try {
-    if ('openDownload' in autoUpdater) {
-      await autoUpdater.openDownload()
-      transition({ type: 'external-download' })
-    } else {
-      transition({ type: 'downloading' })
-      await autoUpdater.downloadUpdate()
-      transition({ type: 'downloaded' })
-    }
+    transition({ type: 'downloading' })
+    await autoUpdater.downloadUpdate()
+    transition({ type: 'downloaded' })
   } catch (error) {
     transition({ type: 'error', message: errorMessage(error) }, true)
   } finally {
@@ -221,7 +217,7 @@ export function stopUpdateManager(): void {
 function configureUpdater(): void {
   autoUpdater.autoDownload = false
   autoUpdater.allowDowngrade = false
-  autoUpdater.autoInstallOnAppQuit = process.platform === 'win32'
+  autoUpdater.autoInstallOnAppQuit = true
   autoUpdater.allowPrerelease = false
   autoUpdater.logger = {
     info: (...args: unknown[]) => console.info('[updater]', ...args),
@@ -245,6 +241,7 @@ function configureUpdater(): void {
     transition({ type: 'not-available' })
   })
   autoUpdater.on('error', (error) => {
+    installQuitRequested = false
     if (!openingDownload) transition({ type: 'error', message: errorMessage(error) })
   })
 }
