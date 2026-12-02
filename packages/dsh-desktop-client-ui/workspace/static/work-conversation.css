@@ -173,6 +173,32 @@ body[data-dsh-workspace-scene=chat] .wSkVaW_header {
   border: 0;
   -webkit-app-region: no-drag;
 }
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header {
+  padding: 16px 20px 0;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header > :last-child {
+  gap: 8px;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header button[aria-label] {
+  width: 28px;
+  height: 28px;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header button[aria-label] > svg {
+  width: 16px;
+  height: 16px;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header button[aria-label]:last-child {
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header button[aria-label]:last-child:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-active);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header button:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
 body[data-dsh-workspace-scene=chat] .wSkVaW_headerBlank {
   height: 48px;
   min-height: 48px;
@@ -604,7 +630,7 @@ body[data-dsh-workspace-scene=chat] .wSkVaW_root .Sixlwa_bubble { border: none; 
 /* The work conversation header keeps the message column's width instead of
    stretching to the panel edges: the title row and its controls sit above the
    conversation, so both edges should line up with the replies below. */
-body[data-dsh-workspace-scene=chat] #dsh-panel-work header[class*="_header"] {
+body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_header {
   box-sizing: border-box;
   inline-size: 100%;
   max-inline-size: clamp(680px, calc(100% * .64), 920px);
