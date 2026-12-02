@@ -591,6 +591,31 @@ it('keeps the Team conversation and window canvas on the current theme when the 
   }
 })
 
+it('gives the Windows workspace list fade the desktop sidebar surface', async () => {
+  const style = document.head.appendChild(document.createElement('style'))
+  const fixture = document.body.appendChild(document.createElement('div'))
+  const root = document.documentElement
+  try {
+    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    document.body.dataset.dshWorkspaceScene = 'chat'
+    fixture.innerHTML = `
+      <div class="dshChatWorkspaceList"><span class="bhn1Oq_fade"></span></div>
+      <span class="bhn1Oq_fade"></span>`
+    const fill = element => getComputedStyle(element).getPropertyValue('--dsw-specific-sidebar-fill')
+    const fade = fixture.querySelector('.dshChatWorkspaceList .bhn1Oq_fade')
+    root.setAttribute('data-windows-titlebar', '')
+    expect(fill(fade)).toBe('var(--dsh-workspace-sidebar-surface)')
+    expect(fill(fixture.lastElementChild)).toBe('')
+    root.removeAttribute('data-windows-titlebar')
+    expect(fill(fade)).toBe('')
+  } finally {
+    root.removeAttribute('data-windows-titlebar')
+    delete document.body.dataset.dshWorkspaceScene
+    fixture.remove()
+    style.remove()
+  }
+})
+
 it('normalizes thin outline icons only inside workspace routes', async () => {
   const style = document.head.appendChild(document.createElement('style'))
   const fixture = document.body.appendChild(document.createElement('div'))
