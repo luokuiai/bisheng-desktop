@@ -137,6 +137,10 @@ html body[data-dsh-workspace-scene=chat][data-dsh-workspace-nav-density] .pI_x6G
 .dshChatWorkspaceList .bhn1Oq_list {
   padding-inline-end: calc(var(--dsh-session-list-edge-inset) - var(--dsh-session-list-scrollbar-width) - var(--dsh-session-list-scrollbar-offset) + 12px);
 }
+/* The workspace list uses the desktop sidebar surface under Harness's scroll fade. */
+html[data-windows-titlebar] body[data-dsh-workspace-scene=chat] .dshChatWorkspaceList .bhn1Oq_fade {
+  --dsw-specific-sidebar-fill: var(--dsh-workspace-sidebar-surface);
+}
 body[data-dsh-workspace-scene=chat] .dshChatWorkspaceList [data-dsh-sidebar-search-header] {
   container-type: inline-size;
   display: grid;
