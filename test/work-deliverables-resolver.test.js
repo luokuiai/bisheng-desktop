@@ -145,6 +145,10 @@ describe('Work deliverable resolver', () => {
     )).rejects.toThrow('action is invalid')
     await expect(resolver.resolveActionUrl(
       'session-1',
+      '//other.test/api/present.open?sessionId=session-1&seq=4&index=0'
+    )).rejects.toThrow('action is invalid')
+    await expect(resolver.resolveActionUrl(
+      'session-1',
       '/api/present.open?sessionId=session-1&seq=4&index=0&redirect=other'
     )).rejects.toThrow('action is invalid')
     const file = await resolver.resolveActionUrl(

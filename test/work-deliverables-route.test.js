@@ -250,6 +250,25 @@ describe('Work deliverable prepare route', () => {
     expect(fixtureValue.verifyCalls).toEqual([{ token, sessionId: 'session-1' }])
   })
 
+  it('accepts the browser-relative action URL emitted by the deliverable card', async () => {
+    const fixtureValue = fixture()
+    const response = await body(await fixtureValue.post({
+      operation: 'prepare',
+      token,
+      sessionId: 'session-1',
+      actionUrl: 'api/present.open?sessionId=session-1&seq=4&index=0'
+    }))
+    expect(response.status).toBe(200)
+    expect(response.value.files).toEqual([{
+      seq: 4,
+      index: 0,
+      name: 'report.pdf',
+      description: 'Current report',
+      turn: 2,
+      sizeBytes: 120
+    }])
+  })
+
   it('prefers a unique space hint and returns display-only space metadata', async () => {
     const fixtureValue = fixture({
       spacesResponse: {
