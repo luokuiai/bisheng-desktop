@@ -70,11 +70,11 @@ html body[data-dsh-workspace-scene][data-dsh-workspace-nav-density] .pI_x6G_fram
   background: var(--dsh-workspace-main-surface);
 }
 /* The rail and directory slide independently. The animated grid track owns
-   the sidebar background from the caption through the bottom of the window. */
+   the sidebar background from the caption through the bottom of the content row. */
 body[data-dsh-workspace-scene][data-dsh-workspace-nav-density] .pI_x6G_frame:has(> [data-shell-overlay])::after {
   content: '';
   position: absolute;
-  grid-area: 1 / navigation / -1 / content-start;
+  grid-area: 1 / navigation / 2 / content-start;
   inset: calc(-1 * var(--dsh-workspace-bar)) 0 0;
   anchor-name: --dsh-workspace-navigation;
   background: var(--dsh-workspace-sidebar-surface);
@@ -440,10 +440,16 @@ html:not([data-windows-titlebar]:not([data-fullscreen])) body[data-dsh-workspace
   & > * { display: none; }
 }
 
+/* The shared bottom slot owns the boundary for viewport-positioned chrome. */
+body[data-dsh-workspace-scene] [data-shell-bottom] {
+  anchor-name: --dsh-workspace-bottom;
+}
 /* Published plugins hide both host navigation variants to show their own list. */
 .dshWorkspaceRail,.dshWorkspaceDirectory {
   position: fixed;
   inset: var(--dsh-workspace-bar) auto 0 0;
+  /* shell.bottom spans the window; fixed chrome must stop above its row. */
+  inset-block-end: anchor(--dsh-workspace-bottom top, 0px);
   display: flex !important;
   flex-direction: column;
   overflow: hidden;
@@ -607,7 +613,7 @@ body[data-dsh-workspace-scene=chat] .dshWorkPickerBelow:dir(rtl) { transform-ori
   position: fixed;
   z-index: 2;
   inset-inline-start: 8px;
-  inset-block-end: var(--dsh-workspace-account-bottom-inset);
+  inset-block-end: calc(anchor(--dsh-workspace-bottom top, 0px) + var(--dsh-workspace-account-bottom-inset));
   inline-size: calc(var(--dsh-workspace-sidebar-width) - 16px);
   pointer-events: auto;
   -webkit-app-region: no-drag;
