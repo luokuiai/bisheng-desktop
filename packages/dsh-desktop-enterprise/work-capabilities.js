@@ -131,6 +131,7 @@ export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
     if (!mainSession(exec)) return { kind: 'deny', reason: 'Enterprise tools require an active main Work task.' }
     // 图像生成画板会话由用户显式发起，参数已在画板中呈现，跳过二次审批。
     if (imageBoardSession(exec)) return decision
+    if (ctx.reflect?.get('permissionPresets')?.current(exec.agent.session) === 'danger-full-access') return decision
     return { kind: 'ask', reason: 'Use the enterprise tool with the displayed arguments.',
       displayReason: { en: 'Run this enterprise tool with these arguments?', zh: '使用这些参数调用企业工具？' } }
   })
