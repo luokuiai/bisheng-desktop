@@ -170,7 +170,7 @@ export function parseWorkDeliverableCoordinates(input) {
 export function parseWorkDeliverableActionUrl(input) {
   if (typeof input !== 'string' || input.length === 0 ||
       input.length > WORK_DELIVERABLE_MAX_ACTION_URL_LENGTH || hasControlCharacters(input) ||
-      !input.startsWith('/api/present.open?')) {
+      input.startsWith('//') || /^[a-z][a-z0-9+.-]*:/iu.test(input)) {
     throw fail('INVALID_REQUEST', 'The delivered file action is invalid.')
   }
   let url
