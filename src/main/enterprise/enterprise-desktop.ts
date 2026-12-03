@@ -36,7 +36,8 @@ export async function startEnterpriseDesktop(options: {
   allowInsecureLoopback: boolean
   note?: (line: string) => void
 }): Promise<EnterpriseDesktopRuntime> {
-  await sweepWorkbenchVerifyDirectory().catch(() => undefined)
+  // Stale temp artifact cleanup is best-effort and must not delay or fail startup.
+  void sweepWorkbenchVerifyDirectory().catch(() => options.note?.('[enterprise] workbench_verify_sweep_failed'))
   const vault = new SecureEnterpriseCredentialVault(
     join(options.userDataPath, ENTERPRISE_VAULT_FILENAME),
     options.safeStorage,
@@ -66,7 +67,7 @@ export async function startEnterpriseDesktop(options: {
       options.note?.(parts.join(' '))
     }
   })
-  await service.restore(options.beforeKeychainAccess)
+  await service.restore(options.beforeKeychainAccess, { backgroundAuditRefresh: true })
 
   let broker: EnterpriseCredentialBroker | undefined
   try {

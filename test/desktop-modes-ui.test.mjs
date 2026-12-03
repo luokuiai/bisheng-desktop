@@ -2891,14 +2891,34 @@ it('keeps Work selected when its confirmation closes and releases modal observer
 
 it('keeps native presentation stable while conversation content streams inside the app root', async () => {
   const view = await mount(true)
+  await view.workLive({ blank: false, running: true })
+  const onNavigationChange = vi.fn()
+  const unsubscribe = view.controller.subscribe(onNavigationChange)
   await view.click('chat')
+  onNavigationChange.mockClear()
   window.dshEnterpriseChat.present.mockClear()
-  await act(async () => {
-    const stream = document.createElement('div')
-    container.querySelector('[aria-label="work draft"]').parentElement.append(stream)
-    for (let i = 0; i < 100; i++) stream.append(document.createTextNode('token '))
-  })
-  expect(window.dshEnterpriseChat.present).toHaveBeenCalledTimes(0)
+  const queryAllSpy = vi.spyOn(document, 'querySelectorAll')
+  try {
+    await act(async () => {
+      const stream = document.createElement('div')
+      container.querySelector('[aria-label="work draft"]').parentElement.append(stream)
+      for (let i = 0; i < 50; i++) {
+        const span = document.createElement('span')
+        span.className = 'token'
+        span.textContent = 'token '
+        stream.append(span)
+        span.style.opacity = '1'
+      }
+    })
+    await view.workLive({ blank: false, running: true })
+    await view.workLive({ blank: false, running: true })
+    expect(onNavigationChange).not.toHaveBeenCalled()
+    expect(queryAllSpy).not.toHaveBeenCalled()
+    expect(window.dshEnterpriseChat.present).toHaveBeenCalledTimes(0)
+  } finally {
+    queryAllSpy.mockRestore()
+    unsubscribe()
+  }
 })
 
 function deferredHistory() {

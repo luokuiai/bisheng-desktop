@@ -517,10 +517,10 @@ window.__ModuleLoader__.load({
     const MODES_COPY = {
       zh: { ...WORK_CONVERSATION_COPY.zh,  workspaceImagePrompt: '请生成图像：{prompt}', workspaceAgentsUnavailable: '请先在插件管理中启用 Bot。', workspaceLoading: '正在打开工作台…', workspaceFailed: '工作台页面加载失败。', workspaceRetry: '重新加载', welcomeMessage: '来一起创造', welcome: '欢迎来到', newConversation: '新建对话', navigation: '导航', moreNavigation: '更多', recent: '对话', projects: '工作区', all: '所有会话', results: '搜索结果', cloud: '云端聊天', local: '本地工作', recentEmpty: '暂无最近会话', recentSearchEmpty: '当前列表没有匹配的会话', chat: '聊天', work: '工作', label: '聊天与工作', loading: '正在连接企业聊天…', error: '企业聊天连接失败，请重试', retry: '重新连接', refresh: '刷新聊天记录', historyLoading: '正在加载聊天记录…', historyError: '加载失败，点击重试', empty: '暂无聊天记录', more: '加载更多', newChat: '新聊天', signIn: '登录企业账号', signInTitle: '登录后使用聊天', signInDescription: '聊天由企业平台提供。登录后，即可使用平台中的模型和对话记录。', continueWork: '继续使用工作', close: '关闭', justNow: '刚刚',
         reorderNavigation: '调整顺序', navigationOrderDescription: '拖动调整顺序，前 5 个显示在侧栏，其余放入“更多”。也可以使用上移、下移按钮。', navigationMoveUp: '上移', navigationMoveDown: '下移', navigationDirect: '侧栏', navigationOverflow: '更多', navigationOrderSave: '保存', navigationOrderCancel: '取消', navigationOrderError: '保存顺序失败，请重试。',
-        multiAgentCollaboration: 'Bot', botBack: '返回', botBackToAgent: '返回经典 Agent 界面', hostedAppBack: '返回应用中心', hostedAppBackToSquare: '返回应用广场', hostedAppLoading: '正在打开应用…', hostedAppError: '应用加载失败。', hostedAppActionError: '操作失败，请重试。', hostedAppRetry: '重试' },
+        multiAgentCollaboration: 'Bot', botBack: '返回', botBackToAgent: '返回经典 Agent 界面', hostedAppBack: '返回应用中心', hostedAppBackToSquare: '返回应用广场', hostedFileBack: '返回知识空间', hostedAppLoading: '正在打开应用…', hostedFileLoading: '正在打开文件…', hostedAppError: '应用加载失败。', hostedFileError: '文件加载失败。', hostedAppActionError: '操作失败，请重试。', hostedAppRetry: '重试' },
       en: { ...WORK_CONVERSATION_COPY.en,  workspaceImagePrompt: 'Generate an image: {prompt}', workspaceAgentsUnavailable: 'Enable Bot in Plugins first.', workspaceLoading: 'Opening workspace…', workspaceFailed: 'Could not load the workspace.', workspaceRetry: 'Reload', welcomeMessage: "Let's Create Together", welcome: 'Welcome', newConversation: 'New conversation', navigation: 'Navigation', moreNavigation: 'More', recent: 'Conversations', projects: 'Workspaces', all: 'All conversations', results: 'Search results', cloud: 'Cloud chat', local: 'Local work', recentEmpty: 'No recent conversations', recentSearchEmpty: 'No matches in the current list', chat: 'Chat', work: 'Work', label: 'Chat and Work', loading: 'Connecting to enterprise Chat…', error: 'Could not connect to enterprise Chat. Try again.', retry: 'Reconnect', refresh: 'Refresh Chat history', historyLoading: 'Loading history…', historyError: 'Loading failed. Retry', empty: 'No chats yet', more: 'Load more', newChat: 'New chat', signIn: 'Sign in to your enterprise account', signInTitle: 'Sign in to use Chat', signInDescription: 'Chat is provided by your enterprise platform. Sign in to use its models and conversations.', continueWork: 'Continue in Work', close: 'Close', justNow: 'Now',
         reorderNavigation: 'Reorder navigation', navigationOrderDescription: 'Drag to reorder. The first 5 appear in the sidebar; the rest appear under More. You can also use the Move up and Move down buttons.', navigationMoveUp: 'Move up', navigationMoveDown: 'Move down', navigationDirect: 'Sidebar', navigationOverflow: 'More', navigationOrderSave: 'Save', navigationOrderCancel: 'Cancel', navigationOrderError: 'Could not save the order. Try again.',
-        multiAgentCollaboration: 'Bot', botBack: 'Back', botBackToAgent: 'Back to classic Agent', hostedAppBack: 'Back to App Center', hostedAppBackToSquare: 'Back to Discover', hostedAppLoading: 'Opening app…', hostedAppError: 'Could not load the app.', hostedAppActionError: 'The action failed. Try again.', hostedAppRetry: 'Retry' }
+        multiAgentCollaboration: 'Bot', botBack: 'Back', botBackToAgent: 'Back to classic Agent', hostedAppBack: 'Back to App Center', hostedAppBackToSquare: 'Back to Discover', hostedFileBack: 'Back to knowledge space', hostedAppLoading: 'Opening app…', hostedFileLoading: 'Opening file…', hostedAppError: 'Could not load the app.', hostedFileError: 'Could not load the file.', hostedAppActionError: 'The action failed. Try again.', hostedAppRetry: 'Retry' }
     }
     /**
      * Host tokens the embedded enterprise document reuses. It cannot read the host's CSS, so the
@@ -648,6 +648,8 @@ window.__ModuleLoader__.load({
       let pendingRemoteId
       let resumeChatAfterSignIn = false
       const publish = (patch) => {
+        const keys = Object.keys(patch)
+        if (keys.length === 0 || keys.every(key => Object.is(value[key], patch[key]))) return
         const next = { ...value, ...patch }
         const routeChanged = next.mode !== value.mode || next.workspacePath !== value.workspacePath ||
           next.remotePageId !== value.remotePageId || next.pageId !== value.pageId ||
@@ -1190,12 +1192,13 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           ? renderLocal(item)
           : React.createElement(CloudHistoryRow, { key: item.key, item, selected: state.mode === 'chat' && !state.pageId && state.conversationId === item.id, navigation, t, deleteText, workspace: state.workspacePath === '/chat' }))))
     }
+    const historyDateFormatter = new Intl.DateTimeFormat(undefined, { month: 'numeric', day: 'numeric' })
     function historyTime(date, t) {
       const time = new Date(date).getTime()
       if (!Number.isFinite(time)) return ''
       const elapsed = Date.now() - time
       if (elapsed >= 0 && elapsed < 60000) return t('justNow')
-      return new Date(time).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' })
+      return historyDateFormatter.format(time)
     }
     /**
      * Modal surfaces take over the content area. Sidebar menus and tooltips
@@ -1207,8 +1210,12 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       const botDialog = '.bt-pane > :is(.bt-newchat, .bt-create)[role="dialog"]'
       const dialogSelector = `[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"], dialog[open], ${botDialog}`
       // Some Harness builds bundle HoverCard before the marker patch is applied.
-      const hoverCard = ':is([data-dsh-hover-card], [style*="--dsh-hover-preview-fade:"])'
-      const floatingSelector = `body > :is([role="menu"], [role="tooltip"][data-portal], ${hoverCard}), :is([data-dsh-sidebar-root], .bt-leftcol) [role="tooltip"]`
+      const isBodyFloating = element => element.nodeType === 1 && element.id !== 'root' && !element.matches('.dshAccountMenu') && (
+        element.matches('[role="menu"], [role="tooltip"][data-portal], [data-dsh-hover-card]') ||
+        Boolean(element.style?.getPropertyValue('--dsh-hover-preview-fade'))
+      )
+      const sidebarTooltipSelector = ':is([data-dsh-sidebar-root], .bt-leftcol) [role="tooltip"]'
+      const overlayCandidateSelector = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal], [role="menu"], [role="tooltip"], [data-dsh-hover-card]'
       const offsetProperty = '--dsh-sidebar-overlay-offset'
       const verticalOffsetProperty = '--dsh-sidebar-overlay-offset-y'
       const offsets = new Map()
@@ -1224,7 +1231,10 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         let right = bounds?.x ?? 0
         let railHint
         // The account menu overlays the page instead of drawing beside it.
-        const floating = bounds ? [...document.querySelectorAll(floatingSelector)].filter(element => !element.matches('.dshAccountMenu')) : []
+        const floating = bounds ? [
+          ...[...document.body.children].filter(isBodyFloating),
+          ...document.querySelectorAll(sidebarTooltipSelector)
+        ] : []
         for (const element of offsets.keys()) {
           if (floating.includes(element)) continue
           element.style.removeProperty(offsetProperty)
@@ -1269,7 +1279,8 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
                   offset = Math.min(0, Math.max(12 - left, Math.floor(availableRight - end)))
                 }
                 const wideSidebar = bounds.wideSidebar
-                if (wideSidebar && element.matches(hoverCard) && left >= wideSidebar.right - 8 &&
+                const isHoverCard = element.hasAttribute('data-dsh-hover-card') || Boolean(element.style?.getPropertyValue('--dsh-hover-preview-fade'))
+                if (wideSidebar && isHoverCard && left >= wideSidebar.right - 8 &&
                     left <= wideSidebar.right + 32 && rect.width <= wideSidebar.width - 16) {
                   offset = Math.floor(wideSidebar.right - 8 - end)
                   // Moving a row preview below the anchor keeps the hovered row hittable.
@@ -1309,8 +1320,24 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           refresh()
         })
       }
+      const nodeAffectsOverlays = node => node?.nodeType === 1 && (
+        isBodyFloating(node) || node.matches(overlayCandidateSelector) || node.querySelector(overlayCandidateSelector) !== null
+      )
+      const recordAffectsOverlays = record => {
+        if (modals.length > 0 || offsets.size > 0) return true
+        if (record.target === document.body || record.target?.parentElement === document.body) return true
+        if (record.type === 'childList') {
+          for (const node of record.addedNodes) if (nodeAffectsOverlays(node)) return true
+          for (const node of record.removedNodes) if (nodeAffectsOverlays(node)) return true
+          return false
+        }
+        return nodeAffectsOverlays(record.target)
+      }
       const sizes = new ResizeObserver(schedule)
-      const body = new MutationObserver(schedule)
+      const body = new MutationObserver(records => {
+        if (document.hidden) return
+        if (records.some(recordAffectsOverlays)) schedule()
+      })
       body.observe(document.body, {
         childList: true,
         subtree: true,
@@ -1348,15 +1375,16 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         try { await action(); setCommand('idle') }
         catch { setCommand('error') }
       }
-      const backLabel = /^\/(?:square|apps\/explore)(?:\/|$)/u.test(sourcePath ?? '') ? 'hostedAppBackToSquare' : 'hostedAppBack'
+      const file = app.kind === 'knowledge-file'
+      const backLabel = file ? 'hostedFileBack' : /^\/(?:square|apps\/explore)(?:\/|$)/u.test(sourcePath ?? '') ? 'hostedAppBackToSquare' : 'hostedAppBack'
       return React.createElement(React.Fragment, null,
         React.createElement('header', { className: 'dshHostedAppHeader' },
           React.createElement(Button, { type: 'button', variant: 'outline', disabled: command === 'pending', onClick: () => { void run(() => window.dshEnterpriseChat.closeHostedApp()) } }, t(backLabel)),
           command === 'error' && React.createElement('span', { role: 'alert' }, t('hostedAppActionError'))),
         React.createElement('div', { ref: seat, className: 'dshModeBody' },
-          app.phase === 'loading' && React.createElement('div', { className: 'dshChatStatus', role: 'status' }, t('hostedAppLoading')),
+          app.phase === 'loading' && React.createElement('div', { className: 'dshChatStatus', role: 'status' }, t(file ? 'hostedFileLoading' : 'hostedAppLoading')),
           app.phase === 'error' && React.createElement('div', { className: 'dshChatStatus' },
-            React.createElement('p', { role: 'alert' }, t('hostedAppError')),
+            React.createElement('p', { role: 'alert' }, t(file ? 'hostedFileError' : 'hostedAppError')),
             React.createElement(Button, { type: 'button', variant: 'outline', disabled: command === 'pending', onClick: () => { void run(() => window.dshEnterpriseChat.retryHostedApp()) } }, t('hostedAppRetry')))))
     }
 
@@ -1698,7 +1726,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         }
         const railMount = new MutationObserver(records => {
           const affectsRail = node => node.nodeType === 1 && (node.matches(railSelector) || node.querySelector(railSelector))
-          if (records.some(record => [...record.addedNodes, ...record.removedNodes].some(affectsRail))) {
+          if (records.some(record => !workSeat.current?.contains(record.target) && [...record.addedNodes, ...record.removedNodes].some(affectsRail))) {
             syncRails()
             present()
           }

@@ -1,5 +1,5 @@
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js b/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js
-index 5cca45b..e7bd6a4 100644
+index 5cca45b..3082556 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js
 @@ -1269,10 +1269,18 @@ window.__ModuleLoader__.load({
@@ -427,11 +427,24 @@ index 5cca45b..e7bd6a4 100644
  			const panelActive = usePanelInfo((info) => info.activePanelId !== null);
  			const statuses = useSessionStatus((s) => s);
  			const current = panelActive ? void 0 : Object.values(list.byId).find((session) => (session.retainedBy.mainView ?? 0) > 0)?.id;
-@@ -3149,7 +3324,11 @@ window.__ModuleLoader__.load({
+@@ -3149,7 +3324,24 @@ window.__ModuleLoader__.load({
  			const rootGroups = childrenByParent.get(void 0) ?? [];
  			const workspaceDropAtListStart = rootGroups[0]?.workspaceId !== void 0 && workspaceDrag?.over?.id === rootGroups[0].workspaceId && workspaceDrag.over.half === "before";
  			const rowKeys = groups.length === 0 ? ["empty"] : [];
 -			const renderGroup = (group, depth) => {
++			const collectGroupRowKeys = (groupList) => {
++				for (const group of groupList) {
++					const children = childrenByParent.get(group.key) ?? [];
++					const watermark = sessionWatermarks[group.key] ?? SESSION_WATERMARK_BASE;
++					const collapsed = watermarkRows(group.sessions, baselines.get(group.key) ?? SESSION_WATERMARK_BASE);
++					const visible = watermarkRows(group.sessions, watermark);
++					rowKeys.push(`workspace:${group.key}`);
++					if (group.expanded) collectGroupRowKeys(children);
++					for (const node of visible.rows) rowKeys.push(`session:${node.id}`);
++					if (collapsed.hiddenCount > 0) rowKeys.push(`overflow:${group.key}`);
++				}
++			};
++			collectGroupRowKeys(rootGroups);
 +			const renderGroups = (groups, depth, active, hiddenWorkspaceId) => groups.flatMap((group) =>
 +				hiddenWorkspaceId !== void 0 && group.workspaceId === hiddenWorkspaceId
 +					? renderGroups(childrenByParent.get(group.key) ?? [], depth, active, hiddenWorkspaceId)
@@ -440,16 +453,20 @@ index 5cca45b..e7bd6a4 100644
  				const workspaceId = group.workspaceId;
  				const children = childrenByParent.get(group.key) ?? [];
  				const compatibleDrag = workspaceDrag !== null && parents.get(workspaceDrag.workspaceId) === parents.get(group.key);
-@@ -3158,7 +3337,7 @@ window.__ModuleLoader__.load({
+@@ -3157,11 +3349,8 @@ window.__ModuleLoader__.load({
+ 				const collapsed = watermarkRows(group.sessions, baselines.get(group.key) ?? SESSION_WATERMARK_BASE);
  				const visible = watermarkRows(group.sessions, watermark);
  				const sessionsExpanded = visible.hiddenCount === 0;
- 				rowKeys.push(`workspace:${group.key}`);
+-				rowKeys.push(`workspace:${group.key}`);
 -				const childRows = group.expanded ? children.map((child) => renderGroup(child, depth + 1)) : [];
 +				const childRows = group.expanded ? renderGroups(children, depth + 1, active, hiddenWorkspaceId) : [];
  				const sessions = visible.rows;
- 				for (const node of sessions) rowKeys.push(`session:${node.id}`);
- 				if (collapsed.hiddenCount > 0) rowKeys.push(`overflow:${group.key}`);
-@@ -3294,11 +3473,13 @@ window.__ModuleLoader__.load({
+-				for (const node of sessions) rowKeys.push(`session:${node.id}`);
+-				if (collapsed.hiddenCount > 0) rowKeys.push(`overflow:${group.key}`);
+ 				const workspaceMarker = workspaceId !== void 0 && workspaceDrag?.over?.id === workspaceId ? workspaceDrag.over.half : null;
+ 				const workspaceDragProps = workspaceId === void 0 ? void 0 : {
+ 					start: () => {
+@@ -3294,11 +3483,13 @@ window.__ModuleLoader__.load({
  							};
  							return (0, react_jsx_runtime.jsx)(SessionNodeItem, {
  								node,
@@ -464,11 +481,18 @@ index 5cca45b..e7bd6a4 100644
  								onReveal: node.id === revealSessionId && group.key === revealGroup ? () => {
  									onSessionRevealed(node.id);
  								} : void 0,
-@@ -3328,6 +3509,16 @@ window.__ModuleLoader__.load({
+@@ -3327,7 +3518,22 @@ window.__ModuleLoader__.load({
+ 					]
  				}, group.key);
  			};
- 			const groupRows = rootGroups.map((group) => renderGroup(group, 0));
-+			const recentItems = deriveFlat(list, ungroupedSessionIds, rowState, statuses).map((node) => ({
+-			const groupRows = rootGroups.map((group) => renderGroup(group, 0));
++			const recentNodes = (0, react.useMemo)(() => deriveFlat(list, ungroupedSessionIds, rowState, statuses), [
++				list,
++				ungroupedSessionIds,
++				rowState,
++				statuses
++			]);
++			const recentItems = recentNodes.map((node) => ({
 +				id: node.id, updatedAt: node.updatedAt, pinned: node.pinned, blank: node.blank,
 +				render: (active) => (0, react_jsx_runtime.jsx)(SessionNodeItem, {
 +					node, currentId: active ? current : void 0, now, onOpen: open,
@@ -481,7 +505,7 @@ index 5cca45b..e7bd6a4 100644
  			return (0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.HoverCardGroup, {
  				className: clsx(WorkspaceBrowser_module_css_default.treeBody, WorkspaceBrowser_module_css_default.wide),
  				children: [
-@@ -3341,18 +3532,20 @@ window.__ModuleLoader__.load({
+@@ -3341,18 +3547,20 @@ window.__ModuleLoader__.load({
  						rowKeys,
  						ready: list.phase === "ready" && workspaceReady && !nativeDragActive,
  						resetKey: JSON.stringify([animationResetKey, watermarkMotionKey]),
@@ -494,9 +518,9 @@ index 5cca45b..e7bd6a4 100644
 +							mode: "projects", query: "", archivedOnly: rowState.archivedFilter === "only",
 +							projects: (active, hiddenWorkspaceId) => renderGroups(rootGroups.filter((group) => group.workspaceId !== void 0), 0, active, hiddenWorkspaceId),
 +							items: recentItems
-+						}, { fallback: [groups.length === 0 && (0, react_jsx_runtime.jsx)(EmptySessions, {
++						}, { get fallback() { return [groups.length === 0 && (0, react_jsx_runtime.jsx)(EmptySessions, {
 +							rowState, onLeaveArchivedOnly, t
-+						}), groupRows] })
++						}), rootGroups.map((group) => renderGroup(group, 0))]; } })
  					}),
  					(0, react_jsx_runtime.jsx)("span", { className: WorkspaceBrowser_module_css_default.fade })
  				]
@@ -508,7 +532,7 @@ index 5cca45b..e7bd6a4 100644
  			const panelActive = usePanelInfo((info) => info.activePanelId !== null);
  			const statuses = useSessionStatus((s) => s);
  			const rows = (0, react.useMemo)(() => deriveFlat(list, sessionIds, rowState, statuses), [
-@@ -3381,20 +3574,19 @@ window.__ModuleLoader__.load({
+@@ -3381,20 +3589,19 @@ window.__ModuleLoader__.load({
  					rowKeys: rows.length === 0 ? ["empty"] : rows.map((row) => `session:${row.id}`),
  					ready: list.phase === "ready" && workspaceReady && drag === null,
  					resetKey: animationResetKey,
@@ -536,7 +560,7 @@ index 5cca45b..e7bd6a4 100644
  							onReveal: node.id === revealSessionId ? () => {
  								onSessionRevealed(node.id);
  							} : void 0,
-@@ -3433,14 +3625,17 @@ window.__ModuleLoader__.load({
+@@ -3433,14 +3640,17 @@ window.__ModuleLoader__.load({
  							},
  							t
  						}, node.id);
@@ -544,7 +568,7 @@ index 5cca45b..e7bd6a4 100644
 +					} }));
 +						return renderSlot("sidebar.workspaces.collection", {
 +							mode: "flat", query: "", archivedOnly: rowState.archivedFilter === "only", projects: () => [], items
-+						}, { fallback: [rows.length === 0 && (0, react_jsx_runtime.jsx)(EmptySessions, { rowState, onLeaveArchivedOnly, t }), items.map((item) => item.render(true))] });
++						}, { get fallback() { return [rows.length === 0 && (0, react_jsx_runtime.jsx)(EmptySessions, { rowState, onLeaveArchivedOnly, t }), items.map((item) => item.render(true))]; } });
 +					})()
  				}), (0, react_jsx_runtime.jsx)("span", { className: WorkspaceBrowser_module_css_default.fade })]
  			});
@@ -557,7 +581,7 @@ index 5cca45b..e7bd6a4 100644
  			const statuses = useSessionStatus((s) => s);
  			const currentRemote = remote.query === query ? remote : {
  				query,
-@@ -3469,13 +3664,25 @@ window.__ModuleLoader__.load({
+@@ -3469,13 +3679,25 @@ window.__ModuleLoader__.load({
  							className: WorkspaceBrowser_module_css_default.searchTree,
  							role: "tree",
  							"aria-label": t("search.results.aria"),
@@ -570,7 +594,7 @@ index 5cca45b..e7bd6a4 100644
 +										result, currentId: active ? currentId : void 0, onOpen: open, onUnarchive, renderSlot, t
 +									}, result.id)
 +								}))
-+							}, { fallback: [...results.items.map((result) => (0, react_jsx_runtime.jsx)(SearchResultItem, {
++							}, { get fallback() { return [...results.items.map((result) => (0, react_jsx_runtime.jsx)(SearchResultItem, {
  								result,
  								currentId,
  								onOpen: open,
@@ -581,11 +605,11 @@ index 5cca45b..e7bd6a4 100644
 +							}, result.id)), !pending && results.items.length === 0 && (0, react_jsx_runtime.jsx)("div", {
 +								className: WorkspaceBrowser_module_css_default.empty,
 +								children: t("search.noMatches")
-+							})] })
++							})]; } })
  						}),
  						pending && (0, react_jsx_runtime.jsx)("div", {
  							role: "status",
-@@ -3489,10 +3696,6 @@ window.__ModuleLoader__.load({
+@@ -3489,10 +3711,6 @@ window.__ModuleLoader__.load({
  								})]
  							}, i))
  						}),
@@ -596,7 +620,7 @@ index 5cca45b..e7bd6a4 100644
  						results.hasMore && (0, react_jsx_runtime.jsx)("div", {
  							className: WorkspaceBrowser_module_css_default.searchStatus,
  							children: t("search.hasMore", { n: resultLimit })
-@@ -3506,19 +3709,27 @@ window.__ModuleLoader__.load({
+@@ -3506,19 +3724,27 @@ window.__ModuleLoader__.load({
  		* @param props - composed slot props (shell owner share + store + injected actions).
  		* @returns the region element tree.
  		*/
@@ -628,7 +652,7 @@ index 5cca45b..e7bd6a4 100644
  			const workspacePhase = useWorkspaces((state) => state.phase);
  			const workspaceStreamState = useWorkspaces((state) => state.state);
  			const archivedSessionIds = useWorkspaces((state) => state.archivedSessionIds);
-@@ -3529,6 +3740,11 @@ window.__ModuleLoader__.load({
+@@ -3529,6 +3755,11 @@ window.__ModuleLoader__.load({
  			const archivedFilter = useStore((s) => s.archivedFilter ?? "default");
  			const groupExpansion = useStore((s) => s.groupExpansion);
  			const sessionOrderByAccount = useStore((s) => s.sessionOrderByAccount);
@@ -640,7 +664,7 @@ index 5cca45b..e7bd6a4 100644
  			const guardedOpen = (sessionId) => {
  				if (archivedSessionIds.includes(sessionId)) {
  					notifyArchivedNotOpenable();
-@@ -3689,8 +3905,10 @@ window.__ModuleLoader__.load({
+@@ -3689,8 +3920,10 @@ window.__ModuleLoader__.load({
  					};
  				}
  			}, [wide, searchOnExpand]);
@@ -652,7 +676,7 @@ index 5cca45b..e7bd6a4 100644
  				closeAddWorkspace();
  				setSearchExpanded(true);
  				if (!wide) {
-@@ -3798,6 +4016,11 @@ window.__ModuleLoader__.load({
+@@ -3798,6 +4031,11 @@ window.__ModuleLoader__.load({
  			const [deleting, setDeleting] = (0, react.useState)(false);
  			const [deleteCommittedId, setDeleteCommittedId] = (0, react.useState)(null);
  			const [deleteError, setDeleteError] = (0, react.useState)(null);
@@ -664,7 +688,7 @@ index 5cca45b..e7bd6a4 100644
  			(0, react.useEffect)(() => {
  				if (deleteCommittedId === null || workspaces.some((workspace) => workspace.workspaceId === deleteCommittedId)) return;
  				setDeleting(false);
-@@ -3812,6 +4035,10 @@ window.__ModuleLoader__.load({
+@@ -3812,6 +4050,10 @@ window.__ModuleLoader__.load({
  			const confirmDelete = () => {
  				/* v8 ignore next -- the Modal is absent without a target and its button is disabled while deleting. */
  				if (deleting || deleteTarget === null) return;
@@ -675,7 +699,7 @@ index 5cca45b..e7bd6a4 100644
  				setDeleting(true);
  				setDeleteCommittedId(null);
  				setDeleteError(null);
-@@ -3822,20 +4049,32 @@ window.__ModuleLoader__.load({
+@@ -3822,20 +4064,32 @@ window.__ModuleLoader__.load({
  					setDeleteError(reason instanceof Error ? reason.message : String(reason));
  				});
  			};
@@ -720,7 +744,7 @@ index 5cca45b..e7bd6a4 100644
  									className: clsx(WorkspaceBrowser_module_css_default.search, searchExpanded && WorkspaceBrowser_module_css_default.searchExpanded),
  									onClick: () => {
  										closeAddWorkspace();
-@@ -3843,24 +4082,7 @@ window.__ModuleLoader__.load({
+@@ -3843,24 +4097,7 @@ window.__ModuleLoader__.load({
  										searchInput.current?.focus();
  									},
  									children: [
@@ -746,7 +770,7 @@ index 5cca45b..e7bd6a4 100644
  										(0, react_jsx_runtime.jsx)("input", {
  											ref: searchInput,
  											className: WorkspaceBrowser_module_css_default.searchInput,
-@@ -3869,13 +4091,10 @@ window.__ModuleLoader__.load({
+@@ -3869,13 +4106,10 @@ window.__ModuleLoader__.load({
  											maxLength: SEARCH_QUERY_MAX_CODE_UNITS,
  											value: query,
  											tabIndex: searchExpanded ? 0 : -1,
@@ -762,7 +786,7 @@ index 5cca45b..e7bd6a4 100644
  											}
  										}),
  										searchExpanded && (0, react_jsx_runtime.jsx)("button", {
-@@ -3884,16 +4103,46 @@ window.__ModuleLoader__.load({
+@@ -3884,16 +4118,46 @@ window.__ModuleLoader__.load({
  											"aria-label": t("search.clear"),
  											onClick: (e) => {
  												e.stopPropagation();
@@ -812,7 +836,7 @@ index 5cca45b..e7bd6a4 100644
  								children: [wide && (0, react_jsx_runtime.jsx)(ViewOptionsMenu, {
  									groupBy,
  									orderBy,
-@@ -3964,7 +4213,7 @@ window.__ModuleLoader__.load({
+@@ -3964,7 +4228,7 @@ window.__ModuleLoader__.load({
  						className: WorkspaceBrowser_module_css_default.listArea,
  						children: wide && (normalizedQuery !== "" ? (0, react_jsx_runtime.jsx)(SearchResults, {
  							usePanelInfo,
@@ -821,7 +845,7 @@ index 5cca45b..e7bd6a4 100644
  							useSessionStatus,
  							open: openSearchResult,
  							onUnarchive: onSessionUnarchive,
-@@ -3974,12 +4223,15 @@ window.__ModuleLoader__.load({
+@@ -3974,12 +4238,15 @@ window.__ModuleLoader__.load({
  							query: normalizedQuery,
  							remote: remoteSearch,
  							resultLimit: searchResultLimit,
@@ -837,7 +861,7 @@ index 5cca45b..e7bd6a4 100644
  							onLeaveArchivedOnly: leaveArchivedOnly,
  							workspaceReady,
  							animationResetKey: `${groupBy}/${orderBy}/${archivedFilter}`,
-@@ -4007,6 +4259,8 @@ window.__ModuleLoader__.load({
+@@ -4007,6 +4274,8 @@ window.__ModuleLoader__.load({
  							setGroupExpanded: actions.setGroupExpanded,
  							setSessionOrder: saveSessionOrder,
  							rowState,
@@ -846,7 +870,7 @@ index 5cca45b..e7bd6a4 100644
  							onLeaveArchivedOnly: leaveArchivedOnly,
  							startSession,
  							open: guardedOpen,
-@@ -4026,7 +4280,8 @@ window.__ModuleLoader__.load({
+@@ -4026,7 +4295,8 @@ window.__ModuleLoader__.load({
  							onDeleteRequest: (workspaceId, title) => {
  								setDeleteTarget({
  									workspaceId,
@@ -856,7 +880,7 @@ index 5cca45b..e7bd6a4 100644
  								});
  								setDeleteError(null);
  							}
-@@ -4856,6 +5111,7 @@ window.__ModuleLoader__.load({
+@@ -4856,6 +5126,7 @@ window.__ModuleLoader__.load({
  			"status.compact.planReview": "计划待审",
  			"status.compact.answer": "待回答",
  			"status.completed": "已完成",
@@ -864,7 +888,7 @@ index 5cca45b..e7bd6a4 100644
  			"hover.created": "创建于 {time}",
  			"hover.copied": "已复制",
  			"date.ymd": "{y}年{m}月{d}日",
-@@ -4978,6 +5234,7 @@ window.__ModuleLoader__.load({
+@@ -4978,6 +5249,7 @@ window.__ModuleLoader__.load({
  			"status.compact.planReview": "Plan review",
  			"status.compact.answer": "Answer",
  			"status.completed": "Completed",
@@ -872,7 +896,7 @@ index 5cca45b..e7bd6a4 100644
  			"hover.created": "Created {time}",
  			"hover.copied": "Copied",
  			"date.ymd": "{y}-{m}-{d}",
-@@ -5036,6 +5293,13 @@ window.__ModuleLoader__.load({
+@@ -5036,6 +5308,13 @@ window.__ModuleLoader__.load({
  				});
  			};
  			const uiWorkspace = new UiWorkspaceService(ctx, ctx.remote.directoryPicker, workspaces, sessions, viewInstance.actions, notify);
@@ -886,7 +910,7 @@ index 5cca45b..e7bd6a4 100644
  			ctx.slots.provideRoot({
  				hooks: { workspaces: workspaces.list },
  				keyedHooks: { workspaceAccess: (workspaceId, action) => action === void 0 ? void 0 : ctx.remoteAccess.source("workspace", workspaceId, action) }
-@@ -5179,6 +5443,8 @@ window.__ModuleLoader__.load({
+@@ -5179,6 +5458,8 @@ window.__ModuleLoader__.load({
  				}
  			});
  			const browserInjected = () => ({
@@ -895,7 +919,7 @@ index 5cca45b..e7bd6a4 100644
  				startSession: (workspaceId, options) => {
  					uiWorkspace.startSession(workspaceId, options);
  				},
-@@ -5193,7 +5459,7 @@ window.__ModuleLoader__.load({
+@@ -5193,7 +5474,7 @@ window.__ModuleLoader__.load({
  					await workspaces.rename(workspaceId, title);
  				},
  				deleteWorkspace: async (workspaceId) => {
@@ -904,7 +928,7 @@ index 5cca45b..e7bd6a4 100644
  				},
  				insertWorkspaceBefore: async (workspaceId, beforeWorkspaceId) => {
  					await workspaces.insertBefore(workspaceId, beforeWorkspaceId);
-@@ -5209,6 +5475,8 @@ window.__ModuleLoader__.load({
+@@ -5209,6 +5490,8 @@ window.__ModuleLoader__.load({
  				hooks: {
  					directoryFlow: browserFlowSource,
  					hostInfo,
@@ -913,7 +937,7 @@ index 5cca45b..e7bd6a4 100644
  					workspaceShortcuts: shortcutControls.state,
  					shortcuts: ctx.shortcuts.catalog
  				}
-@@ -5220,6 +5488,9 @@ window.__ModuleLoader__.load({
+@@ -5220,6 +5503,9 @@ window.__ModuleLoader__.load({
  			ctx.slots.inject("sidebar.workspaces", () => ctx.slots.register({
  				name: "sidebar.workspaces",
  				children: {
@@ -924,7 +948,7 @@ index 5cca45b..e7bd6a4 100644
  						kind: "single",
  						scope: "root"
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/types/client/contract/slots.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/types/client/contract/slots.d.ts
-index ef666cc..29cb3de 100644
+index ef666cc..771069d 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/types/client/contract/slots.d.ts
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/types/client/contract/slots.d.ts
 @@ -38,6 +38,7 @@
@@ -1030,7 +1054,7 @@ index fe88429..f00c532 100644
      'hover.copied': string;
      'date.ymd': string;
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/types/client/navigation.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/types/client/navigation.d.ts
-index 18081be..d900253 100644
+index 18081be..5dedc1b 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/types/client/navigation.d.ts
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/types/client/navigation.d.ts
 @@ -5,6 +5,11 @@ import type { ISessions, SessionTarget } from '@deepseek-ai/dsh-api-session-cont

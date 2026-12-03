@@ -14,10 +14,19 @@ window.__ModuleLoader__.load({ id: 'dsh-desktop-office', factory: require => {
   const announce = (sessionId, mode) => window.dispatchEvent(new CustomEvent(EVENT, { detail: { sessionId, mode, origin: 'office' } }))
 
   class OfficeStore {
-    constructor(connection) { this.connection = connection; this.states = new Map(); this.listeners = new Map(); this.revisions = new Map(); this.requests = new Map(); this.adopted = new Set() }
+    constructor(connection) { this.connection = connection; this.states = new Map(); this.listeners = new Map(); this.revisions = new Map(); this.requests = new Map(); this.adopted = new Set(); this.sharedTemplates = empty.templates; this.sharedTemplatesKey = '' }
     snapshot(id) { return this.states.get(keyOf(id)) ?? empty }
     subscribe(id, listener) { const key = keyOf(id); const set = this.listeners.get(key) ?? new Set(); set.add(listener); this.listeners.set(key, set); return () => { set.delete(listener); if (!set.size) this.listeners.delete(key) } }
-    update(id, change) { const key = keyOf(id); this.states.set(key, { ...this.snapshot(id), ...change }); for (const listener of this.listeners.get(key) ?? []) listener() }
+    canonicalTemplates(templates) {
+      if (!Array.isArray(templates) || !templates.length) return templates
+      const key = templates.map(item => `${item.id}@${item.revision}`).join(',')
+      if (key === this.sharedTemplatesKey && templates.length === this.sharedTemplates.length) return this.sharedTemplates
+      this.sharedTemplatesKey = key; this.sharedTemplates = templates; return templates
+    }
+    update(id, change) {
+      const normalized = Array.isArray(change.templates) ? { ...change, templates: this.canonicalTemplates(change.templates) } : change
+      const key = keyOf(id); this.states.set(key, { ...this.snapshot(id), ...normalized }); for (const listener of this.listeners.get(key) ?? []) listener()
+    }
     bump(id) { const key = keyOf(id), value = (this.revisions.get(key) ?? 0) + 1; this.revisions.set(key, value); return value }
     async call(id, endpoint, payload = {}, signal) {
       const timeout = AbortSignal.timeout(10_000)

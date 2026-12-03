@@ -347,7 +347,7 @@ body[data-dsh-workspace-scene=workspace] .dshWorkContent:not([hidden]) > .dshWor
   pointer-events: none;
   -webkit-app-region: drag;
 }
-html[data-platform=darwin] body[data-dsh-workspace-scene=workspace] .dshWorkContent
+html[data-platform=darwin]:not([data-fullscreen=true], [data-dsh-modal-open]) body[data-dsh-workspace-scene=workspace] .dshWorkContent:not([hidden])
 :is(button, a[href], input, textarea, select, [role=button], [role=link], [role=tab], [role=menuitem], [contenteditable]:not([contenteditable=false]), [tabindex]:not([tabindex='-1'])) {
   -webkit-app-region: no-drag;
 }

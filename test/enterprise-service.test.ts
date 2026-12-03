@@ -1063,4 +1063,42 @@ describe('enterprise Work MCP single sign-on', () => {
     await expect(service.workMcp(request)).rejects.toThrow('account changed')
     expect(calls).toBe(1)
   })
+
+  it('does not block cold-boot restore on slow audit capability config fetches when backgroundAuditRefresh is set', async () => {
+    const platform = createMockEnterpriseServer({ port: 0 })
+    platform.state.auditContext = { fields: ['conversation_id', 'request_kind'] }
+    const origin = await platform.listen()
+    cleanups.push(async () => platform.close())
+    const { service, vault } = await createService()
+    const started = await service.startLogin(origin)
+    await completeBrowserLogin(origin, started.authorizationUrl)
+    await waitFor(() => service.snapshot().connected)
+    await service.stop()
+
+    let releaseConfig: (() => void) | undefined
+    const configGate = new Promise<void>(resolve => { releaseConfig = resolve })
+    const slowFetch: EnterpriseFetch = async (input, init) => {
+      if (input.includes('/api/v1/dsh/config')) await configGate
+      return globalThis.fetch(input, init)
+    }
+    const coldBoot = new EnterpriseService({
+      vault,
+      fetchImpl: createEnterpriseFetch(slowFetch),
+      allowInsecureLoopback: true
+    })
+    cleanups.push(async () => { releaseConfig?.(); await coldBoot.stop() })
+    await coldBoot.restore(undefined, { backgroundAuditRefresh: true })
+    expect(coldBoot.snapshot().connected).toBe(true)
+    expect(coldBoot.snapshot().phase).toBe('connected')
+    expect(coldBoot.snapshot().auditRefreshing).toBe(true)
+
+    const modelsPromise = coldBoot.refreshModels()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(coldBoot.snapshot().modelsAvailable).toBe(false)
+    releaseConfig?.()
+    const settled = await modelsPromise
+    expect(settled.modelsAvailable).toBe(true)
+    expect(settled.auditRefreshing).toBeUndefined()
+    expect(settled.audit_context?.fields.length).toBeGreaterThan(0)
+  })
 })

@@ -2057,3 +2057,76 @@ describe('enterprise Chat local web override', () => {
     } finally { f.host.dispose() }
   })
 })
+
+describe('enterprise Chat presentation script deduplication', () => {
+  it('skips redundant theme, locale, and navigation-toggle deliveries across resize frames until appearance changes', async () => {
+    const f = fixture()
+    try {
+      f.host.present(f.owner, { ...presentation, locale: 'zh' })
+      await flush()
+      const view = fake.views[0]
+      view.webContents.executeJavaScript.mockClear()
+      view.webContents.send.mockClear()
+
+      for (const width of [1080, 1040, 1000]) {
+        f.host.present(f.owner, { ...presentation, locale: 'zh', bounds: { ...presentation.bounds, width } })
+      }
+      await flush()
+      expect(view.webContents.executeJavaScript).not.toHaveBeenCalled()
+      expect(view.webContents.send).not.toHaveBeenCalledWith('enterprise-chat:navigation-toggle', expect.anything())
+
+      f.host.present(f.owner, { ...presentation, theme: 'light', locale: 'en' })
+      await flush()
+      const scripts = view.webContents.executeJavaScript.mock.calls.map(([script]: [string]) => String(script))
+      expect(scripts.some((script: string) => script.includes("dshHostTheme = 'light'"))).toBe(true)
+      expect(scripts.some((script: string) => script.includes('dshHostLocale = "en"'))).toBe(true)
+    } finally { f.host.dispose() }
+  })
+
+  it('encodes settings backdrops as JPEG when supported and skips resizing when dimensions already match', async () => {
+    const { SettingsBackdrop } = await import('../src/main/enterprise/settings-backdrop')
+    const resize = vi.fn()
+    const toJPEG = vi.fn(() => Buffer.from('jpeg-bytes'))
+    const executed: Array<Array<{ code: string }>> = []
+    const owner = {
+      isDestroyed: () => false,
+      webContents: {
+        mainFrame: {},
+        getZoomFactor: () => 1,
+        getURL: () => 'http://127.0.0.1:43129/chat',
+        executeJavaScriptInIsolatedWorld: vi.fn(async (_world: number, sources: Array<{ code: string }>) => {
+          executed.push(sources)
+          return true
+        })
+      }
+    } as unknown as Electron.BrowserWindow
+    const view = {
+      getVisible: () => true,
+      getBounds: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+      webContents: {
+        capturePage: vi.fn(async () => ({
+          isEmpty: () => false,
+          getSize: () => ({ width: 800, height: 600 }),
+          resize,
+          toJPEG,
+          toDataURL: () => 'data:image/png;base64,png-fallback'
+        }))
+      }
+    } as unknown as Electron.WebContentsView
+    const backdrop = new SettingsBackdrop(() => {})
+    backdrop.ensure(owner, view, 12, () => {})
+    await flush()
+    expect(resize).not.toHaveBeenCalled()
+    expect(toJPEG).toHaveBeenCalledWith(85)
+    expect(executed[0]?.[0]?.code).toContain('data:image/jpeg;base64,')
+    backdrop.clear()
+
+    toJPEG.mockClear()
+    executed.length = 0
+    backdrop.ensure(owner, view, 12, () => {}, false)
+    await flush()
+    expect(toJPEG).not.toHaveBeenCalled()
+    expect(executed[0]?.[0]?.code).toContain('data:image/png;base64,png-fallback')
+    backdrop.clear()
+  })
+})

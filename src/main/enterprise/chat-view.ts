@@ -122,6 +122,10 @@ export class EnterpriseChatView {
   private removeHintListeners?: () => void
   private backgroundRadius = 0
   private appearance?: string
+  private deliveredThemeScript?: string
+  private deliveredLocale?: string
+  private deliveredNavigationToggle?: string | null
+  private navigatingMainFrame = false
   private webCredential?: EnterpriseWebSession
   private hostedApp: HostedAppView
 
@@ -483,7 +487,8 @@ export class EnterpriseChatView {
     if (settings || backdrop || !visible || this.modalOpen) this.dismissRailHint()
     if (backdrop && this.enterprise.snapshot().connected) {
       const hostedView = this.hostedApp.visibleView()
-      this.backdrop.ensure(this.owner, hostedView ?? this.view, hostedView ? 0 : this.backgroundRadius, () => this.layout())
+      const opaqueSurface = hostedView ? true : !this.modalOpen && !(coveredLeft && coveredLeft > 0)
+      this.backdrop.ensure(this.owner, hostedView ?? this.view, hostedView ? 0 : this.backgroundRadius, () => this.layout(), opaqueSurface)
       if (this.backdrop.pending) return
     }
     if (settings || backdrop || !visible) {
@@ -533,15 +538,18 @@ export class EnterpriseChatView {
       x: (windowDialog ? x : -crop) / viewZoom, y: windowDialog ? y / viewZoom : 0,
       width: contentBounds.width / viewZoom, height: contentBounds.height / viewZoom
     } : undefined, crop ? { radius: radius / viewZoom } : undefined)
-    if (this.state.phase === 'ready' && viewportScript !== this.dialogViewport) {
+    if (this.state.phase === 'ready' && !this.navigatingMainFrame && viewportScript !== this.dialogViewport) {
       this.dialogViewport = viewportScript
       void this.view.webContents.executeJavaScript(viewportScript).catch(() => {
         if (this.dialogViewport === viewportScript) this.dialogViewport = undefined
         this.note('[enterprise-chat] dialog_viewport_failed')
       })
     }
-    this.view.webContents.send('enterprise-chat:navigation-toggle',
-      this.canExpandWorkspaceNavigation(pathname) ? this.presentation.locale ?? 'en' : null)
+    const navigationToggle = this.canExpandWorkspaceNavigation(pathname) ? this.presentation.locale ?? 'en' : null
+    if (!this.navigatingMainFrame && navigationToggle !== this.deliveredNavigationToggle) {
+      this.deliveredNavigationToggle = navigationToggle
+      this.view.webContents.send('enterprise-chat:navigation-toggle', navigationToggle)
+    }
     const surface = new RegExp(MODULE_ROUTE_PATTERN, 'u').test(pathname)
       ? this.presentation.palette?.surface
       : this.workspaceChatSurface(pathname)
@@ -583,16 +591,22 @@ export class EnterpriseChatView {
   /** Theme reaches the document on every presentation, load and in-page route change. */
   private applyTheme(): void {
     const theme = this.presentation?.theme
-    if (!this.view || !theme) return
+    if (!this.view || !theme || this.navigatingMainFrame) return
     const palette = this.presentation?.palette
     const pathname = new URL(this.view.webContents.getURL() || 'about:blank').pathname
     const surface = this.workspaceChatSurface(pathname)
-    void this.view.webContents.executeJavaScript(moduleThemeScript(theme, palette, surface, process.platform)).then((result: unknown) => {
+    const script = moduleThemeScript(theme, palette, surface, process.platform)
+    if (script === this.deliveredThemeScript) return
+    this.deliveredThemeScript = script
+    void this.view.webContents.executeJavaScript(script).then((result: unknown) => {
       const summary = `theme=${theme} palette=${palette ? palette.surface.join(' ') : 'absent'} ${typeof result === 'string' ? result : 'unreported'}`
       if (summary === this.appearance) return
       this.appearance = summary
       this.note(`[enterprise-chat] appearance ${summary}`)
-    }).catch(() => this.note('[enterprise-chat] appearance_delivery_failed'))
+    }).catch(() => {
+      if (this.deliveredThemeScript === script) this.deliveredThemeScript = undefined
+      this.note('[enterprise-chat] appearance_delivery_failed')
+    })
   }
 
   private entryURL(path: string, base: string): string {
@@ -605,8 +619,13 @@ export class EnterpriseChatView {
 
   private applyLocale(): void {
     const locale = this.presentation?.locale
-    if (!this.view || !locale) return
-    void this.view.webContents.executeJavaScript(chatLocaleScript(locale)).catch(() => this.note('[enterprise-chat] locale_delivery_failed'))
+    if (!this.view || !locale || this.navigatingMainFrame) return
+    if (locale === this.deliveredLocale) return
+    this.deliveredLocale = locale
+    void this.view.webContents.executeJavaScript(chatLocaleScript(locale)).catch(() => {
+      if (this.deliveredLocale === locale) this.deliveredLocale = undefined
+      this.note('[enterprise-chat] locale_delivery_failed')
+    })
   }
 
   private connect(): Promise<void> {
@@ -715,28 +734,58 @@ export class EnterpriseChatView {
           this.landing = url.pathname === '/workspace/c/new' && report.landing
           this.notify()
         })
+        const resetDeliveredState = () => {
+          this.dialogViewport = undefined
+          this.deliveredThemeScript = undefined
+          this.deliveredLocale = undefined
+          this.deliveredNavigationToggle = undefined
+        }
         view.webContents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
           if (isMainFrame && !isInPlace && generation === this.generation && this.view === view) {
+            this.navigatingMainFrame = true
             this.dismissRailHint()
             this.modalOpen = false
             this.workspaceDockPath = undefined
-            this.dialogViewport = undefined
+            resetDeliveredState()
             this.layout()
+          }
+        })
+        view.webContents.on('did-navigate', (_event, _url) => {
+          if (generation === this.generation && this.view === view) {
+            this.navigatingMainFrame = false
+            resetDeliveredState()
+          }
+        })
+        view.webContents.on('dom-ready', () => {
+          if (generation === this.generation && this.view === view) {
+            this.navigatingMainFrame = false
+            resetDeliveredState()
+            if (this.state.phase === 'ready' && this.onWorkspace()) this.layout()
+          }
+        })
+        view.webContents.on('did-fail-load', (_event, _code, _desc, _url, isMainFrame) => {
+          if (isMainFrame && generation === this.generation && this.view === view) {
+            this.navigatingMainFrame = false
+            resetDeliveredState()
           }
         })
         view.webContents.on('did-navigate-in-page', (_event, _url, isMainFrame) => {
           if (isMainFrame && generation === this.generation && this.view === view) {
+            this.navigatingMainFrame = false
             this.dismissRailHint()
             if (!this.onWorkspace()) {
               this.noteDocumentLeftWorkspace()
               return
             }
             this.modalOpen = false
+            this.deliveredThemeScript = undefined
+            this.deliveredNavigationToggle = undefined
             view.webContents.send('enterprise-chat:sync-modal')
             this.landing = undefined
             if (this.workspaceDockPath !== new URL(this.view.webContents.getURL()).pathname) this.workspaceDockPath = undefined
             this.layout()
             if (this.state.phase === 'ready') this.applyTheme()
+            this.deliveredLocale = undefined
             if (this.state.phase === 'ready') this.applyLocale()
             this.notify()
           }
@@ -750,6 +799,8 @@ export class EnterpriseChatView {
         })
         view.webContents.on('did-finish-load', () => {
           if (generation !== this.generation) return
+          this.navigatingMainFrame = false
+          resetDeliveredState()
           if (new URL(view.webContents.getURL()).pathname.startsWith('/workspace')) {
             // Host-owned module styles live in this document until the next full load replaces it.
             void view.webContents.insertCSS(`${MODULE_THEME_CSS}\n${chatLayoutCss(process.platform)}`).catch(() => this.note('[enterprise-chat] module_style_failed'))
@@ -939,7 +990,11 @@ export class EnterpriseChatView {
     this.settingsView = undefined
     this.hostedApp.close()
     this.modalOpen = false
+    this.navigatingMainFrame = false
     this.dialogViewport = undefined
+    this.deliveredThemeScript = undefined
+    this.deliveredLocale = undefined
+    this.deliveredNavigationToggle = undefined
     this.landing = undefined
     this.workspaceDockPath = undefined
     this.navigation = undefined

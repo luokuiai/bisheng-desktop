@@ -22,7 +22,7 @@ it('discovers and serves employee Settings through the actual normal-profile Har
     nodeEntryPath: join(root, 'build/harness-node-entry.mjs'),
     nodeExecutablePath: resolveTestNodeExecutable(),
     dshPatchPath: overlay, dshSafePatchPath: join(root, 'build/dsh-desktop-safe.patch.yml'),
-    dshHome: home, logPath: join(home, 'runtime.log'), startupTimeoutMs: 30_000, launchProcess: (executable, args, options) => spawn(executable, args, options), onChanged() {}
+    dshHome: home, logPath: join(home, 'runtime.log'), startupTimeoutMs: 30_000, preferredPort: 0, launchProcess: (executable, args, options) => spawn(executable, args, options), onChanged() {}
   })
   try {
     await runtime.start(home, 'web')
