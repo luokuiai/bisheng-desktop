@@ -559,7 +559,7 @@ function startEnterpriseLlm(ctx, llm, broker) {
     } catch {
       // Keep the last published catalog until the next local snapshot.
     }
-    const delay = ['authorizing', 'refreshing'].includes(latest.phase)
+    const delay = ['authorizing', 'refreshing'].includes(latest.phase) || (latest.connected && (!modelsAvailable || latest.auditRefreshing))
       ? 1_000
       : latest.connected
         ? 30_000

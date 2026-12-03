@@ -71,5 +71,78 @@ it('marks <html> as soon as the parser creates it when preload runs first', asyn
   doc.append(html)
   await flush()
   expect(html.hasAttribute('data-windows-titlebar')).toBe(true)
-  expect(html.style.getPropertyValue('--dsh-windows-titlebar-height')).toBe('40px')
+  expect(html.style.getPropertyValue('--dsh-windows-titlebar-height')).toBe('32px')
+})
+
+it('skips modal DOM queries during non-dialog streaming mutations and reacts to real dialogs', async () => {
+  const { mountWindowsTitlebarLayout } = await import('../src/preload/windows-titlebar')
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  document.head.innerHTML = ''
+  document.body.innerHTML = '<div id="root"></div>'
+  const invoke = vi.fn(async () => undefined)
+  const frames: FrameRequestCallback[] = []
+  const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+    frames.push(cb)
+    return frames.length
+  })
+  try {
+    mountWindowsTitlebarLayout({ document, ipcRenderer: { invoke } })
+    const styleText = document.getElementById('dsh-desktop-windows-titlebar-layout-style')?.textContent ?? ''
+    expect(styleText).not.toContain('pI_x6G_')
+    frames.length = 0
+    const querySpy = vi.spyOn(document, 'querySelectorAll')
+    const root = document.getElementById('root')!
+    for (let i = 0; i < 20; i++) {
+      const span = document.createElement('span')
+      span.className = 'token'
+      span.textContent = `chunk-${i}`
+      root.appendChild(span)
+    }
+    await flush()
+    expect(frames).toHaveLength(0)
+    expect(querySpy).not.toHaveBeenCalled()
+
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    Object.defineProperties(dialog, {
+      offsetWidth: { configurable: true, value: 320 },
+      offsetHeight: { configurable: true, value: 200 }
+    })
+    document.body.appendChild(dialog)
+    await flush()
+    expect(frames.length).toBeGreaterThan(0)
+    while (frames.length) frames.shift()!(performance.now())
+    expect(document.documentElement.hasAttribute('data-dsh-modal-open')).toBe(true)
+
+    dialog.remove()
+    await flush()
+    while (frames.length) frames.shift()!(performance.now())
+    expect(document.documentElement.hasAttribute('data-dsh-modal-open')).toBe(false)
+
+    // Pre-mounted dialog inside a hidden portal wrapper toggling `hidden`
+    const wrapper = document.createElement('div')
+    wrapper.hidden = true
+    const innerDialog = document.createElement('div')
+    innerDialog.setAttribute('role', 'dialog')
+    let visible = false
+    Object.defineProperties(innerDialog, {
+      offsetWidth: { configurable: true, get: () => (visible ? 300 : 0) },
+      offsetHeight: { configurable: true, get: () => (visible ? 180 : 0) }
+    })
+    wrapper.appendChild(innerDialog)
+    document.body.appendChild(wrapper)
+    await flush()
+    while (frames.length) frames.shift()!(performance.now())
+    expect(document.documentElement.hasAttribute('data-dsh-modal-open')).toBe(false)
+
+    visible = true
+    wrapper.hidden = false
+    await flush()
+    while (frames.length) frames.shift()!(performance.now())
+    expect(document.documentElement.hasAttribute('data-dsh-modal-open')).toBe(true)
+    wrapper.remove()
+    querySpy.mockRestore()
+  } finally {
+    raf.mockRestore()
+  }
 })

@@ -172,4 +172,19 @@ describe('DesktopStorageManager', () => {
       await removeTempDir(dir2)
     }
   })
+
+  it('short-circuits switchProfile when switching to the already active profile directory', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dsh-same-profile-'))
+    try {
+      const manager = new DesktopStorageManager(dir, { debounceMs: 5_000 })
+      manager.setItem('draft', 'unsaved-in-memory')
+      const flushSpy = vi.spyOn(manager, 'flushSync')
+      manager.switchProfile(dir)
+      expect(flushSpy).not.toHaveBeenCalled()
+      expect(manager.getItem('draft')).toBe('unsaved-in-memory')
+      manager.flushSync()
+    } finally {
+      await removeTempDir(dir)
+    }
+  })
 })

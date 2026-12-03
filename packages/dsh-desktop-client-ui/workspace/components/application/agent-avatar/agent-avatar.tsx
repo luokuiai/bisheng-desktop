@@ -187,13 +187,16 @@ export function AgentAvatar({ config, size = 64, artworkSize = size, paused = fa
       // A queued frame may still run after the media preference changes.
       if (!shouldAnimate()) return;
       if (!last) last = now;
-      if (now - last >= (transitioning ? 16 : 32)) {
+      if (now - last >= (transitioning ? 16 : size <= 24 ? 100 : 32)) {
         const seconds = Math.min(now - last, 64) / 1000;
         entrance.current.elapsed = Math.min(ENTRANCE_SECONDS, entrance.current.elapsed + seconds);
         working.current.elapsed = Math.min(workingDuration, working.current.elapsed + seconds);
         const base = easeFace(expression.current ?? target, target, expressionVelocity.current, seconds);
         expression.current = base;
-        transitioning = (Object.keys(target) as (keyof FaceRig)[]).some((key) => base[key] !== target[key]) || shapeMorph.current.active;
+        transitioning = (Object.keys(target) as (keyof FaceRig)[]).some((key) => base[key] !== target[key])
+          || shapeMorph.current.active
+          || entrance.current.elapsed < ENTRANCE_SECONDS
+          || working.current.elapsed < workingDuration;
         face.current = (config.family === "fold" || base.smile > .2) && attention.current
           ? advanceAttention(attention.current, seconds * 8 / config.duration, base, appearance)
           : base;

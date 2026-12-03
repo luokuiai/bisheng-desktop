@@ -363,3 +363,11 @@ it('loads an Excel pair atomically and retries both pages after a worksheet fail
   await f.click('做同款')
   expect(container.querySelector('[data-office-selected]').dataset.officeSelected).toBe('annual-business')
 })
+
+it('shares one canonical template catalogue reference across switched sessions', async () => {
+  const f = await fixture({ examples: templates.map(item => ({ ...item })) })
+  const firstCatalog = f.store.snapshot('session-a').templates
+  expect(firstCatalog).toHaveLength(templates.length)
+  await f.switchSession('session-b')
+  expect(f.store.snapshot('session-b').templates).toBe(firstCatalog)
+})

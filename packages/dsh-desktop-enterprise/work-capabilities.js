@@ -1,5 +1,5 @@
 import { createMcpToolDefinition } from '@deepseek-ai/dsh-mcp-client'
-import { withWorkMcp, readMcpPages } from './work-mcp.js'
+import { createWorkMcpSession, readMcpPages } from './work-mcp.js'
 
 const PREFIX = 'mcp__bisheng__'
 // 图像生成（@luokuiai/dsh-image-gen）为画板请求创建 `<prefix><requestId>-<uuid>` 会话，
@@ -11,7 +11,9 @@ const IMAGE_BOARD_PREFIX = 'image-board-'
 export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
   let generation = 0, connectionKey, stopped = false, syncing
   let signature = '', disposeTools = [], pickerTools = []
+  let preparedTurns = new WeakMap()
   let lifetime = new AbortController()
+  const mcpSession = createWorkMcpSession(request)
   const assertAccount = key => {
     const account = state()
     if (stopped || !account.connected || account.connectionKey !== key) throw new Error('Enterprise account changed.')
@@ -24,14 +26,16 @@ export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
     && exec.agent.session.id.startsWith(IMAGE_BOARD_PREFIX)
   const clear = () => {
     generation++
+    mcpSession.close()
     lifetime.abort()
     lifetime = new AbortController()
     for (const dispose of disposeTools) dispose()
     disposeTools = []; pickerTools = []; signature = ''; connectionKey = undefined
+    preparedTurns = new WeakMap()
   }
   const rpc = async (key, signal, use) => {
     assertAccount(key)
-    const result = await withWorkMcp(request, key, signal ? AbortSignal.any([signal, lifetime.signal]) : lifetime.signal, use)
+    const result = await mcpSession.use(key, lifetime.signal, signal, use)
     assertAccount(key)
     return result
   }
@@ -44,7 +48,7 @@ export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
     if (!account.connected || !account.connectionKey) { clear(); return }
     if (connectionKey && connectionKey !== account.connectionKey) { clear(); attempt.generation = generation }
     const key = account.connectionKey, epoch = generation
-    const catalog = await rpc(key, undefined, async client => ({ tools: await readMcpPages(params => client.listTools(params), 'tools') }))
+    const catalog = await rpc(key, undefined, async client => ({ tools: await readMcpPages(params => client.listTools(params, { cacheMode: 'bypass' }), 'tools') }))
     if (generation !== epoch || stopped) throw new Error('Enterprise capability synchronization expired.')
     const nextSignature = JSON.stringify([key, catalog])
     if (signature === nextSignature) return
@@ -83,13 +87,23 @@ export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
   // A request already in flight may have read the catalog before a saved toggle.
   // Join it, then start a fresh read shared by callers at this boundary.
   const refresh = async () => {
+    preparedTurns = new WeakMap()
     if (syncing) await syncing
     await sync()
   }
+  const turnIdentity = (agent, key) => `${agent?.phase?.kind === 'running' ? agent.phase.turn : ''}:${key}`
   ctx.on('system-prompt/prepare', async ({ agent, signal }) => {
-    if (mainSession({ agent }) && state().connected) {
+    const account = state()
+    if (mainSession({ agent }) && account.connected) {
       signal?.throwIfAborted()
-      try { await refresh() } catch (error) {
+      const expectedTurn = account.connectionKey ? turnIdentity(agent, account.connectionKey) : ''
+      if (signal && expectedTurn && connectionKey === account.connectionKey && preparedTurns.get(signal) === expectedTurn) {
+        return
+      }
+      try {
+        await refresh()
+        if (signal && connectionKey) preparedTurns.set(signal, turnIdentity(agent, connectionKey))
+      } catch (error) {
         signal?.throwIfAborted()
         // Catalog failures do not block unrelated conversations.
         ctx.logger.warn('Enterprise Work capabilities: %s', error.message)

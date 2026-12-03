@@ -88,8 +88,10 @@ export class DesktopStorageManager {
    * Flushes any pending changes for the previous profile first.
    */
   switchProfile(profileDirectory: string): void {
+    const nextFilePath = join(profileDirectory, STORAGE_FILENAME)
+    if (nextFilePath === this.filePath) return
     this.flushSync()
-    this.filePath = join(profileDirectory, STORAGE_FILENAME)
+    this.filePath = nextFilePath
     this.memoryStore.clear()
     this.loadFromDiskSync()
   }

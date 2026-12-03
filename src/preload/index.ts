@@ -18,7 +18,7 @@ import {
 import { isPluginLoadError } from './plugin-error-view'
 import { mountPluginErrorToast } from './plugin-error-toast'
 import { findBootFailureText } from './boot-failure'
-import { markWindowsTitlebar, mountWindowsTitlebarLayout } from './windows-titlebar'
+import { markWindowsTitlebar, mountWindowsTitlebarLayout, trackModals } from './windows-titlebar'
 import { mountMacosWindowTheme } from './macos-window-theme'
 import { mountMacosWindowChrome } from './macos-window-chrome'
 import { createHostPathsBridge, HOST_PATHS_BRIDGE } from './host-paths'
@@ -74,6 +74,7 @@ let aboutInfo: AboutInfo | null = null
 let receivedStatusEvent = false
 let phoneConnected = false
 let sidebarSettingsArea: HTMLElement | undefined
+let sidebarAccountLauncher: HTMLElement | undefined
 let sidebarRoot: HTMLElement | undefined
 /** The Safe Mode card; it lives in the sidebar just above the settings row. */
 let safeModeBannerHost: HTMLElement | undefined
@@ -99,6 +100,7 @@ ipcRenderer.on('enterprise:login-link', (_event, url: unknown) => {
 })
 
 function reportRendererHealthy(): void {
+  sidebarRoot = liveElement(sidebarRoot, '[data-dsh-sidebar-root]')
   if (rendererHealthReportInFlight || !sidebarRoot?.isConnected) return
   rendererHealthReportInFlight = true
   void ipcRenderer.invoke('harness:renderer-healthy').catch(() => undefined).finally(() => {
@@ -182,6 +184,7 @@ function runDomSync(): void {
   // sidebar appearing is that moment. Past it the selector can never match
   // again, so scanning on would walk the conversation tree every frame for a
   // guaranteed miss. The window error handlers stay as the real backstop.
+  sidebarRoot = liveElement(sidebarRoot, '[data-dsh-sidebar-root]')
   if (sidebarRoot?.isConnected) {
     bootScanSettled = true
     startRendererHealthHeartbeat()
@@ -247,8 +250,14 @@ function mountMobileButton(): void {
   if (!settingsArea) return
   // The optional account launcher owns this action in normal mode. Keep the
   // legacy button only for Safe Mode or compositions without that launcher.
-  if (settingsArea.querySelector('[data-dsh-account-launcher]')) {
-    mobileButton?.remove()
+  if (!sidebarAccountLauncher?.isConnected || !settingsArea.contains(sidebarAccountLauncher)) {
+    sidebarAccountLauncher = settingsArea.querySelector<HTMLElement>('[data-dsh-account-launcher]') ?? undefined
+  }
+  if (sidebarAccountLauncher) {
+    if (mobileButton) {
+      mobileButton.remove()
+      mobileButton = undefined
+    }
     document.getElementById(`${MOBILE_BUTTON_ID}-style`)?.remove()
     return
   }
@@ -445,7 +454,8 @@ ipcRenderer.on('mobile:status-changed', (_event, status: { connected?: boolean }
 function initializeUi(): void {
   if (process.platform === 'darwin') {
     const dispose = mountMacosWindowTheme(document, ipcRenderer)
-    window.addEventListener('unload', dispose, { once: true })
+    const disposeModals = trackModals(document)
+    window.addEventListener('unload', () => { dispose(); disposeModals() }, { once: true })
   }
   if (process.platform === 'win32') {
     mountWindowsTitlebarLayout({ document, ipcRenderer })

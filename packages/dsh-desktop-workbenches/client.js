@@ -2521,46 +2521,64 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
         const caption = frame.querySelector(':scope > .dshWbCaptionRow')
         const separateRow = caption && getComputedStyle(caption).display !== 'none'
         let parts = []
+        let band = null
         if (html.dataset.platform === 'darwin' && html.dataset.fullscreen !== 'true' && !separateRow) {
           const height = parseFloat(getComputedStyle(frame).getPropertyValue('--dsh-frame-top-clearance')) || 48
-          const band = intersect(bounds, { left: 0, top: 0, right: window.innerWidth, bottom: Math.min(window.innerHeight, bounds.top + height) })
-          if (valid(band)) parts = [band]
-          if (collapsed) {
+          const candidate = intersect(bounds, { left: 0, top: 0, right: window.innerWidth, bottom: Math.min(window.innerHeight, bounds.top + height) })
+          if (valid(candidate)) {
+            band = candidate
+            parts = [candidate]
+          }
+          if (collapsed && parts.length) {
             const leading = parseFloat(getComputedStyle(frame).getPropertyValue('--dsh-frame-leading-clearance')) || 160
             parts = parts.flatMap((r) => subtract(r, { left: bounds.left, top: bounds.top, right: bounds.left + leading, bottom: bounds.top + height }))
           }
         }
         const targets = new Set([frame])
-        for (const element of frame.querySelectorAll(controls)) {
-          if (layer.contains(element)) continue
-          targets.add(element)
-          // Include transformed fragments, then clip to visible scroll ancestors.
-          for (const rect of element.getClientRects()) {
-            let visible = intersect({ left: rect.left - 1, top: rect.top - 1, right: rect.right + 1, bottom: rect.bottom + 1 }, bounds)
-            for (let ancestor = element.parentElement; valid(visible) && ancestor && ancestor !== frame; ancestor = ancestor.parentElement) {
-              const style = getComputedStyle(ancestor)
-              const box = ancestor.getBoundingClientRect()
-              if (/(hidden|clip|scroll|auto)/.test(style.overflowX)) visible = { ...visible, left: Math.max(visible.left, box.left), right: Math.min(visible.right, box.right) }
-              if (/(hidden|clip|scroll|auto)/.test(style.overflowY)) visible = { ...visible, top: Math.max(visible.top, box.top), bottom: Math.min(visible.bottom, box.bottom) }
+        if (band && parts.length) {
+          const ancestorCache = new Map()
+          const readAncestor = (ancestor) => {
+            let cached = ancestorCache.get(ancestor)
+            if (!cached) {
+              cached = { style: getComputedStyle(ancestor), box: ancestor.getBoundingClientRect() }
+              ancestorCache.set(ancestor, cached)
             }
-            if (valid(visible)) parts = parts.flatMap((r) => subtract(r, visible))
-            // Fail closed for pathological fragmented control layouts.
+            return cached
+          }
+          for (const element of frame.querySelectorAll(controls)) {
+            if (!parts.length || layer.contains(element)) continue
+            let touchesBand = false
+            // Include transformed fragments, then clip to visible scroll ancestors.
+            for (const rect of element.getClientRects()) {
+              let visible = intersect({ left: rect.left - 1, top: rect.top - 1, right: rect.right + 1, bottom: rect.bottom + 1 }, band)
+              if (!valid(visible)) continue
+              touchesBand = true
+              for (let ancestor = element.parentElement; valid(visible) && ancestor && ancestor !== frame; ancestor = ancestor.parentElement) {
+                const { style, box } = readAncestor(ancestor)
+                if (/(hidden|clip|scroll|auto)/.test(style.overflowX)) visible = { ...visible, left: Math.max(visible.left, box.left), right: Math.min(visible.right, box.right) }
+                if (/(hidden|clip|scroll|auto)/.test(style.overflowY)) visible = { ...visible, top: Math.max(visible.top, box.top), bottom: Math.min(visible.bottom, box.bottom) }
+              }
+              if (valid(visible)) parts = parts.flatMap((r) => subtract(r, visible))
+              // Fail closed for pathological fragmented control layouts.
+              if (parts.length > 256) parts = []
+            }
+            if (touchesBand) targets.add(element)
+          }
+          // A scroll gutter is an interaction surface even without semantic roles.
+          for (const element of frame.querySelectorAll('*')) {
+            if (!parts.length || layer.contains(element)) continue
+            if (!(element.offsetWidth > element.clientWidth || element.offsetHeight > element.clientHeight)) continue
+            const rect = element.getBoundingClientRect()
+            if (!parts.some((part) => valid(intersect(part, rect)))) continue
+            const style = getComputedStyle(element)
+            if (!/(auto|scroll)/.test(style.overflowX + style.overflowY)) continue
+            targets.add(element)
+            const vertical = Math.max(0, element.offsetWidth - element.clientWidth - parseFloat(style.borderLeftWidth || '0') - parseFloat(style.borderRightWidth || '0'))
+            const horizontal = Math.max(0, element.offsetHeight - element.clientHeight - parseFloat(style.borderTopWidth || '0') - parseFloat(style.borderBottomWidth || '0'))
+            if (vertical) parts = parts.flatMap((part) => subtract(part, style.direction === 'rtl' ? { left: rect.left, right: rect.left + vertical + 1, top: rect.top, bottom: rect.bottom } : { left: rect.right - vertical - 1, right: rect.right, top: rect.top, bottom: rect.bottom }))
+            if (horizontal) parts = parts.flatMap((part) => subtract(part, { left: rect.left, right: rect.right, top: rect.bottom - horizontal - 1, bottom: rect.bottom }))
             if (parts.length > 256) parts = []
           }
-        }
-        // A scroll gutter is an interaction surface even without semantic roles.
-        for (const element of frame.querySelectorAll('*')) {
-          if (!parts.length || layer.contains(element)) continue
-          const rect = element.getBoundingClientRect()
-          if (!parts.some((part) => valid(intersect(part, rect)))) continue
-          const style = getComputedStyle(element)
-          if (!/(auto|scroll)/.test(style.overflowX + style.overflowY)) continue
-          targets.add(element)
-          const vertical = Math.max(0, element.offsetWidth - element.clientWidth - parseFloat(style.borderLeftWidth || '0') - parseFloat(style.borderRightWidth || '0'))
-          const horizontal = Math.max(0, element.offsetHeight - element.clientHeight - parseFloat(style.borderTopWidth || '0') - parseFloat(style.borderBottomWidth || '0'))
-          if (vertical) parts = parts.flatMap((part) => subtract(part, style.direction === 'rtl' ? { left: rect.left, right: rect.left + vertical + 1, top: rect.top, bottom: rect.bottom } : { left: rect.right - vertical - 1, right: rect.right, top: rect.top, bottom: rect.bottom }))
-          if (horizontal) parts = parts.flatMap((part) => subtract(part, { left: rect.left, right: rect.right, top: rect.bottom - horizontal - 1, bottom: rect.bottom }))
-          if (parts.length > 256) parts = []
         }
         for (const element of observed) if (!targets.has(element)) { resize.unobserve(element); observed.delete(element) }
         for (const element of targets) if (!observed.has(element)) { resize.observe(element); observed.add(element) }
@@ -2600,7 +2618,10 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
       const workspaces = React.useSyncExternalStore(React.useCallback((listener) => service.ctx.workspaces.list.subscribe(listener), [service]), () => service.ctx.workspaces.list.getSnapshot())
       const [workspaceId, setWorkspaceId] = React.useState('')
       const frameRef = React.useRef(null)
-      React.useLayoutEffect(() => frameRef.current ? mountNativeDragRegions(frameRef.current) : undefined, [workbenchEnabled])
+      const entry = workbenchEnabled && state.active ? catalog.find((item) => item.id === state.active) : null
+      const runtimeEntry = typeof entry?.Component === 'function' ? entry : null
+      const activeWorkbench = Boolean(entry)
+      React.useLayoutEffect(() => workbenchEnabled && activeWorkbench && frameRef.current ? mountNativeDragRegions(frameRef.current) : undefined, [workbenchEnabled, activeWorkbench])
       const [conversationContainer] = React.useState(() => {
         const node = document.createElement('div')
         Object.assign(node.style, { display: 'flex', flexDirection: 'column', flex: '1', minHeight: '0', minWidth: '0', height: '100%' })
@@ -2609,13 +2630,11 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
       // Disabling Workbench restores the untouched native conversation instead
       // of leaving a disabled Workbench frame in the main area.
       if (!workbenchEnabled) return conversation
-      const entry = state.active && catalog.find((item) => item.id === state.active)
       // Catalog-only entries can remain pinned after their runtime package is
       // removed or while an install is waiting for restart. Never pass their
       // missing Component to React: one unavailable workbench must not blank
       // the native conversation or every other installed workbench.
       const loaded = catalog.filter((item) => state.added.includes(item.id) && typeof item.Component === 'function')
-      const runtimeEntry = typeof entry?.Component === 'function' ? entry : null
       const id = runtimeEntry?.id
       const customFrame = runtimeEntry?.customFrame === true
       const conversationMount = h(ConversationMount, { container: conversationContainer })
@@ -2685,9 +2704,11 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
       ctx.slots.inject('desktop.workbench.frame', () => ctx.slots.register({ name: 'desktop.workbench.frame', inject: () => ({ service }) }, Frame))
       ctx.effect(() => {
         let disposed = false, revision = 0, expiryTimer, expiresAt = 0
+        let pendingForceCatalog = false
         let nativeIdentity
         let disposeTab
-        const sync = async () => {
+        const sync = async (forceCatalog = true) => {
+          if (forceCatalog) pendingForceCatalog = true
           const request = ++revision
           let account
           try {
@@ -2699,13 +2720,16 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
             account = { connected: false }
           }
           if (disposed || request !== revision) return
+          const shouldForceCatalog = pendingForceCatalog
+          pendingForceCatalog = false
           expiresAt = Date.parse(account?.sessionExpiresAt) || 0
           const connected = account?.connected === true && expiresAt > Date.now()
           clearTimeout(expiryTimer)
-          if (connected) expiryTimer = setTimeout(() => { void sync() }, Math.min(expiresAt - Date.now() + 1, 2_147_483_647))
+          if (connected) expiryTimer = setTimeout(() => { void sync(true) }, Math.min(expiresAt - Date.now() + 1, 2_147_483_647))
           const previousConnected = enterpriseCapability.getSnapshot().connected
           const previousKey = service.enterpriseAccountKey
-          if (!connected || (previousKey && account.connectionKey && account.connectionKey !== previousKey)) {
+          const accountSwitched = Boolean(previousKey && account.connectionKey && account.connectionKey !== previousKey)
+          if (!connected || accountSwitched) {
             service.enterpriseTicket += 1
             service.enterpriseCatalog = []
             service.enterpriseDetail = null
@@ -2722,7 +2746,13 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
           service.networkMarketAllowed = marketAllowed
           if (!marketAllowed) service.closePublicMarket()
           service.publish()
-          if (connected) service.run(service.refreshEnterpriseCatalog())
+          const catalogSettledOrInFlight = service.enterpriseCatalogStatus === 'ready'
+            || service.enterpriseCatalogStatus === 'empty'
+            || service.enterpriseCatalogStatus === 'unavailable'
+            || service.enterpriseCatalogStatus === 'loading'
+          if (connected && (shouldForceCatalog || !previousConnected || accountSwitched || service.marketOpen || !catalogSettledOrInFlight)) {
+            service.run(service.refreshEnterpriseCatalog())
+          }
         }
         const syncTab = () => {
           disposeTab?.()
@@ -2732,20 +2762,21 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
             name: 'settings.plugins.tab', id: 'desktop-workbenches', order: 40, label: () => ctx.locale.bind(SETTINGS_NS)('title')
           }, WorkbenchSettingsTab))
         }
-        const onAccountChanged = () => { void sync() }
+        const onAccountChanged = () => { void sync(true) }
+        const onWindowFocus = () => { void sync(false) }
         const onNativeChanged = state => {
           const identity = `${state?.connected === true}:${state?.epoch ?? ''}`
           if (identity === nativeIdentity) return
           nativeIdentity = identity
-          void sync()
+          void sync(true)
         }
         window.addEventListener('dsh-desktop:enterprise-account-changed', onAccountChanged)
-        window.addEventListener('focus', onAccountChanged)
+        window.addEventListener('focus', onWindowFocus)
         const unsubscribeNative = window.dshEnterpriseChat?.subscribe?.(onNativeChanged)
         const unsubscribe = enterpriseCapability.subscribe(syncTab)
-        void sync()
+        void sync(true)
         syncTab()
-        return () => { disposed = true; revision++; clearTimeout(expiryTimer); disposeTab?.(); unsubscribe(); unsubscribeNative?.(); window.removeEventListener('focus', onAccountChanged); window.removeEventListener('dsh-desktop:enterprise-account-changed', onAccountChanged) }
+        return () => { disposed = true; revision++; clearTimeout(expiryTimer); disposeTab?.(); unsubscribe(); unsubscribeNative?.(); window.removeEventListener('focus', onWindowFocus); window.removeEventListener('dsh-desktop:enterprise-account-changed', onAccountChanged) }
       }, 'workbenches: enterprise capability')
       ctx.effect(() => ctx.locale?.register?.('workbench.enterprise', {
         zh: {
