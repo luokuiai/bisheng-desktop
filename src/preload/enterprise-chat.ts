@@ -10,7 +10,9 @@ const showNavigationToggle = (_event: Electron.IpcRendererEvent, locale: unknown
     navigationToggle.title = label
     navigationToggle.setAttribute('aria-label', label)
   }
-  navigationToggle.hidden = locale !== 'zh' && locale !== 'en'
+  const visible = locale === 'zh' || locale === 'en'
+  navigationToggle.hidden = !visible
+  document.documentElement.toggleAttribute('data-dsh-module-navigation-toggle', visible)
 }
 const refreshModals = (): void => modals?.refresh()
 window.addEventListener('DOMContentLoaded', () => {
