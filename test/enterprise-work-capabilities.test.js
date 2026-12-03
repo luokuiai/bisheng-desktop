@@ -156,3 +156,67 @@ it('serves fresh picker entries and rejects disabled tools and old-account draft
   account = { connected: false }
   expect((await send({ operation: 'catalog' })).status).toBe(400)
 })
+
+it('reuses one initialized MCP session across turns and tool calls until cleared', async () => {
+  const f = fixture(), tools = new Map()
+  const session = { id: 'main', header: { delegationDepth: 0 } }
+  const ctx = {
+    connection: { fetch: { register: vi.fn() } },
+    logger: { warn: vi.fn() }, sessions: { get: id => id === 'main' ? session : undefined },
+    tools: { register: tool => { tools.set(tool.name, tool); return () => tools.delete(tool.name) }, guard: vi.fn() },
+    on: vi.fn(), effect: fn => cleanups.push(fn())
+  }
+  const api = applyWorkCapabilities(ctx, { request: f.request, state: () => ({ connected: true, connectionKey: 'account-a' }), refreshState: async () => {} })
+  await api.sync()
+  await api.refresh()
+  const tool = tools.get('mcp__bisheng__bisheng_tool_7')
+  await tool.execute({ query: 'one' }, { agent: { session }, signal: new AbortController().signal })
+  await tool.execute({ query: 'two' }, { agent: { session }, signal: new AbortController().signal })
+  expect(f.messages.filter(m => m.method === 'initialize')).toHaveLength(1)
+  expect(f.messages.filter(m => m.method === 'tools/list')).toHaveLength(2)
+  expect(f.messages.filter(m => m.method === 'tools/call')).toHaveLength(2)
+
+  api.clear()
+  await api.sync()
+  expect(f.messages.filter(m => m.method === 'initialize')).toHaveLength(2)
+})
+
+it('aborts only the cancelled in-flight MCP tool request while keeping sibling calls alive', async () => {
+  const f = fixture(), tools = new Map()
+  const session = { id: 'main', header: { delegationDepth: 0 } }
+  let releaseSlow, slowAborted = false
+  const slowGate = new Promise(resolve => { releaseSlow = resolve })
+  const origRequest = f.request
+  const customRequest = vi.fn(async (payload, signal) => {
+    if (payload.message.method === 'tools/call' && payload.message.params?.arguments?.query === 'slow') {
+      signal.addEventListener('abort', () => { slowAborted = true; releaseSlow() }, { once: true })
+      await slowGate
+      signal.throwIfAborted()
+    }
+    if (payload.message.method === 'tools/call' && payload.message.params?.arguments?.query === 'sibling') {
+      await new Promise(resolve => setTimeout(resolve, 25))
+      signal.throwIfAborted()
+    }
+    return origRequest(payload, signal)
+  })
+  const ctx = {
+    connection: { fetch: { register: vi.fn() } },
+    logger: { warn: vi.fn() }, sessions: { get: id => id === 'main' ? session : undefined },
+    tools: { register: tool => { tools.set(tool.name, tool); return () => tools.delete(tool.name) }, guard: vi.fn() },
+    on: vi.fn(), effect: fn => cleanups.push(fn())
+  }
+  const api = applyWorkCapabilities(ctx, { request: customRequest, state: () => ({ connected: true, connectionKey: 'account-a' }), refreshState: async () => {} })
+  await api.sync()
+  const tool = tools.get('mcp__bisheng__bisheng_tool_7')
+
+  const cancelController = new AbortController()
+  const slowCall = tool.execute({ query: 'slow' }, { agent: { session }, signal: cancelController.signal })
+  const siblingCall = tool.execute({ query: 'sibling' }, { agent: { session }, signal: new AbortController().signal })
+  await new Promise(resolve => setTimeout(resolve, 5))
+  cancelController.abort()
+
+  await expect(slowCall).rejects.toThrow()
+  expect(slowAborted).toBe(true)
+  await expect(siblingCall).resolves.toBeDefined()
+  api.clear()
+})

@@ -12,8 +12,11 @@ export class EnterpriseSettingsView {
   section?: EnterpriseSettingsSection
   failure?: 'load' | 'unsupported'
   private ready = false
+  private navigating = false
   private request = 0
   private timer?: NodeJS.Timeout
+  private deliveredThemeScript?: string
+  private deliveredLocale?: string
 
   constructor(
     private owner: BrowserWindow,
@@ -52,8 +55,17 @@ export class EnterpriseSettingsView {
       this.waitForReady()
       this.changed()
     })
+    contents.on('dom-ready', () => {
+      if (!this.section) return
+      this.navigating = false
+      this.deliveredThemeScript = undefined
+      this.deliveredLocale = undefined
+    })
     contents.on('did-finish-load', () => {
       if (!this.section) return
+      this.navigating = false
+      this.deliveredThemeScript = undefined
+      this.deliveredLocale = undefined
       void contents.insertCSS(`${MODULE_THEME_CSS}\n${chatLayoutCss(process.platform)}`)
         .catch(() => this.note('[enterprise-settings] module_style_failed'))
       this.changed()
@@ -65,7 +77,10 @@ export class EnterpriseSettingsView {
       if (report.path !== `/workspace/settings/${this.section}`) return
       if (channel === 'enterprise-chat:settings-ready' && report.section === this.section) {
         this.ready = true
+        this.navigating = false
         this.failure = undefined
+        this.deliveredThemeScript = undefined
+        this.deliveredLocale = undefined
         clearTimeout(this.timer)
         this.changed()
       } else if (view.getVisible() && !this.owner.isDestroyed()) {
@@ -105,6 +120,9 @@ export class EnterpriseSettingsView {
 
   private waitForReady(): void {
     this.ready = false
+    this.navigating = true
+    this.deliveredThemeScript = undefined
+    this.deliveredLocale = undefined
     clearTimeout(this.timer)
     this.timer = setTimeout(() => {
       this.failure = 'unsupported'
@@ -117,6 +135,7 @@ export class EnterpriseSettingsView {
     if (!this.section) return
     clearTimeout(this.timer)
     this.ready = false
+    this.navigating = false
     this.failure = 'load'
     this.note(`[enterprise-settings] navigation_failed code=${code}`)
     this.changed()
@@ -130,10 +149,23 @@ export class EnterpriseSettingsView {
     const background = palette?.surface.map(channel => channel.toString(16).padStart(2, '0')).join('')
     view.setBackgroundColor(background ? `#${background}` : theme === 'dark' ? '#141416' : '#ffffff')
     view.setVisible(visible && bounds.width > 0 && bounds.height > 0 && this.isReady())
-    if (this.matchesSection()) {
+    if (!this.navigating && this.matchesSection()) {
       const contents = view.webContents
-      void contents.executeJavaScript(moduleThemeScript(theme, palette)).catch(() => this.note('[enterprise-settings] appearance_delivery_failed'))
-      if (locale) void contents.executeJavaScript(chatLocaleScript(locale)).catch(() => this.note('[enterprise-settings] locale_delivery_failed'))
+      const themeScript = moduleThemeScript(theme, palette)
+      if (themeScript !== this.deliveredThemeScript) {
+        this.deliveredThemeScript = themeScript
+        void contents.executeJavaScript(themeScript).catch(() => {
+          if (this.deliveredThemeScript === themeScript) this.deliveredThemeScript = undefined
+          this.note('[enterprise-settings] appearance_delivery_failed')
+        })
+      }
+      if (locale && locale !== this.deliveredLocale) {
+        this.deliveredLocale = locale
+        void contents.executeJavaScript(chatLocaleScript(locale)).catch(() => {
+          if (this.deliveredLocale === locale) this.deliveredLocale = undefined
+          this.note('[enterprise-settings] locale_delivery_failed')
+        })
+      }
     }
   }
 

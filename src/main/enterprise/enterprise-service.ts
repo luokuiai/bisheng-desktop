@@ -112,6 +112,7 @@ export interface EnterprisePublicState {
   audit_context?: { fields: AuditContextField[] }
   audit_conversation_title?: { version: 1 }
   auditTitleEpoch?: number
+  auditRefreshing?: boolean
 }
 
 export interface EnterpriseLoginStartResult {
@@ -182,6 +183,7 @@ export class EnterpriseService {
   private authEnabled = false
   private auditFields: AuditContextField[] = []
   private auditRefreshGeneration = 0
+  private auditRefreshPromise: Promise<void> | undefined
   private auditTitleAvailable = false
   private auditTitleInFlight = false
 
@@ -203,6 +205,7 @@ export class EnterpriseService {
       connected,
       ...(connected && this.auditFields.length ? { audit_context: { fields: [...this.auditFields] } } : {}),
       ...(connected && this.auditTitleAvailable ? { audit_conversation_title: { version: 1 as const }, auditTitleEpoch: this.epoch } : {}),
+      ...(connected && this.auditRefreshPromise ? { auditRefreshing: true } : {}),
       ...(this.options.vault.available === undefined ? {} : { secureStorageAvailable: this.options.vault.available }),
       phase: this.phase,
       revision: this.revision,
@@ -230,7 +233,10 @@ export class EnterpriseService {
     }
   }
 
-  async restore(beforeKeychainAccess?: () => Promise<void>): Promise<void> {
+  async restore(
+    beforeKeychainAccess?: () => Promise<void>,
+    options?: { backgroundAuditRefresh?: boolean }
+  ): Promise<void> {
     if (this.options.vault.available === false) return
     try {
       const stored = await this.options.vault.read(beforeKeychainAccess)
@@ -241,9 +247,17 @@ export class EnterpriseService {
       const { isInsecurePrivateHttpOrigin } = await import('dsh-desktop-enterprise/deep-link')
       this.allowPrivateHttpForSession = isInsecurePrivateHttpOrigin(stored.session.base ?? '')
       this.phase = 'connected'
-      await this.refreshAuditCapability()
       this.clearError()
-      this.publish()
+      if (options?.backgroundAuditRefresh) {
+        this.auditFields = []
+        this.auditTitleAvailable = false
+        this.publish()
+        void this.refreshAuditCapability()
+      } else {
+        await this.refreshAuditCapability()
+        this.clearError()
+        this.publish()
+      }
       void this.refreshModels(true)
     } catch (error) {
       this.vaultGeneration = undefined
@@ -692,6 +706,10 @@ export class EnterpriseService {
       )
       if (this.epoch !== expectedEpoch) return
       const parsedModels = contract.parseModelsLenient(modelsResult.body)
+      if (this.auditRefreshPromise) {
+        await this.auditRefreshPromise
+        if (this.epoch !== expectedEpoch) return
+      }
       this.models = parsedModels.map((model) => ({
         id: model.id,
         display_name: model.display_name,
@@ -742,6 +760,10 @@ export class EnterpriseService {
       )
       if (this.epoch !== epoch) return
       const parsedModels = contract.parseModelsLenient(modelsResult.body)
+      if (this.auditRefreshPromise) {
+        await this.auditRefreshPromise
+        if (this.epoch !== epoch) return
+      }
       this.models = parsedModels.map((model) => ({
         id: model.id,
         display_name: model.display_name,
@@ -1463,27 +1485,39 @@ export class EnterpriseService {
 
   async refreshAuditCapability(): Promise<void> {
     const generation = ++this.auditRefreshGeneration
+    const epoch = this.epoch
     this.auditFields = []
     this.auditTitleAvailable = false
-    this.publish()
-    const epoch = this.epoch
     const base = this.session?.base
     const connectionKey = this.connectionKey()
-    if (!base || !this.session?.access_token) return
-    try {
-      const contract = await loadEnterpriseContract()
-      const config = contract.parseConfig((await requestEnterpriseJson(
-        this.options.fetchImpl, base, contract.API_PATHS.config, this.platformRequestOptions()
-      )).body)
-      if (generation !== this.auditRefreshGeneration || epoch !== this.epoch ||
-          base !== this.session?.base || connectionKey !== this.connectionKey()) return
-      this.auditFields = config.enabled ? config.audit_context?.fields ?? [] : []
-      this.auditTitleAvailable = config.enabled && config.audit_conversation_title?.version === 1
-    } catch {
-      // Only optional audit capability is lost; do not replay or reject model calls.
-      if (generation === this.auditRefreshGeneration && epoch === this.epoch) this.note('audit_capability_unavailable')
+    if (!base || !this.session?.access_token) {
+      this.auditRefreshPromise = undefined
+      this.publish()
+      return
     }
-    if (generation === this.auditRefreshGeneration && epoch === this.epoch) this.publish()
+    const run = (async () => {
+      try {
+        const contract = await loadEnterpriseContract()
+        const config = contract.parseConfig((await requestEnterpriseJson(
+          this.options.fetchImpl, base, contract.API_PATHS.config, this.platformRequestOptions()
+        )).body)
+        if (generation !== this.auditRefreshGeneration || epoch !== this.epoch ||
+            base !== this.session?.base || connectionKey !== this.connectionKey()) return
+        this.auditFields = config.enabled ? config.audit_context?.fields ?? [] : []
+        this.auditTitleAvailable = config.enabled && config.audit_conversation_title?.version === 1
+      } catch {
+        // Only optional audit capability is lost; do not replay or reject model calls.
+        if (generation === this.auditRefreshGeneration && epoch === this.epoch) this.note('audit_capability_unavailable')
+      }
+    })()
+    this.auditRefreshPromise = run
+    this.publish()
+    try {
+      await run
+    } finally {
+      if (this.auditRefreshPromise === run) this.auditRefreshPromise = undefined
+      if (generation === this.auditRefreshGeneration && epoch === this.epoch) this.publish()
+    }
   }
 
   private scheduleLoginExpiry(epoch: number): void {

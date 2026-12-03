@@ -235,6 +235,7 @@ describe('structured startup failures through the real bundled loader', () => {
       dshHome: home,
       logPath: join(home, 'runtime.log'),
       startupTimeoutMs: 5_000,
+      preferredPort: 0,
       launchProcess: (executable, args, options) => spawn(executable, args, options),
       onChanged() {}
     })

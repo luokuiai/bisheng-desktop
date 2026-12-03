@@ -39,11 +39,36 @@ export async function createTemplateLibrary(root) {
     if (digest(bytes) !== item.files[file]) throw new Error('Office template resource differs from its recorded revision')
     return bytes
   }
+  let cachedList = null
   return {
     entry, asset,
     async list() {
-      return Promise.all(catalog.map(async ({ files, sampleFile, ...item }) => ({ ...item,
-        thumbnail: `data:image/webp;base64,${(await asset(item.id, 'thumbnail.webp')).toString('base64')}` })))
+      if (cachedList) {
+        let valid = true
+        for (const stat of cachedList.stats) {
+          try {
+            const info = await lstat(stat.path)
+            if (!info.isFile() || info.isSymbolicLink() || info.size !== stat.size || info.mtimeMs !== stat.mtimeMs || info.ctimeMs !== stat.ctimeMs || info.ino !== stat.ino) {
+              valid = false
+              break
+            }
+          } catch {
+            valid = false
+            break
+          }
+        }
+        if (valid) return cachedList.items
+      }
+      const stats = []
+      const items = Object.freeze(await Promise.all(catalog.map(async ({ files, sampleFile, ...item }) => {
+        const path = resolve(root, item.id, 'thumbnail.webp')
+        const info = await lstat(path)
+        const bytes = await asset(item.id, 'thumbnail.webp')
+        stats.push({ path, size: info.size, mtimeMs: info.mtimeMs, ctimeMs: info.ctimeMs, ino: info.ino })
+        return Object.freeze({ ...item, thumbnail: `data:image/webp;base64,${bytes.toString('base64')}` })
+      })))
+      cachedList = { items, stats }
+      return items
     },
     async preview(id, page) {
       const item = entry(id)

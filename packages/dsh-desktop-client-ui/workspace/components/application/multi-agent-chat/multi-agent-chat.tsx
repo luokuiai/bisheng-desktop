@@ -155,7 +155,13 @@ export function MultiAgentChat({ onRespond, storageKey = "luokui-ai:multi-agent-
   const [feedback, setFeedback] = useState<Record<string, "up" | "down">>({});
   const [notice, setNotice] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
-  const loaded = useRef(false);
+  const hydratedStorageKey = useRef<string | null | undefined>(undefined);
+  const prevSaveKey = useRef<string | null | undefined>(undefined);
+  const didRestoreOnHydrate = useRef(false);
+  const defaultEditorIdRef = useRef(defaultEditorId);
+  defaultEditorIdRef.current = defaultEditorId;
+  const initialWorkspaceRef = useRef(initialWorkspace);
+  initialWorkspaceRef.current = initialWorkspace;
   const jobs = useRef(new Map<string, AbortController>());
   const reducedMotion = useReducedMotion();
   const compact = useSyncExternalStore(subscribeCompact, compactSnapshot, serverSnapshot);
@@ -171,22 +177,65 @@ export function MultiAgentChat({ onRespond, storageKey = "luokui-ai:multi-agent-
   const panelLabel = showGroup ? "群聊设置" : "代理编辑器";
   const editorVisible = (showGroup || !!editorAgent) && (compact ? editorDrawerOpen && !dialog && !mobileNav : editorRailOpen);
 
+  const latestWorkspace = useRef(workspace);
+  latestWorkspace.current = workspace;
+  const dirtyWhileStreaming = useRef(false);
+  const isStreaming = Object.keys(streaming).length > 0;
+
   useEffect(() => {
+    const switchingKeys = hydratedStorageKey.current !== undefined && hydratedStorageKey.current !== storageKey;
+    let restored: Workspace | null = null;
     if (storageKey) {
       try {
         const raw = readWorkspaceStorage(storageKey);
-        const restored = raw && restoreWorkspace(raw);
-        if (restored) {
-          update(restored);
-          setEditorSelection(defaultEditorId ? { chatId: restored.activeId, agentId: defaultEditorId } : null);
-        }
+        restored = (raw && restoreWorkspace(raw)) || null;
       } catch { /* Storage may be unavailable in private embeds. */ }
     }
-    loaded.current = true;
+    didRestoreOnHydrate.current = Boolean(restored);
+    if (restored) {
+      update(restored);
+      setEditorSelection(defaultEditorIdRef.current ? { chatId: restored.activeId, agentId: defaultEditorIdRef.current } : null);
+    } else if (switchingKeys) {
+      const reset = initialWorkspaceRef.current;
+      update(reset);
+      setEditorSelection(defaultEditorIdRef.current ? { chatId: reset.activeId, agentId: defaultEditorIdRef.current } : null);
+    }
+    hydratedStorageKey.current = storageKey;
     const activeJobs = jobs.current;
-    return () => { for (const controller of activeJobs.values()) controller.abort(); activeJobs.clear(); };
-  }, [storageKey, defaultEditorId]);
-  useEffect(() => { if (loaded.current && storageKey) { try { localStorage.setItem(storageKey, JSON.stringify(workspace)); } catch { /* The current session still works without persistence. */ } } }, [workspace, storageKey]);
+    const flushDeferredSave = () => {
+      if (!dirtyWhileStreaming.current || !storageKey) return;
+      dirtyWhileStreaming.current = false;
+      try { localStorage.setItem(storageKey, JSON.stringify(latestWorkspace.current)); } catch { /* The current session still works without persistence. */ }
+    };
+    window.addEventListener("pagehide", flushDeferredSave);
+    return () => {
+      window.removeEventListener("pagehide", flushDeferredSave);
+      flushDeferredSave();
+      if (activeJobs.size > 0) {
+        for (const controller of activeJobs.values()) controller.abort();
+        activeJobs.clear();
+        setPending({});
+        setThinking({});
+        setStreaming({});
+      }
+    };
+  }, [storageKey]);
+  useEffect(() => {
+    if (hydratedStorageKey.current !== storageKey || !storageKey) return;
+    if (prevSaveKey.current !== storageKey) {
+      const wasInitialMount = prevSaveKey.current === undefined;
+      prevSaveKey.current = storageKey;
+      // On key switch or initial restore, wait one commit for `update(restored)` to land
+      // so the previous workspace state never overwrites the newly selected storageKey.
+      if (!wasInitialMount || didRestoreOnHydrate.current) return;
+    }
+    if (isStreaming) {
+      dirtyWhileStreaming.current = true;
+      return;
+    }
+    dirtyWhileStreaming.current = false;
+    try { localStorage.setItem(storageKey, JSON.stringify(workspace)); } catch { /* The current session still works without persistence. */ }
+  }, [workspace, storageKey, isStreaming]);
   useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(""), 3500); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => { const el = scrollRef.current; if (el) el.scrollTop = el.scrollHeight; }, [chat.id]);
 
@@ -353,7 +402,7 @@ export function MultiAgentChat({ onRespond, storageKey = "luokui-ai:multi-agent-
             <DropdownPopover aria-label="创建" placement="bottom start" className="w-[323px] rounded-[20px] p-1.5">
               <DropdownGroup>
                 <DropdownItem onSelect={createAgent} className="rounded-[14px] p-2">
-                  <span className="size-8 shrink-0" aria-hidden><AgentAvatar config={NEW_BOT_AVATAR} size={32} /></span>
+                  <span className="size-8 shrink-0" aria-hidden><AgentAvatar config={NEW_BOT_AVATAR} size={32} paused /></span>
                   <span className="flex min-w-0 flex-1 flex-col"><span className="text-body-medium text-text-primary">创建新代理</span><span className="text-body-2-medium text-text-tertiary">自定义一个新的团队成员。</span></span>
                 </DropdownItem>
                 <DropdownItem onSelect={() => openChatPicker()} className="rounded-[14px] p-2">

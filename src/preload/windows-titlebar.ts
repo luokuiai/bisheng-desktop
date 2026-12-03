@@ -123,15 +123,8 @@ function installLayout(document: Document): void {
       -webkit-app-region: no-drag !important;
     }
     html[${MODAL_OPEN_ATTRIBUTE}] #${DRAG_REGION_ID} { display: none !important; }
-    body.dsh-desktop-windows-titlebar-layout button,
-    body.dsh-desktop-windows-titlebar-layout a,
-    body.dsh-desktop-windows-titlebar-layout input,
-    body.dsh-desktop-windows-titlebar-layout select,
-    body.dsh-desktop-windows-titlebar-layout textarea,
-    body.dsh-desktop-windows-titlebar-layout [role="button"],
-    body.dsh-desktop-windows-titlebar-layout [role="tab"],
-    body.dsh-desktop-windows-titlebar-layout [role="menuitem"],
-    body.dsh-desktop-windows-titlebar-layout [data-dsh-no-drag] {
+    body.dsh-desktop-windows-titlebar-layout > :not(#root, #${DRAG_REGION_ID}),
+    body.dsh-desktop-windows-titlebar-layout :is(button, a, input, select, textarea, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [data-dsh-no-drag]):not([data-conversation-scroll] *) {
       -webkit-app-region: no-drag !important;
     }
     #${DRAG_REGION_ID} {
@@ -159,20 +152,44 @@ function installDragRegion(document: Document): void {
   document.body.appendChild(dragRegion)
 }
 
-function trackModals(document: Document): void {
+export function trackModals(document: Document): () => void {
   // Only semantic dialog markers count: class-name guesses match permanent
   // elements and would release the drag area for good.
   const modalSelector = 'dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]'
+  let modalOpen = false
   const update = (): void => {
     const hasModal = Array.from(document.querySelectorAll<HTMLElement>(modalSelector)).some((el) => {
       if (el.offsetWidth === 0 || el.offsetHeight === 0) return false
       const style = window.getComputedStyle(el)
       return style.visibility !== 'hidden' && style.opacity !== '0'
     })
+    modalOpen = hasModal
     document.documentElement.toggleAttribute(MODAL_OPEN_ATTRIBUTE, hasModal)
   }
 
-  // Streaming output mutates the DOM continuously; check at most once a frame.
+  const recordAffectsModals = (record: MutationRecord): boolean => {
+    if (modalOpen) return true
+    if (record.type === 'attributes') {
+      const target = record.target
+      if (!(target instanceof Element)) return false
+      if (record.attributeName === 'open' || record.attributeName === 'role' || record.attributeName === 'aria-modal') {
+        return true
+      }
+      if (target.matches(modalSelector) || target.closest(modalSelector) !== null) return true
+      const checkDescendants = record.attributeName === 'hidden'
+        || record.attributeName === 'aria-hidden'
+        || (target !== document.documentElement && target !== document.body && !document.getElementById('root')?.contains(target))
+      return checkDescendants && target.querySelector(modalSelector) !== null
+    }
+    for (const node of [...record.addedNodes, ...record.removedNodes]) {
+      if (node instanceof Element && (node.matches(modalSelector) || node.querySelector(modalSelector) !== null)) {
+        return true
+      }
+    }
+    return false
+  }
+
+  // Streaming output mutates the DOM continuously; ignore non-dialog mutations and check at most once a frame.
   let scheduled = false
   const scheduleUpdate = (): void => {
     if (scheduled) return
@@ -182,7 +199,9 @@ function trackModals(document: Document): void {
       update()
     })
   }
-  const observer = new MutationObserver(scheduleUpdate)
+  const observer = new MutationObserver((records) => {
+    if (records.some(recordAffectsModals)) scheduleUpdate()
+  })
   observer.observe(document.documentElement, {
     childList: true,
     subtree: true,
@@ -190,6 +209,7 @@ function trackModals(document: Document): void {
     attributeFilter: ['open', 'style', 'class', 'hidden', 'aria-hidden', 'aria-modal', 'role']
   })
   update()
+  return () => observer.disconnect()
 }
 
 export function documentIsDark(document: Document): boolean {
