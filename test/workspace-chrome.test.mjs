@@ -36,6 +36,17 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+it('bounds fixed navigation, account and sidebar fill above the shared bottom slot', async () => {
+  const css = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+  expect(css).toMatch(/\[data-shell-bottom\]\s*\{\s*anchor-name:\s*--dsh-workspace-bottom;/)
+  const navigation = css.match(/\.dshWorkspaceRail,\.dshWorkspaceDirectory\s*\{([^}]+)\}/)?.[1]
+  expect(navigation).toContain('inset-block-end: anchor(--dsh-workspace-bottom top, 0px)')
+  const account = css.match(/\.dshWorkspaceAccount\[data-workspace-account-slot\]\s*\{([^}]+)\}/)?.[1]
+  expect(account).toContain('inset-block-end: calc(anchor(--dsh-workspace-bottom top, 0px) + var(--dsh-workspace-account-bottom-inset))')
+  expect(css).toContain('grid-area: 1 / navigation / 2 / content-start')
+  expect(css).not.toContain('grid-area: 1 / navigation / -1 / content-start')
+})
+
 it('starts each workspace compact and retains manual changes while navigating in the same window', async () => {
   window.localStorage.setItem('dsh-desktop:workspace:compact', 'false')
   const snapshot = { mode: 'work', nativeWork: true, workspaceEntries: [pluginEntry] }
@@ -186,7 +197,10 @@ it('keeps the divider aligned with the tightly inset brand and account and retai
     const css = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
     // jsdom does not expose pseudo-element computed styles. Apply those same
     // selectors to a probe child so their actual declarations can cascade.
+    // This fixture has no bottom panel; jsdom cannot resolve CSS anchors.
+    // Native bottom-panel verification covers the live row and its resizing.
     const cssForProbes = css.replaceAll('::after', ' > [data-test-after]')
+      .replaceAll('anchor(--dsh-workspace-bottom top, 0px)', '0px')
     sheet.textContent = cssForProbes
     const entries = [
       { id: 'apps', path: '/apps', label: '企业应用与团队项目管理工作空间' },
@@ -236,7 +250,8 @@ it('keeps the divider aligned with the tightly inset brand and account and retai
       expect(top).toBe('4px')
       expect(bottom).toBe('8px')
       expect(top).toBe(edge.paddingTop)
-      expect(bottom).toBe(account.insetBlockEnd)
+      // jsdom retains a redundant calc() after resolving the zero-height slot.
+      expect(bottom).toBe(account.insetBlockEnd.replace(/^calc\(([\d.]+px)\)$/u, '$1'))
       if (compact) {
         const list = getComputedStyle(nav.querySelector('nav'))
         expect(edge.overflow).toBe('hidden')
