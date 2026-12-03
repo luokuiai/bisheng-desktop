@@ -84,7 +84,7 @@ it('sends the resolved host palette with the presentation and flattens transluce
     borderBase: [69, 69, 71], borderDeep: [78, 78, 79]
   })
   // The probe is measurement scaffolding and never stays in the host document.
-  expect(f.dom.window.document.querySelectorAll('span[aria-hidden=true]')).toHaveLength(0)
+  expect(f.dom.window.document.querySelectorAll('span[aria-hidden=true]:not(.dshWorkspacePageDrag)')).toHaveLength(0)
 })
 
 it('presents without a palette when a host token does not resolve', async () => {

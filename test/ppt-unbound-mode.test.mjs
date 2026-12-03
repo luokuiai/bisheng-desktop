@@ -366,4 +366,13 @@ describe('PPT panel geometry', () => {
     expect(values.get('--office-ppt-template-panel-width')).toBe('720px')
     expect(values.get('--office-ppt-template-panel-height')).toBe('384px')
   })
+
+  it('reuses a single canonical template array reference across sessions when revisions match', () => {
+    const mode = new Store()
+    const batchA = [{ id: 'built-in-a', revision: 'rev-1', previewUrl: '/a.webp' }]
+    const batchB = [{ id: 'built-in-a', revision: 'rev-1', previewUrl: '/a.webp' }]
+    mode.setTemplateState('session-1', { templates: batchA, presentationMode: 'ppt' })
+    mode.setTemplateState('session-2', { templates: batchB, presentationMode: null })
+    expect(mode.snapshot('session-2').templates).toBe(mode.snapshot('session-1').templates)
+  })
 })

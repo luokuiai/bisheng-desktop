@@ -166,9 +166,17 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 					error
 				}));
 			}
+			canonicalTemplates(templates) {
+				if (!Array.isArray(templates) || templates.length === 0) return templates;
+				const key = templates.map((item) => `${item?.id ?? ""}:${item?.name ?? ""}:${item?.description ?? ""}:${item?.updatedAt ?? item?.revision ?? ""}:${item?.conversionVersion ?? ""}:${item?.previewVersion ?? ""}:${item?.sha256 ?? ""}:${item?.previewImages?.[0] ?? item?.previewUrl ?? item?.thumbnail ?? ""}`).join("|");
+				if (this.sharedTemplatesKey === key && this.sharedTemplates?.length === templates.length) return this.sharedTemplates;
+				this.sharedTemplatesKey = key;
+				this.sharedTemplates = templates;
+				return templates;
+			}
 			setTemplateState(sessionId, next) {
 				this.update(sessionId, (current) => {
-					const templates = Array.isArray(next.templates) ? next.templates : current.templates;
+					const templates = Array.isArray(next.templates) ? this.canonicalTemplates(next.templates) : current.templates;
 					const away = next.documentMode === "word" || next.documentMode === "excel";
 					const remoteId = pptTemplateId(templates, next.selectedTemplateId);
 					const keptId = pptTemplateId(templates, current.selectedId);
@@ -185,11 +193,12 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 				});
 			}
 			setTemplates(sessionId, templates) {
+				const shared = this.canonicalTemplates(templates);
 				this.update(sessionId, (current) => ({
 					...current,
 					loading: false,
-					templates,
-					selectedId: pptTemplateId(templates, current.selectedId),
+					templates: shared,
+					selectedId: pptTemplateId(shared, current.selectedId),
 					error: ""
 				}));
 			}
