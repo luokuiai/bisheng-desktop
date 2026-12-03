@@ -4,6 +4,10 @@ import { createContentSafetyLocaleScope } from './content-safety-locale.js'
 import { applyEnterpriseSkills } from './work-skills.js'
 import { applyWorkResources } from './work-resources.js'
 import { applyWorkCapabilities } from './work-capabilities.js'
+import {
+  applyWorkDeliverables,
+  createWorkDeliverableBrokerUpload
+} from './work-deliverables.js'
 import { requestImageDimensions } from '@deepseek-ai/dsh-attachment'
 import { applyEnterpriseMarket } from './market.js'
 import { applyEnterpriseWorkbenchMarket } from './workbench-market.js'
@@ -205,6 +209,9 @@ async function requestBrokerJson(broker, path, body, signal) {
 export function apply(ctx) {
   const broker = brokerConfig()
   const brokerJson = (path, body, signal) => requestBrokerJson(broker, path, body, signal)
+  const brokerUpload = broker
+    ? createWorkDeliverableBrokerUpload({ origin: broker.origin, capability: broker.capability })
+    : undefined
   const connection = Reflect.get(ctx, 'connection')
   let market
   let workbenches
@@ -213,6 +220,7 @@ export function apply(ctx) {
   let workSkills
   let workResources
   let workCapabilities
+  let workDeliverables
   let ingestEnterpriseState = () => undefined
   let accountUpdate = Promise.resolve()
   const thirdPartyFlags = () => {
@@ -236,6 +244,7 @@ export function apply(ctx) {
         workResources?.clear()
         workSkills?.clear()
         workCapabilities?.clear()
+        workDeliverables?.clear()
       }
       account = state
       ingestEnterpriseState(state)
@@ -288,6 +297,23 @@ export function apply(ctx) {
     workCapabilities = applyWorkCapabilities(scoped, {
       state: () => account, refreshState: readBrokerState,
       request: (body, signal) => brokerJson('/v1/work-mcp', body, signal)
+    })
+  })
+  if (typeof ctx.inject === 'function') ctx.inject([
+    'connection',
+    'tools',
+    'sessions',
+    'agents',
+    'sessionQuery',
+    'sessionProjections',
+    'workspaceFiles',
+    'systemPrompt'
+  ], scoped => {
+    workDeliverables = applyWorkDeliverables(scoped, {
+      state: () => account,
+      refreshState: readBrokerState,
+      brokerJson,
+      brokerUpload
     })
   })
   const verifyWorkbenchArtifact = async (input) => {
