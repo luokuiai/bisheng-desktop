@@ -97,12 +97,11 @@ it.each(['not-a-url', '/updates/', 'file:///updates/',
     .toThrow(/BISHENG_UPDATE_URL/)
 })
 
-it('requires HTTPS for unsigned Windows in-app updates', () => {
+it.each(['win32', 'darwin'])('requires HTTPS for in-app updates on %s', platform => {
   vi.stubEnv('BISHENG_UPDATE_URL', 'http://updates.example.com/desktop/')
   const config = { publish: [{ provider: 'generic' }] }
   const packager = { config }
-  expect(() => configureUpdateFeed({ packager, electronPlatformName: 'win32' })).toThrow(/HTTPS/)
-  expect(() => configureUpdateFeed({ packager, electronPlatformName: 'darwin' })).not.toThrow()
+  expect(() => configureUpdateFeed({ packager, electronPlatformName: platform })).toThrow(/HTTPS/)
 })
 
 it.each([undefined, 'https://updates.example.com/desktop/'])('keeps development packages without an update feed with URL %s', async value => {

@@ -33,6 +33,20 @@ describe('enterprise module page theme', () => {
     expect(mac).toMatch(/\[data-dsh-page\] #root :is\([^)]*button[^)]*input[\s\S]*?\) \{ -webkit-app-region: no-drag; \}/u)
     expect(chatLayoutCss('win32')).not.toContain('dsh-module-caption-drag')
   })
+  it('applies the compact channel reader layout on every platform', () => {
+    for (const platform of ['darwin', 'win32', 'linux'] as const) {
+      const css = chatLayoutCss(platform)
+      expect(css).toContain('[class~="text-[32px]"][class~="leading-[40px]"]')
+      expect(css).toContain('--dsh-module-title-size')
+    }
+    expect(chatLayoutCss('darwin')).toContain('dsh-module-caption-drag')
+    expect(chatLayoutCss('win32')).not.toContain('dsh-module-caption-drag')
+    expect(chatLayoutCss('darwin')).toContain('grid-template-rows: var(--dsh-workspace-bar, 50px)')
+    expect(chatLayoutCss('win32')).not.toContain('grid-template-rows: var(--dsh-workspace-bar, 50px)')
+    expect(chatLayoutCss('darwin')).toContain('[data-dsh-module-navigation-toggle]')
+    expect(chatLayoutCss('darwin')).toContain('margin-inline-start: 40px')
+    expect(chatLayoutCss('win32')).not.toContain('data-dsh-module-navigation-toggle')
+  })
   it('matches module routes but never conversation routes', () => {
     const route = new RegExp(MODULE_ROUTE_PATTERN, 'u')
     // Embedded settings pages, approvals included, sit inside host panels and share the module scope.
@@ -198,6 +212,9 @@ describe('enterprise module page theme', () => {
     run('dark')
     expect(article.contentDocument.head.children.map(child => child.id)).toEqual(['dsh-host-frame-dark'])
     expect(article.contentDocument.head.children[0]?.textContent).toBe(FRAME_DARK_CSS)
+    new Function(...Object.keys(sandbox), `return ${moduleThemeScript('dark', palette, undefined, 'win32')}`)(...Object.values(sandbox))
+    expect(article.contentDocument.head.children[0]?.textContent).toContain('background:rgb(44 44 46) !important;color-scheme:light')
+    expect(article.contentDocument.head.children).toHaveLength(1)
     expect(article.listeners).toHaveLength(1)
     expect(sandboxed.listeners).toHaveLength(1)
     // A reload replaces the frame document; the load listener styles the new one once.

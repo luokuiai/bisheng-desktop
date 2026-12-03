@@ -3,6 +3,8 @@ export const CHAT_LAYOUT_CSS = `
 html[data-bisheng-surface="desktop"] {
   --dsh-module-gutter: 18px;
   --dsh-module-top: 12px;
+  --dsh-module-title-size: 0.875rem;
+  --dsh-module-title-line-height: 1.428571;
 }
 html[data-bisheng-surface="desktop"] .dsh-web-chat :has(> header > [data-module-home-title]) {
   padding: var(--dsh-module-top) var(--dsh-module-gutter) 0;
@@ -31,8 +33,8 @@ html[data-bisheng-surface="desktop"][data-dsh-page="square"] .dsh-web-chat :is([
 }
 html[data-bisheng-surface="desktop"] .dsh-web-chat :is([data-module-home-title], .luokui-app-catalog-heading h1),
 html[data-bisheng-surface="desktop"][data-dsh-page="square"] .dsh-web-chat h1:not([role="dialog"] h1) {
-  font-size: 0.875rem;
-  line-height: 1.428571;
+  font-size: var(--dsh-module-title-size);
+  line-height: var(--dsh-module-title-line-height);
   font-weight: 600;
 }
 html[data-bisheng-surface="desktop"][data-dsh-page="square"] .luokui-app-catalog-grid {
@@ -129,16 +131,129 @@ html[data-bisheng-surface="desktop"] .dsh-chat-landing .dsh-chat-headline-title 
 
 /** Windows owns dragging in its separate caption row; macOS uses the Chat header. */
 export function chatLayoutCss(platform: NodeJS.Platform): string {
-  return platform === 'darwin'
-    ? `${CHAT_LAYOUT_CSS}\n${MACOS_CHAT_LAYOUT_CSS}`
-    : CHAT_LAYOUT_CSS
+  // Channel readers and module homes share one compact layout on every platform.
+  const moduleLayout = `${CHAT_LAYOUT_CSS}\n${MODULE_DETAIL_CSS}`
+  return platform === 'darwin' ? `${moduleLayout}\n${MACOS_CHAT_LAYOUT_CSS}` : moduleLayout
 }
+
+const CHANNEL_TITLE_CLASSES = '[class~="text-[32px]"][class~="leading-[40px]"]'
+const CHANNEL_TITLE_BOX = `div:has(> span${CHANNEL_TITLE_CLASSES})`
+const CHANNEL_SWITCHER = '.h-10.gap-6'
+const MODULE_DETAIL_CSS = `
+html[data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat :is(h1, span)[class~="text-[32px]"][class~="leading-[40px]"] {
+  font-family: inherit !important;
+  font-size: var(--dsh-module-title-size);
+  line-height: var(--dsh-module-title-line-height);
+  font-weight: 600;
+  text-align: start;
+}
+/* Both the full-width and split reader place the channel name after Back. */
+html[data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat :is(
+  h1[class~="text-[32px]"][class~="leading-[40px]"],
+  div:has(> span[class~="text-[32px]"][class~="leading-[40px]"])
+) {
+  position: static;
+  translate: none;
+  transform: none;
+  flex: 1;
+  min-inline-size: 0;
+  max-inline-size: none;
+  justify-content: flex-start;
+  margin-inline-start: 8px;
+}
+html[data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat div:has(> span[class~="text-[32px]"][class~="leading-[40px]"]) + [aria-hidden].min-w-0.flex-1 {
+  display: none;
+}
+/* The 32px Back row starts at the content edge, like the module toolbar. The
+   collapsed rail's own toggle already owns the leading edge, so that state
+   reserves space for it instead (see the macOS block below). */
+html[data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat .space-y-4.pt-5:has(
+  > :first-child > .relative > ${CHANNEL_SWITCHER} > div > span${CHANNEL_TITLE_CLASSES},
+  > :first-child > .relative > h1${CHANNEL_TITLE_CLASSES}
+) {
+  padding-block-start: 0;
+  /* Align the centered glyph to the article edge by moving the whole button. */
+  & > :first-child > .relative > button.size-8 { margin-inline-start: -11px; }
+  & > :first-child > .relative > h1${CHANNEL_TITLE_CLASSES},
+  & ${CHANNEL_SWITCHER} > ${CHANNEL_TITLE_BOX} { margin-inline-start: 0; }
+}
+/* Lay out the existing action buttons with the filter row without moving React's nodes. */
+html[data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat
+  .space-y-4:has(> :first-child > .relative > ${CHANNEL_SWITCHER} > .shrink-0.gap-3:last-child) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  reading-flow: grid-rows;
+  align-items: center;
+  row-gap: 12px;
+  & > :first-child,
+  & > :first-child > .relative,
+  & > :first-child > .relative > ${CHANNEL_SWITCHER} { display: contents; }
+  & > :first-child > .relative > button { grid-area: 1 / 1; }
+  & ${CHANNEL_SWITCHER} > ${CHANNEL_TITLE_BOX} { grid-area: 1 / 2 / 2 / 4; }
+  & ${CHANNEL_SWITCHER} > .shrink-0.gap-3:last-child {
+    grid-area: 2 / 3;
+    margin-inline-start: 8px;
+    gap: 8px;
+  }
+  & > :nth-child(2) {
+    grid-area: 2 / 1 / 3 / 3;
+    min-inline-size: 0;
+    margin-block: 0;
+  }
+  & > :nth-child(2) > .ml-auto {
+    min-inline-size: 0;
+    flex-shrink: 1;
+    gap: clamp(4px, 1vw, 12px);
+  }
+  & > :nth-child(2) > .ml-auto > [class~="min-w-[140px]"] {
+    min-inline-size: min(140px, 34%);
+    flex-shrink: 1;
+  }
+}
+/* Replace the article toolbar's double rule with one muted divider. */
+html[data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat div[class~="border-b-2"][class~="border-text-2"]:has(+ [aria-hidden][class~="border-b"][class~="border-text-2"]) {
+  border-block-end: 1px solid rgb(var(--border-base));
+}
+html[data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat div[class~="border-b-2"][class~="border-text-2"] + [aria-hidden][class~="border-b"][class~="border-text-2"] {
+  display: none;
+}
+html[data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat iframe[srcdoc]:not([data-document-canvas] *) {
+  display: block;
+  border: 0;
+  background: rgb(var(--bg-page));
+}
+html[data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat .cursor-col-resize > .pointer-events-none {
+  background-color: rgb(var(--border-base));
+}
+/* The channel header can unmount before the sheet's exit animation finishes. */
+html[data-bisheng-surface="desktop"]:is([data-dsh-page="square"], [data-dsh-page="channel"])
+  [data-slot="sheet-content"][class~="right-0"][class~="sm:max-w-[1000px]"] {
+  border-left-width: 0;
+  background-color: rgb(var(--bg-page));
+}
+`
 
 const MACOS_CHAT_LAYOUT_CSS = `
 .dsh-chat-surface .dsh-chat-header { -webkit-app-region: drag; }
+/* The channel title shares the caption row with the sidebar toggle. The page
+   header keeps its Back button in the first track, and both centre on 50px. */
+html[data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat .space-y-4:has(
+  > :first-child > .relative > ${CHANNEL_SWITCHER} > .shrink-0.gap-3:last-child
+) { grid-template-rows: var(--dsh-workspace-bar, 50px) auto; }
+html[data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat .space-y-4:has(
+  > :first-child > .relative > ${CHANNEL_SWITCHER} > div > span${CHANNEL_TITLE_CLASSES},
+  > :first-child > .relative > h1${CHANNEL_TITLE_CLASSES}
+) > :first-child > .relative { min-block-size: var(--dsh-workspace-bar, 50px); align-items: center; }
 /* Embedded modules paint the caption themselves. The strip has no pointer
    overlay, while their own controls carve out native click regions. */
 #dsh-module-caption-drag { display: none; }
+/* The in-page Back control follows the collapsed rail toggle, then the title.
+   This carries one more attribute than the content-edge rule above, so it wins
+   without changing the expanded layout. */
+html[data-dsh-module-navigation-toggle][data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat .space-y-4.pt-5:has(
+  > :first-child > .relative > ${CHANNEL_SWITCHER} > div > span${CHANNEL_TITLE_CLASSES},
+  > :first-child > .relative > h1${CHANNEL_TITLE_CLASSES}
+) > :first-child > .relative > button.size-8 { margin-inline-start: 40px; }
 html[data-bisheng-surface="desktop"][data-dsh-page]:not([data-dsh-page="settings"]):not(:has(dialog[open], [aria-modal="true"])) #dsh-module-caption-drag {
   display: block;
   position: fixed;
