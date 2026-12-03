@@ -33,6 +33,20 @@ describe('enterprise module page theme', () => {
     expect(mac).toMatch(/\[data-dsh-page\] #root :is\([^)]*button[^)]*input[\s\S]*?\) \{ -webkit-app-region: no-drag; \}/u)
     expect(chatLayoutCss('win32')).not.toContain('dsh-module-caption-drag')
   })
+  it('applies the compact channel reader layout on every platform', () => {
+    for (const platform of ['darwin', 'win32', 'linux'] as const) {
+      const css = chatLayoutCss(platform)
+      expect(css).toContain('[class~="text-[32px]"][class~="leading-[40px]"]')
+      expect(css).toContain('--dsh-module-title-size')
+    }
+    expect(chatLayoutCss('darwin')).toContain('dsh-module-caption-drag')
+    expect(chatLayoutCss('win32')).not.toContain('dsh-module-caption-drag')
+    expect(chatLayoutCss('darwin')).toContain('grid-template-rows: var(--dsh-workspace-bar, 50px)')
+    expect(chatLayoutCss('win32')).not.toContain('grid-template-rows: var(--dsh-workspace-bar, 50px)')
+    expect(chatLayoutCss('darwin')).toContain('[data-dsh-module-navigation-toggle]')
+    expect(chatLayoutCss('darwin')).toContain('margin-inline-start: 40px')
+    expect(chatLayoutCss('win32')).not.toContain('data-dsh-module-navigation-toggle')
+  })
   it('matches module routes but never conversation routes', () => {
     const route = new RegExp(MODULE_ROUTE_PATTERN, 'u')
     // Embedded settings pages, approvals included, sit inside host panels and share the module scope.
