@@ -1,7 +1,148 @@
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js b/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js
+index 111d8aa..4ddeea7 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js
-@@ -1551,7 +1551,10 @@
+@@ -1239,6 +1239,16 @@ window.__ModuleLoader__.load({
+ 			async settle(binding, option) {
+ 				const s = this.state.getSnapshot();
+ 				if (this.binding !== binding || !s.open || s.submitting) return;
++				let admitted = true;
++				if (this.deps.admit !== void 0) try {
++					admitted = this.deps.admit(binding.command, binding.context) === true;
++				} catch {
++					admitted = false;
++				}
++				if (!admitted) {
++					this.dismiss({ focusComposer: true });
++					return;
++				}
+ 				this.state.set({
+ 					...s,
+ 					submitting: true,
+@@ -1290,6 +1300,7 @@ window.__ModuleLoader__.load({
+ 		const SECTION_ROWS = {
+ 			add: [
++				"reference-chat",
+ 				"file",
+ 				"goal",
+ 				"plan",
+ 				"feedback"
+@@ -1390,9 +1401,14 @@ window.__ModuleLoader__.load({
+ 				"remote.commands"
+ 			];
+ 			directory;
++			/** Capability version of the filter seam; plugins require the complete gate. */
++			get commandFilterContract() {
++				return 1;
++			}
+ 			live = {
+ 				contributions: /* @__PURE__ */ new Map(),
+ 				decorations: /* @__PURE__ */ new Map(),
++				filters: /* @__PURE__ */ new Set(),
+ 				popups: new WeakMapWithValues()
+ 			};
+ 			/** `command`-namespace translator (composer refusal notices). */
+@@ -1481,6 +1497,75 @@ window.__ModuleLoader__.load({
+ 				};
+ 			}
+ 			/**
++			* Register one session/name visibility filter; effect disposer.
++			* A filter returning false removes the command from menu candidates and
++			* prevents menu dispatch, space claims and Enter execution for that
++			* session. Filters are consulted before contributions, decorations and
++			* host commands, so a client contribution cannot bypass them.
++			* @param filter - (session, command name) => allow?
++			* @returns the disposer removing the filter.
++			*/
++			registerFilter(filter, options = {}) {
++				if (typeof filter !== "function") throw new TypeError("ui-commands: command filter must be a function");
++				const onBlocked = options?.onBlocked;
++				if (onBlocked !== void 0 && typeof onBlocked !== "function") throw new TypeError("ui-commands: command filter onBlocked must be a function");
++				const entry = {
++					test: filter,
++					onBlocked
++				};
++				const dispose = this.ctx.effect(() => {
++					this.live.filters.add(entry);
++					return () => {
++						this.live.filters.delete(entry);
++					};
++				}, "command.registerFilter()");
++				return () => {
++					dispose();
++				};
++			}
++			/**
++			* Whether every registered filter admits this command for the session.
++			* Silent by default: menu candidates must not surface a refusal notice.
++			* @param session - command scope.
++			* @param name - canonical command name.
++			* @param options - set notify for a user-initiated execution path.
++			* @returns whether the command may run or appear.
++			*/
++			allowed(session, name, options = {}) {
++				for (const entry of this.live.filters ?? []) {
++					const filter = typeof entry === "function" ? entry : entry.test;
++					let admitted;
++					try {
++						admitted = filter(session, name);
++					} catch (error) {
++						this.warnFilterFailure(error);
++						return false;
++					}
++					if (admitted !== null && typeof admitted === "object" && typeof admitted.then === "function") {
++						Promise.resolve(admitted).catch(() => {});
++						this.warnFilterFailure(new TypeError("ui-commands: command filters must be synchronous"));
++						return false;
++					}
++					if (typeof admitted !== "boolean") {
++						this.warnFilterFailure(new TypeError("ui-commands: command filters must return a boolean"));
++						return false;
++					}
++					if (!admitted) {
++						if (options.notify === true && typeof entry?.onBlocked === "function") try {
++							entry.onBlocked(session, name);
++						} catch (error) {
++							this.warnFilterFailure(error);
++						}
++						return false;
++					}
++				}
++				return true;
++			}
++			/** Log one contained filter refusal without letting diagnostics become admission. */
++			warnFilterFailure(error) {
++				this.ctx.logger?.warn?.("client command: a command filter failed", error);
++			}
++			/**
+ 			* Close every open popup for a command whose options have become stale.
+ 			* Pending loads and confirmations lose their binding; drafts stay intact.
+ 			* @param name - command name without the leading slash.
+@@ -1506,6 +1591,7 @@ window.__ModuleLoader__.load({
+ 				const existing = popups.get(binding);
+ 				if (existing !== void 0) return existing;
+ 				const controller = new PopupSelectController({
++					admit: (command, context) => this.allowed(context, command, { notify: true }),
+ 					consume: (segment) => binding.ctx.bail(binding.ctx, "slash/input-consume-token", { guard: segment.via === "menu" ? {
+ 						kind: "span",
+ 						span: segment.span
+@@ -1535,6 +1621,7 @@ window.__ModuleLoader__.load({
+ 				const seen = /* @__PURE__ */ new Set();
+ 				for (const c of list) {
+ 					seen.add(c.name);
++					if (!this.allowed(session, c.name)) continue;
+ 					rows.push({
+ 						name: c.name,
+ 						...builtinRowFace(c, this.t) ?? { description: c.description },
+@@ -1542,6 +1629,7 @@ window.__ModuleLoader__.load({
+ 					});
+ 				}
+ 				for (const contribution of this.live.contributions.values()) {
++					if (!this.allowed(session, contribution.name)) continue;
+ 					if (!contribution.available(session)) continue;
+ 					if (seen.has(contribution.name)) throw new Error(`ui-commands: contribution /${contribution.name} collides with a host command`);
+ 					rows.push({
+@@ -1551,12 +1639,16 @@ window.__ModuleLoader__.load({
  						...contribution.icon === void 0 ? {} : { icon: contribution.icon }
  					});
  				}
@@ -13,7 +154,73 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js b/no
  				return req.query === "" ? sectionRows(visible, this.t) : (0, _deepseek_ai_dsh_client_ui_primitives.rankByName)(visible, req.query);
  			}
  			/** Decision table, menu column: contribution/decorated-host → popup or action; host input → claim; host bare → detached execute. */
-@@ -1940,6 +1943,9 @@ window.__ModuleLoader__.load({
+ 			dispatch(pick) {
+ 				const name = pick.candidate.name;
++				if (!this.allowed(pick.session, name, { notify: true })) return "handled";
+ 				const contribution = this.live.contributions.get(name);
+ 				if (contribution !== void 0 && contribution.available(pick.session)) {
+ 					this.invoke(name, contribution.ui, pick.session, {
+@@ -1567,6 +1659,7 @@ window.__ModuleLoader__.load({
+ 				}
+ 				const desc = this.directory.resolve(pick.session.sessionId, name);
+ 				if (desc === void 0) return void 0;
++				if (!this.allowed(pick.session, desc.name, { notify: true })) return "handled";
+ 				const decoration = this.live.decorations.get(name);
+ 				if (decoration !== void 0 && decoration.available(pick.session)) {
+ 					this.invoke(name, decoration.ui, pick.session, {
+@@ -1600,10 +1693,13 @@ window.__ModuleLoader__.load({
+ 			/** The host leadingInput claim a token names in the hot catalog; popup and action kinds never claim. */
+ 			claimOf(session, token) {
+ 				if (!token.startsWith("/")) return void 0;
+-				if (this.live.contributions.has(token.slice(1))) return void 0;
+-				const desc = this.directory.resolve(session.sessionId, token.slice(1));
++				const typedName = token.slice(1);
++				if (this.live.contributions.has(typedName)) return void 0;
++				if (!this.allowed(session, typedName, { notify: true })) return void 0;
++				const desc = this.directory.resolve(session.sessionId, typedName);
+ 				if (desc === void 0 || desc.input === void 0) return void 0;
+-				return this.leadingClaim(desc, session, token.slice(1));
++				if (!this.allowed(session, desc.name, { notify: true })) return void 0;
++				return this.leadingClaim(desc, session, typedName);
+ 			}
+ 			/**
+ 			* Decision table, enter column. Strong-waits the session's catalog (a
+@@ -1629,6 +1725,7 @@ window.__ModuleLoader__.load({
+ 				const bare = ws === -1;
+ 				const typedName = token.slice(1);
+ 				if (typedName === "") return void 0;
++				if (!this.allowed(session, typedName, { notify: true })) return "handled";
+ 				const refuseAttachments = () => {
+ 					throw new Error(this.t("notice.attachmentsUnsupported", { command: typedName }));
+ 				};
+@@ -1646,6 +1743,7 @@ window.__ModuleLoader__.load({
+ 				const desc = this.directory.resolve(session.sessionId, typedName);
+ 				if (desc === void 0) return void 0;
+ 				const name = desc.name;
++				if (!this.allowed(session, name, { notify: true })) return "handled";
+ 				const canonical = `/${name}${trimmed.slice(token.length)}`;
+ 				if (bare) {
+ 					const decoration = this.live.decorations.get(name);
+@@ -1676,6 +1774,7 @@ window.__ModuleLoader__.load({
+ 			* session's popup, or consume the token and run the action.
+ 			*/
+ 			invoke(name, ui, session, segment) {
++				if (!this.allowed(session, name, { notify: true })) return;
+ 				if (ui.kind === "action") {
+ 					this.consumeVia(session.sessionId, segment);
+ 					ui.run(session);
+@@ -1715,6 +1814,10 @@ window.__ModuleLoader__.load({
+ 			* A refused call throws.
+ 			*/
+ 			async execute(session, line, attachments = []) {
++				let name = submittedCommandName(line);
++				const desc = this.directory?.resolve?.(session.sessionId, name);
++				if (desc !== void 0) name = desc.name;
++				if (!this.allowed(session, name, { notify: true })) throw new Error(`ui-commands: /${name} is not available in this session`);
+ 				const result = await this.ctx.remote.commands.execute(session.sessionId, line, attachments);
+ 				if (!result.ok) throw new Error(`command.execute failed: ${result.error.code}: ${result.error.message}`);
+ 				if (result.value === void 0) return {
+@@ -1940,6 +2043,9 @@ window.__ModuleLoader__.load({
  			const renderOption = (option, index) => (0, react_jsx_runtime.jsxs)("div", {
  				role: "option",
  				"aria-selected": index === state.active,
@@ -23,7 +230,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js b/no
  				"aria-label": option.badge === void 0 ? void 0 : `${option.label} ${option.badge}`,
  				className: clsx(PopupSelectView_module_css_default.row, index === state.active && PopupSelectView_module_css_default.rowActive),
  				onClick: () => {
-@@ -1954,6 +1960,9 @@ window.__ModuleLoader__.load({
+@@ -1954,6 +2060,9 @@ window.__ModuleLoader__.load({
  						children: [(0, react_jsx_runtime.jsx)("span", {
  							className: PopupSelectView_module_css_default.labelText,
  							children: option.label
@@ -33,7 +240,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js b/no
  						}), option.badge !== void 0 && (0, react_jsx_runtime.jsx)("sup", {
  							className: PopupSelectView_module_css_default.badge,
  							children: option.badge
-@@ -1961,6 +1970,7 @@
+@@ -1961,6 +2070,7 @@ window.__ModuleLoader__.load({
  					}),
  					option.detail !== void 0 && (0, react_jsx_runtime.jsx)("span", {
  						className: PopupSelectView_module_css_default.detail,
@@ -41,7 +248,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js b/no
  						children: option.detail
  					}),
  					option.active === true && (0, react_jsx_runtime.jsx)("span", {
-@@ -1973,6 +1983,7 @@
+@@ -1973,6 +2083,7 @@ window.__ModuleLoader__.load({
  			return (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [state.confirming === null && (0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.MenuSurface, {
  				ref: cardRef,
  				className: PopupSelectView_module_css_default.card,
@@ -49,8 +256,12 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js b/no
  				style: { maxHeight },
  				"aria-label": t("overlay.aria", { command: String(state.command) }),
  				onKeyDown,
+@@ -2103 +2214 @@ window.__ModuleLoader__.load({
+-//# sourceMappingURL=client.js.map
+\ No newline at end of file
++//# sourceMappingURL=client.js.map
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/contract.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/contract.d.ts
-index 93cd2d4..cc4596f 100644
+index 93cd2d4..4e99025 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/contract.d.ts
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/contract.d.ts
 @@ -28,6 +28,8 @@ export interface SelectOption {
@@ -62,3 +273,129 @@ index 93cd2d4..cc4596f 100644
      readonly detail?: string;
      /** Equal group names share a sticky heading; groups retain first-occurrence order. */
      readonly group?: SelectOptionGroup;
+@@ -82,6 +84,13 @@ export interface ActionSpec {
+ }
+ /** The UI behavior of a contribution or decoration. */
+ export type CommandUiSpec = PopupSelectSpec | ActionSpec;
++/** Per-session command visibility: return false to hide and block one command. */
++export type CommandFilter = (session: ClientSessionContext, name: string) => boolean;
++/** Optional callbacks for one registered command filter. */
++export interface CommandFilterOptions {
++    /** Called when a user-initiated path is refused; candidates are filtered silently. */
++    onBlocked?(session: ClientSessionContext, name: string): void;
++}
+ /**
+  * One client-owned command contribution: a slash-menu entry whose behavior
+  * lives entirely on the client (no host descriptor). Merged with the host
+@@ -122,6 +131,8 @@ export interface CommandDecoration {
+ }
+ /** The `ctx.commandUi` service face visible to business packages. */
+ export interface CommandUiContract {
++    /** Capability version of the filter seam. Complete implementations expose 1. */
++    readonly commandFilterContract: 1;
+     /**
+      * Register one client command contribution; effect disposer. Duplicate
+      * names throw at registration.
+@@ -132,9 +143,14 @@ export interface CommandUiContract {
+      * Duplicate names throw at registration.
+      */
+     decorate(decoration: CommandDecoration): () => void;
++    /**
++     * Register a per-session command filter. A rejected command is excluded from
++     * menu candidates and cannot be dispatched or claimed for that session.
++     */
++    registerFilter(filter: CommandFilter, options?: CommandFilterOptions): () => void;
+     /** Close this command's open popups and confirmations without consuming composer drafts. */
+     dismiss(name: string): void;
+     /** Resolve the per-session popup controller for one session scope (wiring/overlay layer). */
+     popupFor(actx: ClientContext): unknown;
+ }
+-//# sourceMappingURL=contract.d.ts.map
+\ No newline at end of file
++//# sourceMappingURL=contract.d.ts.map
+diff --git a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/index.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/index.d.ts
+index 7de24e2..54b6c7c 100644
+--- a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/index.d.ts
++++ b/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/index.d.ts
+@@ -14,7 +14,7 @@ export type { CommandDescriptor, DirectoryStatus } from './directory.ts';
+ export { filterOptions, PopupSelectController } from './popup.ts';
+ export type { PopupSelectDeps, PopupSpec, PopupState, TokenSegment } from './popup.ts';
+ export type { PopupSelectInjected, PopupSelectViewProps } from './PopupSelectView.tsx';
+-export type { ActionSpec, CommandContribution, CommandDecoration, CommandUiContract, CommandUiSpec, PopupSearchLabels, PopupSelectSpec, SelectConfirmation, SelectOption, SelectOptionGroup, PopupSearchMode, } from './contract.ts';
++export type { ActionSpec, CommandContribution, CommandDecoration, CommandFilter, CommandFilterOptions, CommandUiContract, CommandUiSpec, PopupSearchLabels, PopupSelectSpec, SelectConfirmation, SelectOption, SelectOptionGroup, PopupSearchMode, } from './contract.ts';
+ export type { CommandKey } from './locales.ts';
+ declare module '@deepseek-ai/cordis' {
+     interface Context {
+@@ -34,4 +34,4 @@ export declare const inject: string[];
+  * @param ctx - client root context.
+  */
+ export declare function apply(ctx: ClientContext): void;
+-//# sourceMappingURL=index.d.ts.map
+\ No newline at end of file
++//# sourceMappingURL=index.d.ts.map
+diff --git a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/popup.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/popup.d.ts
+index e5bfe4b..ce17a0f 100644
+--- a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/popup.d.ts
++++ b/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/popup.d.ts
+@@ -29,6 +29,14 @@ export interface PopupSpec<TCtx> extends Pick<PopupSelectSpec, 'searchLabels' |
+ }
+ /** Injected session-wiring callbacks of one controller (tests pass fakes). */
+ export interface PopupSelectDeps {
++    /**
++     * Re-check command admission at settlement time; false closes the shell
++     * without consuming the token or calling onSelect.
++     * @param command - command name the shell serves.
++     * @param context - open-time context snapshot.
++     * @returns whether the command may still settle for this context.
++     */
++    admit?(command: string, context: unknown): boolean;
+     /**
+      * Consume the open-time token segment after a successful onSelect (the
+      * wiring dispatches the consume-token event to the opening session).
+@@ -162,4 +170,4 @@ export declare class PopupSelectController<TCtx = unknown> {
+     /** Scope-teardown disposer: abort in-flight work and clear state (no focus side effect). */
+     dispose(): void;
+ }
+-//# sourceMappingURL=popup.d.ts.map
+\ No newline at end of file
++//# sourceMappingURL=popup.d.ts.map
+diff --git a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/service.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/service.d.ts
+index a664262..1a51c91 100644
+--- a/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/service.d.ts
++++ b/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/types/client/service.d.ts
+@@ -18,7 +18,7 @@ import type { CommandResult } from '@deepseek-ai/dsh-commands/types';
+ import type { Context as ClientContext } from '@deepseek-ai/cordis';
+ import type { SessionId } from '@deepseek-ai/dsh-session/types';
+ import type { ClientSessionContext } from '@deepseek-ai/dsh-client-ui-input-trigger/client';
+-import type { CommandContribution, CommandDecoration, CommandUiContract } from './contract.ts';
++import type { CommandContribution, CommandDecoration, CommandFilter, CommandFilterOptions, CommandUiContract } from './contract.ts';
+ import { PopupSelectController } from './popup.ts';
+ declare module '@deepseek-ai/dsh-api-session-controller/client' {
+     interface SessionReferenceSourceMap {
+@@ -42,6 +42,8 @@ declare module '@deepseek-ai/cordis' {
+ }
+ /** Command surface: session-keyed directory + '/' source + contribution registry + per-session popups. */
+ export declare class CommandUiRuntime extends Service implements CommandUiContract {
++    /** Capability version of the filter seam. Complete implementations expose 1. */
++    readonly commandFilterContract: 1;
+     static inject: string[];
+     private readonly directory;
+     private readonly live;
+@@ -66,6 +68,10 @@ export declare class CommandUiRuntime extends Service implements CommandUiContra
+      * @returns the disposer removing the registration.
+      */
+     decorate(decoration: CommandDecoration): () => void;
++    /**
++     * Register one session/name visibility filter; effect disposer.
++     */
++    registerFilter(filter: CommandFilter, options?: CommandFilterOptions): () => void;
+     /**
+      * Close every open popup for a command whose options have become stale.
+      * Pending loads and confirmations lose their binding; drafts stay intact.
+@@ -163,4 +169,4 @@ export declare class CommandUiRuntime extends Service implements CommandUiContra
+     private scopeFor;
+     private sessions;
+ }
+-//# sourceMappingURL=service.d.ts.map
+\ No newline at end of file
++//# sourceMappingURL=service.d.ts.map
