@@ -16,6 +16,16 @@ describe('desktop preload bridge', () => {
     expect(names).toEqual([...new Set(names)])
   })
 
+  it('assembles the Work surface lease bridge exactly once', () => {
+    const index = readFileSync(new URL('../src/preload/index.ts', import.meta.url), 'utf8')
+    const bridge = readFileSync(new URL('../src/preload/work-deliverable-surface.ts', import.meta.url), 'utf8')
+    expect(index.match(/exposeWorkDeliverableSurfaceBridge\(\)/g)).toHaveLength(1)
+    expect(bridge).toContain("WORK_DELIVERABLE_SURFACE_BRIDGE = 'dshWorkDeliverableSurface'")
+    expect(bridge.match(/ipcRenderer\.invoke\(/g)).toHaveLength(3)
+    expect(bridge).not.toContain('connectionKey')
+    expect(bridge).not.toContain('ipcRenderer.send')
+  })
+
   it('keeps the preload build self-contained for the sandbox', () => {
     // A sandboxed preload can only require a few builtins. Bundling the
     // `electron` npm package or emitting a shared chunk makes Electron fail

@@ -1,4 +1,4 @@
-# LUOKUI-AI
+# TanTan-AI
 
 基于 [DSH Desktop](https://github.com/dataelement/dsh-desktop) 的私有工作平台，面向个人、团队及企业场景，在上游桌面宿主基础上开发非开源扩展。
 
@@ -9,7 +9,7 @@ TanTan-AI 的 Windows 可执行文件为 `TanTan-AI.exe`，DTT 发布资产使�
 ---
 
 <h1 align="center">
-  <img src="docs/images/readme-logo-black-v020.png" width="274" alt="LUOKUI-AI" valign="middle" />
+  <img src="docs/images/readme-logo-black-v020.png" width="274" alt="TanTan-AI" valign="middle" />
 </h1>
 
 <p align="center">
@@ -56,7 +56,7 @@ Installed production builds with a configured update source check for updates sh
 
 DeepSeek Harness already provides the Agent runtime and Web UI. DSH Desktop adds the native host capabilities needed for a practical desktop product:
 
-- Opens on the LUOKUI-AI workspace overview, with AI chat, workspace tools, templates and a component library. Installed agent-team, image, code and board plugins open from their corresponding workspace entries.
+- Opens on the TanTan-AI workspace overview, with AI chat, workspace tools, templates and a component library. Installed agent-team, image, code and board plugins open from their corresponding workspace entries.
 - Starts and stops Harness without requiring a separate CLI or browser tab
 - Uses the native system directory picker to add and manage project workspaces
 - Supports official DeepSeek models and mainstream third-party model providers

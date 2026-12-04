@@ -7,6 +7,7 @@ import {
   assertPublicBrokerPayload,
   ENTERPRISE_BROKER_CAPABILITY_ENV,
   ENTERPRISE_BROKER_URL_ENV,
+  ENTERPRISE_BROKER_WORK_DELIVERABLE_LIMIT,
   startEnterpriseCredentialBroker
 } from '../src/main/enterprise/credential-broker'
 import { createEnterpriseFetch } from '../src/main/enterprise/platform-fetch'
@@ -17,6 +18,10 @@ import {
   SecureEnterpriseCredentialVault
 } from '../src/main/enterprise/secure-credential-vault'
 import { createMockEnterpriseServer } from '../scripts/mock-bisheng-enterprise.mjs'
+import {
+  WorkDeliverableError,
+  type SurfaceLeaseView
+} from '../src/shared/work-deliverables'
 
 const cleanups: Array<() => Promise<void>> = []
 
@@ -364,6 +369,392 @@ describe('restricted enterprise credential broker', () => {
       headers: { authorization: `Bearer ${previous}` }
     }).catch((error: unknown) => error)
     expect(replay instanceof Error || (replay instanceof Response && replay.status !== 200)).toBe(true)
+  })
+})
+
+async function createWorkDeliverableRuntime() {
+  const directory = await mkdtemp(join(tmpdir(), 'enterprise-work-broker-'))
+  const vault = new SecureEnterpriseCredentialVault(
+    join(directory, ENTERPRISE_VAULT_FILENAME),
+    memorySafeStorage()
+  )
+  const service = new EnterpriseService({
+    vault,
+    fetchImpl: createEnterpriseFetch(globalThis.fetch),
+    allowInsecureLoopback: true
+  })
+  const lease: SurfaceLeaseView = {
+    leaseId: 'lease-1',
+    sessionId: 'session-1',
+    connectionKey: 'connection-key',
+    expiresAt: new Date(Date.now() + 60_000).toISOString()
+  }
+  const gate = {
+    verify: vi.fn(async (_request: { token: string, sessionId: string }) => lease),
+    status: vi.fn(async (_request: { sessionId: string }) => ({
+      active: true,
+      expiresAt: lease.expiresAt
+    }))
+  }
+  const broker = await startEnterpriseCredentialBroker(service, {
+    allowInsecureLoopback: true,
+    workDeliverableSurface: gate
+  })
+  cleanups.push(async () => {
+    await broker.stop()
+    await service.stop()
+  })
+  return { service, broker, gate, lease }
+}
+
+const WORK_SURFACE_TOKEN = 'b'.repeat(43)
+
+function workDeliverableUploadPath(
+  overrides: Partial<Record<'connectionKey' | 'spaceId' | 'fileName' | 'sessionId', string>> = {}
+): string {
+  const params = new URLSearchParams({
+    connectionKey: overrides.connectionKey ?? 'connection-key',
+    spaceId: overrides.spaceId ?? '7',
+    fileName: overrides.fileName ?? 'report.pdf',
+    sessionId: overrides.sessionId ?? 'session-1'
+  })
+  return `/v1/work-deliverables/upload?${params.toString()}`
+}
+
+function binaryUploadFetch(
+  broker: { url: string, capability: string },
+  body: Buffer,
+  options: { token?: string | null, path?: string, headers?: Record<string, string> } = {}
+) {
+  return fetch(new URL(options.path ?? workDeliverableUploadPath(), `${broker.url}/`), {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${broker.capability}`,
+      'content-type': 'application/octet-stream',
+      'content-length': String(body.length),
+      ...(options.token === null
+        ? {}
+        : { 'x-dsh-work-deliverable-surface': options.token ?? WORK_SURFACE_TOKEN }),
+      ...options.headers
+    },
+    body: new Uint8Array(body)
+  })
+}
+
+function rawBrokerRequest(
+  url: string,
+  path: string,
+  headers: Record<string, string>,
+  body?: Buffer
+): Promise<{ status: number, body: string }> {
+  return new Promise((resolve, reject) => {
+    const target = new URL(path, url)
+    const request = httpRequest({
+      host: target.hostname,
+      port: target.port,
+      path: target.pathname + target.search,
+      method: 'POST',
+      headers
+    }, (response) => {
+      const chunks: Buffer[] = []
+      response.on('data', (chunk) => chunks.push(Buffer.from(chunk)))
+      response.on('end', () => {
+        request.destroy()
+        resolve({
+          status: response.statusCode ?? 0,
+          body: Buffer.concat(chunks).toString('utf8')
+        })
+      })
+    })
+    request.on('error', reject)
+    request.end(body)
+  })
+}
+
+describe('Work deliverable broker routes', () => {
+  it('fails closed before any Work control operation', async () => {
+    const { broker } = await createWorkDeliverableRuntime()
+    const noCapability = await fetch(new URL('/v1/work-deliverables/spaces', broker.url), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}'
+    })
+    expect(noCapability.status).toBe(401)
+    expect((await brokerFetch(broker, '/v1/work-deliverables/spaces', { method: 'GET' })).status).toBe(405)
+    expect((await brokerFetch(broker, '/v1/work-deliverables/spaces', {
+      method: 'POST',
+      body: '{}',
+      headers: { origin: 'https://evil.example' }
+    })).status).toBe(403)
+    const form = await fetch(new URL('/v1/work-deliverables/spaces', `${broker.url}/`), {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${broker.capability}`,
+        'content-type': 'application/x-www-form-urlencoded'
+      },
+      body: 'connectionKey=connection-key'
+    })
+    expect(form.status).toBe(415)
+    const tooLarge = await brokerFetch(broker, '/v1/work-deliverables/spaces', {
+      method: 'POST',
+      body: JSON.stringify({ connectionKey: 'connection-key', padding: 'x'.repeat(256 * 1024) })
+    })
+    expect(tooLarge.status).toBe(413)
+  })
+
+  it('verifies and reports Work surface leases', async () => {
+    const { broker, gate, lease } = await createWorkDeliverableRuntime()
+    const body = { token: 'a'.repeat(43), sessionId: 'session-1' }
+    const verified = await brokerFetch(broker, '/v1/work-deliverables/surface/verify', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    })
+    expect(verified.status).toBe(200)
+    expect(await verified.json()).toEqual(lease)
+    expect(gate.verify).toHaveBeenCalledWith(body)
+
+    const status = await brokerFetch(broker, '/v1/work-deliverables/surface/status', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId: 'session-1' })
+    })
+    expect(status.status).toBe(200)
+    expect(await status.json()).toEqual({ active: true, expiresAt: lease.expiresAt })
+    expect(gate.status).toHaveBeenCalledWith({ sessionId: 'session-1' })
+
+    const malformed = await brokerFetch(broker, '/v1/work-deliverables/surface/verify', {
+      method: 'POST',
+      body: JSON.stringify({ token: 'short', sessionId: 'session-1' })
+    })
+    expect(malformed.status).toBe(403)
+    expect(await malformed.json()).toMatchObject({ errorCode: 'SURFACE_REQUIRED' })
+
+    gate.verify.mockRejectedValueOnce(new WorkDeliverableError('SURFACE_EXPIRED', 'Expired.', 403))
+    const expired = await brokerFetch(broker, '/v1/work-deliverables/surface/verify', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    })
+    expect(expired.status).toBe(403)
+    expect(await expired.json()).toMatchObject({ errorCode: 'SURFACE_EXPIRED' })
+  })
+
+  it('forwards parsed control requests and sanitizes service failures', async () => {
+    const { broker, service } = await createWorkDeliverableRuntime()
+    const spaces = vi.spyOn(service, 'workDeliverableSpaces').mockResolvedValue({
+      spaces: [{ id: 7, name: 'Policies' }]
+    })
+    const probe = vi.spyOn(service, 'workDeliverableProbe').mockResolvedValue({ exists: true })
+    const register = vi.spyOn(service, 'workDeliverableRegister').mockResolvedValue({ records: [] })
+
+    const spacesResponse = await brokerFetch(broker, '/v1/work-deliverables/spaces', {
+      method: 'POST',
+      body: JSON.stringify({ connectionKey: 'connection-key', keyword: ' pol ' })
+    })
+    expect(await spacesResponse.json()).toEqual({ spaces: [{ id: 7, name: 'Policies' }] })
+    expect(spaces).toHaveBeenCalledWith(
+      { connectionKey: 'connection-key', keyword: 'pol' },
+      expect.any(AbortSignal)
+    )
+
+    const probeResponse = await brokerFetch(broker, '/v1/work-deliverables/probe', {
+      method: 'POST',
+      body: JSON.stringify({ connectionKey: 'connection-key', spaceId: 7, name: 'report.pdf' })
+    })
+    expect(await probeResponse.json()).toEqual({ exists: true })
+    expect(probe).toHaveBeenCalledWith(
+      { connectionKey: 'connection-key', spaceId: 7, name: 'report.pdf' },
+      expect.any(AbortSignal)
+    )
+
+    const registerResponse = await brokerFetch(broker, '/v1/work-deliverables/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        connectionKey: 'connection-key',
+        spaceId: 7,
+        filePath: '/tmp/uploaded/report.pdf'
+      })
+    })
+    expect(await registerResponse.json()).toEqual({ records: [] })
+    expect(register).toHaveBeenCalledWith(
+      { connectionKey: 'connection-key', spaceId: 7, filePath: '/tmp/uploaded/report.pdf' },
+      expect.any(AbortSignal)
+    )
+
+    const extra = await brokerFetch(broker, '/v1/work-deliverables/spaces', {
+      method: 'POST',
+      body: JSON.stringify({ connectionKey: 'connection-key', destination: 'https://other.test' })
+    })
+    expect(extra.status).toBe(400)
+    expect(spaces).toHaveBeenCalledTimes(1)
+
+    spaces.mockRejectedValueOnce(new WorkDeliverableError('ACCOUNT_CHANGED', 'Account changed.', 409))
+    const changed = await brokerFetch(broker, '/v1/work-deliverables/spaces', {
+      method: 'POST',
+      body: JSON.stringify({ connectionKey: 'connection-key' })
+    })
+    expect(changed.status).toBe(409)
+    expect(await changed.json()).toMatchObject({ errorCode: 'ACCOUNT_CHANGED' })
+
+    spaces.mockRejectedValueOnce(new Error('local=/home/user/private token=secret'))
+    const hidden = await brokerFetch(broker, '/v1/work-deliverables/spaces', {
+      method: 'POST',
+      body: JSON.stringify({ connectionKey: 'connection-key' })
+    })
+    expect(hidden.status).toBe(500)
+    const hiddenBody = JSON.stringify(await hidden.json())
+    expect(hiddenBody).not.toContain('/home/user')
+    expect(hiddenBody).not.toContain('secret')
+  })
+
+  it('streams a binary upload after the lease matches the query', async () => {
+    const { broker, service, gate } = await createWorkDeliverableRuntime()
+    const upload = vi.spyOn(service, 'workDeliverableUpload').mockImplementation(async (input, body) => {
+      const chunks: Buffer[] = []
+      for await (const chunk of body) chunks.push(Buffer.from(chunk))
+      expect(input).toEqual({
+        connectionKey: 'connection-key',
+        spaceId: 7,
+        fileName: 'report.pdf',
+        sizeBytes: 5
+      })
+      expect(Buffer.concat(chunks).toString('utf8')).toBe('hello')
+      return {
+        upload: { filePath: '/tmp/uploaded/report.pdf', fileName: 'report.pdf', repeat: false }
+      }
+    })
+
+    const response = await binaryUploadFetch(broker, Buffer.from('hello'))
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      upload: { filePath: '/tmp/uploaded/report.pdf', fileName: 'report.pdf', repeat: false }
+    })
+    expect(upload).toHaveBeenCalledWith(
+      {
+        connectionKey: 'connection-key',
+        spaceId: 7,
+        fileName: 'report.pdf',
+        sizeBytes: 5
+      },
+      expect.anything(),
+      expect.any(AbortSignal)
+    )
+    expect(gate.verify).toHaveBeenCalledWith({
+      token: WORK_SURFACE_TOKEN,
+      sessionId: 'session-1'
+    })
+  })
+
+  it('rejects missing capability, headers, tokens, and mismatched accounts', async () => {
+    const { broker, service, gate, lease } = await createWorkDeliverableRuntime()
+    const upload = vi.spyOn(service, 'workDeliverableUpload')
+    const noCapability = await fetch(new URL(workDeliverableUploadPath(), broker.url), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/octet-stream',
+        'content-length': '1',
+        'x-dsh-work-deliverable-surface': WORK_SURFACE_TOKEN
+      },
+      body: Buffer.from('x')
+    })
+    expect(noCapability.status).toBe(401)
+
+    const wrongMethod = await fetch(new URL(workDeliverableUploadPath(), broker.url), {
+      method: 'GET',
+      headers: { authorization: `Bearer ${broker.capability}` }
+    })
+    expect(wrongMethod.status).toBe(405)
+
+    const wrongType = await fetch(new URL(workDeliverableUploadPath(), broker.url), {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${broker.capability}`,
+        'content-type': 'text/plain',
+        'content-length': '1',
+        'x-dsh-work-deliverable-surface': WORK_SURFACE_TOKEN
+      },
+      body: 'x'
+    })
+    expect(wrongType.status).toBe(415)
+
+    expect((await binaryUploadFetch(broker, Buffer.from('x'), { token: null })).status).toBe(403)
+    expect((await binaryUploadFetch(broker, Buffer.from('x'), {
+      path: workDeliverableUploadPath({ connectionKey: 'other-account' })
+    })).status).toBe(403)
+    expect((await binaryUploadFetch(broker, Buffer.from('x'), {
+      path: workDeliverableUploadPath({ sessionId: 'other-session' })
+    })).status).toBe(403)
+    expect((await binaryUploadFetch(broker, Buffer.from('x'), {
+      path: workDeliverableUploadPath({ spaceId: '0' })
+    })).status).toBe(400)
+    expect((await binaryUploadFetch(broker, Buffer.from('x'), {
+      path: workDeliverableUploadPath({ fileName: '../escape.pdf' })
+    })).status).toBe(400)
+    gate.verify.mockResolvedValueOnce({
+      ...lease,
+      expiresAt: new Date(Date.now() - 1_000).toISOString()
+    })
+    expect((await binaryUploadFetch(broker, Buffer.from('x'))).status).toBe(403)
+    gate.verify.mockRejectedValueOnce(new WorkDeliverableError('SURFACE_EXPIRED', 'Expired.', 403))
+    expect((await binaryUploadFetch(broker, Buffer.from('x'))).status).toBe(403)
+    expect(upload).not.toHaveBeenCalled()
+  })
+
+  it('requires and caps Content-Length before reading an upload body', async () => {
+    const { broker, service } = await createWorkDeliverableRuntime()
+    const upload = vi.spyOn(service, 'workDeliverableUpload')
+    expect(ENTERPRISE_BROKER_WORK_DELIVERABLE_LIMIT).toBe(1024 * 1024 * 1024)
+
+    const missing = await rawBrokerRequest(broker.url, workDeliverableUploadPath(), {
+      authorization: `Bearer ${broker.capability}`,
+      'content-type': 'application/octet-stream',
+      'x-dsh-work-deliverable-surface': WORK_SURFACE_TOKEN,
+      'transfer-encoding': 'chunked'
+    }, Buffer.from('x'))
+    expect(missing.status).toBe(411)
+
+    const overLimit = await rawBrokerRequest(broker.url, workDeliverableUploadPath(), {
+      authorization: `Bearer ${broker.capability}`,
+      'content-type': 'application/octet-stream',
+      'x-dsh-work-deliverable-surface': WORK_SURFACE_TOKEN,
+      'content-length': String(ENTERPRISE_BROKER_WORK_DELIVERABLE_LIMIT + 1)
+    })
+    expect(overLimit.status).toBe(413)
+    expect(upload).not.toHaveBeenCalled()
+  })
+
+  it('aborts the upstream signal when the client disconnects mid-upload', async () => {
+    const { broker, service } = await createWorkDeliverableRuntime()
+    let receivedSignal: AbortSignal | undefined
+    const upload = vi.spyOn(service, 'workDeliverableUpload').mockImplementation(async (
+      _input,
+      _body,
+      signal
+    ) => {
+      receivedSignal = signal
+      await new Promise<void>((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+      })
+      throw new Error('unreachable')
+    })
+    const target = new URL(workDeliverableUploadPath(), broker.url)
+    const request = httpRequest({
+      host: target.hostname,
+      port: target.port,
+      path: target.pathname + target.search,
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${broker.capability}`,
+        'content-type': 'application/octet-stream',
+        'content-length': '10',
+        'x-dsh-work-deliverable-surface': WORK_SURFACE_TOKEN
+      }
+    }, (response) => response.resume())
+    request.on('error', () => undefined)
+    request.write(Buffer.from('abc'))
+    await viWaitFor(() => receivedSignal !== undefined)
+    request.destroy()
+    await viWaitFor(() => receivedSignal?.aborted === true)
+    expect(receivedSignal?.aborted).toBe(true)
+    expect(upload).toHaveBeenCalledTimes(1)
   })
 })
 

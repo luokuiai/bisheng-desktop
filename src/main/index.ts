@@ -96,6 +96,11 @@ import {
 } from './gpu-fallback'
 import { secureWindow } from './security'
 import { startEnterpriseDesktop, type EnterpriseDesktopRuntime } from './enterprise/enterprise-desktop'
+import {
+  createWorkDeliverableSurfaceStore,
+  registerWorkDeliverableSurfaceHandlers,
+  type WorkDeliverableSurfaceStore
+} from './enterprise/work-deliverable-surface'
 import { migrateLegacyEnterpriseSettings } from './enterprise/legacy-settings-migration'
 import {
   allowInsecureEnterpriseLoopback,
@@ -105,6 +110,7 @@ import {
   sameHarnessOrigin
 } from './enterprise/login-link'
 import { createElectronEnterpriseFetch } from './enterprise/platform-fetch'
+import { createElectronEnterpriseUpload } from './enterprise/platform-upload'
 import { SafeModeFrame } from './safe-mode-frame'
 import { desktopResourceUrl, installDesktopProtocol, registerDesktopScheme, SAFE_MODE_PAGE } from './desktop-protocol'
 import { ensureLaunchRoot } from './state/launch-root'
@@ -249,6 +255,8 @@ let tray: Tray | undefined
 let runtime: HarnessRuntime
 let enterpriseDesktop: EnterpriseDesktopRuntime | undefined
 let enterpriseChat: EnterpriseChatView | undefined
+let workDeliverableSurface: WorkDeliverableSurfaceStore | undefined
+let disposeWorkDeliverableSurfaceAccount: (() => void) | undefined
 let localWorkbenchCapability: string | undefined
 
 async function liveThirdPartyPluginsAllowed(): Promise<boolean> {
@@ -473,6 +481,7 @@ function reloadMainWindowAfterRendererLoss(window: BrowserWindow): void {
 function installMainWindowRendererRecovery(window: BrowserWindow): void {
   const webContents = window.webContents
   webContents.on('render-process-gone', (event, details) => {
+    workDeliverableSurface?.revokeAll()
     if (quitting || gpuFallbackRelaunching || window.isDestroyed() || details.reason === 'clean-exit') return
     clearProfileBootConfirmation()
     // Take control: by default the window stays drawn but blank, which is
@@ -529,7 +538,10 @@ function installMainWindowRendererRecovery(window: BrowserWindow): void {
     runtime.note('[desktop] main window webContents became responsive again')
   })
   webContents.on('did-start-navigation', (_event, _url, _isInPlace, isMainFrame) => {
-    if (isMainFrame) clearProfileBootConfirmation()
+    if (isMainFrame) {
+      workDeliverableSurface?.revokeAll()
+      clearProfileBootConfirmation()
+    }
   })
 }
 
@@ -1114,6 +1126,7 @@ function createWindow(): BrowserWindow {
   installContextMenu(window, harnessLocale)
   installMainWindowRendererRecovery(window)
   window.on('closed', () => {
+    workDeliverableSurface?.revokeAll()
     if (mainWindow === window) mainWindow = undefined
     resolvePluginRecoveryAction('quit')
     resolveWebImportAction('skip')
@@ -1693,6 +1706,13 @@ async function uninstallMarketAndRestart(): Promise<{ ok: boolean }> {
 function registerHarnessHandlers(): void {
   const disposeNotifications = registerDesktopNotificationBridge(() => mainWindow, desktopIconPath, harnessLocale)
   app.once('will-quit', disposeNotifications)
+  if (workDeliverableSurface) {
+    const disposeWorkDeliverableSurface = registerWorkDeliverableSurfaceHandlers({
+      surface: workDeliverableSurface,
+      assertTrusted: assertTrustedMainWindowEvent
+    })
+    app.once('will-quit', disposeWorkDeliverableSurface)
+  }
   ipcMain.removeAllListeners('dsh:storage-load-sync')
   ipcMain.on('dsh:storage-load-sync', (event) => {
     event.returnValue = desktopStorageManager?.getAll() ?? {}
@@ -3454,6 +3474,7 @@ async function bootstrap(): Promise<void> {
     // A packaged app's stdout may be a closed pipe; only mirror logs in development.
     echoLogs: !app.isPackaged,
     dshEntryPath: dshEntryPath(),
+    hostPackageRoot: bundledRuntimeRoot(),
     nodeExecutablePath: bundledNodePath(),
     nodeEntryPath: harnessNodeEntryPath(),
     dshPatchPath: desktopResourcePath('dsh-desktop.patch.yml'),
@@ -3499,6 +3520,11 @@ async function bootstrap(): Promise<void> {
       }
     }
   })
+  const workDeliverableSurfaceStore = createWorkDeliverableSurfaceStore({
+    getWindow: () => mainWindow,
+    getAccount: () => enterpriseDesktop?.snapshot()
+  })
+  workDeliverableSurface = workDeliverableSurfaceStore
   registerHarnessHandlers()
   createWindow()
   try {
@@ -3514,12 +3540,33 @@ async function bootstrap(): Promise<void> {
       safeStorage,
       ...(process.platform === 'darwin' ? { macKeychain: safeStorage, beforeKeychainAccess: () => showSplash('keychain') } : {}),
       fetchImpl: createElectronEnterpriseFetch(net.fetch.bind(net)),
+      uploadImpl: createElectronEnterpriseUpload(options => net.request(options)),
       allowInsecureLoopback: allowInsecureEnterpriseLoopback(),
+      workDeliverableSurface: workDeliverableSurfaceStore,
       note: (line) => runtime.note(line)
     })
   } catch {
     runtime.note('[enterprise] start_failed')
     enterpriseDesktop = undefined
+  }
+  if (enterpriseDesktop) {
+    const desktop = enterpriseDesktop
+    const initial = desktop.snapshot()
+    let connectionKey = initial.connected ? initial.connectionKey : undefined
+    const unsubscribe = desktop.subscribe((state) => {
+      const nextConnectionKey = state.connected ? state.connectionKey : undefined
+      if (nextConnectionKey === connectionKey) return
+      connectionKey = nextConnectionKey
+      workDeliverableSurfaceStore.revokeAll()
+    })
+    disposeWorkDeliverableSurfaceAccount = () => {
+      unsubscribe()
+      workDeliverableSurfaceStore.revokeAll()
+    }
+    app.once('will-quit', () => {
+      disposeWorkDeliverableSurfaceAccount?.()
+      disposeWorkDeliverableSurfaceAccount = undefined
+    })
   }
   if (enterpriseDesktop) enterpriseChat = new EnterpriseChatView(enterpriseDesktop, (line) => runtime.note(line), () => mainWindow)
   app.once('before-quit', () => enterpriseChat?.dispose())

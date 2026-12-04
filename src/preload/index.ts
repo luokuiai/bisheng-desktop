@@ -24,6 +24,7 @@ import { mountMacosWindowChrome } from './macos-window-chrome'
 import { createHostPathsBridge, HOST_PATHS_BRIDGE } from './host-paths'
 import { createNativeLocaleBridge } from './native-locale'
 import { localeFromHtmlLang, NATIVE_LOCALE_BRIDGE, NATIVE_LOCALE_CHANGE, NATIVE_LOCALE_READ } from '../shared/native-locale'
+import { exposeWorkDeliverableSurfaceBridge } from './work-deliverable-surface'
 
 if (process.platform === 'darwin') {
   const dispose = mountMacosWindowChrome(document, listener => {
@@ -747,6 +748,8 @@ contextBridge.exposeInMainWorld(
     action: (action: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('web-import:action', action)
   })
 )
+
+exposeWorkDeliverableSurfaceBridge()
 
 function mount(): void {
   if (document.getElementById(ROOT_ID)) return

@@ -160,6 +160,28 @@ it('centers the mode switch on the active conversation card independently of eit
   }
 })
 
+it('centers the Work header at message width and removes the inset before the title and tabs', async () => {
+  const style = document.head.appendChild(document.createElement('style'))
+  const frame = document.body.appendChild(document.createElement('div'))
+  try {
+    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/work-conversation.css', 'utf8')
+    document.body.dataset.dshWorkspaceScene = 'chat'
+    frame.innerHTML = `
+      <section id="dsh-panel-work"><header class="wSkVaW_header"></header></section>
+      <section id="dsh-panel-chat"><header class="wSkVaW_header"></header></section>`
+    const work = getComputedStyle(frame.querySelector('#dsh-panel-work header'))
+    const chat = getComputedStyle(frame.querySelector('#dsh-panel-chat header'))
+    expect(work.maxInlineSize).toBe('clamp(680px, calc(100% * .64), 920px)')
+    expect(work.marginInline).toBe('auto')
+    expect(work.paddingInline).toBe('0px')
+    expect(chat.paddingInline).toBe('')
+  } finally {
+    frame.remove()
+    style.remove()
+    delete document.body.dataset.dshWorkspaceScene
+  }
+})
+
 it('insets question headings and their controls without changing the aligned Work header', async () => {
   const style = document.head.appendChild(document.createElement('style'))
   const frame = document.body.appendChild(document.createElement('div'))

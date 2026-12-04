@@ -80,6 +80,34 @@ describe('Desktop host plugin sources', () => {
     expect(await readFile(output, 'utf8')).toBe(previous)
   })
 
+  it("prefers the checkout's own packages over a linked node_modules", async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-host-sources-worktree-'))
+    directories.push(root)
+    const app = join(root, 'app')
+    const home = join(root, 'home')
+    await mkdir(home)
+    await mkdir(join(app, 'build'), { recursive: true })
+    const stale = join(app, 'node_modules', 'host-plugin')
+    await mkdir(stale, { recursive: true })
+    await writeFile(join(stale, 'package.json'), JSON.stringify({ name: 'host-plugin', main: 'index.js' }))
+    await writeFile(join(stale, 'index.js'), 'module.exports = "stale"\n')
+    const local = join(app, 'packages', 'host-plugin')
+    await mkdir(local, { recursive: true })
+    await writeFile(join(local, 'package.json'), JSON.stringify({ name: 'host-plugin', main: './index.js' }))
+    await writeFile(join(local, 'index.js'), 'module.exports = "local"\n')
+    const patchPath = join(app, 'build', 'dsh-desktop.patch.yml')
+    await writeFile(patchPath, '- insert:\n    - id: host\n      name: host-plugin\n')
+
+    const output = await prepareHostPluginSourcesPatch(
+      home,
+      patchPath,
+      join(app, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'),
+      app
+    )
+    const rows = parse(await readFile(output, 'utf8'), { logLevel: 'silent' }) as { insert: { name: string }[] }[]
+    expect(rows[0]?.insert[0]?.name).toBe(pathToFileURL(join(local, 'index.js')).href)
+  })
+
   it('leaves patches without host package insertions untouched', async () => {
     const root = await mkdtemp(join(tmpdir(), 'dsh-host-sources-'))
     directories.push(root)

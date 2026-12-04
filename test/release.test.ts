@@ -661,7 +661,7 @@ describe('prerelease parity workflow', () => {
   })
 })
 
-describe('LUOKUI-AI release publication', () => {
+describe('TanTan-AI release publication', () => {
   it('does not configure the DSH version index or rollout', async () => {
     const yml = await readFile(
       path.join(projectRoot, '.github/workflows/release.yml'),
