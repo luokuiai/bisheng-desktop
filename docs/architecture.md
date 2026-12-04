@@ -126,6 +126,8 @@ Remote entries stay in the flat list from first paint so the menu never collapse
 
 `DesktopModes` renders a dedicated content seat (`#dsh-panel-remote`) for embedded modules. The native view bounds are calculated from that seat and never from the window, because `WebContentsView` paints above DOM chrome regardless of `z-index`. The workspace toolbar and flat menu stay mounted during local, panel, and remote scenes, and the remote view is hidden whenever a host overlay, settings surface, or hosted app owns the content area.
 
+Hosted applications run in an isolated `WebContentsView` whose navigation is limited to the application's own proxy route. `window.open` to another http(s) origin is handed to the system browser — archived articles use this for their source links — while platform-origin popups stay denied.
+
 ## Desktop customization boundary
 
 Most of the product UI remains upstream Harness. DSH Desktop adds native host surfaces through Electron Main and preload code, uses Harness extension slots where available, and tracks unavoidable upstream package changes as reproducible `patch-package` files. This keeps the desktop layer reviewable while making upstream upgrades an explicit compatibility exercise.

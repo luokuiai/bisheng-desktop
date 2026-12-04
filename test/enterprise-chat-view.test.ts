@@ -334,6 +334,29 @@ describe('enterprise hosted app popup', () => {
     } finally { f.host.dispose(); vi.useRealTimers() }
   })
 
+  it('sends archived source links to the system browser and keeps platform popups closed', async () => {
+    const f = fixture()
+    try {
+      const popup = await prepareHostedPopup(f)
+      popup(popupDetails(hostedAppUrl))
+      await flush()
+      const hosted = fake.views[1].webContents
+      const handler: PopupHandler = hosted.setWindowOpenHandler.mock.lastCall[0]
+      vi.mocked(shell.openExternal).mockClear()
+      const source = 'https://www.mot.gov.cn/xinwen/jiaotongyaowen/202612/t20261203_4229156.html'
+
+      expect(handler(popupDetails(source))).toEqual({ action: 'deny' })
+      expect(handler(popupDetails('https://enterprise.example/apps/writing-assistant/report'))).toEqual({ action: 'deny' })
+      expect(handler(popupDetails('file:///C:/Windows/win.ini'))).toEqual({ action: 'deny' })
+      expect(handler({
+        ...popupDetails('https://other.example/form'),
+        postBody: { data: [], contentType: 'application/x-www-form-urlencoded' }
+      })).toEqual({ action: 'deny' })
+
+      expect(vi.mocked(shell.openExternal).mock.calls).toEqual([[source]])
+    } finally { f.host.dispose() }
+  })
+
   it('keeps ordinary links external and rejects hosted paths from unrelated workspace pages', async () => {
     const f = fixture()
     try {
