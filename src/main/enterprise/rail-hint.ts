@@ -7,10 +7,13 @@ const documentUrl = 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doct
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
   <style>
     * { box-sizing: border-box }
-    html,body { margin: 0; width: 100%; height: 100%; overflow: hidden }
-    body { display: flex; align-items: center; justify-content: center; border-radius: 8px;
-      padding-inline: 7px; font: 13px/20px system-ui, sans-serif; user-select: none }
+    html,body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent }
+    body { display: flex; align-items: center; justify-content: center; border-radius: 0 8px 8px 0;
+      padding-inline: 12px; font: 500 13px/20px system-ui, sans-serif; user-select: none }
     span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+    @keyframes rail-hint-in { from { opacity: 0; clip-path: inset(0 100% 0 0 round 0 8px 8px 0) } }
+    body.rail-hint-animating { animation: rail-hint-in 140ms ease-out both; clip-path: inset(0 0 0 0 round 0 8px 8px 0) }
+    @media (prefers-reduced-motion: reduce) { body.rail-hint-animating { animation: none } }
   </style><body><span></span></body>`)
 
 export function intersectsHint(a: Rectangle, b: Rectangle): boolean {
@@ -37,10 +40,9 @@ export class EnterpriseRailTooltip {
     const { palette, theme } = presentation
     const dark = theme === 'dark'
     const rgb = (value: readonly number[] | undefined, fallback: string) => value ? `rgb(${value.join(',')})` : fallback
-    const fill = rgb(palette?.surface, dark ? '#232324' : '#fff')
+    const fill = rgb(palette?.raised, rgb(palette?.surface, dark ? '#2a2a2c' : '#f5f6f7'))
     const ink = rgb(palette?.labelPrimary, dark ? '#f9fafb' : '#24272b')
-    const edge = rgb(palette?.borderBase, dark ? '#45464a' : '#dbdde0')
-    const signature = JSON.stringify([hint.text, bounds, fill, ink, edge, zoom])
+    const signature = JSON.stringify([hint.text, bounds, fill, ink, zoom])
     if (this.signature === signature) return
     this.signature = signature
     const revision = ++this.revision
@@ -69,8 +71,12 @@ export class EnterpriseRailTooltip {
       if (!current()) return
       child.webContents.setZoomFactor(zoom)
       await child.webContents.executeJavaScript(`{
+        const body = document.body;
         document.querySelector('span').textContent = ${JSON.stringify(hint.text)};
-        Object.assign(document.body.style, ${JSON.stringify({ backgroundColor: fill, color: ink, boxShadow: `inset 0 0 0 1px ${edge}` })});
+        Object.assign(body.style, ${JSON.stringify({ backgroundColor: fill, color: ink })});
+        body.classList.remove('rail-hint-animating');
+        void body.offsetWidth;
+        body.classList.add('rail-hint-animating');
       } void 0`)
       if (!current()) return
       if (!ownerCanShow()) { this.hide(); return }

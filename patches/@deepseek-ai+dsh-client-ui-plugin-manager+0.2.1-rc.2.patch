@@ -16,7 +16,7 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/client.j
 +		});
 +		const PluginIconButton = (0, react.forwardRef)(function PluginIconButton({ className, ...props }, ref) {
 +			const Button = (0, react.useContext)(PluginControls)?.PluginButton;
-+			return Button ? (0, react_jsx_runtime.jsx)(Button, { ...props, ref, variant: "ghost", size: "sm", iconOnly: true }) : (0, react_jsx_runtime.jsx)("button", { ...props, ref, className });
++			return Button ? (0, react_jsx_runtime.jsx)(Button, { ...props, ref, className, variant: "ghost", size: "sm", iconOnly: true }) : (0, react_jsx_runtime.jsx)("button", { ...props, ref, className });
 +		});
 +		function PluginSwitch(props) {
 +			const Switch = (0, react.useContext)(PluginControls)?.Switch ?? primitives.Switch;
