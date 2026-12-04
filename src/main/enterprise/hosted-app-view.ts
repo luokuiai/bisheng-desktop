@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { session, WebContentsView, type BrowserWindow, type Rectangle, type Session } from 'electron'
+import { session, shell, WebContentsView, type BrowserWindow, type Rectangle, type Session } from 'electron'
 import type { EnterpriseHostedAppState, EnterprisePalette } from '../../shared/enterprise-chat-view'
 import { MODULE_THEME_CSS, moduleThemeScript } from './chat-module-theme'
 import type { EnterpriseWebSession } from './web-session'
@@ -77,6 +77,16 @@ function passesAsStorageResource(target: HostedApplication, details: { url: stri
   const url = new URL(details.url)
   if (url.username || url.password || url.origin === target.origin) return false
   return url.protocol === 'http:' || url.protocol === 'https:'
+}
+
+/**
+ * Archived articles keep links to the source site. Those belong in the user's
+ * browser; anything on the platform origin must stay inside the hosted view.
+ */
+function opensExternally(target: HostedApplication, raw: string): boolean {
+  if (!URL.canParse(raw)) return false
+  const url = new URL(raw)
+  return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin !== target.origin
 }
 
 export class HostedAppView {
@@ -168,7 +178,12 @@ export class HostedAppView {
       event.preventDefault()
     })
     contents.on('will-attach-webview', event => event.preventDefault())
-    contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    contents.setWindowOpenHandler(({ url, postBody }) => {
+      if (!postBody && opensExternally(target, url)) {
+        void shell.openExternal(url).catch(() => this.note('[enterprise-app] external_link_failed'))
+      }
+      return { action: 'deny' }
+    })
     contents.on('did-navigate', (_event, _url, status) => {
       if (status >= 400) this.fail(active, `http_${status}`)
     })
