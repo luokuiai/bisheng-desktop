@@ -1255,7 +1255,24 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
               const text = label.textContent.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 120)
               if (text && rect.width > 0 && rect.width <= 512 && rect.height > 0 && rect.height <= 64 && rect.right > bounds.x &&
                   rect.bottom > bounds.y && rect.top < bounds.y + bounds.height) {
-                railHint = { text, bounds: { x: Math.max(0, rect.x), y: Math.max(0, rect.y), width: rect.width, height: rect.height } }
+                // The hint is painted by a native window above the embedded view.
+                // Give it the bar geometry beside the collapsed rail: a wide pill
+                // with small corners rather than the tooltip's text box.
+                const rail = document.querySelector('.dshWorkspaceRail:not([aria-hidden=true])')
+                const hovered = [...document.querySelectorAll('.dshWorkspaceRail [data-workspace-route]')]
+                  .find(entry => (entry.getAttribute('aria-label') || '').trim() === text)
+                const anchor = hovered ? hovered.getBoundingClientRect() : undefined
+                const railRight = rail ? rail.getBoundingClientRect().right : rect.x
+                const width = Math.min(240, Math.max(120, 32 + text.length * 14))
+                const height = 33
+                railHint = {
+                  text,
+                  bounds: {
+                    x: Math.round(Math.min(Math.max(0, anchor ? anchor.right : railRight + 8), Math.max(0, innerWidth - width - 8))),
+                    y: Math.round(Math.min(Math.max(0, anchor ? anchor.top : rect.y + rect.height / 2 - height / 2), Math.max(0, innerHeight - height - 8))),
+                    width, height
+                  }
+                }
               }
             }
             continue
