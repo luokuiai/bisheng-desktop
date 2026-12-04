@@ -504,9 +504,10 @@ export class EnterpriseChatView {
     const contentBounds = windowBounds(bounds, zoom, width, height, Math.ceil)
     const { x, y } = contentBounds
     const pathname = new URL(this.view.webContents.getURL() || 'about:blank').pathname
-    // Catalog details already have a modal backdrop. On Windows, keep the
-    // catalog in the same native viewport while that backdrop enters and exits.
-    const catalogPane = process.platform === 'win32' && /^\/workspace\/(?:capabilities|skills|square)(?:\/|$)/u.test(pathname)
+    // Catalog details already have a modal backdrop. Keep the catalog in the
+    // same native viewport on every platform while that backdrop enters and
+    // exits, so the page never reflows or flashes.
+    const catalogPane = /^\/workspace\/(?:capabilities|skills|square)(?:\/|$)/u.test(pathname)
     const windowDialog = this.modalOpen && !catalogPane
     const crop = !windowDialog && coveredLeft
       ? Math.min(contentBounds.width, Math.max(0, Math.round((bounds.x + coveredLeft) * zoom) - x))

@@ -210,7 +210,7 @@ BoardUI 的设置原型、桌面设置与消息共用 `CloseButton`，用显式 
 
 插件详情页的标题区在 macOS 可拖动窗口。Board UI 开关在可见的外层标签上使用 Harness 的 `data-window-drag-recall`，让整个开关轨道都能接收点击。详情页回归覆盖开关的拖拽排除标记、企业插件启停回调与受控状态更新。
 
-自动化任务管理页通过 `dsh-client-ui-schedule@0.2.1-rc.2` 声明的 `schedule.controls` 单占用根插槽，复用桌面 Board UI 按钮。页头和空态新建、状态筛选、重试及详情操作继续调用原有逻辑。缺少桌面控件时由 Harness 渲染原按钮。接缝限于任务管理页的客户端渲染，沿用现有资源和插件加载路径。上游提供等价覆盖接口后可移除此补丁。回归见 `test/schedule-controls.test.mjs`。
+自动化任务管理页通过 `dsh-client-ui-schedule@0.2.1-rc.2` 声明的 `schedule.controls` 单占用根插槽，复用桌面 Board UI 按钮和单选分段控件。状态筛选由 Harness 管理，插槽接收本地化选项、当前值和变更回调。Windows 和 macOS 共用知识空间样式的分段控件。页头和空态新建、重试及详情操作继续调用原有逻辑。缺少桌面控件时由 Harness 渲染原按钮。接缝限于任务管理页的客户端渲染，沿用现有资源和插件加载路径。上游提供等价覆盖接口后可移除此补丁。回归见 `test/schedule-controls.test.mjs`。
 
 设置与消息在进场和退场使用 BoardUI 的 300ms 缩放、淡入淡出与模糊曲线，遵循减少动态效果偏好。退场期间保留当前分区和焦点边界，停止弹窗内容交互并撤回原生视图，动画结束后才恢复背景。AI 接入和消息的原生视图在进场动画结束或取消后读取实际坐标。常规页隐藏 `current-version`，复用 Harness 外观卡片及其主题偏好，桌面通过常规项标记约束卡片的列宽和高度。回归见 `test/desktop-settings-view.test.mjs`。Harness 提供等价生命周期接缝后移除对应补丁。
 

@@ -2780,6 +2780,7 @@ it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the 
   const measure = HTMLElement.prototype.getBoundingClientRect
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
     if (this.id === 'dsh-panel-chat' || this.id === 'dsh-panel-remote') return content
+    if (this.matches('.dshWorkspaceRail')) return new DOMRect(0, 64, 48, 600)
     if (this.matches('.dshWorkspaceRail [data-workspace-route]')) return new DOMRect(12, 195, 36, 32)
     if (this.matches('[role=tooltip]')) {
       const offset = Number.parseFloat(this.style.getPropertyValue('--dsh-sidebar-overlay-offset')) || 0
@@ -2802,7 +2803,11 @@ it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the 
     const tip = document.body.querySelector('[role=tooltip][data-portal]')
     expect(tip.querySelector('[data-workspace-rail-hint]').textContent).toBe(button.getAttribute('aria-label'))
     expect(tip.style.getPropertyValue('--dsh-sidebar-overlay-offset')).toBe('')
-    expect(present.mock.lastCall[0]).toMatchObject({ ...original, railHint: { text: button.getAttribute('aria-label'), bounds: hintBounds } })
+    const hint = present.mock.lastCall[0].railHint
+    expect(hint.text).toBe(button.getAttribute('aria-label'))
+    expect(hint.bounds).toMatchObject({ x: 48, y: 195, height: 33 })
+    expect(hint.bounds.width).toBeGreaterThanOrEqual(120)
+    expect(hint.bounds.width).toBeLessThanOrEqual(240)
   }
   const expectDismissed = () => {
     expect(document.body.querySelector('[role=tooltip]')).toBeNull()

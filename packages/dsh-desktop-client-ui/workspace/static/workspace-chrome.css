@@ -521,7 +521,12 @@ body[data-ds-dark-theme] .dshWorkspaceNavBrand img.dshWorkspaceNavMarkDark { dis
 }
 :is(.dshWorkspaceDirectory,.dshWorkspaceRail) .dshWorkspaceRoute[aria-current] {
   color:var(--dsw-alias-state-business-primary);
-  background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 10%, transparent);
+  background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 16%, var(--dsh-workspace-sidebar-surface, transparent));
+}
+.dshWorkspaceDirectory .dshWorkspaceRoute[aria-current] {
+  background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 16%, var(--dsh-workspace-sidebar-surface, var(--dsw-alias-bg-layer-1))) !important;
+  border-radius:12px;
+  color:var(--dsw-alias-state-business-primary) !important;
 }
 .dshWorkspaceNavGroup { padding:16px 12px 4px; font-size:12px; font-weight:600; line-height:16px; color:var(--dsw-alias-label-tertiary); }
 body .dshWorkspacePopup,
@@ -631,6 +636,7 @@ body[data-dsh-workspace-scene=chat] .dshWorkPickerBelow:dir(rtl) { transform-ori
 .dshWorkspaceRail {
   z-index:2;
   align-items:center; inline-size:var(--dsh-workspace-compact-nav-width); padding:var(--dsh-workspace-nav-top-inset) 0 56px;
+  background:var(--dsh-workspace-sidebar-surface);
   transition: transform var(--dsh-workspace-motion),visibility var(--dsh-workspace-motion);
 }
 .dshWorkspaceRail nav {
@@ -638,9 +644,10 @@ body[data-dsh-workspace-scene=chat] .dshWorkPickerBelow:dir(rtl) { transform-ori
   overflow: hidden auto; scrollbar-width: none;
 }
 [role=tooltip][data-portal]:has([data-workspace-rail-hint]) {
-  box-sizing: border-box;
-  margin-inline-start: 6px;
-  max-inline-size: min(50vw, 512px);
+  /* The collapsed rail draws its own expanding row; the tooltip only keeps
+     the label for the native-view fallback. */
+  opacity: 0;
+  pointer-events: none;
 }
 [data-workspace-rail-hint] {
   display: block;
@@ -648,8 +655,68 @@ body[data-dsh-workspace-scene=chat] .dshWorkPickerBelow:dir(rtl) { transform-ori
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* Hovering a collapsed destination extends its row into a labelled bar that
+   starts at the icon instead of showing a detached tooltip. The selected row
+   and the bar share one opaque fill, and the icon squares off its right edge
+   so the two read as a single row. */
+.dshWorkspaceRail .dshWorkspaceRoute {
+  --dsh-rail-row-bg: var(--dsh-workspace-sidebar-surface, var(--dsw-alias-bg-layer-1));
+  --dsh-rail-row-color: var(--dsw-alias-label-primary);
+  background: var(--dsh-rail-row-bg);
+}
+.dshWorkspaceRail .dshWorkspaceRoute[aria-current] {
+  --dsh-rail-row-bg: color-mix(in srgb, var(--dsw-alias-state-business-primary) 16%, var(--dsh-workspace-sidebar-surface, var(--dsw-alias-bg-layer-1)));
+  --dsh-rail-row-color: var(--dsw-alias-state-business-primary);
+}
+.dshWorkspaceRail .dshWorkspaceRoute:hover {
+  anchor-name: --dsh-rail-item;
+  background: var(--dsh-rail-row-bg);
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-inline-end: 0;
+  border-radius: 8px 0 0 8px;
+  box-sizing: border-box;
+  color: var(--dsh-rail-row-color);
+  box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2), 0 8px 20px color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent);
+}
+/* Lift the hovered row above the session list header so the bar stays on top. */
+.dshWorkspaceRail:has(.dshWorkspaceRoute:hover) { z-index: 20; }
+.dshWorkspaceRail .dshWorkspaceRoute:hover::after {
+  content: attr(aria-label);
+  position: fixed;
+  z-index: 40;
+  inset-block-start: anchor(--dsh-rail-item top);
+  inset-inline-start: calc(anchor(--dsh-rail-item right) - 1px);
+  box-sizing: border-box;
+  block-size: 33px;
+  min-inline-size: 120px;
+  max-inline-size: 240px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-inline-start: 0;
+  border-radius: 0 8px 8px 0;
+  background-color: var(--dsh-rail-row-bg);
+  color: var(--dsh-rail-row-color);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.26), 0 4px 10px rgb(0 0 0 / 0.16),
+    inset 0 0 0 1px var(--dsw-alias-border-l2);
+  font: 500 13px/20px var(--font-inter), 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: dsh-rail-row-in 140ms ease-out both;
+}
+@keyframes dsh-rail-row-in {
+  from { opacity: 0; clip-path: inset(0 100% 0 0 round 0 8px 8px 0); }
+  to { opacity: 1; clip-path: inset(0 0 0 0 round 0 8px 8px 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dshWorkspaceRail .dshWorkspaceRoute:hover::after { animation: none; }
+}
 .dshWorkspaceRail :is(.dshWorkspaceRoute,.dshWorkspaceNavBrand) {
   flex:none; display:grid; place-items:center; width:35px; height:33px; border-radius:8px; color:var(--dsw-alias-label-secondary);
+}
+.dshWorkspaceRail .dshWorkspaceRoute:hover {
+  color:var(--dsh-rail-row-color);
 }
 .dshWorkspaceRail .dshWorkspaceRoute > :is(svg, img) { inline-size: 21px; block-size: 21px; }
 /* Panel slots wrap their SVGs, so those icons use the 17px shell size. */

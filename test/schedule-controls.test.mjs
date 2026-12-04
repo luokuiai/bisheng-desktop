@@ -19,6 +19,10 @@ let panel, container, root, startSession
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    disconnect() {}
+  })
   container = document.body.appendChild(document.createElement('div'))
   root = createRoot(container)
   startSession = vi.fn()
@@ -74,25 +78,30 @@ it('uses Board UI for both creation actions and keeps the creation callback', as
   expect(startSession).toHaveBeenCalledTimes(2)
 })
 
-it('uses Board UI for status filters and clearing the search query', async () => {
+it('renders one segmented status group and updates the filter without clearing the search', async () => {
   await mount()
-  expect(button('statusFilter.all').getAttribute('aria-pressed')).toBe('true')
-  const inactive = button('status.inactive')
-  expect(inactive.closest('.dshSettingsControl')).not.toBeNull()
-  await act(async () => inactive.click())
-  expect(inactive.getAttribute('aria-pressed')).toBe('true')
-  expect(container.textContent).toContain('list.emptyInactive')
-
+  const group = container.querySelector('.dshScheduleStatusFilter')
+  expect(group.getAttribute('aria-label')).toBe('statusFilter.label')
+  expect([...group.querySelectorAll('button')].map(node => node.textContent)).toEqual(['statusFilter.all', 'status.active', 'status.inactive'])
+  expect(button('statusFilter.all').getAttribute('aria-checked')).toBe('true')
   const query = container.querySelector('input[type="search"]')
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(query, 'test')
     query.dispatchEvent(new Event('input', { bubbles: true }))
   })
+  for (const label of ['status.active', 'status.inactive', 'statusFilter.all']) {
+    const segment = button(label)
+    await act(async () => segment.click())
+    expect(Array.from(group.querySelectorAll('[aria-checked="true"]'))).toEqual([segment])
+    expect(query.value).toBe('test')
+  }
+  await act(async () => button('status.inactive').click())
   const clear = button('search.clear')
   expect(clear.closest('.dshSettingsControl')).not.toBeNull()
   await act(async () => clear.click())
   expect(query.value).toBe('')
   expect(button('search.clear')).toBeUndefined()
+  expect(container.textContent).toContain('list.emptyInactive')
 })
 
 it.each([true, false])('keeps retry and new task usable when Board UI is available=%s', async board => {
@@ -100,7 +109,8 @@ it.each([true, false])('keeps retry and new task usable when Board UI is availab
   const retry = button('list.retry')
   expect(retry.hasAttribute('data-harness-button')).toBe(!board)
   expect(button('new.action').hasAttribute('data-harness-button')).toBe(!board)
-  expect(button('statusFilter.all').getAttribute('aria-pressed')).toBe('true')
+  expect(button('statusFilter.all').getAttribute(board ? 'aria-checked' : 'aria-pressed')).toBe('true')
+  expect(container.querySelector('.dshScheduleStatusFilter') !== null).toBe(board)
   await act(async () => { retry.click(); button('new.action').click() })
   expect(onRetry).toHaveBeenCalledOnce()
   expect(startSession).toHaveBeenCalledOnce()
