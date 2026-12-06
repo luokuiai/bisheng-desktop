@@ -90,6 +90,23 @@ html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-left
   background: var(--dsh-workspace-sidebar-surface) !important;
   box-shadow: none;
 }
+/* Long installed lists must overflow the panel instead of compressing its title.
+   Keep the title and install actions above the scrolling cards on an opaque surface. */
+body[data-dsh-workspace-scene] [data-plugin-panel] > * {
+  flex-shrink: 0;
+}
+body[data-dsh-workspace-scene] [data-plugin-panel] > header[data-window-drag] {
+  box-sizing: border-box;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  padding-block-end: 12px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+body[data-dsh-workspace-scene] .dshWorkContent [data-plugin-panel] > header[data-plugin-more-head][data-window-drag] h1 {
+  margin-block-start: -1px;
+}
+
 /* Plugin panel toolbars use the same ghost buttons as the rest of the shell.
    Their inherited accent tint reads as a selected state, so keep them neutral. */
 body[data-dsh-workspace-scene] [data-plugin-panel] button.bg-button-ghost-background,

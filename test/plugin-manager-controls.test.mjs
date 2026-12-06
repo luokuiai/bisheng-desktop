@@ -106,6 +106,31 @@ const labelled = label => container.querySelector(`[aria-label="${label}"]`)
 const button = label => [...container.querySelectorAll('button')].find(node => node.textContent.trim() === label)
 const toggle = (id = experimental) => container.querySelector(`[data-plugin-package="${id}"] [role="switch"]`)
 
+it('keeps the installed list from shrinking the sticky plugin toolbar', async () => {
+  const style = document.head.appendChild(document.createElement('style'))
+  document.body.dataset.dshWorkspaceScene = 'workspace'
+  try {
+    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
+    const page = managerFixture(false)
+    page.state.packages.push(...Array.from({ length: 40 }, (_, i) => ({
+      name: `@fixture/installed-${i}`, installed: true, enabled: true, availability: 'profile', rows: []
+    })))
+    await page.render()
+    const panel = container.querySelector('[data-plugin-panel]')
+    const heading = panel.querySelector(':scope > header')
+    expect(getComputedStyle(heading).position).toBe('sticky')
+    for (const child of panel.children) expect(getComputedStyle(child).flexShrink).toBe('0')
+    expect(container.querySelectorAll('[data-plugin-package]').length).toBeGreaterThanOrEqual(40)
+    await act(async () => button('addPlugin').click())
+    labelled('refresh').click()
+    expect(page.install).toHaveBeenCalledOnce()
+    expect(page.refresh).toHaveBeenCalledOnce()
+  } finally {
+    style.remove()
+    delete document.body.dataset.dshWorkspaceScene
+  }
+})
+
 it('uses Board UI for the plugin list actions and keeps the add menu reachable by keyboard', async () => {
   const page = managerFixture(true)
   await page.render()
@@ -154,6 +179,34 @@ it('keeps plugin switches controlled and blocks interaction while busy or locked
   await page.render()
   expect(toggle(optional).disabled).toBe(true)
   expect(toggle(optional).closest('[title]').title).toBe('reasonManagementRequired')
+})
+
+it('keeps the Board UI experimental-list back button at its own height on macOS', async () => {
+  const style = document.head.appendChild(document.createElement('style'))
+  const platform = document.documentElement.dataset.platform
+  document.documentElement.dataset.platform = 'darwin'
+  document.body.dataset.dshWorkspaceScene = 'workspace'
+  container.classList.add('dshWorkContent')
+  try {
+    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    const page = managerFixture(true)
+    await page.render()
+    await act(async () => button('moreAction').click())
+    await page.render()
+    const back = container.querySelector('[data-plugin-more-head] [aria-label="backToList"]')
+    expect(back).not.toBeNull()
+    expect(back.closest('.dshSettingsControl').style.display).toBe('contents')
+    expect(getComputedStyle(back).height).not.toBe('100%')
+    await act(async () => back.click())
+    await page.render()
+    expect(button('addPlugin')).not.toBeUndefined()
+    expect(container.querySelector('[data-plugin-more-head]')).toBeNull()
+  } finally {
+    style.remove()
+    delete document.body.dataset.dshWorkspaceScene
+    if (platform === undefined) delete document.documentElement.dataset.platform
+    else document.documentElement.dataset.platform = platform
+  }
 })
 
 it('keeps the visible detail switch clickable inside the draggable header', async () => {
