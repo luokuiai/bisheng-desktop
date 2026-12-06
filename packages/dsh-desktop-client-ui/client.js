@@ -1247,9 +1247,9 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           const previous = offsets.get(element) ?? { x: 0, y: 0 }
           // The global rail hint is painted above an overlapping native view.
           // Leave its anchor position and the document's viewport intact.
-          const label = element.querySelector('[data-workspace-rail-hint]')
-          if (label) {
-            offsets.set(element, previous)
+           const label = element.querySelector('[data-workspace-rail-hint]')
+            if (label) {
+             offsets.set(element, previous)
             if (element.checkVisibility({ checkVisibilityCSS: true })) {
               const rect = element.getBoundingClientRect()
               const text = label.textContent.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 120)
@@ -1265,14 +1265,14 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
                 const railRight = rail ? rail.getBoundingClientRect().right : rect.x
                 const width = Math.min(240, Math.max(120, 32 + text.length * 14))
                 const height = 33
-                railHint = {
-                  text,
-                  bounds: {
-                    x: Math.round(Math.min(Math.max(0, anchor ? anchor.right : railRight + 8), Math.max(0, innerWidth - width - 8))),
-                    y: Math.round(Math.min(Math.max(0, anchor ? anchor.top : rect.y + rect.height / 2 - height / 2), Math.max(0, innerHeight - height - 8))),
-                    width, height
-                  }
-                }
+                 railHint = {
+                   text,
+                   bounds: {
+                     x: Math.round(Math.min(Math.max(0, anchor ? anchor.right : railRight + 8), Math.max(0, innerWidth - width - 8))),
+                     y: Math.round(Math.min(Math.max(0, anchor ? anchor.top : rect.y + rect.height / 2 - height / 2), Math.max(0, innerHeight - height - 8))),
+                     width, height
+                   }
+                 }
               }
             }
             continue
@@ -1393,10 +1393,12 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         catch { setCommand('error') }
       }
       const file = app.kind === 'knowledge-file'
-      const backLabel = file ? 'hostedFileBack' : /^\/(?:square|apps\/explore)(?:\/|$)/u.test(sourcePath ?? '') ? 'hostedAppBackToSquare' : 'hostedAppBack'
+      const backLabel = file || /^\/knowledge\/space(?:\/|$)/u.test(sourcePath ?? '') ? 'hostedFileBack' : /^\/(?:square|apps\/explore)(?:\/|$)/u.test(sourcePath ?? '') ? 'hostedAppBackToSquare' : 'hostedAppBack'
       return React.createElement(React.Fragment, null,
         React.createElement('header', { className: 'dshHostedAppHeader' },
-          React.createElement(Button, { type: 'button', variant: 'outline', disabled: command === 'pending', onClick: () => { void run(() => window.dshEnterpriseChat.closeHostedApp()) } }, t(backLabel)),
+          React.createElement('button', { className: 'dshHostedAppBack', type: 'button', disabled: command === 'pending', onClick: () => { void run(() => window.dshEnterpriseChat.closeHostedApp()) } },
+            React.createElement(IconChevronLeftOutlineRegular, { size: 16, 'aria-hidden': true }),
+            React.createElement('span', null, t(backLabel))),
           command === 'error' && React.createElement('span', { role: 'alert' }, t('hostedAppActionError'))),
         React.createElement('div', { ref: seat, className: 'dshModeBody' },
           app.phase === 'loading' && React.createElement('div', { className: 'dshChatStatus', role: 'status' }, t(file ? 'hostedFileLoading' : 'hostedAppLoading')),
@@ -2381,7 +2383,13 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           .dshChatSignInActions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
           .dshChatStatus{margin:auto;text-align:center;font-size:14px;color:var(--dsw-alias-label-secondary)}
           .dshChatStatus button{font:inherit;color:inherit;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:8px 16px;cursor:pointer}
-          .dshHostedAppHeader{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:8px 16px;padding-inline-start:calc(16px + var(--dsh-hosted-start-offset, 0px));border-bottom:1px solid var(--dsw-alias-border-l2)}
+          .dshHostedAppHeader{display:flex;align-items:center;flex-wrap:wrap;gap:12px;min-block-size:var(--dsh-workspace-bar);box-sizing:border-box;padding:8px 16px;padding-inline-start:calc(16px + var(--dsh-hosted-start-offset, 0px));border-bottom:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);-webkit-app-region:drag}
+          .dshHostedAppHeader > *{-webkit-app-region:no-drag}
+          .dshHostedAppBack{display:inline-flex;align-items:center;gap:4px;padding:4px 0;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:bold;font-size:var(--dsh-module-title);cursor:pointer}
+          .dshHostedAppBack:hover{color:var(--dsw-alias-label-primary)}
+          .dshHostedAppBack:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:3px;border-radius:4px}
+          .dshHostedAppBack:disabled{cursor:default;opacity:.6}
+          html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-nav-density=compact] .dshHostedAppHeader{padding-inline-start:calc(var(--dsh-workspace-compact-nav-width) - 28px)}
         `
         document.head.appendChild(style)
         return () => style.remove()
