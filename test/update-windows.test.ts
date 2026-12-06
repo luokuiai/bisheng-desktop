@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { CancellationToken } from 'builder-util-runtime'
@@ -16,13 +17,18 @@ type RequestListener = (details: { url: string }, callback: (result: { cancel: b
 
 const mocks = vi.hoisted(() => ({
   onBeforeRequest: vi.fn<(listener: RequestListener) => void>(),
-  download: vi.fn(async (_options: DownloadUpdateOptions) => ['installer.exe'])
+  download: vi.fn(async (_options: DownloadUpdateOptions) => ['installer.exe']),
+  once: vi.fn(),
+  quit: vi.fn(),
+  install: vi.fn()
 }))
 
+vi.mock('electron', () => ({ app: { once: mocks.once, quit: mocks.quit } }))
 vi.mock('electron-updater', () => ({
   default: {
     NsisUpdater: class {
       netSession = { webRequest: { onBeforeRequest: mocks.onBeforeRequest } }
+      install = mocks.install
       doDownloadUpdate(options: DownloadUpdateOptions) {
         return mocks.download(options)
       }
@@ -33,6 +39,19 @@ vi.mock('electron-updater', () => ({
 class TestUpdater extends WindowsUpdater {
   download(options: DownloadUpdateOptions): Promise<string[]> {
     return super.doDownloadUpdate(options)
+  }
+
+  async acceptInstaller(cache: string, installer: string, sha512: string): Promise<void> {
+    const file = { url: 'installer.exe', sha512 }
+    this.downloadedUpdateHelper = new DownloadedUpdateHelper(cache)
+    await this.downloadedUpdateHelper.setDownloadedFile(
+      installer, null, { version: '1.2.4', files: [file], path: file.url, sha512, releaseDate: '' },
+      { url: new URL(`https://updates.example.com/${file.url}`), info: file }, file.url, false
+    )
+  }
+
+  protected override get installerPath(): string | null {
+    return this.downloadedUpdateHelper?.file ?? null
   }
 }
 
@@ -81,15 +100,39 @@ it('hands only a full HTTPS x64 installer with a SHA-512 digest to NSIS download
   expect(mocks.download).toHaveBeenCalledExactlyOnceWith(options)
 })
 
-it.each([0, 1])('runs the verified NSIS package silently only on a clean exit (%i)', async exitCode => {
-  let onQuit: ((code: number) => void) | undefined
+it.each([0, 1])('arms a silent restart only after verification and only runs on a clean exit (%i)', async exitCode => {
+  vi.clearAllMocks()
+  const cache = await mkdtemp(join(tmpdir(), 'windows-update-'))
+  const installer = join(cache, 'installer.exe')
+  const updater = new TestUpdater()
+  try {
+    await expect(updater.installDownloadedUpdate()).rejects.toThrow('No downloaded')
+    await updater.acceptInstaller(cache, installer, createHash('sha512').update('verified installer').digest('base64'))
+    await writeFile(installer, 'changed installer')
+    await expect(updater.installDownloadedUpdate()).rejects.toThrow('SHA-512 verification')
+    expect(mocks.once).not.toHaveBeenCalled()
+    expect(mocks.quit).not.toHaveBeenCalled()
+    await writeFile(installer, 'verified installer')
+    await updater.installDownloadedUpdate()
+    expect(mocks.once).toHaveBeenCalledExactlyOnceWith('quit', expect.any(Function))
+    expect(mocks.quit).toHaveBeenCalledOnce()
+    expect(mocks.install).not.toHaveBeenCalled()
+    mocks.once.mock.calls[0]?.[1]({}, exitCode)
+    if (exitCode === 0) expect(mocks.install).toHaveBeenCalledExactlyOnceWith(true, true)
+    else expect(mocks.install).not.toHaveBeenCalled()
+  } finally {
+    await rm(cache, { recursive: true, force: true })
+  }
+})
+
+it('uses the pinned NSIS updater to pass silent and relaunch flags to the installer', async () => {
   const spawn = vi.fn<(command: string, args?: string[]) => void>()
   const cache = tmpdir()
   const installer = join(cache, 'installer.exe')
   const adapter: AppAdapter = {
     version: '1.2.3', name: 'test', isPackaged: true,
     appUpdateConfigPath: join(cache, 'app-update.yml'), userDataPath: cache, baseCachePath: cache,
-    whenReady: async () => {}, quit: vi.fn(), relaunch: vi.fn(), onQuit: handler => { onQuit = handler }
+    whenReady: async () => {}, quit: vi.fn(), relaunch: vi.fn(), onQuit: vi.fn()
   }
   class NativeUpdater extends NsisUpdater {
     async acceptVerifiedInstaller(): Promise<void> {
@@ -99,7 +142,6 @@ it.each([0, 1])('runs the verified NSIS package silently only on a clean exit (%
         installer, null, { version: '1.2.4', files: [file], path: file.url, sha512: file.sha512, releaseDate: '' },
         { url: new URL(`https://updates.example.com/${file.url}`), info: file }, file.url, false
       )
-      this.addQuitHandler()
     }
 
     protected override spawnLog(command: string, args?: string[]): Promise<boolean> {
@@ -109,11 +151,7 @@ it.each([0, 1])('runs the verified NSIS package silently only on a clean exit (%
   }
   const updater = new NativeUpdater(null, adapter)
   updater.logger = null
-  updater.autoInstallOnAppQuit = true
   await updater.acceptVerifiedInstaller()
-  expect(onQuit).toBeDefined()
-  expect(spawn).not.toHaveBeenCalled()
-  onQuit?.(exitCode)
-  if (exitCode === 0) expect(spawn).toHaveBeenCalledExactlyOnceWith(installer, ['--updated', '/S'])
-  else expect(spawn).not.toHaveBeenCalled()
+  expect(updater.install(true, true)).toBe(true)
+  expect(spawn).toHaveBeenCalledExactlyOnceWith(installer, ['--updated', '/S', '--force-run'])
 })
