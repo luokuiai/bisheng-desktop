@@ -88,7 +88,10 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
     }, destination.renderGlyph ? destination.renderGlyph(!inactive) : destination.glyph ?? h(Icon, { name: destination.icon }),
       !compact && h('span', null, label))
     return withHint ? h(Tooltip, {
-      label: h('span', { 'data-workspace-rail-hint': '' }, label), side: 'right', portal: true, disabled: inactive
+      label: h('span', {
+        'data-workspace-rail-hint': '',
+        'data-workspace-rail-hint-kind': destination.kind
+      }, label), side: 'right', portal: true, disabled: inactive
     }, button) : button
   }
 
@@ -104,7 +107,7 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
       id, ref: navigationRef(navRef, inactive), className: compact ? 'dshWorkspaceRail' : 'dshWorkspaceDirectory',
       'aria-hidden': inactive || undefined
     },
-      h('nav', { 'aria-label': compact ? t('quickNavigation') : t('navigation') },
+        h('nav', { 'aria-label': compact ? t('quickNavigation') : t('navigation') },
         h('div', { className: 'dshWorkspaceNavBrand' },
           // Artwork switches with the theme rather than tinting the mark: the
           // brand supplies a dedicated inverse symbol for dark surfaces.
@@ -112,7 +115,7 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
           h('img', { className: 'dshWorkspaceNavMarkDark', src: markDark, alt: compact ? 'TanTan-AI' : '' }),
           !compact && h('strong', null, 'TanTan-AI')),
         destinations.map(destination => h(RouteButton, {
-          key: destination.id, destination, active: destination.id === activeId, t, navigate, openRemote, compact, inactive
+          key: destination.id, destination, active: destination.id === activeId, t, navigate, openRemote, compact, inactive,
         }))),
       !inactive && h('div', { id: 'dsh-workspace-safe-mode-seat', 'data-compact': String(Boolean(compact)) }))
   }

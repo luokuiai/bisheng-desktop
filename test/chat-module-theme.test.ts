@@ -41,10 +41,10 @@ describe('enterprise module page theme', () => {
     }
     expect(chatLayoutCss('darwin')).toContain('dsh-module-caption-drag')
     expect(chatLayoutCss('win32')).not.toContain('dsh-module-caption-drag')
-    expect(chatLayoutCss('darwin')).toContain('grid-template-rows: var(--dsh-workspace-bar, 50px)')
-    expect(chatLayoutCss('win32')).not.toContain('grid-template-rows: var(--dsh-workspace-bar, 50px)')
+    expect(chatLayoutCss('darwin')).toContain('grid-template-rows: var(--dsh-module-caption-height, 40px)')
+    expect(chatLayoutCss('win32')).not.toContain('grid-template-rows: var(--dsh-module-caption-height, 40px)')
     expect(chatLayoutCss('darwin')).toContain('[data-dsh-module-navigation-toggle]')
-    expect(chatLayoutCss('darwin')).toContain('margin-inline-start: 40px')
+    expect(chatLayoutCss('darwin')).toContain('margin-inline-start: 48px')
     expect(chatLayoutCss('win32')).not.toContain('data-dsh-module-navigation-toggle')
   })
   it('matches module routes but never conversation routes', () => {
@@ -128,6 +128,7 @@ describe('enterprise module page theme', () => {
     expect(css).toContain('--border:240 1.4% 28.2%')
     expect(css).toContain('--foreground:210 20% 98%')
     expect(css).toContain('--muted-foreground:212.7 7.2% 70%')
+    expect(css).toContain('--surface-card:53 54 56')
     expect(css).not.toContain('--primary:')
     expect(css).not.toContain('--destructive:')
     expect(css).not.toContain('--brand-500')
@@ -189,7 +190,7 @@ describe('enterprise module page theme', () => {
     } finally { frame.remove() }
   })
 
-  it('styles reachable srcdoc frames on dark module routes and clears them again', () => {
+  it('styles reachable article frames on dark module routes and clears them again', () => {
     const makeDoc = () => {
       const head = { children: [] as Array<{ id: string; textContent: string }> }
       const doc = {
@@ -207,9 +208,11 @@ describe('enterprise module page theme', () => {
     const className = new Set<string>()
     const classList = { contains: (name: string) => className.has(name), toggle: (name: string, force: boolean) => { force ? className.add(name) : className.delete(name) }, add: (name: string) => className.add(name), remove: (name: string) => className.delete(name) }
     const hostHead = fakeHead()
-    const sandbox = { document: { documentElement: { dataset: {} as Record<string, string>, classList }, head: hostHead, getElementById: hostHead.getElementById, createElement: hostHead.createElement, querySelectorAll: () => [article, sandboxed] }, location: { pathname: '/workspace/channel/abc' }, window: { dispatchEvent: () => true }, CustomEvent: class {}, RegExp, WeakSet, MutationObserver: class { observe() {} } }
+    let selector = ''
+    const sandbox = { document: { documentElement: { dataset: {} as Record<string, string>, classList }, head: hostHead, getElementById: hostHead.getElementById, createElement: hostHead.createElement, querySelectorAll: (value: string) => { selector = value; return [article, sandboxed] } }, location: { pathname: '/workspace/channel/abc' }, window: { dispatchEvent: () => true }, CustomEvent: class {}, RegExp, WeakSet, MutationObserver: class { observe() {} } }
     const run = (theme: 'dark' | 'light') => new Function(...Object.keys(sandbox), `return ${moduleThemeScript(theme)}`)(...Object.values(sandbox))
     run('dark')
+    expect(selector).toBe('iframe')
     expect(article.contentDocument.head.children.map(child => child.id)).toEqual(['dsh-host-frame-dark'])
     expect(article.contentDocument.head.children[0]?.textContent).toBe(FRAME_DARK_CSS)
     new Function(...Object.keys(sandbox), `return ${moduleThemeScript('dark', palette, undefined, 'win32')}`)(...Object.values(sandbox))
@@ -224,11 +227,11 @@ describe('enterprise module page theme', () => {
     expect(article.contentDocument.head.children).toHaveLength(1)
     run('dark')
     expect(article.listeners).toHaveLength(1)
-    article.documentCanvas = true
-    run('dark')
-    expect(article.contentDocument.head.children).toHaveLength(0)
-    run('light')
-    expect(article.contentDocument.head.children).toHaveLength(0)
+     article.documentCanvas = true
+     run('dark')
+     expect(article.contentDocument.head.children).toHaveLength(1)
+     run('light')
+     expect(article.contentDocument.head.children).toHaveLength(0)
     expect(FRAME_DARK_CSS).toContain('img,video,canvas')
     expect(FRAME_DARK_CSS.startsWith('html{filter:invert(1) hue-rotate(180deg)')).toBe(true)
   })
