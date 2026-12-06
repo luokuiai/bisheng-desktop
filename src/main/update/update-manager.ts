@@ -66,13 +66,10 @@ export function registerUpdateHandlers(options: { locale?: () => 'en' | 'zh'; as
     if (status.phase !== 'downloaded') throw new Error('No downloaded update is ready to install.')
     if (installQuitRequested) return
     installQuitRequested = true
-    try {
-      if (process.platform === 'darwin') autoUpdater.quitAndInstall()
-      else app.quit()
-    } catch (error) {
+    return autoUpdater.installDownloadedUpdate().catch(error => {
       installQuitRequested = false
       throw error
-    }
+    })
   })
   ipcMain.handle('updates:skip', (_event, version: unknown) => skipUpdate(version))
 }
@@ -217,7 +214,7 @@ export function stopUpdateManager(): void {
 function configureUpdater(): void {
   autoUpdater.autoDownload = false
   autoUpdater.allowDowngrade = false
-  autoUpdater.autoInstallOnAppQuit = true
+  autoUpdater.autoInstallOnAppQuit = false
   autoUpdater.allowPrerelease = false
   autoUpdater.logger = {
     info: (...args: unknown[]) => console.info('[updater]', ...args),
