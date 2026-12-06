@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto'
-import { EventEmitter } from 'node:events'
 import { CancellationToken } from 'builder-util-runtime'
 import type { ResolvedUpdateFileInfo } from 'electron-updater'
-import type { DownloadUpdateOptions } from 'electron-updater/out/AppUpdater'
+import type { DownloadExecutorTask, DownloadUpdateOptions } from 'electron-updater/out/AppUpdater'
 import { ElectronHttpExecutor } from 'electron-updater/out/electronHttpExecutor'
 import { GenericProvider } from 'electron-updater/out/providers/GenericProvider'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -13,23 +12,34 @@ type RequestListener = (details: { url: string }, callback: (result: { cancel: b
 const mocks = vi.hoisted(() => ({
   rosetta: false,
   onBeforeRequest: vi.fn<(listener: RequestListener) => void>(),
-  download: vi.fn(async (_options: DownloadUpdateOptions) => ['update.zip'])
+  download: vi.fn(async (_task: DownloadExecutorTask) => ['update.dmg']),
+  quit: vi.fn(),
+  prepare: vi.fn(),
+  launch: vi.fn()
 }))
 
-const nativeUpdater = new EventEmitter()
 vi.mock('electron', () => ({
-  app: { get runningUnderARM64Translation() { return mocks.rosetta } },
-  get autoUpdater() { return nativeUpdater }
+  app: {
+    get runningUnderARM64Translation() { return mocks.rosetta },
+    getVersion: () => '1.2.2',
+    getPath: () => '/logs',
+    quit: mocks.quit
+  }
 }))
 vi.mock('electron-updater', () => ({
   default: {
-    MacUpdater: class {
+    AppUpdater: class {
       netSession = { webRequest: { onBeforeRequest: mocks.onBeforeRequest } }
-      doDownloadUpdate(options: DownloadUpdateOptions) {
-        return mocks.download(options)
+      executeDownload(task: DownloadExecutorTask) {
+        return mocks.download(task)
       }
+      dispatchUpdateDownloaded() {}
     }
   }
+}))
+vi.mock('../src/main/update/mac-update-installer', () => ({
+  prepareMacUpdate: mocks.prepare,
+  launchMacUpdateInstaller: mocks.launch
 }))
 
 class TestUpdater extends MacUpdater {
@@ -65,14 +75,20 @@ function fixture(offeredFiles: ResolvedUpdateFileInfo[] = files) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks()
+  vi.resetAllMocks()
+  mocks.download.mockImplementation(async task => {
+    await task.done?.({
+      ...task.downloadUpdateOptions.updateInfoAndProvider.info,
+      downloadedFile: '/cache/update.dmg'
+    })
+    return ['/cache/update.dmg']
+  })
   mocks.rosetta = false
   Object.defineProperty(process, 'arch', { value: 'x64' })
 })
 
 afterEach(() => {
   Object.defineProperty(process, 'arch', { value: originalArchitecture })
-  nativeUpdater.removeAllListeners()
 })
 
 it('requires HTTPS for manifest and package requests on the updater session', () => {
@@ -81,7 +97,7 @@ it('requires HTTPS for manifest and package requests on the updater session', ()
   expect(listener).toBeDefined()
   const decide = vi.fn()
   listener?.({ url: 'https://updates.example.test/latest-mac.yml' }, decide)
-  listener?.({ url: 'http://updates.example.test/luokui-ai-mac-x64.zip' }, decide)
+  listener?.({ url: 'http://updates.example.test/luokui-ai-mac-x64.dmg' }, decide)
   expect(decide.mock.calls).toEqual([[{ cancel: false }], [{ cancel: true }]])
 })
 
@@ -89,27 +105,26 @@ it.each([
   ['arm64', false, 'arm64'],
   ['x64', false, 'x64'],
   ['x64', true, 'arm64']
-])('requires the right ZIP on %s (Rosetta %s) and waits for native staging', async (architecture, rosetta, target) => {
+])('downloads the matching DMG on %s (Rosetta %s)', async (architecture, rosetta, target) => {
   Object.defineProperty(process, 'arch', { value: architecture })
   mocks.rosetta = rosetta
-  const missing = fixture(files.filter(file => !file.url.pathname.endsWith(`-${target}.zip`)))
-  await expect(missing.updater.download(missing.options)).rejects.toThrow(`HTTPS ${target} ZIP`)
+  const missing = fixture(files.filter(file => !file.url.pathname.endsWith(`-${target}.dmg`)))
+  await expect(missing.updater.download(missing.options)).rejects.toThrow(`HTTPS ${target} DMG`)
   expect(mocks.download).not.toHaveBeenCalled()
 
   const { updater, options } = fixture()
-  const ready = vi.fn()
-  const downloading = updater.download(options).then(ready)
-  await Promise.resolve()
-  expect(mocks.download).toHaveBeenCalledExactlyOnceWith(options)
-  expect(ready).not.toHaveBeenCalled()
-  nativeUpdater.emit('update-downloaded')
-  await downloading
-  expect(ready).toHaveBeenCalledExactlyOnceWith(['update.zip'])
-  expect(nativeUpdater.eventNames()).toEqual([])
+  await expect(updater.download(options)).resolves.toEqual(['/cache/update.dmg'])
+  expect(mocks.download).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    downloadUpdateOptions: options, fileExtension: 'dmg',
+    fileInfo: expect.objectContaining({
+      url: new URL(`https://updates.example.test/luokui-ai-mac-${target}.dmg`)
+    })
+  }))
+  expect(mocks.quit).not.toHaveBeenCalled()
 })
 
 it('rejects ambiguous, insecure or unverified archives before handing them to the downloader', async () => {
-  const archive = files.find(file => file.url.pathname.endsWith('-x64.zip'))
+  const archive = files.find(file => file.url.pathname.endsWith('-x64.dmg'))
   if (!archive) throw new Error('Missing x64 fixture')
   for (const invalidFiles of [
     [archive, archive],
@@ -118,24 +133,27 @@ it('rejects ambiguous, insecure or unverified archives before handing them to th
     [{ ...archive, url: new URL(`https://user@updates.example.test/${archive.info.url}`) }]
   ]) {
     const { updater, options } = fixture(invalidFiles)
-    await expect(updater.download(options)).rejects.toThrow('HTTPS x64 ZIP')
+    await expect(updater.download(options)).rejects.toThrow('HTTPS x64 DMG')
   }
   expect(mocks.download).not.toHaveBeenCalled()
 })
 
-it('reports native validation failures and removes stale listeners before a retry', async () => {
+it('keeps the app open on preparation or helper failure and quits after a successful retry', async () => {
   const { updater, options } = fixture()
-  const blocked = updater.download(options)
-  nativeUpdater.emit('error', new Error('Code signature did not pass validation'))
-  await expect(blocked).rejects.toThrow('Code signature did not pass validation')
-  expect(nativeUpdater.eventNames()).toEqual([])
-
-  const unavailable = updater.download(options)
-  nativeUpdater.emit('update-not-available')
-  await expect(unavailable).rejects.toThrow('did not stage')
-  expect(nativeUpdater.eventNames()).toEqual([])
-
-  const retry = updater.download(options)
-  nativeUpdater.emit('update-downloaded')
-  await expect(retry).resolves.toEqual(['update.zip'])
+  await expect(updater.installDownloadedUpdate()).rejects.toThrow('No downloaded')
+  await updater.download(options)
+  mocks.prepare.mockRejectedValueOnce(new Error('SHA-512 verification failed'))
+  await expect(updater.installDownloadedUpdate()).rejects.toThrow('SHA-512 verification failed')
+  expect(mocks.launch).not.toHaveBeenCalled()
+  const staging = { target: '/Applications/TanTan-AI.app', workspace: '/Applications/.tantan-upgrade-fixture' }
+  mocks.prepare.mockResolvedValue(staging)
+  mocks.launch.mockRejectedValueOnce(new Error('Cannot spawn helper'))
+  await expect(updater.installDownloadedUpdate()).rejects.toThrow('Cannot spawn helper')
+  expect(mocks.quit).not.toHaveBeenCalled()
+  await updater.installDownloadedUpdate()
+  expect(mocks.prepare).toHaveBeenLastCalledWith(
+    { path: '/cache/update.dmg', sha512: digest, version: '1.2.3' }, process.execPath, process.resourcesPath, '1.2.2'
+  )
+  expect(mocks.launch).toHaveBeenLastCalledWith(staging, '/logs', expect.anything())
+  expect(mocks.quit).toHaveBeenCalledOnce()
 })
