@@ -1353,22 +1353,25 @@ it.each(['/workspace/c/new', '/workspace/knowledge'])('presents body dialogs acr
   } finally { f.host.dispose() }
 })
 
-it.each(['/workspace/capabilities', '/workspace/skills', '/workspace/square'])('keeps Windows detail dialogs in the content region on %s', async path => {
-  vi.stubGlobal('process', { ...process, platform: 'win32' })
+it.each(['win32', 'darwin'] as const)('keeps %s detail dialogs in the content region', async platform => {
+  vi.stubGlobal('process', { ...process, platform })
   const f = fixture()
   try {
     const bounds = { x: 240, y: 56, width: 860, height: 744 }
-    f.host.present(f.owner, { ...presentation, bounds })
-    await flush()
-    const view = fake.views[0], wc = view.webContents
-    await wc.loadURL('https://enterprise.example' + path)
-    view.setBounds.mockClear()
-    for (const open of [true, false]) {
-      wc.emit('ipc-message', { senderFrame: wc.mainFrame }, 'enterprise-chat:modal', { open, path })
+    for (const path of ['/workspace/capabilities', '/workspace/skills', '/workspace/square']) {
+      f.host.present(f.owner, { ...presentation, bounds })
+      await flush()
+      const view = fake.views[0], wc = view.webContents
+      await wc.loadURL('https://enterprise.example' + path)
+      view.setBounds.mockClear()
+      wc.focus.mockClear()
+      for (const open of [true, false]) {
+        wc.emit('ipc-message', { senderFrame: wc.mainFrame }, 'enterprise-chat:modal', { open, path })
+      }
+      expect(view.setBounds.mock.calls).toEqual([[bounds], [bounds]])
+      expect(wc.focus).toHaveBeenCalledTimes(1)
+      expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#141416')
     }
-    expect(view.setBounds.mock.calls).toEqual([[bounds], [bounds]])
-    expect(wc.focus).toHaveBeenCalledTimes(1)
-    expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#141416')
   } finally { f.host.dispose(); vi.unstubAllGlobals() }
 })
 
