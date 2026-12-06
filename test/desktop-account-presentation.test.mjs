@@ -4,6 +4,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { JSDOM } from 'jsdom'
 import { afterEach, expect, it, vi } from 'vitest'
+import * as desktopContent from '../packages/dsh-desktop-client-ui/workspace/static/desktop-shell/desktop-content.js'
 
 let cleanup
 afterEach(async () => { await cleanup?.(); cleanup = undefined; vi.unstubAllGlobals() })
@@ -31,7 +32,9 @@ function hostStyles(colors) {
 
 function runClient(source, dom, readPalette) {
   const { window } = dom
-  vm.runInNewContext(source, {
+  vm.runInNewContext(source.replace("import('/desktop-workspace/desktop-shell/desktop-content.js')", 'loadDesktopContent()'), {
+    loadDesktopContent: async () => desktopContent,
+    setTimeout: window.setTimeout.bind(window), clearTimeout: window.clearTimeout.bind(window),
     window, document: window.document, MutationObserver: window.MutationObserver,
     ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
     queueMicrotask: window.queueMicrotask.bind(window),

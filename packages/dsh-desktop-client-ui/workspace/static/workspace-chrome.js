@@ -1,5 +1,7 @@
 // The titlebar is loaded independently of the heavier page catalogue. The two
 // surfaces share Harness's React instance and navigation controller.
+import { createDesktopNavigation } from './desktop-shell/desktop-navigation.js'
+import { createDesktopTitlebar } from './desktop-shell/desktop-titlebar.js'
 const localEntries = [
   { id: '/chat', kind: 'local', route: '/chat', icon: 'chat' }
 ]
@@ -33,9 +35,7 @@ export function sidebarShortcut(event, binding, macos) {
       binding.modifiers.includes(name) === [event.ctrlKey, event.metaKey, event.altKey, event.shiftKey][i])
 }
 
-const pageKey = path => path.startsWith('/admin/') ? 'admin' : path.slice(1)
 const activeRoute = (path, dest) => path === dest || path.startsWith(dest + '/')
-const mark = '/desktop-workspace/luokui-ai-logo.png'
 const iconFile = '/desktop-workspace/workspace-icons.svg'
 const EMPTY_STATE = {}
 const EMPTY_SUBSCRIBE = () => () => {}
@@ -72,48 +72,8 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
       h('use', { href: iconFile + '#' + name }))
   }
 
-  function RouteButton({ destination, active, t, navigate, openRemote, compact, inactive }) {
-    const label = destination.label || t(destination.labelKey || pageKey(destination.route))
-    const dest = destination.route
-    const open = destination.open ?? (() => destination.kind === 'remote'
-      ? (openRemote ? openRemote(destination.moduleId) : navigate(dest))
-      : navigate(dest))
-    const withHint = compact && Tooltip
-    const button = h('button', {
-      type: 'button', className: 'dshWorkspaceRoute', 'data-workspace-route': dest,
-      'data-workspace-kind': destination.kind,
-      title: withHint ? undefined : label, 'aria-label': label, 'aria-current': active ? 'page' : undefined,
-      onClick: open
-    }, destination.renderGlyph ? destination.renderGlyph(!inactive) : destination.glyph ?? h(Icon, { name: destination.icon }),
-      !compact && h('span', null, label))
-    return withHint ? h(Tooltip, {
-      label: h('span', {
-        'data-workspace-rail-hint': '',
-        'data-workspace-rail-hint-kind': destination.kind
-      }, label), side: 'right', portal: true, disabled: inactive
-    }, button) : button
-  }
-
-  // The Harness host and template builds can use different React majors.
-  // Set the native boolean attribute directly so hidden controls are inert in both.
-  const navigationRef = (ref, inactive) => node => {
-    if (ref) ref.current = node
-    node?.toggleAttribute('inert', inactive)
-  }
-
-  function DirectoryNav({ id, compact, destinations, activeId, t, navigate, openRemote, navRef, inactive }) {
-    return h('aside', {
-      id, ref: navigationRef(navRef, inactive), className: compact ? 'dshWorkspaceRail' : 'dshWorkspaceDirectory',
-      'aria-hidden': inactive || undefined
-    },
-        h('nav', { 'aria-label': compact ? t('quickNavigation') : t('navigation') },
-        h('div', { className: 'dshWorkspaceNavBrand' },
-          h('img', { src: mark, alt: compact ? 'LUOKUI-AI' : '' }), !compact && h('strong', null, 'LUOKUI-AI')),
-        destinations.map(destination => h(RouteButton, {
-          key: destination.id, destination, active: destination.id === activeId, t, navigate, openRemote, compact, inactive,
-        }))),
-      !inactive && h('div', { id: 'dsh-workspace-safe-mode-seat', 'data-compact': String(Boolean(compact)) }))
-  }
+  const DesktopNavigation = createDesktopNavigation(React, { Tooltip, Icon })
+  const DesktopTitlebar = createDesktopTitlebar(React, { Icon })
 
   return function WorkspaceChrome({ path, native = false, navigation, shortcuts, t }) {
     const [compact, setCompact] = React.useState(true)
@@ -259,27 +219,8 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
     }, [scene])
     const navigate = navigation.navigate
     const openRemote = moduleId => navigation.openRemoteModule?.(moduleId)
-    const tool = (icon, label, activate, extra = {}) => h('button', {
-      type: 'button', className: 'dshWorkspaceTool', 'aria-label': label, title: label, onClick: activate, ...extra
-    }, h(Icon, { name: icon }))
     return h(React.Fragment, null,
-      h('header', { ref: headerRef, className: 'dshWorkspaceToolbar', 'aria-label': t('toolbar') },
-        scene === 'chat' && h('span', { className: 'dshModeDragHole', 'aria-hidden': 'true' }),
-        h('div', { className: 'dshWorkspaceToolbarStart' },
-          tool('sidebar', t(compact ? 'expand' : 'collapse'), toggle, {
-            ref: toggleRef, 'aria-expanded': !compact, 'aria-controls': directoryId, 'data-workspace-sidebar-toggle': '',
-            onMouseDown: event => {
-              if (event.button === 0 && document.activeElement?.matches('textarea,input,[contenteditable="true"]')) event.preventDefault()
-            }
-          }),
-          path.startsWith('/templates/') && tool('templates', t('templates'), () => navigate('/templates'))),
-        h('div', { className: 'dshWorkspaceToolbarEnd' },
-          sessionToolbar && h('div', { 'data-workspace-session-toolbar': '' }),
-          h('div', { className: 'dshWorkspaceTools' },
-            h('span', { 'data-workspace-actions-slot': '', className: 'dshWorkspacePortal dshWorkspaceActions' }),
-            h('span', { 'data-workspace-right-sidebar-slot': '' })))),
-      h(DirectoryNav, { compact: true, destinations, activeId, t, navigate, openRemote, navRef: railRef, inactive: !compact }),
-      h(DirectoryNav, { id: directoryId, destinations, activeId, t, navigate, openRemote, navRef, inactive: compact }),
-      h('div', { className: 'dshWorkspaceAccount', 'data-workspace-account-slot': accountPlacement }))
+      h(DesktopTitlebar, { headerRef, scene, compact, toggle, toggleRef, directoryId, path, navigate, sessionToolbar, t }),
+      h(DesktopNavigation, { compact, directoryId, destinations, activeId, t, navigate, openRemote, railRef, navRef }))
   }
 }

@@ -23,6 +23,9 @@
     "agent"
   ],
   "scripts": {
+    "ui:migration:check": "node scripts/ui-package-migration.mjs",
+    "ui:integration:verify": "node scripts/verify-local-ui-integration.mjs",
+    "dev:owned-plugin-manager": "node scripts/run-owned-plugin-manager.mjs",
     "postinstall": "patch-package && node scripts/prepare-reference-icons.mjs && node scripts/install-brand-assets.mjs && npm run workspace:prepare && install-electron --no",
     "dev": "npm run workspace:prepare && npm run reference-icons:prepare && npm run office:prepare && npm run ppt:build && node scripts/run-desktop-development.mjs dev",
     "build": "npm run workspace:prepare && npm run reference-icons:prepare && npm run office:prepare && npm run ppt:build && electron-vite build",

@@ -9,6 +9,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { SlotCore, resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots'
 import { installedWorkspaceTooltip } from './helpers/workspace-tooltip-fixture.mjs'
 import * as workspaceChrome from '../packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.js'
+import * as desktopContent from '../packages/dsh-desktop-client-ui/workspace/static/desktop-shell/desktop-content.js'
 import * as workConversation from '../packages/dsh-desktop-client-ui/workspace/static/work-conversation.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -150,6 +151,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
   } }
   const source = await readFile(process.env.DSH_TEST_HOST_DIALOG_CLIENT_SOURCE || 'packages/dsh-desktop-client-ui/client.js', 'utf8')
   const client = source.replace("import('/desktop-workspace/workspace-chrome.js')", 'loadWorkspaceChrome()')
+    .replace("import('/desktop-workspace/desktop-shell/desktop-content.js')", 'loadDesktopContent()')
     .replace("import('/desktop-workspace/chat-controls.js')", 'loadChatControls()')
     .replace("import('/desktop-workspace/work-conversation.js')", 'loadWorkConversation()')
     .replaceAll("import('/desktop-workspace/host-runtime.js')", 'Promise.resolve(hostRuntime)')
@@ -157,9 +159,10 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     .replace("import('/desktop-workspace/pages.js')", 'getWorkspacePages()')
     .replace("import('/desktop-workspace/xel.js')", 'Promise.resolve(null)')
   let hostBound = false
-  new Function('hostRuntime', 'loadWorkspaceChrome', 'loadChatControls', 'loadWorkConversation', 'loadWorkModelPicker', 'getWorkspacePages', client)(
+  new Function('hostRuntime', 'loadWorkspaceChrome', 'loadDesktopContent', 'loadChatControls', 'loadWorkConversation', 'loadWorkModelPicker', 'getWorkspacePages', client)(
     { bindHost() { hostBound = true } },
     navigationOptions.loadWorkspaceChrome ?? (async () => workspaceChrome),
+    navigationOptions.loadDesktopContent ?? (async () => desktopContent),
     async () => {
       if (!hostBound) throw new Error('Chat controls require the Harness React runtime')
       return navigationOptions.chatControls ?? null
@@ -371,6 +374,41 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
   }
 }
 const mountWorkspaceRoutes = (connected = false) => mount(connected, {}, false, undefined, false, { workspaceRoutes: true })
+
+it('waits for the independent content module before mounting Work and wiring native presentation', async () => {
+  let resolveContent
+  const ready = new Promise(resolve => { resolveContent = resolve })
+  const mounted = vi.fn()
+  function Work({ body }) {
+    React.useEffect(mounted, [])
+    return body
+  }
+  const view = await mount(false, {}, false, undefined, false, {
+    loadDesktopContent: () => ready,
+    renderWork: body => React.createElement(Work, { body })
+  })
+  expect(mounted).not.toHaveBeenCalled()
+  expect(container.querySelector('#dsh-panel-work')).toBeNull()
+  expect(container.querySelector('[role="status"]')).not.toBeNull()
+  await act(async () => resolveContent(desktopContent))
+  expect(mounted).toHaveBeenCalledOnce()
+  expect(container.querySelector('[data-desktop-shell-content]')).not.toBeNull()
+  const draft = view.draft()
+  await view.panel('plugins')
+  expect(view.draft()).toBe(draft)
+  expect(mounted).toHaveBeenCalledOnce()
+  expect(window.dshEnterpriseChat.present).toHaveBeenCalled()
+})
+
+it('retains the content import failure for the existing renderer recovery boundary', async () => {
+  const failure = new Error('Content component response failed')
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await expect(mount(false, {}, false, undefined, false, {
+    loadDesktopContent: async () => { throw failure }
+  })).rejects.toThrow('Content component response failed')
+  expect(log).toHaveBeenCalledWith('[desktop-shell] Loading content component failed', failure)
+  expect(container.querySelector('#dsh-panel-work')).toBeNull()
+})
 
 it('closes transient overlays before the workspace destination changes', async () => {
   const close = vi.fn()

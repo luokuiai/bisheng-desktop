@@ -1524,14 +1524,28 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         : state.nativeWork && state.workLanding && !state.panelOpen
     }
 
+    let DesktopContentSeat
     function DesktopModeSeat({ navigation, fallback, ...props }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
       React.useEffect(() => navigation.start(), [navigation])
       if (navigation.workspaceEnabled && !state.workspacePath && fallback !== undefined) return fallback
-      return React.createElement(DesktopModes, { navigation, ...props })
+      // Resolve the presentation module before mounting its controller and Work
+      // tree. A loading fallback must never mount a second copy of Work.
+      DesktopContentSeat ??= React.lazy(() => import('/desktop-workspace/desktop-shell/desktop-content.js').then(module => {
+        const DesktopContent = module.createDesktopContent(React)
+        return { default: function DesktopContentController(owner) {
+          return React.createElement(DesktopModes, { ...owner, DesktopContent })
+        } }
+      }).catch(error => {
+        console.error('[desktop-shell] Loading content component failed', error)
+        throw error
+      }))
+      return React.createElement(React.Suspense, {
+        fallback: React.createElement('div', { className: 'dshWorkspaceStartup', role: 'status' }, props.t('loading'))
+      }, React.createElement(DesktopContentSeat, { navigation, ...props }))
     }
 
-    function DesktopModes({ work, rightbarWidth, resizeHandle, navigation, t, locale, slots, shortcuts, botSidebarText }) {
+    function DesktopModes({ DesktopContent, work, rightbarWidth, resizeHandle, navigation, t, locale, slots, shortcuts, botSidebarText }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
       const { mode, settingsOpen, settingsSurface } = state
       const inChatWorkspace = state.workspacePath === '/chat'
@@ -1803,34 +1817,35 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         void window.dshEnterpriseChat?.present({ visible: false, bounds: { x: 0, y: 48, width: 0, height: 0 }, theme: 'light' }).catch(() => {})
       }, [])
       const showLegacyModePicker = !state.workspacePath && !settingsOpen && canPickMode(state)
-      return React.createElement('div', {
-        className: 'dshModes', 'data-dsh-workspace-dock': workspaceDockOpen ? '' : undefined,
-        'data-workspace-native-dock': nativeWorkDock ? '' : undefined
-      },
-        !state.workspacePath && document.documentElement.dataset.platform === 'darwin' && slots.entriesOfSlot &&
+      return React.createElement(DesktopContent, {
+        workspaceDockOpen, nativeWorkDock, workSeat, workLabel: t('work'), workVisible, animateWork,
+        onWorkTransitionEnd: event => { if (event.propertyName === 'clip-path') setAnimateWork(false) },
+        rightbarWidth, work, resizeHandle,
+        leading: !state.workspacePath && document.documentElement.dataset.platform === 'darwin' && slots.entriesOfSlot &&
           React.createElement(BotSidebarToggle, { slots, shortcuts, t: botSidebarText }),
-        state.signInPromptOpen && React.createElement(Modal, {
+        overlay: state.signInPromptOpen && React.createElement(Modal, {
           open: true, title: t('signInTitle'), closeLabel: t('close'), onClose: navigation.dismissSignIn,
           footer: React.createElement('div', { className: 'dshChatSignInActions' },
             React.createElement(Button, { type: 'button', variant: 'outline', onClick: navigation.dismissSignIn }, t('continueWork')),
             React.createElement(Button, { type: 'button', variant: 'primary', onClick: navigation.signIn }, t('signIn')))
         }, React.createElement('p', { className: 'dshChatSignInDescription' }, t('signInDescription'))),
-        showLegacyModePicker && React.createElement('header', { className: 'dshModesHeader' },
+        header: showLegacyModePicker && React.createElement('header', { className: 'dshModesHeader' },
           React.createElement(ModeTabs, { mode, select: navigation.choose, t, onAnimate: setAnimateWork })),
-        React.createElement('section', { ref: workSeat, id: 'dsh-panel-work', role: 'tabpanel', 'aria-label': t('work'), hidden: !workVisible, className: 'dshModeBody dshWorkContent', 'data-reveal-controls': animateWork, onTransitionEnd: event => { if (event.propertyName === 'clip-path') setAnimateWork(false) }, style: { '--dsh-work-rightbar-width': `${rightbarWidth ?? 0}px` } },
-          React.createElement('span', { className: 'dshWorkspacePageDrag', 'aria-hidden': true }), work, resizeHandle),
-        workspaceView && React.createElement(WorkspaceView, { navigation, path: state.workspacePath, arrival, t }),
-        state.remotePageId && React.createElement('section', {
-          ref: remoteSeat, id: 'dsh-panel-remote', role: 'tabpanel', 'aria-label': t('chat'),
-          className: 'dshModeBody dshRemoteContent', 'data-dsh-remote-module': state.remotePageId,
-          'data-dsh-guest-navigation-toggle': state.phase === 'ready' && !hostedApp ? '' : undefined
-        }, hostedApp ? React.createElement(HostedAppContent, { key: hostedAppSlug, app: hostedApp, seat: hostedSeat, sourcePath: state.path, t }) : null),
-        React.createElement('section', { ref: panel, id: 'dsh-panel-chat', role: 'tabpanel', 'aria-label': t('chat'), hidden: !nativeChat, className: 'dshModeBody' },
-          hostedApp && !state.remotePageId ? React.createElement(HostedAppContent, { key: hostedAppSlug, app: hostedApp, seat: hostedSeat, sourcePath: state.path, t }) : React.createElement('div', { className: 'dshChatStatus', role: 'status' },
+        workspace: workspaceView && React.createElement(WorkspaceView, { navigation, path: state.workspacePath, arrival, t }),
+        remote: state.remotePageId ? {
+          seat: remoteSeat, label: t('chat'), id: state.remotePageId,
+          showNavigationToggle: state.phase === 'ready' && !hostedApp,
+          children: hostedApp ? React.createElement(HostedAppContent, { key: hostedAppSlug, app: hostedApp, seat: hostedSeat, sourcePath: state.path, t }) : null
+        } : null,
+        chat: {
+          seat: panel, label: t('chat'), visible: nativeChat,
+          children: hostedApp && !state.remotePageId ? React.createElement(HostedAppContent, { key: hostedAppSlug, app: hostedApp, seat: hostedSeat, sourcePath: state.path, t }) : React.createElement('div', { className: 'dshChatStatus', role: 'status' },
             React.createElement('p', null, state.phase === 'error' ? t('error') : state.phase === 'ready' ? '' : t('loading')),
-            state.connected && state.phase === 'error' && React.createElement('button', { type: 'button', onClick: () => { void window.dshEnterpriseChat.retry().catch(() => {}) } }, t('retry')))),
-        showWorkspaceModePicker && React.createElement('div', { ref: modePicker, className: 'dshWorkspaceModePicker' },
-          React.createElement(WorkspaceModePicker, { mode, select: navigation.choose, t })))
+            state.connected && state.phase === 'error' && React.createElement('button', { type: 'button', onClick: () => { void window.dshEnterpriseChat.retry().catch(() => {}) } }, t('retry')))
+        },
+        modePicker: showWorkspaceModePicker ? { seat: modePicker,
+          children: React.createElement(WorkspaceModePicker, { mode, select: navigation.choose, t }) } : null
+      })
     }
     const NAV_ICON_PATHS = {
       new: 'M12 20H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7M16 16v6m-3-3h6M7 8h10M7 12h5',
