@@ -214,6 +214,8 @@ BoardUI 的设置原型、桌面设置与消息共用 `CloseButton`，用显式 
 
 独立的插件管理页通过 `dsh-client-ui-plugin-manager@0.2.1-rc.2` 的 `plugins.controls` slot 复用同一套 BoardUI 控件。添加插件及其菜单触发器、刷新和详情操作沿用原有回调、键盘交互及禁用条件，插件包和条目开关继续由管理页维护状态。资源不可用时回退到 Harness 控件。上游开放等价的组件覆盖接口后移除该接缝，行为回归见 `test/plugin-manager-controls.test.mjs`。
 
+工作区内的插件管理页保持页头与列表的自然高度，长列表不压缩页头；标题使用自身行高，按钮保留控件自身高度，不继承页头的百分比高度。标题、刷新和添加操作通过原有 `data-plugin-panel` 与 `data-window-drag` 标记吸附在滚动区域顶部，并使用主题底色遮住下方滚动卡片。这是宿主样式调整，不改变插件管理、安装或加载协议。`node scripts/verify-plugin-manager-scroll.mjs` 使用已安装的页面与生产样式，在隔离 Electron Profile 中验证空列表、长列表、深浅主题、窄窗口、标题位置、按钮点击和实验性插件返回操作，同时覆盖 Board UI 与回退控件；Windows 样式分支在 macOS Chromium 中覆盖，Windows 原生窗口仍需单独验收。
+
 插件详情页的标题区在 macOS 可拖动窗口。Board UI 开关在可见的外层标签上使用 Harness 的 `data-window-drag-recall`，让整个开关轨道都能接收点击。详情页回归覆盖开关的拖拽排除标记、企业插件启停回调与受控状态更新。
 
 自动化任务管理页通过 `dsh-client-ui-schedule@0.2.1-rc.2` 声明的 `schedule.controls` 单占用根插槽，复用桌面 Board UI 按钮和单选分段控件。状态筛选由 Harness 管理，插槽接收本地化选项、当前值和变更回调。Windows 和 macOS 共用知识空间样式的分段控件。页头和空态新建、重试及详情操作继续调用原有逻辑。缺少桌面控件时由 Harness 渲染原按钮。接缝限于任务管理页的客户端渲染，沿用现有资源和插件加载路径。上游提供等价覆盖接口后可移除此补丁。回归见 `test/schedule-controls.test.mjs`。
