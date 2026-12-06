@@ -181,6 +181,34 @@ it('keeps plugin switches controlled and blocks interaction while busy or locked
   expect(toggle(optional).closest('[title]').title).toBe('reasonManagementRequired')
 })
 
+it('keeps the Board UI experimental-list back button at its own height on macOS', async () => {
+  const style = document.head.appendChild(document.createElement('style'))
+  const platform = document.documentElement.dataset.platform
+  document.documentElement.dataset.platform = 'darwin'
+  document.body.dataset.dshWorkspaceScene = 'workspace'
+  container.classList.add('dshWorkContent')
+  try {
+    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    const page = managerFixture(true)
+    await page.render()
+    await act(async () => button('moreAction').click())
+    await page.render()
+    const back = container.querySelector('[data-plugin-more-head] [aria-label="backToList"]')
+    expect(back).not.toBeNull()
+    expect(back.closest('.dshSettingsControl').style.display).toBe('contents')
+    expect(getComputedStyle(back).height).not.toBe('100%')
+    await act(async () => back.click())
+    await page.render()
+    expect(button('addPlugin')).not.toBeUndefined()
+    expect(container.querySelector('[data-plugin-more-head]')).toBeNull()
+  } finally {
+    style.remove()
+    delete document.body.dataset.dshWorkspaceScene
+    if (platform === undefined) delete document.documentElement.dataset.platform
+    else document.documentElement.dataset.platform = platform
+  }
+})
+
 it('keeps the visible detail switch clickable inside the draggable header', async () => {
   const page = managerFixture(true)
   const name = `enterprise:${'a'.repeat(64)}:${'b'.repeat(32)}`
