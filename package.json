@@ -510,6 +510,12 @@
     "detectUpdateChannel": false,
     "artifactName": "luokui-ai-${os}-${arch}.${ext}",
     "mac": {
+      "extraResources": [
+        {
+          "from": "build/mac-update-installer.sh",
+          "to": "mac-update-installer.sh"
+        }
+      ],
       "notarize": false,
       "identity": "-",
       "forceCodeSigning": true,

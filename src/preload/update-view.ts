@@ -12,8 +12,8 @@ export function updateDownloadLabel(status: UpdateStatus, locale: UpdateLocale, 
 }
 
 export function updateInstallLabel(locale: UpdateLocale, busy: boolean): string {
-  if (busy) return locale === 'zh' ? '正在退出…' : 'Quitting…'
-  return locale === 'zh' ? '退出并安装' : 'Quit and install'
+  if (busy) return locale === 'zh' ? '正在准备安装…' : 'Preparing installation…'
+  return locale === 'zh' ? '安装并重启' : 'Install and restart'
 }
 
 export function shouldShowUpdate(status: UpdateStatus, allowManualPresentation = true): boolean {
@@ -65,7 +65,7 @@ export function updateHeadline(status: UpdateStatus, locale: UpdateLocale): Upda
       return {
         title: zh ? `检测到新版本 ${version}` : `New version ${version} available`,
         description: status.downloadMode === 'in-app'
-          ? (zh ? '点击“更新”后开始后台下载，下载完成后将在退出应用时安装。' : 'Click “Update” to download in the background. The update installs when you quit the app.')
+          ? (zh ? '点击“更新”后开始后台下载，下载完成后可安装并重启。' : 'Click “Update” to download in the background. Once it is ready, you can install and restart.')
           : zh
           ? `${version} 已发布。点击“更新”将在浏览器中下载安装包。`
           : `${version} is available. Click “Update” to download the installer in your browser.`
@@ -78,7 +78,7 @@ export function updateHeadline(status: UpdateStatus, locale: UpdateLocale): Upda
     case 'downloaded':
       return {
         title: zh ? '更新已下载' : 'Update downloaded',
-        description: zh ? '请先保存工作。应用退出后会自动安装更新。' : 'Save your work. The update installs automatically after the app quits.'
+        description: zh ? '请先保存工作。确认安装后，应用会退出、安装更新并重新打开。' : 'Save your work. When you confirm, the app will quit, install the update, and reopen.'
       }
     case 'external-download':
       return {

@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
     autoInstallOnAppQuit: true,
     checkForUpdates: vi.fn(),
     downloadUpdate: vi.fn(),
-    quitAndInstall: vi.fn(),
+    installDownloadedUpdate: vi.fn(),
     on: vi.fn()
   }
 }))
@@ -75,6 +75,7 @@ beforeEach(async () => {
   mocks.updater.on.mockImplementation((event: string, listener: (...args: unknown[]) => void) => {
     mocks.listeners.set(event, listener)
   })
+  mocks.updater.installDownloadedUpdate.mockResolvedValue(undefined)
   mocks.updater.checkForUpdates.mockImplementation(async () => {
     emit('checking-for-update')
     emit('update-not-available')
@@ -97,7 +98,7 @@ it('checks the stable feed on manual request and reports the current version', a
   expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
   expect(manager.getUpdateStatus()).toMatchObject({ phase: 'up-to-date', manual: true })
   expect(mocks.updater).toMatchObject({
-    autoDownload: false, allowDowngrade: false, allowPrerelease: false, autoInstallOnAppQuit: true
+    autoDownload: false, allowDowngrade: false, allowPrerelease: false, autoInstallOnAppQuit: false
   })
 })
 
@@ -143,7 +144,7 @@ it.each(['win32', 'darwin'])('does not initialize or check updates on %s when th
   expect(mocks.updater.checkForUpdates).not.toHaveBeenCalled()
   await manager.openUpdateDownload()
   expect(mocks.updater.downloadUpdate).not.toHaveBeenCalled()
-  expect(mocks.updater.quitAndInstall).not.toHaveBeenCalled()
+  expect(mocks.updater.installDownloadedUpdate).not.toHaveBeenCalled()
 })
 
 it('keeps packages without an explicit update policy disabled', async () => {
@@ -222,15 +223,19 @@ it.each(['win32', 'darwin'])('downloads on %s after a trusted click and only ins
   expect(manager.skipUpdate('1.0.2').phase).toBe('downloaded')
   expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
   expect(mocks.updater.downloadUpdate).toHaveBeenCalledOnce()
-  expect(mocks.updater.autoInstallOnAppQuit).toBe(true)
+  expect(mocks.updater.autoInstallOnAppQuit).toBe(false)
   expect(mocks.quit).not.toHaveBeenCalled()
-  expect(mocks.updater.quitAndInstall).not.toHaveBeenCalled()
+  expect(mocks.updater.installDownloadedUpdate).not.toHaveBeenCalled()
   expect(() => install?.({})).toThrow('Untrusted update sender')
   expect(mocks.quit).not.toHaveBeenCalled()
-  install?.(sender)
-  install?.(sender)
-  expect(mocks.quit).toHaveBeenCalledTimes(platform === 'win32' ? 1 : 0)
-  expect(mocks.updater.quitAndInstall).toHaveBeenCalledTimes(platform === 'darwin' ? 1 : 0)
+  mocks.updater.installDownloadedUpdate.mockRejectedValueOnce(new Error('Installation path is not writable'))
+  const attempt = install?.(sender)
+  expect(install?.(sender)).toBeUndefined()
+  await expect(attempt).rejects.toThrow('Installation path is not writable')
+  expect(manager.getUpdateStatus().phase).toBe('downloaded')
+  await install?.(sender)
+  expect(install?.(sender)).toBeUndefined()
+  expect(mocks.updater.installDownloadedUpdate).toHaveBeenCalledTimes(2)
 })
 
 it.each(['win32', 'darwin'])('reports download failures on %s and supports retry after checking', async platform => {
@@ -268,5 +273,5 @@ it('does not expose the removed version-list and rollback handlers', () => {
   expect(mocks.ipc.has('updates:install-version')).toBe(false)
   expect(mocks.ipc.has('updates:install')).toBe(false)
   expect(mocks.ipc.has('updates:download')).toBe(false)
-  expect(mocks.updater.quitAndInstall).not.toHaveBeenCalled()
+  expect(mocks.updater.installDownloadedUpdate).not.toHaveBeenCalled()
 })

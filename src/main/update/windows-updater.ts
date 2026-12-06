@@ -1,3 +1,7 @@
+import { app } from 'electron'
+import { createHash } from 'node:crypto'
+import { createReadStream } from 'node:fs'
+import { lstat } from 'node:fs/promises'
 import electronUpdater from 'electron-updater'
 import type { DownloadUpdateOptions } from 'electron-updater/out/AppUpdater'
 
@@ -8,6 +12,20 @@ export class WindowsUpdater extends electronUpdater.NsisUpdater {
     this.netSession.webRequest.onBeforeRequest(({ url }, callback) => {
       callback({ cancel: !url.startsWith('https://') })
     })
+  }
+
+  async installDownloadedUpdate(): Promise<void> {
+    const installer = this.installerPath
+    const digest = this.downloadedUpdateHelper?.downloadedFileInfo?.sha512
+    if (!installer || !digest) throw new Error('No downloaded Windows installer is ready.')
+    if (!(await lstat(installer)).isFile()) throw new Error('The downloaded Windows installer is not a regular file.')
+    const hash = createHash('sha512')
+    for await (const chunk of createReadStream(installer)) hash.update(chunk)
+    if (hash.digest('base64') !== digest) throw new Error('The downloaded Windows update failed SHA-512 verification.')
+    app.once('quit', (_event, exitCode) => {
+      if (exitCode === 0) this.install(true, true)
+    })
+    app.quit()
   }
 
   protected override async doDownloadUpdate(options: DownloadUpdateOptions): Promise<string[]> {

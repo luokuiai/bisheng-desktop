@@ -76,7 +76,7 @@ describe('desktop update presentation at the IPC boundary', () => {
     expect(ui.shadow.querySelector('.primary')).toBeNull()
     ui.emit(status('downloaded', offer))
     const install = () => required(ui.shadow.querySelector<HTMLButtonElement>('.primary'))
-    const label = locale === 'zh' ? '退出并安装' : 'Quit and install'
+    const label = locale === 'zh' ? '安装并重启' : 'Install and restart'
     await vi.waitFor(() => expect(install().textContent).toBe(label))
     expect(ipc.invoke).not.toHaveBeenCalledWith('updates:quit-and-install')
     ipc.invoke.mockRejectedValueOnce(new Error('Could not quit'))
