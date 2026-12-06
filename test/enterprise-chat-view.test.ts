@@ -8,10 +8,10 @@ import { parseChatPresentation } from '../src/shared/enterprise-chat-view'
 import { parseWebSession } from '../src/main/enterprise/web-session'
 
 const fake = vi.hoisted(() => ({ views: [] as any[], sessions: [] as any[], hangLoads: false, loadFailures: 0, loadErrorCode: 'ERR_CONNECTION_RESET', emitCloseAsGone: false, loadLanding: undefined as string | undefined, packaged: true }))
-const tooltip = vi.hoisted(() => ({
+  const tooltip = vi.hoisted(() => ({
   create: vi.fn(), ignoreMouse: vi.fn(), paint: vi.fn(async (_script: string) => {}), setBounds: vi.fn(),
   zoom: vi.fn(), show: vi.fn(), hide: vi.fn(), destroy: vi.fn(), load: vi.fn(async (_url: string) => {})
-}))
+  }))
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events')
   return {
@@ -110,12 +110,16 @@ describe('native navigation tooltip', () => {
       const view = fake.views[0]
       f.host.present(f.owner, { ...remote, railHint })
       await flush()
-      expect(tooltip.create).toHaveBeenCalledWith(expect.objectContaining({ parent: f.owner, focusable: false, show: false, transparent: true }))
+      expect(tooltip.create).toHaveBeenCalledWith(expect.objectContaining({
+        parent: f.owner, focusable: false, show: false, transparent: true, backgroundColor: '#00000000',
+        webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true }
+      }))
       expect(tooltip.ignoreMouse).toHaveBeenCalledWith(true)
       expect(tooltip.zoom).toHaveBeenCalledWith(1.5)
       expect(tooltip.setBounds).toHaveBeenCalledWith({ x: -213, y: 219, width: 111, height: 39 })
       expect(tooltip.show).toHaveBeenCalledOnce()
       expect(tooltip.paint).toHaveBeenCalledWith(expect.stringContaining(railHint.text))
+      expect(tooltip.paint).toHaveBeenCalledWith(expect.stringContaining('Object.assign(label.style,'))
       expect(view.webContents.executeJavaScript.mock.calls.flat().join(' ')).not.toContain(railHint.text)
       f.host.present(f.owner, { ...remote, railHint })
       await flush()

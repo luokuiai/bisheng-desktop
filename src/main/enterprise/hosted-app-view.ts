@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { session, WebContentsView, type BrowserWindow, type Rectangle, type Session } from 'electron'
+import { session, webFrameMain, WebContentsView, type BrowserWindow, type Rectangle, type Session } from 'electron'
 import type { EnterpriseHostedAppState, EnterprisePalette } from '../../shared/enterprise-chat-view'
-import { MODULE_THEME_CSS, moduleThemeScript } from './chat-module-theme'
+import { FRAME_DARK_CSS, MODULE_THEME_CSS, moduleThemeScript } from './chat-module-theme'
 import type { EnterpriseWebSession } from './web-session'
 
 const LOAD_TIMEOUT_MS = 45_000
@@ -9,6 +9,20 @@ const NETWORK_REQUESTS = { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss:
 /** The preview route only consumes these parameters; anything else keeps the link external. */
 const KNOWLEDGE_FILE_PARAMS = new Set(['name', 'type', 'spaceId'])
 const MAX_QUERY_VALUE = 512
+
+function frameThemeScript(theme: 'light' | 'dark'): string {
+  if (theme === 'light') return `document.getElementById('dsh-host-frame-dark')?.remove()`
+  return `(() => {
+    const styleId = 'dsh-host-frame-dark'
+    let style = document.getElementById(styleId)
+    if (!style) {
+      style = document.createElement('style')
+      style.id = styleId
+      ;(document.head || document.documentElement).appendChild(style)
+    }
+    style.textContent = ${JSON.stringify(FRAME_DARK_CSS)}
+  })()`
+}
 
 export interface HostedApplication {
   kind: EnterpriseHostedAppState['kind']
@@ -177,6 +191,15 @@ export class HostedAppView {
     contents.on('did-finish-load', () => {
       if (this.active !== active || active.view !== view) return
       this.applyTheme(active, true)
+      this.applyFrameTheme(active)
+    })
+    contents.on('did-frame-finish-load', (_event, isMainFrame, frameProcessId, frameRoutingId) => {
+      if (this.active !== active || active.view !== view || isMainFrame || active.target.kind !== 'knowledge-file') return
+      const frame = webFrameMain.fromId(frameProcessId, frameRoutingId)
+      if (!frame) return
+      const appearance = this.appearance?.()
+      if (!appearance) return
+      void frame.executeJavaScript(frameThemeScript(appearance.theme)).catch(() => this.note('[enterprise-app] frame_theme_delivery_failed'))
     })
     contents.once('render-process-gone', () => this.fail(active, 'renderer_gone'))
     contents.once('destroyed', () => {
@@ -221,7 +244,7 @@ export class HostedAppView {
 
   /** Preview pages are platform documents, so they follow the host palette like module routes. */
   private applyTheme(active: OpenApplication, styles: boolean): void {
-    if (active.target.kind !== 'knowledge-file') return
+    if (active.target.kind !== 'app' && active.target.kind !== 'knowledge-file') return
     const contents = active.view?.webContents
     if (!contents || contents.isDestroyed()) return
     const appearance = this.appearance?.()
@@ -232,6 +255,20 @@ export class HostedAppView {
     if (styles) void contents.insertCSS(MODULE_THEME_CSS).catch(() => this.note('[enterprise-app] theme_style_failed'))
     void contents.executeJavaScript(moduleThemeScript(appearance.theme, appearance.palette))
       .catch(() => this.note('[enterprise-app] theme_delivery_failed'))
+  }
+
+  private applyFrameTheme(active: OpenApplication): void {
+    if (active.target.kind !== 'knowledge-file') return
+    const contents = active.view?.webContents
+    if (!contents || contents.isDestroyed()) return
+    const appearance = this.appearance?.()
+    if (!appearance) return
+    const mainFrame = contents.mainFrame
+    if (!mainFrame || !Array.isArray(mainFrame.framesInSubtree)) return
+    for (const frame of mainFrame.framesInSubtree) {
+      if (frame === contents.mainFrame || frame.isDestroyed() || frame.detached) continue
+      void frame.executeJavaScript(frameThemeScript(appearance.theme)).catch(() => this.note('[enterprise-app] frame_theme_delivery_failed'))
+    }
   }
 
   private surfaceColor(): string {

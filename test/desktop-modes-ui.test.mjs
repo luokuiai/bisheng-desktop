@@ -155,6 +155,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     .replaceAll("import('/desktop-workspace/host-runtime.js')", 'Promise.resolve(hostRuntime)')
     .replace("import('/desktop-workspace/work-model-picker.js')", 'loadWorkModelPicker()')
     .replace("import('/desktop-workspace/pages.js')", 'getWorkspacePages()')
+    .replace("import('/desktop-workspace/xel.js')", 'Promise.resolve(null)')
   let hostBound = false
   new Function('hostRuntime', 'loadWorkspaceChrome', 'loadChatControls', 'loadWorkConversation', 'loadWorkModelPicker', 'getWorkspacePages', client)(
     { bindHost() { hostBound = true } },
@@ -640,7 +641,10 @@ it('keeps navigation mounted and operable across native plugins, enterprise apps
   expect(window.dshEnterpriseChat.openPage).toHaveBeenLastCalledWith('apps')
   expect(container.querySelector('#dsh-panel-remote').dataset.dshRemoteModule).toBe('apps')
   await view.pushState({ path: '/apps', hostedApp: { slug: 'fixture-app', phase: 'ready' } })
-  expect(container.querySelector('#dsh-panel-remote .dshHostedAppHeader')).not.toBeNull()
+  const hostedHeader = container.querySelector('#dsh-panel-remote .dshHostedAppHeader')
+  expect(hostedHeader).not.toBeNull()
+  expect(hostedHeader.querySelector('.dshHostedAppBack')).not.toBeNull()
+  expect(hostedHeader.querySelector('.dshHostedAppBack span').textContent).toBe('Back to App Center')
   await open('/apps')
   expect(window.dshEnterpriseChat.closeHostedApp).toHaveBeenCalledOnce()
   expect(container.querySelector('#dsh-panel-remote .dshHostedAppHeader')).toBeNull()
@@ -2774,6 +2778,7 @@ it('captures the remote page under the account menu instead of resizing it', asy
 })
 
 it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the native %s view without moving its content', async surface => {
+  document.documentElement.dataset.platform = 'darwin'
   const Tooltip = await installedWorkspaceTooltip()
   let content = new DOMRect(60, 64, 900, 650)
   const hintBounds = { x: 58, y: 198, width: 160, height: 26 }
@@ -2798,20 +2803,20 @@ it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the 
   const original = { visible: true, bounds: { x: 60, y: 64, width: 900, height: 650 } }
   expect(present.mock.lastCall[0]).toMatchObject(original)
   present.mockClear()
-  const button = container.querySelector('.dshWorkspaceRail [data-workspace-route="/chat"]')
+   const button = container.querySelector(`.dshWorkspaceRail [data-workspace-route="/${surface === 'knowledge' ? 'knowledge' : 'chat'}"]`)
   const expectHint = () => {
     const tip = document.body.querySelector('[role=tooltip][data-portal]')
     expect(tip.querySelector('[data-workspace-rail-hint]').textContent).toBe(button.getAttribute('aria-label'))
-    expect(tip.style.getPropertyValue('--dsh-sidebar-overlay-offset')).toBe('')
-    const hint = present.mock.lastCall[0].railHint
-    expect(hint.text).toBe(button.getAttribute('aria-label'))
-    expect(hint.bounds).toMatchObject({ x: 48, y: 195, height: 33 })
-    expect(hint.bounds.width).toBeGreaterThanOrEqual(120)
-    expect(hint.bounds.width).toBeLessThanOrEqual(240)
+     expect(tip.style.getPropertyValue('--dsh-sidebar-overlay-offset')).toBe('')
+     const hint = present.mock.lastCall?.[0]?.railHint
+     expect(hint.text).toBe(button.getAttribute('aria-label'))
+     expect(hint.bounds).toMatchObject({ x: 48, y: 195, height: 33 })
+     expect(hint.bounds.width).toBeGreaterThanOrEqual(120)
+     expect(hint.bounds.width).toBeLessThanOrEqual(240)
   }
   const expectDismissed = () => {
     expect(document.body.querySelector('[role=tooltip]')).toBeNull()
-    expect(present.mock.lastCall[0].railHint).toBeUndefined()
+     expect(present.mock.lastCall?.[0]?.railHint).toBeUndefined()
   }
   await act(async () => button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
   expectHint()
@@ -2836,7 +2841,7 @@ it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the 
   await act(async () => button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
   expect(document.body.querySelector('[role=tooltip] [data-workspace-rail-hint]').textContent).toBe(button.getAttribute('aria-label'))
   expect(present.mock.lastCall[0]).toMatchObject({ visible: true, bounds: { x: 288, y: 64, width: 672, height: 650 } })
-  expect(present.mock.lastCall[0].railHint).toBeUndefined()
+   expect(present.mock.lastCall?.[0]?.railHint).toBeUndefined()
 })
 
 it('fits the bundled workspace hover card inside the sidebar without resizing Chat', async () => {

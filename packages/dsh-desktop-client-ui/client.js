@@ -517,10 +517,10 @@ window.__ModuleLoader__.load({
     const MODES_COPY = {
       zh: { ...WORK_CONVERSATION_COPY.zh,  workspaceImagePrompt: '请生成图像：{prompt}', workspaceAgentsUnavailable: '请先在插件管理中启用 Bot。', workspaceLoading: '正在打开工作台…', workspaceFailed: '工作台页面加载失败。', workspaceRetry: '重新加载', welcomeMessage: '来一起创造', welcome: '欢迎来到', newConversation: '新建对话', navigation: '导航', moreNavigation: '更多', recent: '对话', projects: '工作区', all: '所有会话', results: '搜索结果', cloud: '云端聊天', local: '本地工作', recentEmpty: '暂无最近会话', recentSearchEmpty: '当前列表没有匹配的会话', chat: '聊天', work: '工作', label: '聊天与工作', loading: '正在连接企业聊天…', error: '企业聊天连接失败，请重试', retry: '重新连接', refresh: '刷新聊天记录', historyLoading: '正在加载聊天记录…', historyError: '加载失败，点击重试', empty: '暂无聊天记录', more: '加载更多', newChat: '新聊天', signIn: '登录企业账号', signInTitle: '登录后使用聊天', signInDescription: '聊天由企业平台提供。登录后，即可使用平台中的模型和对话记录。', continueWork: '继续使用工作', close: '关闭', justNow: '刚刚',
         reorderNavigation: '调整顺序', navigationOrderDescription: '拖动调整顺序，前 5 个显示在侧栏，其余放入“更多”。也可以使用上移、下移按钮。', navigationMoveUp: '上移', navigationMoveDown: '下移', navigationDirect: '侧栏', navigationOverflow: '更多', navigationOrderSave: '保存', navigationOrderCancel: '取消', navigationOrderError: '保存顺序失败，请重试。',
-        multiAgentCollaboration: 'Bot', botBack: '返回', botBackToAgent: '返回经典 Agent 界面', hostedAppBack: '返回应用中心', hostedAppBackToSquare: '返回应用广场', hostedAppLoading: '正在打开应用…', hostedAppError: '应用加载失败。', hostedAppActionError: '操作失败，请重试。', hostedAppRetry: '重试' },
+        multiAgentCollaboration: 'Bot', botBack: '返回', botBackToAgent: '返回经典 Agent 界面', hostedAppBack: '返回应用中心', hostedAppBackToSquare: '返回应用广场', hostedAppBackToKnowledge: '返回知识空间', hostedAppLoading: '正在打开应用…', hostedAppError: '应用加载失败。', hostedFileLoading: '正在打开文件…', hostedFileError: '文件加载失败。', hostedAppActionError: '操作失败，请重试。', hostedAppRetry: '重试' },
       en: { ...WORK_CONVERSATION_COPY.en,  workspaceImagePrompt: 'Generate an image: {prompt}', workspaceAgentsUnavailable: 'Enable Bot in Plugins first.', workspaceLoading: 'Opening workspace…', workspaceFailed: 'Could not load the workspace.', workspaceRetry: 'Reload', welcomeMessage: "Let's Create Together", welcome: 'Welcome', newConversation: 'New conversation', navigation: 'Navigation', moreNavigation: 'More', recent: 'Conversations', projects: 'Workspaces', all: 'All conversations', results: 'Search results', cloud: 'Cloud chat', local: 'Local work', recentEmpty: 'No recent conversations', recentSearchEmpty: 'No matches in the current list', chat: 'Chat', work: 'Work', label: 'Chat and Work', loading: 'Connecting to enterprise Chat…', error: 'Could not connect to enterprise Chat. Try again.', retry: 'Reconnect', refresh: 'Refresh Chat history', historyLoading: 'Loading history…', historyError: 'Loading failed. Retry', empty: 'No chats yet', more: 'Load more', newChat: 'New chat', signIn: 'Sign in to your enterprise account', signInTitle: 'Sign in to use Chat', signInDescription: 'Chat is provided by your enterprise platform. Sign in to use its models and conversations.', continueWork: 'Continue in Work', close: 'Close', justNow: 'Now',
         reorderNavigation: 'Reorder navigation', navigationOrderDescription: 'Drag to reorder. The first 5 appear in the sidebar; the rest appear under More. You can also use the Move up and Move down buttons.', navigationMoveUp: 'Move up', navigationMoveDown: 'Move down', navigationDirect: 'Sidebar', navigationOverflow: 'More', navigationOrderSave: 'Save', navigationOrderCancel: 'Cancel', navigationOrderError: 'Could not save the order. Try again.',
-        multiAgentCollaboration: 'Bot', botBack: 'Back', botBackToAgent: 'Back to classic Agent', hostedAppBack: 'Back to App Center', hostedAppBackToSquare: 'Back to Discover', hostedAppLoading: 'Opening app…', hostedAppError: 'Could not load the app.', hostedAppActionError: 'The action failed. Try again.', hostedAppRetry: 'Retry' }
+        multiAgentCollaboration: 'Bot', botBack: 'Back', botBackToAgent: 'Back to classic Agent', hostedAppBack: 'Back to App Center', hostedAppBackToSquare: 'Back to Discover', hostedAppBackToKnowledge: 'Back to knowledge space', hostedAppLoading: 'Opening app…', hostedAppError: 'Could not load the app.', hostedFileLoading: 'Opening file…', hostedFileError: 'Could not load the file.', hostedAppActionError: 'The action failed. Try again.', hostedAppRetry: 'Retry' }
     }
     /**
      * Host tokens the embedded enterprise document reuses. It cannot read the host's CSS, so the
@@ -1237,9 +1237,9 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           const previous = offsets.get(element) ?? { x: 0, y: 0 }
           // The global rail hint is painted above an overlapping native view.
           // Leave its anchor position and the document's viewport intact.
-          const label = element.querySelector('[data-workspace-rail-hint]')
-          if (label) {
-            offsets.set(element, previous)
+           const label = element.querySelector('[data-workspace-rail-hint]')
+            if (label) {
+             offsets.set(element, previous)
             if (element.checkVisibility({ checkVisibilityCSS: true })) {
               const rect = element.getBoundingClientRect()
               const text = label.textContent.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 120)
@@ -1255,14 +1255,14 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
                 const railRight = rail ? rail.getBoundingClientRect().right : rect.x
                 const width = Math.min(240, Math.max(120, 32 + text.length * 14))
                 const height = 33
-                railHint = {
-                  text,
-                  bounds: {
-                    x: Math.round(Math.min(Math.max(0, anchor ? anchor.right : railRight + 8), Math.max(0, innerWidth - width - 8))),
-                    y: Math.round(Math.min(Math.max(0, anchor ? anchor.top : rect.y + rect.height / 2 - height / 2), Math.max(0, innerHeight - height - 8))),
-                    width, height
-                  }
-                }
+                 railHint = {
+                   text,
+                   bounds: {
+                     x: Math.round(Math.min(Math.max(0, anchor ? anchor.right : railRight + 8), Math.max(0, innerWidth - width - 8))),
+                     y: Math.round(Math.min(Math.max(0, anchor ? anchor.top : rect.y + rect.height / 2 - height / 2), Math.max(0, innerHeight - height - 8))),
+                     width, height
+                   }
+                 }
               }
             }
             continue
@@ -1365,15 +1365,21 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         try { await action(); setCommand('idle') }
         catch { setCommand('error') }
       }
-      const backLabel = /^\/(?:square|apps\/explore)(?:\/|$)/u.test(sourcePath ?? '') ? 'hostedAppBackToSquare' : 'hostedAppBack'
+      const backLabel = /^\/knowledge\/space(?:\/|$)/u.test(sourcePath ?? '')
+        ? 'hostedAppBackToKnowledge'
+        : /^\/(?:square|apps\/explore)(?:\/|$)/u.test(sourcePath ?? '') ? 'hostedAppBackToSquare' : 'hostedAppBack'
+      const loadingLabel = app.kind === 'knowledge-file' ? 'hostedFileLoading' : 'hostedAppLoading'
+      const errorLabel = app.kind === 'knowledge-file' ? 'hostedFileError' : 'hostedAppError'
       return React.createElement(React.Fragment, null,
         React.createElement('header', { className: 'dshHostedAppHeader' },
-          React.createElement(Button, { type: 'button', variant: 'outline', disabled: command === 'pending', onClick: () => { void run(() => window.dshEnterpriseChat.closeHostedApp()) } }, t(backLabel)),
+          React.createElement('button', { className: 'dshHostedAppBack', type: 'button', disabled: command === 'pending', onClick: () => { void run(() => window.dshEnterpriseChat.closeHostedApp()) } },
+            React.createElement(IconChevronLeftOutlineRegular, { size: 16, 'aria-hidden': true }),
+            React.createElement('span', null, t(backLabel))),
           command === 'error' && React.createElement('span', { role: 'alert' }, t('hostedAppActionError'))),
         React.createElement('div', { ref: seat, className: 'dshModeBody' },
-          app.phase === 'loading' && React.createElement('div', { className: 'dshChatStatus', role: 'status' }, t('hostedAppLoading')),
+          app.phase === 'loading' && React.createElement('div', { className: 'dshChatStatus', role: 'status' }, t(loadingLabel)),
           app.phase === 'error' && React.createElement('div', { className: 'dshChatStatus' },
-            React.createElement('p', { role: 'alert' }, t('hostedAppError')),
+            React.createElement('p', { role: 'alert' }, t(errorLabel)),
             React.createElement(Button, { type: 'button', variant: 'outline', disabled: command === 'pending', onClick: () => { void run(() => window.dshEnterpriseChat.retryHostedApp()) } }, t('hostedAppRetry')))))
     }
 
@@ -2353,7 +2359,13 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           .dshChatSignInActions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
           .dshChatStatus{margin:auto;text-align:center;font-size:14px;color:var(--dsw-alias-label-secondary)}
           .dshChatStatus button{font:inherit;color:inherit;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:8px 16px;cursor:pointer}
-          .dshHostedAppHeader{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:8px 16px;padding-inline-start:calc(16px + var(--dsh-hosted-start-offset, 0px));border-bottom:1px solid var(--dsw-alias-border-l2)}
+          .dshHostedAppHeader{display:flex;align-items:center;flex-wrap:wrap;gap:12px;min-block-size:var(--dsh-workspace-bar);box-sizing:border-box;padding:8px 16px;padding-inline-start:calc(16px + var(--dsh-hosted-start-offset, 0px));border-bottom:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);-webkit-app-region:drag}
+          .dshHostedAppHeader > *{-webkit-app-region:no-drag}
+          .dshHostedAppBack{display:inline-flex;align-items:center;gap:4px;padding:4px 0;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:bold;font-size:var(--dsh-module-title);cursor:pointer}
+          .dshHostedAppBack:hover{color:var(--dsw-alias-label-primary)}
+          .dshHostedAppBack:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:3px;border-radius:4px}
+          .dshHostedAppBack:disabled{cursor:default;opacity:.6}
+          html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-nav-density=compact] .dshHostedAppHeader{padding-inline-start:calc(var(--dsh-workspace-compact-nav-width) - 28px)}
         `
         document.head.appendChild(style)
         return () => style.remove()
