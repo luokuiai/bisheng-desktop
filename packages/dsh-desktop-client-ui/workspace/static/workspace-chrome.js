@@ -87,7 +87,10 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
     }, destination.renderGlyph ? destination.renderGlyph(!inactive) : destination.glyph ?? h(Icon, { name: destination.icon }),
       !compact && h('span', null, label))
     return withHint ? h(Tooltip, {
-      label: h('span', { 'data-workspace-rail-hint': '' }, label), side: 'right', portal: true, disabled: inactive
+      label: h('span', {
+        'data-workspace-rail-hint': '',
+        'data-workspace-rail-hint-kind': destination.kind
+      }, label), side: 'right', portal: true, disabled: inactive
     }, button) : button
   }
 
@@ -103,11 +106,11 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
       id, ref: navigationRef(navRef, inactive), className: compact ? 'dshWorkspaceRail' : 'dshWorkspaceDirectory',
       'aria-hidden': inactive || undefined
     },
-      h('nav', { 'aria-label': compact ? t('quickNavigation') : t('navigation') },
+        h('nav', { 'aria-label': compact ? t('quickNavigation') : t('navigation') },
         h('div', { className: 'dshWorkspaceNavBrand' },
           h('img', { src: mark, alt: compact ? 'LUOKUI-AI' : '' }), !compact && h('strong', null, 'LUOKUI-AI')),
         destinations.map(destination => h(RouteButton, {
-          key: destination.id, destination, active: destination.id === activeId, t, navigate, openRemote, compact, inactive
+          key: destination.id, destination, active: destination.id === activeId, t, navigate, openRemote, compact, inactive,
         }))),
       !inactive && h('div', { id: 'dsh-workspace-safe-mode-seat', 'data-compact': String(Boolean(compact)) }))
   }

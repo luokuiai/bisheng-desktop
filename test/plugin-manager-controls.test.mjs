@@ -178,6 +178,30 @@ it('keeps the visible detail switch clickable inside the draggable header', asyn
   expect(page.setEnabled).toHaveBeenNthCalledWith(2, name, true)
 })
 
+it('places the detail back control beside the desktop collapse control', async () => {
+  const page = managerFixture(true)
+  page.openPackage(experimental)
+  await page.render()
+  const crumb = container.querySelector('[data-plugin-detail] button[aria-label="backToList"]')
+  expect(crumb).not.toBeNull()
+  expect(crumb.closest('[data-plugin-detail-top]')).not.toBeNull()
+  expect(crumb.hasAttribute('data-plugin-detail-back')).toBe(true)
+  expect(crumb.closest('[data-plugin-detail] > header[data-window-drag]')).not.toBeNull()
+  expect(crumb.style.height).toBe('28px')
+  expect(crumb.style.display).toBe('inline-flex')
+  expect(crumb.style.alignItems).toBe('center')
+  expect(crumb.style.color).toBe('var(--dsw-alias-label-primary)')
+  expect(crumb.style.fontWeight).toBe('bold')
+  expect(crumb.style.fontSize).toBe('var(--dsh-module-title)')
+  expect(crumb.style.transform).toBe('')
+  expect(container.querySelector('[data-plugin-detail] [data-window-drag]').style.paddingTop).toBe('')
+  expect(crumb.style.position).toBe('')
+  expect(crumb.style.left).toBe('')
+  expect(crumb.style.top).toBe('')
+  expect(container.querySelector('[data-plugin-detail] [data-window-drag] > div').style.marginTop).toBe('')
+})
+
+
 it('keeps the Harness controls usable without the optional Board UI renderer', async () => {
   const page = managerFixture(false)
   await page.render()

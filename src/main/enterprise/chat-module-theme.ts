@@ -47,13 +47,13 @@ html[data-dsh-host-theme] body .dsh-web-chat .dsh-chat-surface{--dsh-chat-backgr
       // The page may manage html.dark itself on chat routes; the host only ever removes the
       // class it added, so the two never fight over the attribute (a tug of war hangs the page).
       let owned = false;
-      // Article readers render fetched HTML in same-origin srcdoc frames that pin a white page;
+      // Article readers render fetched HTML in same-origin frames that pin a white page;
       // the host styles each reachable frame document, and again whenever the frame reloads.
       const themeFrame = (frame) => {
         let doc = null;
         try { doc = frame.contentDocument; } catch (error) { doc = null; }
         if (!doc) return;
-        const dark = root.classList.contains('dsh-module-dark') && !frame.closest('[data-document-canvas]');
+         const dark = root.classList.contains('dsh-module-dark');
         let style = doc.getElementById('dsh-host-frame-dark');
         if (dark) {
           const css = frameCss + (root.dataset.dshPage === 'channel' ? window.__dshModuleTheme.articleFrameCss : '');
@@ -63,7 +63,7 @@ html[data-dsh-host-theme] body .dsh-web-chat .dsh-chat-surface{--dsh-chat-backgr
       };
       const watched = new WeakSet();
       const themeFrames = () => {
-        for (const frame of document.querySelectorAll('iframe[srcdoc]')) {
+        for (const frame of document.querySelectorAll('iframe')) {
           if (!watched.has(frame)) { watched.add(frame); frame.addEventListener('load', () => themeFrame(frame)); }
           themeFrame(frame);
         }
@@ -178,7 +178,12 @@ export function moduleThemePaletteCss(palette: EnterprisePalette): string {
     ['--card-foreground', hslTriple(labelPrimary.join(' '))],
     ['--secondary-foreground', hslTriple(labelPrimary.join(' '))],
     ['--accent-foreground', hslTriple(labelPrimary.join(' '))],
-    ['--muted-foreground', hslTriple(labelTertiary.join(' '))]
+    ['--muted-foreground', hslTriple(labelTertiary.join(' '))],
+    // The article reader uses its own surface token for the dialog and frame.
+    ['--surface-page', surface.join(' ')],
+    ['--surface-card', raised.join(' ')],
+    ['--surface-panel', raised.join(' ')],
+    ['--surface-raised', lifted]
   ]
   const body = [...declarations, ...hsl].map(([name, value]) => `${name}:${value}`).join(';')
   // Chat owns its page/composer contrast. Module layouts use the panel palette;
@@ -200,8 +205,9 @@ export function moduleThemePaletteCss(palette: EnterprisePalette): string {
  * html background is chosen so the inversion lands on the dark page color.
  */
 export const FRAME_DARK_CSS = [
-  'html{filter:invert(1) hue-rotate(180deg);background:#ebebe9 !important;color-scheme:dark}',
-  'body{background:transparent !important}',
+  'html{filter:invert(1) hue-rotate(180deg);background:#ebebe9 !important;color-scheme:dark !important}',
+  'body{background:transparent !important;color:#333 !important}',
+  'body > *{background-color:transparent !important}',
   'img,video,canvas,picture,svg,iframe,[style*="background-image"],[style*="background:url"],[style*="background: url"]{filter:invert(1) hue-rotate(180deg)}'
 ].join('\n')
 

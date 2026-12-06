@@ -150,8 +150,9 @@ it('shows the brand without a home action and keeps native and enterprise destin
   }
 })
 
-it('shows full localized compact route names on hover and keyboard focus outside the scroll rail', async () => {
+it('keeps compact routes as icon-only controls', async () => {
   const Tooltip = await installedWorkspaceTooltip()
+  const css = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
   const Chrome = createWorkspaceChrome(React, { Tooltip })
   const plugin = { ...pluginEntry, label: '代码审查与团队协作工作台' }
   const snapshot = { connected: true, workspaceEntries: [plugin],
@@ -161,30 +162,24 @@ it('shows full localized compact route names on hover and keyboard focus outside
     path: '/chat', navigation, t: key => key === 'chat' ? 'AI 对话' : key
   })))
   const rail = container.querySelector('.dshWorkspaceRail')
-  const tip = () => document.body.querySelector(':scope > [role=tooltip][data-portal]')
+  expect(css).not.toContain('.dshWorkspaceRail .dshWorkspaceRoute:hover::after')
+  expect(css).not.toContain('anchor-name: --dsh-rail-item')
   for (const [path, label] of [['/chat', 'AI 对话'], ['/plugins', plugin.label], ['/apps', '企业应用与项目管理中心']]) {
     const button = rail.querySelector(`[data-workspace-route="${path}"]`)
     expect(button.getAttribute('aria-label')).toBe(label)
     expect(button.hasAttribute('title')).toBe(false)
     await act(async () => button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
-    expect(tip()?.querySelector('[data-workspace-rail-hint]')?.textContent).toBe(label)
-    expect(tip().dataset.side).toBe('right')
-    expect(document.body.querySelectorAll('[role=tooltip]')).toHaveLength(1)
-    expect(tip().style.visibility).toBe('visible')
     await act(async () => button.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })))
-    expect(tip()).toBeNull()
   }
-  const button = rail.querySelector('[data-workspace-route="/plugins"]')
+  const button = rail.querySelector('[data-workspace-route="/apps"]')
   await act(async () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
     button.focus()
   })
-  expect(tip()?.querySelector('[data-workspace-rail-hint]')?.textContent).toBe(plugin.label)
   await act(async () => button.blur())
-  expect(tip()).toBeNull()
   await act(async () => button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
+  expect(document.body.querySelector('[data-workspace-rail-hint]')).not.toBeNull()
   await act(async () => container.querySelector('[data-workspace-sidebar-toggle]').click())
-  expect(tip()).toBeNull()
   expect(container.querySelector('.dshWorkspaceDirectory [data-workspace-route="/plugins"]').title).toBe(plugin.label)
 })
 

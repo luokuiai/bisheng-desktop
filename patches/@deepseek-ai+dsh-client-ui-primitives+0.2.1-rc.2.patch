@@ -1,13 +1,16 @@
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/index.js b/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/index.js
+index ff9bc27..5880be4 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/index.js
-@@ -4963,4 +4963,5 @@ function HoverCard({ anchor, content, openDelayMs = 500, disabled = false, groupe
+@@ -4962,6 +4962,7 @@ function HoverCard({ anchor, content, openDelayMs = 500, disabled = false, group
+ 	const card = open && pos !== null && jsx("div", {
  		ref: cardRef,
  		className: clsx(css$17.card, variant === "preview" && css$17.preview, inline && css$17.media, copyable && css$17.copyable, copied && css$17.feedback),
 +		"data-dsh-hover-card": "",
  		"data-closing": closing || void 0,
  		style: {
-@@ -5591,8 +5592,22 @@
+ 			...pos,
+@@ -5591,8 +5592,22 @@ function PermissionIconAutoReviewMedium(props) {
  * @param props - Reference kind, optional size, and optional CSS class.
  * @returns The corresponding decorative current-color SVG glyph.
  */
@@ -30,7 +33,19 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/index.js b/n
  		case "session": return jsx(ChatLinesOutlineArtwork, {
  			size,
  			className,
-@@ -11523,7 +11538,7 @@
+@@ -7089,6 +7104,11 @@ function SettingsForm(props) {
+ 					role: "status",
+ 					children: labels.saveFailed
+ 				}) : null, jsx("button", {
++					type: "button",
++					className: css$25.save,
++					onClick: props.onDiscard,
++					children: labels.save === "Save" ? "Cancel" : "取消"
++				}), jsx("button", {
+ 					type: "button",
+ 					className: css$25.save,
+ 					disabled: blocked,
+@@ -11523,7 +11543,7 @@ function renderNode(node, key, context) {
  				"aria-label": mention.label,
  				onClick: mention.open,
  				children: [jsx(LinkIconMedium, {
@@ -39,7 +54,23 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/index.js b/n
  					className: markdownCss.linkIcon
  				}), value]
  			}) }, key);
+diff --git a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/settings-form/SettingsForm.module.css b/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/settings-form/SettingsForm.module.css
+index 02190cf..c6b47c5 100644
+--- a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/settings-form/SettingsForm.module.css
++++ b/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/settings-form/SettingsForm.module.css
+@@ -20,6 +20,10 @@
+   padding-top: 16px;
+ }
+
++.footer > button:first-of-type {
++  margin-left: auto;
++}
++
+ .failed {
+   flex: 1;
+   min-width: 0;
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/ReferenceIcon.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/ReferenceIcon.d.ts
+index 75d360d..153d5ca 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/ReferenceIcon.d.ts
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/ReferenceIcon.d.ts
 @@ -1,7 +1,7 @@
@@ -51,10 +82,42 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/Refere
  /** Props shared by inline reference glyphs. */
  export interface ReferenceIconProps extends IconProps {
      kind: ReferenceIconKind;
+diff --git a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/Tooltip.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/Tooltip.d.ts
+index 8b06442..269e519 100644
+--- a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/Tooltip.d.ts
++++ b/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/Tooltip.d.ts
+@@ -20,7 +20,7 @@ interface AnchorProps {
+ type TooltipLabel = string | (() => string);
+ /**
+  * Attach a hover/focus tooltip to an anchor element.
+- * @param props.label - bubble text, or a resolver evaluated only while visible; an empty string shows only shortcut keys.
++ * @param props.label - bubble text, a lazy text resolver, or an element for a tooltip without keycaps.
+  * @param props.shortcutKeys - effective key labels rendered as platform-formatted keycaps after optional text.
+  * @param props.side - placement relative to the anchor (default 'right').
+  * @param props.align - horizontal anchor-edge alignment for 'bottom'/'top' bubbles: 'end' pins
+@@ -46,8 +46,6 @@ type TooltipLabel = string | (() => string);
+  * interaction (a closing menu refocusing its trigger) never raises it.
+  */
+ export declare function Tooltip({ label, shortcutKeys, side, align, delayMs, focusDelayMs, gap, disabled, portal, maxWidth, openOnClick, children }: {
+-    label: TooltipLabel;
+-    shortcutKeys?: readonly string[] | undefined;
+     side?: TooltipSide;
+     align?: 'center' | 'end';
+     delayMs?: number;
+@@ -58,6 +56,6 @@ export declare function Tooltip({ label, shortcutKeys, side, align, delayMs, foc
+     maxWidth?: number;
+     openOnClick?: boolean;
+     children: ReactElement<AnchorProps>;
+-}): import("react").JSX.Element;
++} & ({ label: TooltipLabel; shortcutKeys?: readonly string[] | undefined } | { label: ReactElement; shortcutKeys?: never })): import("react").JSX.Element;
+ export {};
+ //# sourceMappingURL=Tooltip.d.ts.map
+\ No newline at end of file
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/markdown/render.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/markdown/render.d.ts
+index 6e59173..8adcc72 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/markdown/render.d.ts
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/markdown/render.d.ts
-@@ -85,6 +85,11 @@
+@@ -85,6 +85,11 @@ export interface MarkdownFileMentions {
          open: () => void;
          label: string;
          title: string;
@@ -66,33 +129,3 @@ diff --git a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/markdo
      } | undefined;
  }
  /**
-diff --git a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/Tooltip.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/Tooltip.d.ts
---- a/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/Tooltip.d.ts
-+++ b/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/Tooltip.d.ts
-@@ -20,7 +20,7 @@
- type TooltipLabel = string | (() => string);
- /**
-  * Attach a hover/focus tooltip to an anchor element.
-- * @param props.label - bubble text, or a resolver evaluated only while visible; an empty string shows only shortcut keys.
-+ * @param props.label - bubble text, a lazy text resolver, or an element for a tooltip without keycaps.
-  * @param props.shortcutKeys - effective key labels rendered as platform-formatted keycaps after optional text.
-  * @param props.side - placement relative to the anchor (default 'right').
-  * @param props.align - horizontal anchor-edge alignment for 'bottom'/'top' bubbles: 'end' pins
-@@ -46,8 +46,6 @@
-  * interaction (a closing menu refocusing its trigger) never raises it.
-  */
- export declare function Tooltip({ label, shortcutKeys, side, align, delayMs, focusDelayMs, gap, disabled, portal, maxWidth, openOnClick, children }: {
--    label: TooltipLabel;
--    shortcutKeys?: readonly string[] | undefined;
-     side?: TooltipSide;
-     align?: 'center' | 'end';
-     delayMs?: number;
-@@ -58,6 +56,6 @@
-     maxWidth?: number;
-     openOnClick?: boolean;
-     children: ReactElement<AnchorProps>;
--}): import("react").JSX.Element;
-+} & ({ label: TooltipLabel; shortcutKeys?: readonly string[] | undefined } | { label: ReactElement; shortcutKeys?: never })): import("react").JSX.Element;
- export {};
- //# sourceMappingURL=Tooltip.d.ts.map
-\ No newline at end of file
