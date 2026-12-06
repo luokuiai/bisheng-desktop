@@ -103,6 +103,9 @@ body[data-dsh-workspace-scene] [data-plugin-panel] > header[data-window-drag] {
   padding-block-end: 12px;
   background: var(--dsw-alias-bg-layer-1);
 }
+body[data-dsh-workspace-scene] .dshWorkContent [data-plugin-panel] > header[data-plugin-more-head][data-window-drag] h1 {
+  margin-block-start: -1px;
+}
 
 /* Plugin panel toolbars use the same ghost buttons as the rest of the shell.
    Their inherited accent tint reads as a selected state, so keep them neutral. */

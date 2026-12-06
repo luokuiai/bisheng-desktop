@@ -79,6 +79,7 @@ try {
       const result = {
         titleContained: !intro || title.getBoundingClientRect().bottom <= intro.getBoundingClientRect().top + 1,
         introContained: !intro || intro.getBoundingClientRect().bottom <= before.bottom + 1,
+        moreTitleAligned: !more || getComputedStyle(title).marginBlockStart === '-1px',
         listBelowHeading: !first || first.getBoundingClientRect().top >= before.bottom,
         pageFits: page.scrollWidth <= page.clientWidth + 1
       }
@@ -123,7 +124,7 @@ try {
           const scenario = { width, platform, dark, count, board, more }
           const result = await window.webContents.executeJavaScript('window.scenario(' + JSON.stringify(scenario) + ')')
           console.log(JSON.stringify({ ...scenario, ...result }))
-          for (const key of ['titleContained', 'introContained', 'listBelowHeading', 'pageFits', 'stableHeading', 'addReachable', 'refreshReachable', 'backReachable', 'returned'])
+          for (const key of ['titleContained', 'introContained', 'moreTitleAligned', 'listBelowHeading', 'pageFits', 'stableHeading', 'addReachable', 'refreshReachable', 'backReachable', 'returned'])
             assert.equal(result[key], true, key + ': ' + JSON.stringify(scenario))
           assert.equal(result.installed, more ? 0 : 1)
           assert.equal(result.refreshed, more ? 0 : 1)
