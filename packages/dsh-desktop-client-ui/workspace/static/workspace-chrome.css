@@ -372,7 +372,7 @@ html[data-platform=darwin] body[data-dsh-workspace-scene=workspace] .dshWorkCont
 html[data-platform=darwin] body[data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-panel] > header[data-window-drag] {
   min-block-size: 0;
 }
-html[data-platform=darwin] body[data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-panel] > header[data-window-drag] :is(button, h1) {
+html[data-platform=darwin] body[data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-panel] > header[data-window-drag] button {
   height: 100%;
 }
 html[data-platform=darwin] body[data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-panel] > header[data-window-drag] h1 {
