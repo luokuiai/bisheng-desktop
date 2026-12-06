@@ -206,11 +206,15 @@ PR #357 展示了两种应区别处理的变化：
 
 BoardUI 的设置原型、桌面设置与消息共用 `CloseButton`，用显式 `corner-shape: round` 覆盖 Harness 的全局超椭圆形状。Harness 内置 Modal 由预打包的前端共享模块提供，不开放独立的关闭按钮 slot。`scripts/prepare-reference-icons.mjs` 在固定版本的共享模块中给默认关闭按钮补 `data-dsh-modal-close`，由桌面 `host.css` 应用圆形样式。构建只增加样式标记，保留原有事件和焦点管理。回归见 `test/frontend-reference-icons.test.mjs`，上游提供稳定标记后移除这段投影。
 
-`settings.controls` 是可选的 single/root slot。设置外壳把组件传给当前分区、常规设置项和插件页签，每个功能仍持有选项、校验和写入动作。桌面通过同源 `/desktop-workspace/settings-controls.js` 加载 BoardUI 的下拉框、开关、输入框和按钮。下拉浮层留在设置弹框的焦点边界内，可以越过弹框边缘展开。导航和内容列各自保留圆角与滚动边界。企业账号、模型目录、企业插件市场、工作台设置和 Agent 预设工具栏按需消费同一组控件。Harness 侧接缝由 `0.2.1-rc.2` 版本补丁重放。组件资源随现有工作台资产构建并装入安装包，缺失时使用原控件。这里改的是客户端渲染，不改变普通 Profile 和 Safe Mode 的包解析规则。Harness 提供等价组件覆盖接口后移除对应补丁。回归见 `test/desktop-settings-view.test.mjs`、`test/enterprise-insecure-confirm-view.test.mjs`、`test/model-settings-render.test.mjs`、`test/enterprise-market-view.test.mjs`、`test/workbench-settings-locale.test.mjs` 和 `test/preset-toolbar.test.mjs`。
+`settings.controls` 是可选的 single/root slot。设置外壳把组件传给当前分区、常规设置项和插件页签，每个功能仍持有选项、校验和写入动作。桌面通过同源 `/desktop-workspace/settings-controls.js` 加载 BoardUI 的下拉框、开关、输入框和按钮。下拉浮层留在设置弹框的焦点边界内，可以越过弹框边缘展开。导航和内容列各自保留圆角与滚动边界。企业账号、模型目录、企业插件市场和 Agent 预设工具栏按需消费同一组控件。Harness 侧接缝由 `0.2.1-rc.2` 版本补丁重放。组件资源随现有工作台资产构建并装入安装包，缺失时使用原控件。这里改的是客户端渲染，不改变普通 Profile 和 Safe Mode 的包解析规则。Harness 提供等价组件覆盖接口后移除对应补丁。回归见 `test/desktop-settings-view.test.mjs`、`test/enterprise-insecure-confirm-view.test.mjs`、`test/model-settings-render.test.mjs`、`test/enterprise-market-view.test.mjs` 和 `test/preset-toolbar.test.mjs`。
+
+内置插件设置不再注册「工作台」页签。此调整仅移除设置入口与对应开关，不改写已有工作台偏好或会话数据；账号连接状态变化后也不重新注册。行为回归见 `test/workbench-settings-visibility.test.mjs`。
 
 插件页签、添加模型和 Agent 预设指南复用 BoardUI Tabs。页签容器保留已访问插件的状态和原有禁用条件。内置生图和插件安装管理使用同一组按钮及开关，生图保留原表单的保存行为，回归见 `test/image-generation-settings-ui.test.mjs`。
 
 独立的插件管理页通过 `dsh-client-ui-plugin-manager@0.2.1-rc.2` 的 `plugins.controls` slot 复用同一套 BoardUI 控件。添加插件及其菜单触发器、刷新和详情操作沿用原有回调、键盘交互及禁用条件，插件包和条目开关继续由管理页维护状态。资源不可用时回退到 Harness 控件。上游开放等价的组件覆盖接口后移除该接缝，行为回归见 `test/plugin-manager-controls.test.mjs`。
+
+工作区内的插件管理页保持页头与列表的自然高度，长列表不压缩页头；标题使用自身行高，按钮保留控件自身高度，不继承页头的百分比高度。标题、刷新和添加操作通过原有 `data-plugin-panel` 与 `data-window-drag` 标记吸附在滚动区域顶部，并使用主题底色遮住下方滚动卡片。这是宿主样式调整，不改变插件管理、安装或加载协议。`node scripts/verify-plugin-manager-scroll.mjs` 使用已安装的页面与生产样式，在隔离 Electron Profile 中验证空列表、长列表、深浅主题、窄窗口、标题位置、按钮点击和实验性插件返回操作，同时覆盖 Board UI 与回退控件；Windows 样式分支在 macOS Chromium 中覆盖，Windows 原生窗口仍需单独验收。
 
 插件详情页的标题区在 macOS 可拖动窗口。Board UI 开关在可见的外层标签上使用 Harness 的 `data-window-drag-recall`，让整个开关轨道都能接收点击。详情页回归覆盖开关的拖拽排除标记、企业插件启停回调与受控状态更新。
 
