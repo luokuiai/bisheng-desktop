@@ -190,7 +190,7 @@ describe('compact workbench card states', () => {
       expect(card.querySelector('.dshWbRunSwitch')).not.toBeNull()
       expect(card.querySelector('.dshWbUninstall')).not.toBeNull()
       await React.act(async () => card.querySelector('.dshWbMediaOpen').click())
-      const detail = ui.document.querySelector('[role="dialog"]')
+      const detail = ui.document.querySelector('dialog.dshWbModal')
       expect(detail).not.toBeNull()
       expect(detail.querySelector('.dshWbMetrics')).toBeNull()
       expect(detail.querySelector('.dshWbTitleLink').tagName).toBe('SPAN')
@@ -259,7 +259,7 @@ describe('compact workbench card states', () => {
       expect(card.querySelector('.dshWbRoundButton')).not.toBeNull()
       expect(card.querySelector('.dshWbFavorite')).not.toBeNull()
       await React.act(async () => card.querySelector('.dshWbMediaOpen').click())
-      const detail = ui.document.querySelector('[role="dialog"]')
+      const detail = ui.document.querySelector('dialog.dshWbModal')
       expect(detail.querySelector('.dshWbMetrics')).not.toBeNull()
       expect(detail.querySelector('.dshWbTitleLink').tagName).toBe('A')
     } finally { await ui.close() }

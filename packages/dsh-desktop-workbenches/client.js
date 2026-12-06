@@ -1596,6 +1596,11 @@ window.__ModuleLoader__.load({
       .dshWbDetailLightbox img{max-width:92vw;max-height:92vh;object-fit:contain;border-radius:6px}.dshWbLightboxClose{position:fixed;right:22px;top:22px;width:36px;height:36px;border:0;border-radius:50%;corner-shape:round;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:20px;line-height:1}
       .dshWbModalBackdrop{position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;background:rgba(16,16,18,.52);padding:24px;overflow:auto;animation:dshWbFade .16s ease-out}
       .dshWbModal{background:var(--dsw-alias-bg-layer-1);border-radius:14px;max-width:880px;width:100%;max-height:85vh;overflow:auto;padding:24px;box-shadow:0 18px 52px rgba(0,0,0,.24);animation:dshWbRise .2s cubic-bezier(.2,.8,.2,1)}
+      dialog.dshWbModal{margin:auto;color:var(--dsw-alias-text-primary);border:0;width:calc(100% - 48px)}
+      dialog.dshWbModal::backdrop{background:rgba(16,16,18,.52)}
+      dialog.dshWbModal[open]{display:block}
+      dialog.dshWbModal:modal{overscroll-behavior:contain}
+      dialog.dshWbModal .dshWbDialogFooter{display:flex;justify-content:flex-end;gap:8px;margin-top:24px;padding-top:16px;border-top:1px solid var(--dsw-alias-border-l2)}
       .dshWbModal h2{margin:0}.dshWbModal p{font-size:14px;line-height:22px;margin:12px 0 0}.dshWbConfirm{max-width:430px}.dshWbModal .dshWbMeta{margin-top:14px}.dshWbConfirmIcon{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:var(--dsw-alias-bg-module-platform);margin-bottom:18px}.dshWbConfirm .dshWbActions{justify-content:flex-end;margin-top:24px}.dshWbDanger{color:#b42318}.dshWbDanger:hover:not(:disabled){background:rgba(180,35,24,.08)!important}
       @keyframes dshWbFade{from{opacity:0}to{opacity:1}}@keyframes dshWbRise{from{opacity:.75;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
       .dshWbDisabledHint{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:48px 24px;text-align:center;color:var(--dsw-alias-label-secondary);gap:8px}
@@ -1647,7 +1652,7 @@ window.__ModuleLoader__.load({
       @container workbench-market (max-width:760px){.dshWbGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
       @container workbench-market (max-width:520px){.dshWbGrid{grid-template-columns:1fr}}
       @media(max-width:900px){.dshWbMarket{padding-bottom:40px;--dsh-wb-page-gutter:24px}.dshWbBusiness{min-width:180px}}
-      @media(max-width:640px){.dshWbMarket{padding-bottom:40px;--dsh-wb-page-gutter:16px}.dshWbMarketHeader{flex-direction:column;margin:0;padding:20px 16px 22px}.dshWbMarketHeaderActions{width:100%;justify-content:flex-start}.dshWbCreate{flex:1;justify-content:center}.dshWbTabs{min-width:0}.dshWbTabs [role=tablist]{width:100%}.dshWbBody{flex-direction:column}.dshWbBusiness,.dshWbBusiness[data-side=left]{order:2;width:100%;max-width:none;min-width:0;max-height:35%;border-left:0;border-top:1px solid var(--dsw-alias-border-l2)}.dshWbBusiness textarea{min-height:100px}.dshWbGrid{grid-template-columns:1fr}.dshWbBrowseTools,.dshWbSearch{width:100%}.dshWbCategories{width:100%}.dshWbSteps{grid-template-columns:1fr}.dshWbConfirm .dshWbActions{flex-direction:column;align-items:stretch}.dshWbConfirm .dshWbActions .dshWbBtn{width:100%}}
+      @media(max-width:640px){.dshWbMarket{padding-bottom:40px;--dsh-wb-page-gutter:16px}.dshWbMarketHeader{flex-direction:column;margin:0;padding:20px 16px 22px}.dshWbMarketHeaderActions{width:100%;justify-content:flex-start}.dshWbCreate{flex:1;justify-content:center}.dshWbTabs{min-width:0}.dshWbTabs [role=tablist]{width:100%}.dshWbBody{flex-direction:column}.dshWbBusiness,.dshWbBusiness[data-side=left]{order:2;width:100%;max-width:none;min-width:0;max-height:35%;border-left:0;border-top:1px solid var(--dsw-alias-border-l2)}.dshWbBusiness textarea{min-height:100px}.dshWbGrid{grid-template-columns:1fr}.dshWbBrowseTools,.dshWbSearch{width:100%}.dshWbCategories{width:100%}.dshWbSteps{grid-template-columns:1fr}.dshWbConfirm .dshWbActions{flex-direction:column;align-items:stretch}.dshWbConfirm .dshWbActions .dshWbBtn{width:100%}.dshWbDialogFooter{flex-direction:column;align-items:stretch}.dshWbDialogFooter .dshWbBtn{width:100%}}
     `
     function ensureStyles() {
       const existing = document.querySelector('style[data-plugin-css="dsh-desktop-workbenches"]')
@@ -2003,8 +2008,10 @@ window.__ModuleLoader__.load({
         }
       }, [open, dialogRef])
     }
-    function DetailModal({ entry, service, onClose }) {
+    function DetailModal({ entry, service, canUninstall = false, onClose, onUninstall }) {
       const dialogRef = React.useRef(null)
+      const closeRef = React.useRef(onClose)
+      closeRef.current = onClose
       const snapshot = useWorkbench(service || { subscribe: () => () => {}, getSnapshot: () => ({}) })
       const verification = snapshot.enterpriseVerify || { status: 'idle', id: '', error: '' }
       const detail = entry?.enterprise && snapshot.enterpriseDetail?.id === entry.id ? snapshot.enterpriseDetail : null
@@ -2012,14 +2019,29 @@ window.__ModuleLoader__.load({
       const enterpriseBundle = entry?.packageName && snapshot.native?.bundles?.[entry.packageName]
       const enterpriseInstalled = !enterpriseRestart && !!enterpriseBundle && enterpriseBundle.installed !== false && enterpriseBundle.version === entry.version
       const metadata = detail?.packageMetadata
-      useDialogFocus(!!entry, onClose, dialogRef)
+      React.useEffect(() => {
+        const dialog = dialogRef.current
+        if (!entry || !dialog) return undefined
+        const close = () => closeRef.current()
+        dialog.addEventListener('close', close)
+        if (!dialog.open) {
+          if (typeof dialog.showModal === 'function') dialog.showModal()
+          else dialog.setAttribute('open', '')
+        }
+        return () => {
+          dialog.removeEventListener('close', close)
+          if (dialog.open) {
+            if (typeof dialog.close === 'function') dialog.close()
+            else dialog.removeAttribute('open')
+          }
+        }
+      }, [entry])
       if (!entry) return null
       return require('react-dom').createPortal(
-        h('div', { className: 'dshWbModalBackdrop', onClick: onClose },
-          h('div', { ref: dialogRef, className: 'dshWbModal', role: 'dialog', 'aria-modal': 'true', 'aria-label': both(`${entry.title || tr('工作台')} 详情`, `${entry.title || tr('工作台')} details`), tabIndex: -1, onClick: (event) => event.stopPropagation() },
+        h('dialog', { ref: dialogRef, className: 'dshWbModal', 'aria-labelledby': `dsh-workbench-detail-title-${entry.id}`, onClick: (event) => { if (event.target === event.currentTarget) typeof event.currentTarget.close === 'function' ? event.currentTarget.close() : event.currentTarget.removeAttribute('open') } },
             h('div', { className: 'dshWbActions', style: { marginBottom: 14 } },
-              h('h2', { style: { fontSize: 18, lineHeight: '26px', flex: 1, display: 'flex', alignItems: 'center', gap: 8 } }, h('span', { className: 'dshWbCardIcon', 'aria-hidden': true }, h(WorkbenchIcon, { entry, size: 16 })), h(EntryTitle, { entry })),
-              h(Button, { autoFocus: true, onClick: onClose }, tr('关闭'))
+              h('h1', { id: `dsh-workbench-detail-title-${entry.id}`, style: { fontSize: 18, lineHeight: '26px', flex: 1, display: 'flex', alignItems: 'center', gap: 8 } }, h('span', { className: 'dshWbCardIcon', 'aria-hidden': true }, h(WorkbenchIcon, { entry, size: 16 })), h(EntryTitle, { entry })),
+              h(Button, { autoFocus: true, onClick: () => { const dialog = dialogRef.current; if (dialog) typeof dialog.close === 'function' ? dialog.close() : dialog.removeAttribute('open') } }, tr('关闭'))
             ),
             entry.enterprise ? h(React.Fragment, null,
               !detail && h('p', { role: 'status' }, enterpriseText(service.ctx, 'detailLoading')),
@@ -2030,15 +2052,17 @@ window.__ModuleLoader__.load({
                 ['repositoryUrl', 'patchEntryId', 'serverEntry', 'clientEntry', 'bundlePatch', 'license', 'nodeEngine'].filter(key => metadata[key]).map(key => h('div', { key }, h('dt', null, key), h('dd', null, metadata[key])))),
               enterpriseRestart ? h('p', { role: 'status' }, enterpriseText(service.ctx, 'restart')) : enterpriseInstalled ? h('p', { role: 'status' }, enterpriseText(service.ctx, 'installed')) : detail?.verifiable && h(Button, { primary: true, disabled: snapshot.installing === entry.id, onClick: () => service.run(service.installEnterpriseWorkbench(entry.id)) }, snapshot.installing === entry.id ? enterpriseText(service.ctx, 'installing') : enterpriseText(service.ctx, 'install')),
               detail?.verifiable && h(Button, { disabled: verification.status === 'busy' && verification.id === entry.id, onClick: () => service.run(service.verifyEnterpriseWorkbench(entry.id)) }, verification.status === 'busy' && verification.id === entry.id ? enterpriseText(service.ctx, 'verifying') : enterpriseText(service.ctx, 'verify')),
-              verification.id === entry.id && verification.status === 'ok' && h('p', { role: 'status' }, enterpriseText(service.ctx, 'verified')),
-              verification.id === entry.id && verification.status === 'error' && h('p', { role: 'alert' }, verification.error)
-            ) : h(React.Fragment, null,
+               verification.id === entry.id && verification.status === 'ok' && h('p', { role: 'status' }, enterpriseText(service.ctx, 'verified')),
+               verification.id === entry.id && verification.status === 'error' && h('p', { role: 'alert' }, verification.error)
+             ) : h(React.Fragment, null,
               h(ScreenshotGallery, { entry }),
               entry.description && h('p', null, entry.description),
               h(EntryMeta, { entry }),
-              h('p', { className: 'dshWbMuted' }, both(`适用人群：${entry.audience || tr('暂无')}。${entry.requirements || ''}`, `Audience: ${entry.audienceEn || entry.audience || tr('暂无')}. ${entry.requirementsEn || entry.requirements || ''}`))
-            )
-          )
+               h('p', { className: 'dshWbMuted' }, both(`适用人群：${entry.audience || tr('暂无')}。${entry.requirements || ''}`, `Audience: ${entry.audienceEn || entry.audience || tr('暂无')}. ${entry.requirementsEn || entry.requirements || ''}`))
+             ),
+             canUninstall && h('div', { className: 'dshWbDialogFooter' },
+               h(Button, { onClick: () => { const dialog = dialogRef.current; if (dialog) typeof dialog.close === 'function' ? dialog.close() : dialog.removeAttribute('open') } }, tr('取消')),
+               h(Button, { className: 'dshWbBtn dshWbDanger', onClick: () => { const dialog = dialogRef.current; if (dialog) typeof dialog.close === 'function' ? dialog.close() : dialog.removeAttribute('open'); onUninstall?.() } }, tr('卸载')))
         ),
         document.body
       )
@@ -2429,7 +2453,7 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
             h(Button, { className: 'dshWbBtn dshWbMore', onClick: () => setVisibleCount((current) => current + PAGE_SIZE) }, tr('加载更多')),
             h('p', { className: 'dshWbMoreCount' }, isEnglish() ? `Showing ${displayedEntries.length} of ${entries.length}` : `已显示 ${displayedEntries.length} / 共 ${entries.length} 个工作台`))),
         replacing && h(ConfirmMarketUpdate, { entry: replacing.entry, risk: replacing.risk, disabled: !!installing, onCancel: () => setReplacing(null), onConfirm: () => { service.run(service.installFromMarket(replacing.entry.catalogId || replacing.entry.id, { confirmedReplacement: true })); setReplacing(null) } }),
-        detail != null && h(DetailModal, { entry: selected, service, onClose: () => setDetail(null) }),
+        detail != null && h(DetailModal, { entry: selected, service, canUninstall: selected ? (selected.listed !== true && service.localRemovalStatus(selected)?.removable === true) || !!service.marketInstallFor(selected.id) || (native?.status === NATIVE_STATUS.ready && !!native?.bundles?.[service.pluginFor(selected)] && native.bundles[service.pluginFor(selected)].installed !== false && native.bundles[service.pluginFor(selected)].removable === true) : false, onClose: () => setDetail(null), onUninstall: () => { if (selected) setRemoving(selected.id) } }),
         removing != null && h(ConfirmRemoveModal, { entry: removingEntry, disabled: disabled || !!installing || !!removingPlugin, onCancel: () => setRemoving(null), uninstall: !removingStale && !removingEntry?.unavailable && !!service.marketInstallFor(removing), nativeUninstall: !removingStale && !removingEntry?.unavailable && !service.marketInstallFor(removing), recordOnly: !!removingStale || !!removingEntry?.unavailable, onConfirm: () => service.run((removingEntry?.unavailable ? service.clearUnavailableRecord(removing) : removingStale ? service.removeStaleWorkbenchRecord(removing) : service.removeWorkbench(removing)).then(() => setRemoving(null))) }))
     }
     function Notebook({ service, entry }) {
