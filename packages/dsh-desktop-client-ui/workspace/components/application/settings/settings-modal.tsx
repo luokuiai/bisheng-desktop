@@ -3,7 +3,6 @@ import { useWorkspace } from "@/host/context"
 
 import { useDirection } from "@/components/foundations/direction/direction";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import {
   RiBankCardLine,
   RiBookOpenLine,
@@ -22,6 +21,7 @@ import {
 } from "@remixicon/react";
 import { cx } from "@/utils/cx";
 import { CloseButton } from "@/components/base/buttons/close-button";
+import { PortalDialog } from "@/components/base/modal/portal-dialog";
 import { SettingsGeneral } from "./settings-general";
 import { SettingsProfile } from "./settings-profile";
 import { SettingsStorage } from "./settings-storage";
@@ -125,13 +125,6 @@ export function SettingsModal({
   const direction = useDirection();
   const [page, setPage] = useState<SettingsPage>(defaultPage);
 
-  // Mount/visible two-phase state so both the enter and the exit play the
-  // full fade + blur + scale transition before the DOM goes away.
-  const [mounted, setMounted] = useState(false);
-  const [visible, setVisible] = useState(false);
-  const unmountTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-
   // "Saved" toast — floats half-out of the panel's bottom edge for ~2s
   // whenever a profile field commits a change (Enter / blur). Three phases
   // so the motion is directional: it rises in from below ("hidden" starting
@@ -154,72 +147,24 @@ export function SettingsModal({
   const [contentScrolled, setContentScrolled] = useState(false);
 
   useEffect(() => {
-    if (isOpen) {
-      if (unmountTimer.current) clearTimeout(unmountTimer.current);
-      setPage(defaultPage);
-      setMounted(true);
-      // Double rAF: the panel must commit its hidden state before the
-      // transition to visible starts, or the browser skips the animation.
-      requestAnimationFrame(() => requestAnimationFrame(() => setVisible(true)));
-    } else {
-      setVisible(false);
-      setSavedPhase("hidden");
-      unmountTimer.current = setTimeout(() => setMounted(false), 320);
-    }
+    if (isOpen) setPage(defaultPage);
+    if (!isOpen) setSavedPhase("hidden");
     return () => {
-      if (unmountTimer.current) clearTimeout(unmountTimer.current);
       if (savedTimer.current) clearTimeout(savedTimer.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- defaultPage only matters at the open transition
-  }, [isOpen]);
+  }, [defaultPage, isOpen]);
 
-  // Escape closes; focus moves into the dialog on open.
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    panelRef.current?.focus();
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!mounted || typeof document === "undefined") return null;
-
-  return createPortal(
-    <div dir={direction} className="fixed inset-0 z-100 flex items-center justify-center p-4" role="presentation">
-      {/* Backdrop — dark-mode modal reference uses black at 70%. */}
-      <button
-        type="button"
-        aria-label="关闭设置"
-        tabIndex={-1}
-        onClick={onClose}
-        className={cx(
-          "absolute inset-0 cursor-default bg-black/70 transition-opacity duration-300 ease-out",
-          visible ? "opacity-100" : "opacity-0",
-        )}
-      />
-
-      {/* Animated wrapper — carries the open/close transition for the panel
-          AND the saved toast, which straddles the panel's bottom edge and so
-          must live outside the panel's overflow-clip. */}
-      <div
-        className={cx(
-          "relative",
-          // Kept light on purpose: an 8px blur over the full 871×614 panel
-          // forces a huge re-filter every frame of the scale-down, which is
-          // what made the close stutter. 4px + GPU promotion stays smooth.
-          "transform-gpu transition-[opacity,transform,filter] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-[opacity,transform,filter]",
-          visible ? "scale-100 opacity-100 blur-0" : "scale-[0.85] opacity-0 blur-[4px]",
-        )}
-      >
+  return (
+    <PortalDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      portal={portal}
+      aria-label="设置"
+      panelClassName="relative"
+    >
+      <div dir={direction}>
       {/* Panel */}
       <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="设置"
-        tabIndex={-1}
         className={cx(
           "relative flex h-[614px] max-h-[calc(100dvh-32px)] w-[871px] max-w-[calc(100vw-32px)]",
           // overflow-CLIP, not hidden: hidden boxes are still programmatically
@@ -344,7 +289,6 @@ export function SettingsModal({
         <span className="text-body-2-medium whitespace-nowrap text-text-primary">已保存</span>
       </div>
       </div>
-    </div>,
-    portal,
+    </PortalDialog>
   );
 }
