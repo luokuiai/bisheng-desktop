@@ -5,19 +5,6 @@ window.__ModuleLoader__.load({
     const { Service } = require('@deepseek-ai/cordis')
     const { Switch, Toast } = require('@deepseek-ai/dsh-client-ui-primitives')
     const h = React.createElement
-    const SETTINGS_NS = 'dsh-desktop-workbenches.settings'
-    const settingsCopy = {
-      zh: {
-        title: '工作台',
-        showInSidebar: '在左侧显示工作台',
-        enableHint: '开启后，可以在左侧会话旁进入工作台。'
-      },
-      en: {
-        title: 'Workbenches',
-        showInSidebar: 'Show workbenches in the sidebar',
-        enableHint: 'Turn this on to access workbenches next to Sessions in the sidebar.'
-      }
-    }
     const DOWNLOAD_NS = 'dsh-desktop-workbenches.download'
     const downloadCopy = {
       zh: { download_failed: '无法下载工作台安装包', download_interrupted: '工作台安装包下载中断', invalid_download_url: '工作台下载地址无效。', unsafe_download_url: '工作台下载地址必须使用 HTTPS，且不能包含凭据或自定义端口。' },
@@ -2687,30 +2674,9 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
             h('div', { style: { display: entry && !hasCurrentSession ? 'none' : 'contents' } }, !customFrame && conversationMount)),
           ...loaded.filter((item) => !item.customFrame).map((item) => h(HeaderHost, { as: 'aside', entry: item, key: item.id, className: 'dshWbBusiness', 'data-side': item.layout?.businessSide, 'data-embedded': item.embedded === true, hidden: id !== item.id, 'aria-label': item.panelTitle }, h(PanelBoundary, { service }, h(item.Component, { service, entry: item }))))))
     }
-    function WorkbenchSettingsTab({ controls } = {}) {
-      useHostLocale()
-      const t = hostLocale.bind(SETTINGS_NS)
-      const enabled = React.useSyncExternalStore(workbenchPreference.subscribe.bind(workbenchPreference), workbenchPreference.getSnapshot.bind(workbenchPreference))
-      const enterprise = React.useSyncExternalStore(enterpriseCapability.subscribe.bind(enterpriseCapability), enterpriseCapability.getSnapshot.bind(enterpriseCapability))
-      return h('section', { className: 'dshWb dshWbSettings' },
-        h('h2', null, t('title')),
-        h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: '8px' } },
-          h('span', null, t('showInSidebar')),
-          h(controls?.Switch ?? Switch, {
-            checked: enabled,
-            label: t('showInSidebar'),
-            onChange: workbenchPreference.set.bind(workbenchPreference)
-          })),
-        h('p', { className: 'dshWbMuted' }, !enabled
-          ? t('enableHint')
-          : enterprise.allowThirdPartyWorkbenches
-            ? enterpriseText(undefined, 'settingsOpen')
-            : enterpriseText(undefined, 'settingsClosed')))
-    }
     function apply(ctx) {
       workbenchLocaleCtx = ctx
       hostLocale = ctx.locale
-      ctx.effect(() => ctx.locale.register(SETTINGS_NS, settingsCopy), 'workbenches: settings dictionaries')
       ctx.effect(() => ctx.locale.register(DOWNLOAD_NS, downloadCopy), 'workbenches: download dictionaries')
       const service = new Workbenches(ctx)
       ctx.effect(() => ctx.reflect.provide('desktopWorkbenches', service), 'workbenches: service')
@@ -2730,7 +2696,6 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
         let disposed = false, revision = 0, expiryTimer, expiresAt = 0
         let pendingForceCatalog = false
         let nativeIdentity
-        let disposeTab
         const sync = async (forceCatalog = true) => {
           if (forceCatalog) pendingForceCatalog = true
           const request = ++revision
@@ -2778,14 +2743,6 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
             service.run(service.refreshEnterpriseCatalog())
           }
         }
-        const syncTab = () => {
-          disposeTab?.()
-          disposeTab = undefined
-          if (!enterpriseCapability.getSnapshot().connected) return
-          disposeTab = ctx.slots.inject('settings.plugins.tab', () => ctx.slots.register({
-            name: 'settings.plugins.tab', id: 'desktop-workbenches', order: 40, label: () => ctx.locale.bind(SETTINGS_NS)('title')
-          }, WorkbenchSettingsTab))
-        }
         const onAccountChanged = () => { void sync(true) }
         const onWindowFocus = () => { void sync(false) }
         const onNativeChanged = state => {
@@ -2797,10 +2754,8 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
         window.addEventListener('dsh-desktop:enterprise-account-changed', onAccountChanged)
         window.addEventListener('focus', onWindowFocus)
         const unsubscribeNative = window.dshEnterpriseChat?.subscribe?.(onNativeChanged)
-        const unsubscribe = enterpriseCapability.subscribe(syncTab)
         void sync(true)
-        syncTab()
-        return () => { disposed = true; revision++; clearTimeout(expiryTimer); disposeTab?.(); unsubscribe(); unsubscribeNative?.(); window.removeEventListener('focus', onWindowFocus); window.removeEventListener('dsh-desktop:enterprise-account-changed', onAccountChanged) }
+        return () => { disposed = true; revision++; clearTimeout(expiryTimer); unsubscribeNative?.(); window.removeEventListener('focus', onWindowFocus); window.removeEventListener('dsh-desktop:enterprise-account-changed', onAccountChanged) }
       }, 'workbenches: enterprise capability')
       ctx.effect(() => ctx.locale?.register?.('workbench.enterprise', {
         zh: {
