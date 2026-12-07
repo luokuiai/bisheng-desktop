@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { session, shell, webFrameMain, WebContentsView, type BrowserWindow, type Rectangle, type Session } from 'electron'
 import type { EnterpriseHostedAppState, EnterprisePalette } from '../../shared/enterprise-chat-view'
-import { FRAME_DARK_CSS, MODULE_THEME_CSS, moduleThemeScript } from './chat-module-theme'
+import { FRAME_DARK_CSS, MODULE_THEME_CSS, hostedAppThemeScript, moduleThemeScript } from './chat-module-theme'
 import type { EnterpriseWebSession } from './web-session'
 
 const LOAD_TIMEOUT_MS = 45_000
@@ -205,6 +205,20 @@ export class HostedAppView {
     // re-delivered on every completed load and theme changes still reuse the guard.
     contents.on('did-finish-load', () => {
       if (this.active !== active || active.view !== view) return
+      // A new document starts without the host dataset, and `present()` may have
+      // stamped the summary while it was still loading, so an application always
+      // receives the current theme once per finished load instead of using the cache.
+      if (active.target.kind === 'app') {
+        const appearance = this.appearance?.()
+        if (!appearance) {
+          this.applyFrameTheme(active)
+          return
+        }
+        active.theme = appearance.theme
+        this.deliverHostedAppTheme(active, appearance.theme)
+        this.applyFrameTheme(active)
+        return
+      }
       this.applyTheme(active, true)
       this.applyFrameTheme(active)
     })
@@ -257,19 +271,38 @@ export class HostedAppView {
     return true
   }
 
-  /** Preview pages are platform documents, so they follow the host palette like module routes. */
+  /**
+   * Preview pages are platform documents, so they follow the host palette like module routes.
+   * Hosted applications own their palettes; they only receive the resolved mode.
+   */
   private applyTheme(active: OpenApplication, styles: boolean): void {
-    if (active.target.kind !== 'app' && active.target.kind !== 'knowledge-file') return
+    const kind = active.target.kind
     const contents = active.view?.webContents
     if (!contents || contents.isDestroyed()) return
     const appearance = this.appearance?.()
     if (!appearance) return
+    if (kind === 'app') {
+      if (active.theme === appearance.theme) return
+      active.theme = appearance.theme
+      this.deliverHostedAppTheme(active, appearance.theme)
+      return
+    }
     const summary = `${appearance.theme}:${appearance.palette ? appearance.palette.surface.join(' ') : 'absent'}`
     if (!styles && active.theme === summary) return
     active.theme = summary
     if (styles) void contents.insertCSS(MODULE_THEME_CSS).catch(() => this.note('[enterprise-app] theme_style_failed'))
     void contents.executeJavaScript(moduleThemeScript(appearance.theme, appearance.palette))
       .catch(() => this.note('[enterprise-app] theme_delivery_failed'))
+  }
+
+  private deliverHostedAppTheme(active: OpenApplication, theme: 'light' | 'dark'): void {
+    const contents = active.view?.webContents
+    if (!contents || contents.isDestroyed()) return
+    void contents.executeJavaScript(hostedAppThemeScript(theme)).catch(() => {
+      // The document may still be navigating; the next finish or presentation retries.
+      if (this.active === active && active.theme === theme) active.theme = undefined
+      this.note('[enterprise-app] theme_delivery_failed')
+    })
   }
 
   private applyFrameTheme(active: OpenApplication): void {
