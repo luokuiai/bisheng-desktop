@@ -1,15 +1,15 @@
-# LUOKUI-AI
+# TanTan-AI
 
 基于 [DSH Desktop](https://github.com/dataelement/dsh-desktop) 的私有工作平台，面向个人、团队及企业场景，在上游桌面宿主基础上开发非开源扩展。
 
 本仓库是独立的私有仓库，保留上游 Git 历史。初始化基线为上游 `main` 的 `a23788a7817b4f3980e3c4aa96ed48e24e653e74`。协作与同步方式见 [私有仓库开发说明](docs/bisheng-work.md)。
 
-LUOKUI-AI 的 Windows 可执行文件为 `LUOKUI-AI.exe`，发布资产使用 `luokui-ai` 文件名前缀。企业登录入口为 `luokuiai://login`，开发通道使用 `luokuiai-dev://login`。安装标识和 Profile 兼容策略见 [发布手册](docs/release-runbook.md)。生产包通过 `BISHENG_UPDATE_URL` 设置更新地址，留空时关闭在线更新。正式版更新资产导出至 Actions artifacts，测试和预发布渠道仍使用 ModelScope。**以下下载、发布及产品介绍均属于上游 DSH Desktop。** 上游及第三方代码保留各自许可，新增非开源功能应明确其授权范围。
+TanTan-AI 的 Windows 可执行文件为 `TanTan-AI.exe`，DTT 发布资产使用 `tantan-ai` 文件名前缀。分支和 tag 安装包统一使用应用 ID `com.tantanai.eai`、企业登录入口 `tantanai://login` 及数据目录 `tantanai`；从源码运行时使用独立的 `tantanai-dev://login` 和 `tantanai-dev` 目录。安装标识和 Profile 兼容策略见 [发布手册](docs/release-runbook.md)。DTT 生产包通过 `DTT_UPDATE_URL` 设置更新地址，留空时关闭在线更新。正式版更新资产导出至 Actions artifacts，测试和预发布渠道仍使用 ModelScope。**以下下载、发布及产品介绍均属于上游 DSH Desktop。** 上游及第三方代码保留各自许可，新增非开源功能应明确其授权范围。
 
 ---
 
 <h1 align="center">
-  <img src="docs/images/readme-logo-black-v020.png" width="274" alt="LUOKUI-AI" valign="middle" />
+  <img src="docs/images/readme-logo-black-v020.png" width="274" alt="TanTan-AI" valign="middle" />
 </h1>
 
 <p align="center">
@@ -56,7 +56,7 @@ Installed production builds with a configured update source check for updates sh
 
 DeepSeek Harness already provides the Agent runtime and Web UI. DSH Desktop adds the native host capabilities needed for a practical desktop product:
 
-- Opens on the LUOKUI-AI workspace overview, with AI chat, workspace tools, templates and a component library. Installed agent-team, image, code and board plugins open from their corresponding workspace entries.
+- Opens on the TanTan-AI workspace overview, with AI chat, workspace tools, templates and a component library. Installed agent-team, image, code and board plugins open from their corresponding workspace entries.
 - Starts and stops Harness without requiring a separate CLI or browser tab
 - Uses the native system directory picker to add and manage project workspaces
 - Supports official DeepSeek models and mainstream third-party model providers

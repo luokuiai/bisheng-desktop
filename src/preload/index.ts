@@ -809,7 +809,7 @@ function render(): void {
   const status = currentStatus
   const card = element('aside', 'card')
   card.setAttribute('aria-live', 'polite')
-  card.setAttribute('aria-label', locale === 'zh' ? 'LUOKUI-AI 更新' : 'LUOKUI-AI update')
+  card.setAttribute('aria-label', locale === 'zh' ? 'TanTan-AI 更新' : 'TanTan-AI update')
 
   const row = element('div', 'row')
   const badge = createAppIcon(document)
@@ -939,13 +939,13 @@ function renderAbout(): void {
   const card = element('div', 'about-card')
   card.setAttribute('role', 'dialog')
   card.setAttribute('aria-modal', 'true')
-  card.setAttribute('aria-label', zh ? '关于 LUOKUI-AI' : 'About LUOKUI-AI')
+  card.setAttribute('aria-label', zh ? '关于 TanTan-AI' : 'About TanTan-AI')
 
   // Header row with Title and Close '×'
   const header = element('div', 'about-header')
   header.appendChild(createAppIcon(document))
   const title = element('h2', 'about-title')
-  title.textContent = zh ? '关于 LUOKUI-AI' : 'About LUOKUI-AI'
+  title.textContent = zh ? '关于 TanTan-AI' : 'About TanTan-AI'
   header.appendChild(title)
 
   const closeBtn = button('×', 'about-close')
@@ -960,7 +960,7 @@ function renderAbout(): void {
   // Body content matching user's screenshot
   const body = element('div', 'about-body')
   const line1 = element('p', 'about-line')
-  line1.textContent = `${zh ? 'LUOKUI-AI 版本： ' : 'LUOKUI-AI version: '}${info.desktopVersion}`
+  line1.textContent = `${zh ? 'TanTan-AI 版本： ' : 'TanTan-AI version: '}${info.desktopVersion}`
   body.appendChild(line1)
 
   const line2 = element('p', 'about-line')
@@ -968,7 +968,7 @@ function renderAbout(): void {
   body.appendChild(line2)
 
   const hint = element('p', 'about-hint')
-  hint.textContent = zh ? 'Harness 随 LUOKUI-AI 更新。' : 'Harness is updated with LUOKUI-AI.'
+  hint.textContent = zh ? 'Harness 随 TanTan-AI 更新。' : 'Harness is updated with TanTan-AI.'
   body.appendChild(hint)
   card.appendChild(body)
 

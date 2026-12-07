@@ -69,8 +69,8 @@ it('rejects insecure requests and redirect destinations on the updater session',
 it('hands only a full HTTPS x64 installer with a SHA-512 digest to NSIS download', async () => {
   const digest = createHash('sha512').update('fixture').digest('base64')
   const file: ResolvedUpdateFileInfo = {
-    url: new URL('https://updates.example.com/luokui-ai-windows-x64-setup.exe'),
-    info: { url: 'luokui-ai-windows-x64-setup.exe', sha512: digest }
+    url: new URL('https://updates.example.com/tantan-ai-windows-x64-setup.exe'),
+    info: { url: 'tantan-ai-windows-x64-setup.exe', sha512: digest }
   }
   const updater = new TestUpdater()
   const provider = new GenericProvider({ provider: 'generic', url: 'https://updates.example.com/' }, updater, {
@@ -89,8 +89,8 @@ it('hands only a full HTTPS x64 installer with a SHA-512 digest to NSIS download
     [],
     [file, file],
     [{ ...file, info: { ...file.info, sha512: '' } }],
-    [{ ...file, url: new URL('http://updates.example.com/luokui-ai-windows-x64-setup.exe') }],
-    [{ ...file, url: new URL('https://user@updates.example.com/luokui-ai-windows-x64-setup.exe') }]
+    [{ ...file, url: new URL('http://updates.example.com/tantan-ai-windows-x64-setup.exe') }],
+    [{ ...file, url: new URL('https://user@updates.example.com/tantan-ai-windows-x64-setup.exe') }]
   ]) {
     resolveFiles.mockReturnValueOnce(files)
     await expect(updater.download(options)).rejects.toThrow('HTTPS x64 installer')

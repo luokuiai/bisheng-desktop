@@ -459,7 +459,7 @@ it.each(['zh', 'en'])('shows the desktop version and About actions without a div
   await f.mount(entry.Component, entry.options.inject())
   const versions = document.querySelector('.dshSettingsVersions')
   expect([...versions.children].map(node => node.textContent))
-    .toEqual([language === 'zh' ? 'LUOKUI-AI 版本' : 'LUOKUI-AI version', '1.0.1'])
+    .toEqual([language === 'zh' ? 'TanTan-AI 版本' : 'TanTan-AI version', '1.0.1'])
   const styles = document.querySelector('style[data-plugin-css="dsh-desktop-settings"]').sheet
   const versionRule = [...styles.cssRules].find(rule => rule.selectorText === '.dshSettingsVersions')
   expect(versionRule.style.getPropertyValue('border-bottom')).toBe('')

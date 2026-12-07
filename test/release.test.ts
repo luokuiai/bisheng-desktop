@@ -59,17 +59,19 @@ it('builds Windows only for release tags or an explicit manual platform selectio
   expect(workflow.on.pull_request).toBeUndefined()
   expect(workflow.on.workflow_dispatch.inputs.target.default).toBe('macos')
   const evaluate = new Function('github', 'inputs', 'startsWith', `return (${workflow.jobs['windows-x64']?.if})`) as
-    (github: { event_name: string; ref: string }, inputs: { target: string },
+    (github: { event_name: string; ref_type: string }, inputs: { target: string },
      startsWith: (value: string, prefix: string) => boolean) => boolean
   for (const [event, ref, target, expected] of [
     ['pull_request', 'refs/pull/1/merge', 'all', false],
     ['push', 'refs/heads/main', 'all', false],
     ['push', 'refs/tags/v1.0.2', '', true],
+    ['push', 'refs/tags/dtt-v1.0.2', '', true],
     ['workflow_dispatch', 'refs/heads/main', 'macos', false],
     ['workflow_dispatch', 'refs/heads/main', 'windows', true],
     ['workflow_dispatch', 'refs/heads/main', 'all', true]
   ] as const) {
-    expect(evaluate({ event_name: event, ref }, { target }, (value, prefix) => value.startsWith(prefix))).toBe(expected)
+    const refType = ref.startsWith('refs/tags/') ? 'tag' : 'branch'
+    expect(evaluate({ event_name: event, ref_type: refType }, { target }, (value, prefix) => value.startsWith(prefix))).toBe(expected)
   }
 })
 
@@ -356,11 +358,11 @@ describe('GitHub release contract', () => {
     )
 
     expect(packageJson.dependencies['electron-updater']).toBeTruthy()
-    expect(packageJson.build.appId).toBe('com.luokuiai.eai')
-    expect(packageJson.build.productName).toBe('LUOKUI-AI')
-    expect(packageJson.build.win.executableName).toBe('LUOKUI-AI')
+    expect(packageJson.build.appId).toBe('com.tantanai.eai')
+    expect(packageJson.build.productName).toBe('TanTan-AI')
+    expect(packageJson.build.win.executableName).toBe('TanTan-AI')
     expect(packageJson.build.protocols).toEqual([
-      { name: 'LUOKUI-AI Enterprise Login', schemes: ['luokuiai'] }
+      { name: 'TanTan-AI Enterprise Login', schemes: ['tantanai'] }
     ])
     expect(packageJson.build.publish).toEqual([
       {
@@ -394,8 +396,8 @@ describe('GitHub release contract', () => {
       'stage-development-assets.mjs ${{ matrix.arch }} "$MACOS_OUTPUT_DIR"'
     )
     expect(workflow).not.toContain('dist/${{ matrix.app-directory }}/BISHENG.app')
-    expect(workflow).toContain('dist\\win-unpacked\\LUOKUI-AI.exe')
-    expect(workflow).toContain('--title "LUOKUI-AI $release_tag"')
+    expect(workflow).toContain('dist\\win-unpacked\\TanTan-AI.exe')
+    expect(workflow).toContain('--title "$release_title $release_tag"')
   })
 
   it('keeps builder jobs from attempting implicit tag publishing', async () => {
@@ -416,7 +418,7 @@ describe('GitHub release contract', () => {
     }
   })
 
-  it('packages an isolated development channel from the current workspace', async () => {
+  it('packages branch builds with the production installation identity', async () => {
     const packageJson = JSON.parse(
       await readFile(path.join(projectRoot, 'package.json'), 'utf8')
     ) as { scripts: Record<string, string> }
@@ -425,7 +427,7 @@ describe('GitHub release contract', () => {
       productName: string
       protocols: Array<{ name: string; schemes: string[] }>
       directories: { output: string }
-      extraMetadata: { productName: string; dshDesktopChannel: string }
+      extraMetadata: { productName: string; name?: string; dshDesktopChannel?: string }
       artifactName: string
       nsis: { artifactName: string }
     }
@@ -439,14 +441,15 @@ describe('GitHub release contract', () => {
     expect(packageJson.scripts['package:dev:win']).toContain('verify-target.mjs win32 x64')
     expect(packageJson.scripts['package:dev:win']).toContain('electron-builder.dev.cjs')
     expect(packageJson.scripts['package:dev:win']).toContain('--publish never')
-    expect(developmentConfig.appId).toBe('com.luokuiai.eai.dev')
-    expect(developmentConfig.productName).toBe('LUOKUI-AI')
-    expect(developmentConfig.extraMetadata.productName).toBe('LUOKUI-AI')
+    expect(developmentConfig.appId).toBe('com.tantanai.eai')
+    expect(developmentConfig.productName).toBe('TanTan-AI')
+    expect(developmentConfig.extraMetadata.productName).toBe('TanTan-AI')
     expect(developmentConfig.protocols).toEqual([
-      { name: 'LUOKUI-AI Enterprise Login', schemes: ['luokuiai-dev'] }
+      { name: 'TanTan-AI Enterprise Login', schemes: ['tantanai'] }
     ])
     expect(developmentConfig.directories.output).toBe('dist-dev')
-    expect(developmentConfig.extraMetadata.dshDesktopChannel).toBe('development')
+    expect(developmentConfig.extraMetadata.name).toBeUndefined()
+    expect(developmentConfig.extraMetadata.dshDesktopChannel).toBeUndefined()
     expect(developmentConfig.artifactName).toBe('luokui-ai-${os}-${arch}.${ext}')
     expect(developmentConfig.nsis.artifactName).toBe('luokui-ai-windows-${arch}-setup.${ext}')
   })
@@ -469,7 +472,7 @@ describe('GitHub release contract', () => {
     expect(workflow).toContain('$executable = Join-Path $isolatedApp $sourceExecutable.Name')
     expect(workflow).toContain('-WorkingDirectory $isolatedApp')
     expect(workflow).toContain('Packaged koffi native binding failed (exit code')
-    expect(workflow).toContain("'dist-dev\\win-unpacked\\LUOKUI-AI.exe'")
+    expect(workflow).toContain("'dist-dev\\win-unpacked\\TanTan-AI.exe'")
     expect(workflow).toContain('if (-not [string]::IsNullOrEmpty($log))')
     expect(workflow).toContain("dsh web: (http://127\\.0\\.0\\.1:\\d+/\\?token=[^\\s]+)")
     expect(workflow).toContain('-SessionVariable harnessSession')
@@ -491,7 +494,7 @@ describe('GitHub release contract', () => {
     for (const asset of releaseAssets) expect(workflow).toContain(asset)
     expect(
       workflow.match(
-        /npm version --no-git-tag-version --allow-same-version "\$\{\{ github\.ref_name \}\}"/g
+        /npm version --no-git-tag-version --allow-same-version "\$\{GITHUB_REF_NAME#dtt-\}"/g
       )
     ).toHaveLength(2)
   })
@@ -511,8 +514,8 @@ describe('GitHub release contract', () => {
   it('stages unsigned Windows installers directly before publication', async () => {
     const workflow = await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')
     expect(workflow).toContain('Stage unsigned Windows assets in draft release')
-    expect(workflow).toContain('dist/luokui-ai-windows-x64-setup.exe')
-    expect(workflow).toContain('dist/luokui-ai-windows-x64-setup.exe.blockmap')
+    expect(workflow).toContain('dist/$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe')
+    expect(workflow).toContain('dist/$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe.blockmap')
     expect(workflow).toContain('dist/latest.yml')
     expect(workflow).not.toMatch(/sign-windows:|DESKTOP_WINDOWS_SIGNING_PIN|JSIGN_JAR|win-unpacked\.tar\.gz/)
     expect(workflow).toContain('verify-release-staging.mjs')
@@ -530,7 +533,7 @@ describe('GitHub release contract', () => {
     }
     for (const name of ['publish', 'publish-prerelease']) {
       const download = jobs[name]?.steps?.find((step) => step.run?.includes('gh release download'))
-      expect(download?.run).toContain("--pattern 'luokui-ai-*'")
+      expect(download?.run).toContain(name === 'publish' ? '--pattern "$DESKTOP_ARTIFACT_PREFIX-*"' : "--pattern 'luokui-ai-*'")
     }
     expect(jobs['windows-x64']?.needs).toBe('windows-preflight')
     expect(jobs['windows-preflight']?.if).not.toContain('needs.macos')
@@ -598,7 +601,7 @@ describe('prerelease parity workflow', () => {
     expect(windowsIf).toContain("inputs.target == 'all' || inputs.target == 'windows'")
     expect(windowsIf).not.toContain('prerelease_tag')
     expect(yml).not.toContain('  sign-windows:')
-    expect(publishJob).toContain("startsWith(github.ref, 'refs/tags/v')")
+    expect(publishJob).toContain("github.ref_type == 'tag'")
     expect(publishJob).toContain("inputs.prerelease_tag == ''")
     expect(publishPrerelease).toContain("inputs.mode == 'prerelease'")
     expect(publishPrerelease).toContain("inputs.target == 'all'")
@@ -658,7 +661,7 @@ describe('prerelease parity workflow', () => {
   })
 })
 
-describe('LUOKUI-AI release publication', () => {
+describe('TanTan-AI release publication', () => {
   it('does not configure the DSH version index or rollout', async () => {
     const yml = await readFile(
       path.join(projectRoot, '.github/workflows/release.yml'),

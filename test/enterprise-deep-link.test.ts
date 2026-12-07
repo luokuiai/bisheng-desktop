@@ -5,36 +5,36 @@ import {
   parseEnterpriseLoginDeepLink
 } from '../packages/dsh-desktop-enterprise/deep-link.js'
 
-describe('BiSheng enterprise deep link', () => {
+describe('Enterprise login deep link', () => {
   it('accepts only the fixed login destination and one server origin', () => {
     const parsed = parseEnterpriseLoginDeepLink(
-      'luokuiai://login?server=https%3A%2F%2Fplatform.example.com'
+      'tantanai://login?server=https%3A%2F%2Fplatform.example.com'
     )
     expect(parsed.serverUrl).toBe('https://platform.example.com')
-    expect(parsed.url).toBe('luokuiai://login?server=https%3A%2F%2Fplatform.example.com')
+    expect(parsed.url).toBe('tantanai://login?server=https%3A%2F%2Fplatform.example.com')
   })
 
   it('accepts the development login scheme without changing the server origin', () => {
     const parsed = parseEnterpriseLoginDeepLink(
-      'luokuiai-dev://login?server=https%3A%2F%2Fplatform.example.com'
+      'tantanai-dev://login?server=https%3A%2F%2Fplatform.example.com'
     )
     expect(parsed.serverUrl).toBe('https://platform.example.com')
-    expect(parsed.url).toBe('luokuiai-dev://login?server=https%3A%2F%2Fplatform.example.com')
+    expect(parsed.url).toBe('tantanai-dev://login?server=https%3A%2F%2Fplatform.example.com')
     expect(enterpriseLoginDeepLinkFromArgv([parsed.url])).toEqual(parsed)
   })
 
-  it('rejects the previous production scheme in both link and command-line handling', () => {
-    const link = 'bisheng://login?server=https%3A%2F%2Fplatform.example.com'
+  it.each(['luokuiai', 'luokuiai-dev'])('rejects the old %s scheme in link and command-line handling', (scheme) => {
+    const link = `${scheme}://login?server=https%3A%2F%2Fplatform.example.com`
     expect(() => parseEnterpriseLoginDeepLink(link)).toThrow('unsupported destination')
     expect(enterpriseLoginDeepLinkFromArgv([link])).toBeUndefined()
   })
 
   it('rejects remote HTTP origins and localhost, even in development', () => {
     expect(() => parseEnterpriseLoginDeepLink(
-      'luokuiai://login?server=http%3A%2F%2Fplatform.example.com%3A8080'
+      'tantanai://login?server=http%3A%2F%2Fplatform.example.com%3A8080'
     )).toThrow('must use HTTPS')
     expect(() => parseEnterpriseLoginDeepLink(
-      'luokuiai://login?server=http%3A%2F%2Fplatform.example.com%3A8080',
+      'tantanai://login?server=http%3A%2F%2Fplatform.example.com%3A8080',
       { allowInsecureLoopback: true }
     )).toThrow('127.0.0.1 or [::1]')
     expect(() => normalizeEnterpriseServerUrl('http://localhost:17860', { allowInsecureLoopback: true }))
@@ -47,7 +47,7 @@ describe('BiSheng enterprise deep link', () => {
     expect(normalizeEnterpriseServerUrl('http://[::1]:17860', { allowInsecureLoopback: true }))
       .toBe('http://[::1]:17860')
     expect(parseEnterpriseLoginDeepLink(
-      'luokuiai://login?server=http%3A%2F%2F127.0.0.1%3A17860',
+      'tantanai://login?server=http%3A%2F%2F127.0.0.1%3A17860',
       { allowInsecureLoopback: true }
     ).serverUrl).toBe('http://127.0.0.1:17860')
   })
@@ -78,18 +78,18 @@ describe('BiSheng enterprise deep link', () => {
     expect(normalizeEnterpriseServerUrl('http://[fd12:3456::1]', { allowInsecurePrivateHttp: true }))
       .toBe('http://[fd12:3456::1]')
     expect(parseEnterpriseLoginDeepLink(
-      'luokuiai://login?server=http%3A%2F%2F192.168.106.119%3A30006',
+      'tantanai://login?server=http%3A%2F%2F192.168.106.119%3A30006',
       { allowInsecurePrivateHttp: true }
     ).serverUrl).toBe('http://192.168.106.119:30006')
   })
 
   it.each([
-    'luokuiai://login?server=https%3A%2F%2Fplatform.example.com&code=legacy',
-    'luokuiai://login?server=https%3A%2F%2Fplatform.example.com&server=https%3A%2F%2Fother.example.com',
-    'luokuiai://login/path?server=https%3A%2F%2Fplatform.example.com',
-    'luokuiai://other?server=https%3A%2F%2Fplatform.example.com',
-    'luokuiai://login?server=https%3A%2F%2Fuser%3Asecret%40platform.example.com',
-    'luokuiai://login?server=ftp%3A%2F%2Fplatform.example.com'
+    'tantanai://login?server=https%3A%2F%2Fplatform.example.com&code=legacy',
+    'tantanai://login?server=https%3A%2F%2Fplatform.example.com&server=https%3A%2F%2Fother.example.com',
+    'tantanai://login/path?server=https%3A%2F%2Fplatform.example.com',
+    'tantanai://other?server=https%3A%2F%2Fplatform.example.com',
+    'tantanai://login?server=https%3A%2F%2Fuser%3Asecret%40platform.example.com',
+    'tantanai://login?server=ftp%3A%2F%2Fplatform.example.com'
   ])('rejects an unsafe or legacy link: %s', (link) => {
     expect(() => parseEnterpriseLoginDeepLink(link)).toThrow()
   })
@@ -97,8 +97,8 @@ describe('BiSheng enterprise deep link', () => {
   it('finds a valid login argument without accepting a malformed one', () => {
     expect(enterpriseLoginDeepLinkFromArgv([
       '/Applications/DSH Desktop.app',
-      'luokuiai://login?server=https%3A%2F%2Fplatform.example.com&code=legacy',
-      'luokuiai://login?server=https%3A%2F%2Fplatform.example.com'
+      'tantanai://login?server=https%3A%2F%2Fplatform.example.com&code=legacy',
+      'tantanai://login?server=https%3A%2F%2Fplatform.example.com'
     ])?.serverUrl).toBe('https://platform.example.com')
   })
 })

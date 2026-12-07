@@ -125,7 +125,7 @@ export function SettingsGeneral({ planArtSrc }: { planArtSrc?: string }) {
               defaultSelectedKey="inside"
               triggerClassName={SELECT_TRIGGER}
             >
-              <SelectItem id="inside">在 LUOKUI-AI 内打开</SelectItem>
+              <SelectItem id="inside">在 TanTan-AI 内打开</SelectItem>
               <SelectItem id="browser">在浏览器中打开</SelectItem>
             </Select>
           </SettingsRow>
@@ -168,7 +168,7 @@ export function SettingsGeneral({ planArtSrc }: { planArtSrc?: string }) {
           </SettingsRow>
           <SettingsRow
             label="任务推送"
-            description="LUOKUI-AI 发来消息时在手机上推送通知"
+            description="TanTan-AI 发来消息时在手机上推送通知"
           >
             <Switch
               aria-label="任务推送"

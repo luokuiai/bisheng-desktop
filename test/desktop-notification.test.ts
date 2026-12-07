@@ -78,8 +78,8 @@ it('restores the minimized window and routes a click to the completed Work sessi
 })
 it('rejects foreign windows and child frames before constructing a native notification', () => {
   const f = fixture()
-  expect(() => f.receive({ ...f.event, sender: {} } as IpcMainInvokeEvent, payload)).toThrow('main LUOKUI-AI')
-  expect(() => f.receive({ ...f.event, senderFrame: null }, payload)).toThrow('main LUOKUI-AI')
+  expect(() => f.receive({ ...f.event, sender: {} } as IpcMainInvokeEvent, payload)).toThrow('main TanTan-AI')
+  expect(() => f.receive({ ...f.event, senderFrame: null }, payload)).toThrow('main TanTan-AI')
   expect(mock.create).toHaveBeenCalledTimes(0)
 })
 it.each([null, {}, { ...payload, seq: NaN }, { ...payload, turn: 0 }, { ...payload, count: -1 }, { ...payload, sessionId: '../secret' }])('validates completion payload %j', value => {
@@ -109,14 +109,16 @@ it('releases handlers and active notifications on disposal', () => {
   expect(mock.removeHandler).toHaveBeenCalledWith(WORK_COMPLETED)
 })
 describe('Windows notification identity', () => {
-  it('matches production and development NSIS app IDs before notification use', () => {
+  it('matches release and branch NSIS app IDs and isolates unpackaged development', () => {
     const app = { setAppUserModelId: vi.fn() }
     const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
     configureNotificationIdentity(app, 'win32', false)
     expect(app.setAppUserModelId).toHaveBeenLastCalledWith(manifest.build.appId)
-    configureNotificationIdentity(app, 'win32', true)
+    configureNotificationIdentity(app, 'win32', false)
     expect(app.setAppUserModelId).toHaveBeenLastCalledWith(createRequire(import.meta.url)('../electron-builder.dev.cjs').appId)
+    configureNotificationIdentity(app, 'win32', true)
+    expect(app.setAppUserModelId).toHaveBeenLastCalledWith(`${manifest.build.appId}.dev`)
     configureNotificationIdentity(app, 'darwin', false)
-    expect(app.setAppUserModelId).toHaveBeenCalledTimes(2)
+    expect(app.setAppUserModelId).toHaveBeenCalledTimes(3)
   })
 })

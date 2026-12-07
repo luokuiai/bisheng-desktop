@@ -1,5 +1,6 @@
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, it } from 'vitest'
 import YAML from 'yaml'
@@ -9,8 +10,8 @@ it('exports each verified formal ZIP, manual-install DMG and YAML in its origina
   const steps = jobs.publish.steps
   const uploads = steps.filter(step => step.uses === 'actions/upload-artifact@v7')
   expect(uploads.map(step => step.with.name)).toEqual([
-    'luokui-ai-mac-arm64.zip', 'luokui-ai-mac-arm64.dmg',
-    'luokui-ai-mac-x64.zip', 'luokui-ai-mac-x64.dmg', 'latest-mac.yml', 'latest.yml'
+    '${{ env.DESKTOP_ARTIFACT_PREFIX }}-mac-arm64.zip', '${{ env.DESKTOP_ARTIFACT_PREFIX }}-mac-arm64.dmg',
+    '${{ env.DESKTOP_ARTIFACT_PREFIX }}-mac-x64.zip', '${{ env.DESKTOP_ARTIFACT_PREFIX }}-mac-x64.dmg', 'latest-mac.yml', 'latest.yml'
   ])
   const verified = steps.findIndex(step => step.name === 'Verify release assets before publication')
   const published = steps.findIndex(step => step.name === 'Publish verified GitHub release')
@@ -31,9 +32,11 @@ it('exports each verified formal ZIP, manual-install DMG and YAML in its origina
   const shouldPublish = new Function('github', 'needs', 'inputs', 'always', 'startsWith', `return (${expression})`)
   const context = { macos: { result: 'success' }, 'windows-x64': { result: 'success' } }
   const evaluate = (ref, result = 'success') => shouldPublish(
-    { ref }, { ...context, 'windows-x64': { result } }, { prerelease_tag: '' }, () => true, (value, prefix) => value.startsWith(prefix)
+    { ref_type: ref.startsWith('refs/tags/') ? 'tag' : 'branch' },
+    { ...context, 'windows-x64': { result } }, { prerelease_tag: '' }, () => true, (value, prefix) => value.startsWith(prefix)
   )
   expect(evaluate('refs/tags/v1.2.3')).toBe(true)
+  expect(evaluate('refs/tags/dtt-v1.2.3')).toBe(true)
   expect(evaluate('refs/heads/develop')).toBe(false)
   expect(evaluate('refs/tags/v1.2.3', 'failure')).toBe(false)
   expect(evaluate('refs/tags/v1.2.3', 'cancelled')).toBe(false)
@@ -45,20 +48,50 @@ it.skipIf(process.platform === 'win32')('validates stable formal tags without re
   const validation = jobs['validate-dispatch'].steps.find(step => step.name === 'Validate formal release tag')
   const env = { ...process.env, GITHUB_REF_NAME: 'v1.2.3', MODELSCOPE_TOKEN: '' }
   execFileSync('bash', ['-c', validation.run], { env, stdio: 'pipe' })
+  execFileSync('bash', ['-c', validation.run], { env: { ...env, GITHUB_REF_NAME: 'dtt-v1.2.3' }, stdio: 'pipe' })
   expect(() => execFileSync('bash', ['-c', validation.run], {
     env: { ...env, GITHUB_REF_NAME: 'v1.2.3-rc.1' }, stdio: 'pipe'
   })).toThrow()
+  expect(() => execFileSync('bash', ['-c', validation.run], {
+    env: { ...env, GITHUB_REF_NAME: 'dtt-v1.2.3-rc.1' }, stdio: 'pipe'
+  })).toThrow()
   const tokenCheck = jobs['validate-dispatch'].steps.find(step => step.name === 'Require ModelScope token for published releases')
-  const required = new Function('github', 'inputs', `return (${tokenCheck.if})`)
-  expect(required({ event_name: 'push', ref: 'refs/tags/v1.2.3' }, {})).toBe(false)
-  expect(required({ event_name: 'workflow_dispatch' }, { mode: 'signed' })).toBe(true)
+  const startsWith = (value, prefix) => value.startsWith(prefix)
+  const required = new Function('github', 'inputs', 'startsWith', `return (${tokenCheck.if})`)
+  expect(required({ event_name: 'push', ref: 'refs/tags/v1.2.3' }, {}, startsWith)).toBe(false)
+  expect(required({ event_name: 'workflow_dispatch', ref: 'refs/heads/main' }, { mode: 'signed' }, startsWith)).toBe(true)
+  expect(required({ event_name: 'workflow_dispatch', ref: 'refs/heads/dtt' }, { mode: 'signed' }, startsWith)).toBe(false)
+})
+
+it.skipIf(process.platform === 'win32')('accepts DTT tag commits reachable from DTT branches only', async () => {
+  const { jobs } = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/release.yml'), 'utf8'))
+  const validation = jobs['validate-dispatch'].steps.find(step => step.name === 'Validate DTT tag provenance')
+  const directory = await mkdtemp(path.join(tmpdir(), 'dtt-tag-provenance-'))
+  const git = (...args) => execFileSync('git', args, { cwd: directory, encoding: 'utf8', stdio: 'pipe' }).trim()
+  const commit = message => git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false',
+    'commit', '--allow-empty', '-m', message)
+  const validate = () => execFileSync('bash', ['-c', validation.run], { cwd: directory, stdio: 'pipe' })
+  try {
+    git('init', '-q')
+    commit('Common base')
+    git('update-ref', 'refs/remotes/origin/dtt', 'HEAD')
+    expect(validate).not.toThrow()
+    commit('DTT development')
+    git('update-ref', 'refs/remotes/origin/dtt-develop', 'HEAD')
+    expect(validate).not.toThrow()
+    commit('Unrelated change')
+    git('update-ref', 'refs/remotes/origin/develop', 'HEAD')
+    expect(validate).toThrow(/DTT release tags must point to a commit reachable/)
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
 })
 
 it('verifies draft handoff before exporting formal artifacts and publishing other channels', async () => {
   const source = await readFile(path.resolve(import.meta.dirname, '../.github/workflows/release.yml'), 'utf8')
   const jobs = YAML.parse(source).jobs
   const step = (job, name) => jobs[job].steps.find(item => item.name === name)
-  const formal = "startsWith(github.ref, 'refs/tags/v')"
+  const formal = "github.ref_type == 'tag'"
   const staged = "inputs.mode == 'signed' || inputs.mode == 'prerelease'"
 
   expect(step('validate-dispatch', 'Prepare draft release for verified publication').if).toContain(formal)
@@ -79,7 +112,7 @@ it('verifies draft handoff before exporting formal artifacts and publishing othe
   for (const job of ['publish', 'publish-prerelease', 'publish-signed']) {
     expect(jobs[job].needs).toEqual(['macos', 'windows-x64'])
   }
-  for (const asset of ['luokui-ai-windows-x64-setup.exe', 'luokui-ai-windows-x64-setup.exe.blockmap', 'latest.yml']) {
+  for (const asset of ['$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe', '$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe.blockmap', 'latest.yml']) {
     expect(step('windows-x64', 'Stage unsigned Windows assets in draft release').run)
       .toContain(`dist/${asset}`)
   }

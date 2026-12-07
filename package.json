@@ -344,8 +344,8 @@
     "koffi": "3.1.5"
   },
   "build": {
-    "appId": "com.luokuiai.eai",
-    "productName": "LUOKUI-AI",
+    "appId": "com.tantanai.eai",
+    "productName": "TanTan-AI",
     "asar": true,
     "asarUnpack": [
       "**/*.{node,dylib,dll,so,exe}",
@@ -539,7 +539,7 @@
       "format": "UDZO"
     },
     "win": {
-      "executableName": "LUOKUI-AI",
+      "executableName": "TanTan-AI",
       "icon": "build/icon.ico",
       "signExecutable": false,
       "verifyUpdateCodeSignature": false,
@@ -566,9 +566,9 @@
     "afterPack": "scripts/after-pack.cjs",
     "protocols": [
       {
-        "name": "LUOKUI-AI Enterprise Login",
+        "name": "TanTan-AI Enterprise Login",
         "schemes": [
-          "luokuiai"
+          "tantanai"
         ]
       }
     ]

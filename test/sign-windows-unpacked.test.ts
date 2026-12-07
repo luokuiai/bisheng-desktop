@@ -49,7 +49,7 @@ describe('sign-windows-unpacked', () => {
       '--tsretrywait',
       '10',
       '--name',
-      'LUOKUI-AI',
+      'TanTan-AI',
       '--url',
       'https://www.dshdesktop.com',
       'C:\\test\\app.exe'

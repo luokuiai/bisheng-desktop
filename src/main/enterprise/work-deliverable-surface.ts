@@ -186,7 +186,7 @@ class WorkDeliverableSurfaceLeaseStore implements WorkDeliverableSurfaceStore {
       event.sender !== window.webContents ||
       event.senderFrame !== window.webContents.mainFrame
     ) {
-      throw new Error('This action is only available from the main LUOKUI-AI window.')
+      throw new Error('This action is only available from the main TanTan-AI window.')
     }
     return window
   }

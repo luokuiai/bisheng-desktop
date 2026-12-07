@@ -88,7 +88,7 @@ function assertTrusted(event: IpcMainInvokeEvent): void {
     sender !== window.webContents ||
     senderFrame !== window.webContents.mainFrame
   ) {
-    throw new Error('This action is only available from the main LUOKUI-AI window.')
+    throw new Error('This action is only available from the main TanTan-AI window.')
   }
 }
 
@@ -198,21 +198,21 @@ describe('Work deliverable surface lease store', () => {
     const foreignEvent = eventFor(foreign)
     const childFrameEvent = eventFor(window, { id: 'child-frame' })
 
-    expect(() => store.attach(foreignEvent, { sessionId: 'session-1' })).toThrow('main LUOKUI-AI')
-    expect(() => store.detach(foreignEvent, { token: 'b'.repeat(43) })).toThrow('main LUOKUI-AI')
+    expect(() => store.attach(foreignEvent, { sessionId: 'session-1' })).toThrow('main TanTan-AI')
+    expect(() => store.detach(foreignEvent, { token: 'b'.repeat(43) })).toThrow('main TanTan-AI')
     expect(() => store.renew(foreignEvent, {
       token: 'b'.repeat(43),
       sessionId: 'session-1'
-    })).toThrow('main LUOKUI-AI')
-    expect(() => store.attach(childFrameEvent, { sessionId: 'session-1' })).toThrow('main LUOKUI-AI')
+    })).toThrow('main TanTan-AI')
+    expect(() => store.attach(childFrameEvent, { sessionId: 'session-1' })).toThrow('main TanTan-AI')
     expect(() => handler(WORK_DELIVERABLE_SURFACE_ATTACH)(
       foreignEvent,
       { sessionId: '../secret' }
-    )).toThrow('main LUOKUI-AI')
+    )).toThrow('main TanTan-AI')
     expect(() => handler(WORK_DELIVERABLE_SURFACE_ATTACH)(
       childFrameEvent,
       { sessionId: 'session-1' }
-    )).toThrow('main LUOKUI-AI')
+    )).toThrow('main TanTan-AI')
   })
 
   it('invalidates the lease when the account changes or disconnects', () => {

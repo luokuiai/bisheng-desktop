@@ -97,11 +97,17 @@ it.each(['not-a-url', '/updates/', 'file:///updates/',
     .toThrow(/BISHENG_UPDATE_URL/)
 })
 
-it.each(['win32', 'darwin'])('requires HTTPS for in-app updates on %s', platform => {
-  vi.stubEnv('BISHENG_UPDATE_URL', 'http://updates.example.com/desktop/')
+it.each([
+  ['win32', 'luokui-ai', 'BISHENG_UPDATE_URL'],
+  ['darwin', 'luokui-ai', 'BISHENG_UPDATE_URL'],
+  ['win32', 'tantan-ai', 'DTT_UPDATE_URL'],
+  ['darwin', 'tantan-ai', 'DTT_UPDATE_URL']
+])('requires HTTPS for %s in-app updates for %s', (platform, prefix, feedVariable) => {
+  vi.stubEnv('DESKTOP_ARTIFACT_PREFIX', prefix)
+  vi.stubEnv(feedVariable, 'http://updates.example.com/desktop/')
   const config = { publish: [{ provider: 'generic' }] }
   const packager = { config }
-  expect(() => configureUpdateFeed({ packager, electronPlatformName: platform })).toThrow(/HTTPS/)
+  expect(() => configureUpdateFeed({ packager, electronPlatformName: platform })).toThrow(`${feedVariable} must use HTTPS`)
 })
 
 it.each([undefined, 'https://updates.example.com/desktop/'])('keeps development packages without an update feed with URL %s', async value => {
@@ -113,9 +119,18 @@ it.each([undefined, 'https://updates.example.com/desktop/'])('keeps development 
   expect(config.extraMetadata.dshDesktopUpdatesEnabled).toBe(false)
 })
 
-it('passes the repository update URL variable into both GitHub packaging workflows', async () => {
-  for (const filename of ['release.yml', 'desktop-build.yml']) {
-    const workflow = parse(await readFile(path.join(projectRoot, '.github/workflows', filename), 'utf8'))
-    expect(workflow.env.BISHENG_UPDATE_URL).toBe('${{ vars.BISHENG_UPDATE_URL }}')
-  }
+it.each([undefined, 'https://updates.example.com/dtt'])('keeps the DTT update feed independent with URL %s', value => {
+  vi.stubEnv('DESKTOP_ARTIFACT_PREFIX', 'tantan-ai')
+  vi.stubEnv('BISHENG_UPDATE_URL', 'https://updates.example.com/desktop/')
+  vi.stubEnv('DTT_UPDATE_URL', value)
+  const config = { publish: [{ provider: 'generic' }] }
+  configureUpdateFeed({ packager: { config } })
+  expect(config.publish).toEqual([{ provider: 'generic', url: value ? `${value}/` : '' }])
+  expect(config.extraMetadata.dshDesktopUpdatesEnabled).toBe(Boolean(value))
+})
+
+it('passes the separate repository update variables into the release workflow', async () => {
+  const { env } = parse(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8'))
+  expect(env.BISHENG_UPDATE_URL).toBe('${{ vars.BISHENG_UPDATE_URL }}')
+  expect(env.DTT_UPDATE_URL).toBe('${{ vars.DTT_UPDATE_URL }}')
 })

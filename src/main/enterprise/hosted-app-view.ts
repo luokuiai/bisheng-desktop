@@ -277,6 +277,7 @@ export class HostedAppView {
    */
   private applyTheme(active: OpenApplication, styles: boolean): void {
     const kind = active.target.kind
+    if (kind !== 'app' && kind !== 'knowledge-file') return
     const contents = active.view?.webContents
     if (!contents || contents.isDestroyed()) return
     const appearance = this.appearance?.()

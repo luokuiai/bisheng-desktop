@@ -1,15 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 112 112" role="img">
-  <title>LUOKUI-AI Loading 图标</title>
-  <defs>
-    <linearGradient id="product-blue" gradientUnits="userSpaceOnUse" x1="5" y1="3" x2="91" y2="93">
-      <stop offset="0" stop-color="#3392FF"/>
-      <stop offset="0.4" stop-color="#2B7FFF"/>
-      <stop offset="1" stop-color="#1447E6"/>
-    </linearGradient>
-  </defs>
-  <g fill="url(#product-blue)" transform="translate(8 8)">
-    <circle cx="16" cy="16" r="16"/>
-    <circle cx="16" cy="80" r="16"/>
-    <path d="M48 32 A16 16 0 0 0 64 16 A16 16 0 1 1 80 32 A16 16 0 0 0 80 64 A16 16 0 1 1 64 80 A16 16 0 0 0 48 64 A16 16 0 0 1 48 32 Z"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" role="img"><title>TanTan-AI</title><defs>
+  <linearGradient id="shell" gradientUnits="userSpaceOnUse" x1="485" y1="24" x2="810" y2="415">
+    <stop stop-color="#009BC9"/><stop offset=".48" stop-color="#1375EE"/><stop offset="1" stop-color="#184DCB"/>
+  </linearGradient>
+  <linearGradient id="rays" gradientUnits="userSpaceOnUse" x1="370" y1="190" x2="90" y2="405">
+    <stop stop-color="#245BA7"/><stop offset="1" stop-color="#102A56"/>
+  </linearGradient>
+</defs><g transform="translate(0.6400000000000023 8.782857142857143) scale(0.03428571428571428)"><g fill="#165DEA"><path d="M334 79Q403 33 464 19L391 71Q365 71 334 79Z"/><path d="M433 73L525 10Q590 3 678 31L531 105Q483 79 433 73Z"/><path d="M218 152Q290 101 364 90L315 125Q267 124 218 152Z"/><path d="M350 131L402 94Q441 105 474 134L399 172Q384 144 350 131Z"/><path d="M558 122L715 46Q785 79 834 153L639 210Q606 156 558 122Z"/><path d="M408 195L492 154Q516 191 530.5 241.5L416 275Q417 229 408 195Z"/><path d="M653 236L850.5 182Q869 218 880 260L672 295Q667 265 653 236Z"/><path d="M414.5 300.5L536.5 267Q542 292 544.5 318L408 341.5Z"/><path d="M678 323.5L887 291Q899 355 894 420.5L679 420.5Q685 370 678 323.5Z"/><path d="M403 366L546 344Q547 385 542.5 420.5L389 420.5Q398 392 403 366Z"/></g><g fill="#165DEA"><path d="M52 313Q118 226 196 176Q219 174 239 179Z"/><path d="M17 366L25 353 264 189.5Q284 203 289.5 228Z"/><path d="M0 395L2 392 385 206Q399 242 390 282Z"/><path d="M5 411L254.5 343.5 238 371Z"/><path d="M51 420.5L222 394 203 420.5Z"/></g></g></svg>

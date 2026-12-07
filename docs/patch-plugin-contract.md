@@ -44,7 +44,7 @@ Word、Excel 和 PPT 通过 `conversation.input.accessory` 显示已选模板。
 
 ### Work 助手身份
 
-`dsh-desktop-client-ui` 的服务端入口通过 `system-prompt/assemble` 将 Work 会话的默认身份段落替换为 LUOKUI-AI 的身份与能力说明。身份提示要求模型用自己的措辞直接说明产品身份，即使用户根据工具、技能或知识库的前缀追问身份也是如此。标准预设中包含模型 ID 的默认开场替换为能力描述。开发说明中的框架与界面名称替换为桌面运行时及 LUOKUI-AI 界面，保留实际路径、URL 和操作说明。对应的上下文快照使用宿主名称，使 `refreshContext` 在发送时继续使用本步骤组装的内容。普通 Profile 和 Safe Mode 共用该宿主入口。企业「聊天」的身份由网页后端管理。回归见 `test/assistant-identity.test.mjs` 和 `test/assistant-identity-runtime.test.ts`，覆盖身份提示的组装以及模型推理和答复的持久化。
+`dsh-desktop-client-ui` 的服务端入口通过 `system-prompt/assemble` 将 Work 会话的默认身份段落替换为 TanTan-AI 的身份与能力说明。身份提示要求模型用自己的措辞直接说明产品身份，即使用户根据工具、技能或知识库的前缀追问身份也是如此。标准预设中包含模型 ID 的默认开场替换为能力描述。开发说明中的框架与界面名称替换为桌面运行时及 TanTan-AI 界面，保留实际路径、URL 和操作说明。对应的上下文快照使用宿主名称，使 `refreshContext` 在发送时继续使用本步骤组装的内容。普通 Profile 和 Safe Mode 共用该宿主入口。企业「聊天」的身份由网页后端管理。回归见 `test/assistant-identity.test.mjs` 和 `test/assistant-identity-runtime.test.ts`，覆盖身份提示的组装以及模型推理和答复的持久化。
 
 ### Work 工具消息的名称与模型身份（Harness 0.2.1-rc.2，2026-10-27）
 
@@ -393,7 +393,7 @@ upstream V0.13.0 本身没有企业授权层，合并不会自动替代此接缝
 
 实际加载补充：Harness web-frontend 把 primitives 预编译进共享模块，插件 require 与原生引用消费的是该共享模块。`scripts/prepare-reference-icons.mjs` 在安装、开发、构建和测试前从上述唯一图标定义生成对应分支；按公开 `ReferenceIconRegular` 导出定位实现，发现压缩符号并保留内置 session/file/folder 分支，生成区域可重复覆盖。版本或结构变化时构建失败，入口带内容摘要刷新缓存。生成内容留在依赖分发目录，Git 维护生成器和原定义。上游共享前端支持这些类型后一起移除生成步骤。
 
-`dsh-web-frontend@0.2.1-rc.2` 的加载页在语言插件初始化前显示。桌面使用同一构建步骤把启动字标和加载提示改为「LUOKUI-AI」与「正在加载插件…」。该投影只改宿主安装目录中共享入口的两条文案，沿用原脚本与加载顺序。普通 Profile 和 Safe Mode 共用此资源。版本或文案接缝不匹配时构建报告失败。上游提供启动字标和语言配置后移除投影。回归见 `test/frontend-reference-icons.test.mjs`。
+`dsh-web-frontend@0.2.1-rc.2` 的加载页在语言插件初始化前显示。桌面使用同一构建步骤把启动字标和加载提示改为「TanTan-AI」与「正在加载插件…」。该投影只改宿主安装目录中共享入口的两条文案，沿用原脚本与加载顺序。普通 Profile 和 Safe Mode 共用此资源。版本或文案接缝不匹配时构建报告失败。上游提供启动字标和语言配置后移除投影。回归见 `test/frontend-reference-icons.test.mjs`。
 
 `test/frontend-reference-icons.test.mjs` 执行完整前端入口及 vendor 依赖，捕获传给 Harness loader 的真实 staticModules，并用其中的 React 与 ReferenceIconRegular 渲染五类图标，覆盖实际运行包与库文件不同步的回归。
 
@@ -449,7 +449,7 @@ The desktop client UI host registers `desktopWorkCompletion` through the public 
 
 The desktop client subscribes to the public session store and consumes `projectionsBySession` independently of catalog phase, row membership, conversation selection and animation frames. Control projections can arrive while catalog metadata is loading, fails to load, or has yet to include the session. An initial projection establishes the historical baseline; a completion timestamp at or after subscription also admits a fast task that finishes before its first control delivery. Later count advances include work completed during a transport interruption. A coalesced advance produces one notification summarizing the number of completed turns. Client lifetime state and the main process's per-session sequence watermark consume repeated snapshots once. Desktop HMR installs one owned subscription and click listener, and releases both on disposal.
 
-The preload exposes `dshDesktopNotifications.completed` and `onClicked` using contextBridge. Main validates the sending WebContents, main frame and scalar payload, then uses native visibility, focus and minimized state to decide delivery. A focused visible window consumes the completion silently; a background, hidden or minimized window requests the Electron notification with the packaged app icon. Clicking shows/restores/focuses the window and opens the corresponding Work session through `uiWorkspace.openSession`. Before readiness and notification registration, Windows sets the Application User Model ID to `com.luokuiai.eai` for production or `com.luokuiai.eai.dev` for development. The browser Notification API retains its native implementation and permission state.
+The preload exposes `dshDesktopNotifications.completed` and `onClicked` using contextBridge. Main validates the sending WebContents, main frame and scalar payload, then uses native visibility, focus and minimized state to decide delivery. A focused visible window consumes the completion silently; a background, hidden or minimized window requests the Electron notification with the packaged app icon. Clicking shows/restores/focuses the window and opens the corresponding Work session through `uiWorkspace.openSession`. Before readiness and notification registration, Windows sets the Application User Model ID to `com.tantanai.eai` for production or `com.tantanai.eai.dev` for development. The browser Notification API retains its native implementation and permission state.
 
 Notification audit records go to the existing `harness.log` with `[desktop-notification]`: rejected, foreground, unsupported, requested, shown, failed and clicked. `shown` records Electron's callback; Windows visual acceptance remains a separate gate. Failures retain bounded system error detail with URL and credential-value redaction. Audit facts contain session identifiers and completion metadata only.
 

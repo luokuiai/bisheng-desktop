@@ -36,6 +36,7 @@ export function sidebarShortcut(event, binding, macos) {
 const pageKey = path => path.startsWith('/admin/') ? 'admin' : path.slice(1)
 const activeRoute = (path, dest) => path === dest || path.startsWith(dest + '/')
 const mark = '/desktop-workspace/luokui-ai-logo.png'
+const markDark = '/desktop-workspace/luokui-ai-logo-dark.png'
 const iconFile = '/desktop-workspace/workspace-icons.svg'
 const EMPTY_STATE = {}
 const EMPTY_SUBSCRIBE = () => () => {}
@@ -108,7 +109,11 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
     },
         h('nav', { 'aria-label': compact ? t('quickNavigation') : t('navigation') },
         h('div', { className: 'dshWorkspaceNavBrand' },
-          h('img', { src: mark, alt: compact ? 'LUOKUI-AI' : '' }), !compact && h('strong', null, 'LUOKUI-AI')),
+          // Artwork switches with the theme rather than tinting the mark: the
+          // brand supplies a dedicated inverse symbol for dark surfaces.
+          h('img', { className: 'dshWorkspaceNavMarkLight', src: mark, alt: compact ? 'TanTan-AI' : '' }),
+          h('img', { className: 'dshWorkspaceNavMarkDark', src: markDark, alt: compact ? 'TanTan-AI' : '' }),
+          !compact && h('strong', null, 'TanTan-AI')),
         destinations.map(destination => h(RouteButton, {
           key: destination.id, destination, active: destination.id === activeId, t, navigate, openRemote, compact, inactive,
         }))),
