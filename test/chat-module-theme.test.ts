@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { FRAME_DARK_CSS, MODULE_ROUTE_PATTERN, MODULE_THEME_CSS, darkDeclaration, moduleThemePaletteCss, moduleThemeScript } from '../src/main/enterprise/chat-module-theme'
+import { FRAME_DARK_CSS, MODULE_ROUTE_PATTERN, MODULE_THEME_CSS, darkDeclaration, hostedAppThemeScript, moduleThemePaletteCss, moduleThemeScript } from '../src/main/enterprise/chat-module-theme'
 import { chatLayoutCss } from '../src/main/enterprise/chat-layout'
 import type { EnterprisePalette } from '../src/shared/enterprise-chat-view'
 
@@ -27,6 +27,14 @@ function fakeHead() {
 }
 
 describe('enterprise module page theme', () => {
+  it('marks hosted applications as embedded while only publishing the mode', () => {
+    const script = hostedAppThemeScript('dark')
+    expect(script).toContain("dataset.dshHostTheme = 'dark'")
+    expect(script).toContain("dataset.dshHost = 'desktop'")
+    expect(script).not.toContain('MODULE_THEME_CSS')
+    expect(script).not.toContain('palette')
+  })
+
   it('keeps embedded module controls clickable in the macOS caption', () => {
     const mac = chatLayoutCss('darwin')
     expect(mac).toMatch(/#dsh-module-caption-drag \{[^}]*block-size: 50px;[^}]*-webkit-app-region: drag;/u)

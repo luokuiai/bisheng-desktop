@@ -1,6 +1,22 @@
 import type { EnterpriseChatPresentation, EnterprisePalette } from '../../shared/enterprise-chat-view'
 
 /**
+ * Hosted applications ship their own palettes and theme switches. The host only
+ * publishes which of the two resolved modes is current; it does not touch their
+ * `html` classes, styles or storage, so an application keeps its own choice.
+ * `dsh-host` marks the document as embedded in the desktop shell; applications
+ * use it to hide their own theme switch, which only applies to standalone use.
+ */
+export function hostedAppThemeScript(theme: EnterpriseChatPresentation['theme']): string {
+  const value = theme === 'dark' ? 'dark' : 'light'
+  return `(() => {
+    document.documentElement.dataset.dshHostTheme = '${value}';
+    document.documentElement.dataset.dshHost = 'desktop';
+    window.dispatchEvent(new CustomEvent('dsh:appearance', { detail: { theme: '${value}' } }));
+  })()`
+}
+
+/**
  * Module pages (knowledge spaces, subscriptions) ship no dark theme of their own: the
  * BISHENG client pins `<html class="light">` even though `@bisheng/ui` tokens define a
  * complete `.dark` ramp. The host therefore owns the class on module routes only, so the

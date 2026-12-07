@@ -7,7 +7,7 @@ import { EnterprisePlatformError } from '../src/main/enterprise/enterprise-reque
 import { parseChatPresentation } from '../src/shared/enterprise-chat-view'
 import { parseWebSession } from '../src/main/enterprise/web-session'
 
-const fake = vi.hoisted(() => ({ views: [] as any[], sessions: [] as any[], hangLoads: false, loadFailures: 0, loadErrorCode: 'ERR_CONNECTION_RESET', emitCloseAsGone: false, loadLanding: undefined as string | undefined, packaged: true }))
+const fake = vi.hoisted(() => ({ views: [] as any[], sessions: [] as any[], hangLoads: false, deferFinishes: false, loadFailures: 0, loadErrorCode: 'ERR_CONNECTION_RESET', emitCloseAsGone: false, loadLanding: undefined as string | undefined, packaged: true }))
   const tooltip = vi.hoisted(() => ({
   create: vi.fn(), ignoreMouse: vi.fn(), paint: vi.fn(async (_script: string) => {}), setBounds: vi.fn(),
   zoom: vi.fn(), show: vi.fn(), hide: vi.fn(), destroy: vi.fn(), load: vi.fn(async (_url: string) => {})
@@ -52,7 +52,10 @@ vi.mock('electron', async () => {
           if (fake.loadFailures > 0) { fake.loadFailures -= 1; throw Object.assign(new Error('load failed'), { code: fake.loadErrorCode }) }
           url = fake.loadLanding ?? next
           this.webContents.emit('did-navigate', {}, url, 200, 'OK')
-          this.webContents.emit('did-finish-load')
+          if (fake.deferFinishes) {
+            const finish = this.webContents.emit.bind(this.webContents, 'did-finish-load')
+            setTimeout(finish, 0)
+          } else this.webContents.emit('did-finish-load')
         }), navigateInPage: (next: string) => {
           url = next
           this.webContents.emit('did-navigate-in-page', {}, url, true)
@@ -63,7 +66,7 @@ vi.mock('electron', async () => {
   }
 })
 
-afterEach(() => { fake.views.length = 0; fake.sessions.length = 0; fake.hangLoads = false; fake.loadFailures = 0; fake.loadErrorCode = 'ERR_CONNECTION_RESET'; fake.emitCloseAsGone = false; fake.loadLanding = undefined; fake.packaged = true; vi.unstubAllEnvs() })
+afterEach(() => { fake.views.length = 0; fake.sessions.length = 0; fake.hangLoads = false; fake.deferFinishes = false; fake.loadFailures = 0; fake.loadErrorCode = 'ERR_CONNECTION_RESET'; fake.emitCloseAsGone = false; fake.loadLanding = undefined; fake.packaged = true; vi.unstubAllEnvs() })
 const networkError = () => new EnterprisePlatformError('Could not reach the enterprise platform.', { code: 'network_error' })
 const elapse = async (ms: number) => { await vi.advanceTimersByTimeAsync(ms); await flush() }
 const presentation = { visible: true, theme: 'dark', bounds: { x: 0, y: 56, width: 1100, height: 700 } }
@@ -232,6 +235,87 @@ function popupDetails(url: string): Electron.HandlerDetails {
 }
 
 describe('enterprise hosted app popup', () => {
+  const hostedTheme = (view: { webContents: { executeJavaScript: { mock: { calls: unknown[][] } } } }) =>
+    view.webContents.executeJavaScript.mock.calls.map(([script]) => String(script)).filter((script) => script.includes('dshHostTheme'))
+
+  it('delivers the resolved desktop theme once per presented theme and on every finished load', async () => {
+    const f = fixture()
+    try {
+      const popup = await prepareHostedPopup(f)
+      popup(popupDetails(hostedAppUrl))
+      await flush()
+      const hosted = fake.views[1]
+      expect(hostedTheme(hosted)).toEqual([expect.stringContaining("dataset.dshHostTheme = 'dark'")])
+      expect(hostedTheme(hosted)[0]).toContain("detail: { theme: 'dark' }")
+      expect(hostedTheme(hosted)[0]).not.toContain('dsh-module-dark')
+      expect(hostedTheme(hosted)[0]).not.toContain('palette')
+      expect(hosted.webContents.insertCSS).not.toHaveBeenCalled()
+
+      f.host.present(f.owner, { ...presentation, hostedAppBounds })
+      await flush()
+      expect(hostedTheme(hosted)).toHaveLength(1)
+
+      await hosted.webContents.loadURL(hostedAppUrl)
+      await flush()
+      expect(hostedTheme(hosted)).toHaveLength(2)
+      f.host.present(f.owner, { ...presentation, hostedAppBounds })
+      await flush()
+      expect(hostedTheme(hosted)).toHaveLength(2)
+
+      f.host.present(f.owner, { ...presentation, theme: 'light', hostedAppBounds })
+      await flush()
+      expect(hostedTheme(hosted)).toHaveLength(3)
+      expect(hostedTheme(hosted)[2]).toContain("dataset.dshHostTheme = 'light'")
+      f.host.present(f.owner, { ...presentation, theme: 'light', hostedAppBounds })
+      await flush()
+      expect(hostedTheme(hosted)).toHaveLength(3)
+    } finally { f.host.dispose() }
+  })
+
+  it('still delivers the presented theme when a new document finishes loading', async () => {
+    const f = fixture()
+    try {
+      fake.deferFinishes = true
+      const popup = await prepareHostedPopup(f)
+      popup(popupDetails(hostedAppUrl))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      const hosted = fake.views[1]
+      f.host.present(f.owner, { ...presentation, hostedAppBounds })
+      f.host.present(f.owner, { ...presentation, theme: 'light', hostedAppBounds })
+      await flush()
+      expect(hostedTheme(hosted)).toEqual([
+        expect.stringContaining("dataset.dshHostTheme = 'dark'"),
+        expect.stringContaining("dataset.dshHostTheme = 'light'")
+      ])
+
+      f.host.present(f.owner, { ...presentation, theme: 'light', hostedAppBounds })
+      await flush()
+      expect(hostedTheme(hosted)).toHaveLength(2)
+    } finally { f.host.dispose() }
+  })
+
+  it('keeps a theme delivery failure out of the application state and logs it', async () => {
+    const note = vi.fn()
+    const f = fixture()
+    const host = new EnterpriseChatView(f.enterprise as any, note)
+    try {
+      host.present(f.owner, presentation)
+      await flush()
+      const contents = fake.views[0].webContents
+      await contents.loadURL(new URL('/workspace/apps', hostedAppUrl).href)
+      const handler: PopupHandler = contents.setWindowOpenHandler.mock.lastCall[0]
+      handler({ ...popupDetails(hostedAppUrl), referrer: { url: contents.getURL(), policy: 'default' } })
+      await flush()
+      const hosted = fake.views[1]
+      expect(hostedTheme(hosted)).toHaveLength(1)
+      hosted.webContents.executeJavaScript.mockImplementation(async () => { throw new Error('blocked') })
+      host.present(f.owner, { ...presentation, theme: 'light', hostedAppBounds })
+      await flush()
+      expect(note).toHaveBeenCalledWith('[enterprise-app] theme_delivery_failed')
+      expect(host.snapshot().hostedApp).toEqual({ kind: 'app', slug: 'writing-assistant', phase: 'ready' })
+    } finally { host.dispose() }
+  })
+
   it('opens in a separate native view and restores the existing application list on return', async () => {
     const f = fixture()
     try {
@@ -336,6 +420,29 @@ describe('enterprise hosted app popup', () => {
       beforeHeaders(request, stale)
       expect(stale).toHaveBeenCalledWith({ cancel: true })
     } finally { f.host.dispose(); vi.useRealTimers() }
+  })
+
+  it('sends archived source links to the system browser and keeps platform popups closed', async () => {
+    const f = fixture()
+    try {
+      const popup = await prepareHostedPopup(f)
+      popup(popupDetails(hostedAppUrl))
+      await flush()
+      const hosted = fake.views[1].webContents
+      const handler: PopupHandler = hosted.setWindowOpenHandler.mock.lastCall[0]
+      vi.mocked(shell.openExternal).mockClear()
+      const source = 'https://www.mot.gov.cn/xinwen/jiaotongyaowen/202612/t20261203_4229156.html'
+
+      expect(handler(popupDetails(source))).toEqual({ action: 'deny' })
+      expect(handler(popupDetails('https://enterprise.example/apps/writing-assistant/report'))).toEqual({ action: 'deny' })
+      expect(handler(popupDetails('file:///C:/Windows/win.ini'))).toEqual({ action: 'deny' })
+      expect(handler({
+        ...popupDetails('https://other.example/form'),
+        postBody: { data: [], contentType: 'application/x-www-form-urlencoded' }
+      })).toEqual({ action: 'deny' })
+
+      expect(vi.mocked(shell.openExternal).mock.calls).toEqual([[source]])
+    } finally { f.host.dispose() }
   })
 
   it('keeps ordinary links external and rejects hosted paths from unrelated workspace pages', async () => {
@@ -481,6 +588,10 @@ describe('enterprise knowledge file preview', () => {
       expect(f.host.snapshot().hostedApp).toEqual({ kind: 'knowledge-file', slug: 'file-42', phase: 'ready' })
       expect(fake.views[1].webContents.loadURL).toHaveBeenCalledWith(knowledgeFileUrl)
       expect(fake.views[1].webContents.session).not.toBe(fake.views[0].webContents.session)
+      const scripts = fake.views[1].webContents.executeJavaScript.mock.calls.map(([script]: [string]) => String(script))
+      expect(scripts.some((script: string) => script.includes('new MutationObserver(apply)'))).toBe(true)
+      expect(scripts.some((script: string) => script.includes('dsh-module-dark'))).toBe(true)
+      expect(fake.views[1].webContents.insertCSS).toHaveBeenCalledWith(expect.stringContaining('html.dsh-module-dark'))
     } finally { f.host.dispose() }
   })
 
