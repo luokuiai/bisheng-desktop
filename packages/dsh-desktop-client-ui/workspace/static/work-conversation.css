@@ -239,6 +239,18 @@ body[data-dsh-workspace-scene=chat] .wSkVaW_root[data-phase=active] .wSkVaW_comp
   padding-bottom: 8px;
   background: linear-gradient(transparent, var(--dsh-work-paper) 20px);
 }
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-content-phase=active] > [data-conversation-scroll]:has(
+  > [data-slot="conversation.session"] > [data-dsh-conversation-view="chat"]
+):not(:has([data-conversation-composer-overlay])) {
+  & > [data-composer-seat] {
+    position: absolute;
+    inset: auto 0 0;
+  }
+  &::after {
+    content: "";
+    flex: 0 0 var(--dsh-composer-height, 0px);
+  }
+}
 body[data-dsh-workspace-scene=chat] #dsh-panel-work
   [data-conversation-scroll]:has(> [data-slot="conversation.session"] > [data-dsh-conversation-view="trajectory"])
   > [data-composer-seat] {
