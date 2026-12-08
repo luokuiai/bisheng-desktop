@@ -1,7 +1,7 @@
 {
   "name": "dsh-desktop",
   "version": "1.2.0",
-  "description": "A cross-platform desktop shell for DeepSeek Harness.",
+  "description": "An AI workspace for everyday tasks, documents, and team workflows.",
   "private": true,
   "type": "module",
   "main": "./out/main/index.js",
@@ -346,6 +346,7 @@
   "build": {
     "appId": "com.luokuiai.eai",
     "productName": "LUOKUI-AI",
+    "copyright": "Copyright © 2026 ${productName}",
     "asar": true,
     "asarUnpack": [
       "**/*.{node,dylib,dll,so,exe}",
