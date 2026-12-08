@@ -126,7 +126,8 @@ it.each([undefined, 'https://updates.example.com/dtt'])('keeps the DTT update fe
   const config = { publish: [{ provider: 'generic' }] }
   configureUpdateFeed({ packager: { config } })
   expect(config.publish).toEqual([{ provider: 'generic', url: value ? `${value}/` : '' }])
-  expect(config.extraMetadata.dshDesktopUpdatesEnabled).toBe(Boolean(value))
+  expect(config.extraMetadata.dshDesktopUpdatesEnabled).toBe(true)
+  expect(config.extraMetadata.dshDesktopUpdateSource).toBe(value ? 'packaged' : 'enterprise')
 })
 
 it('passes the separate repository update variables into the release workflow', async () => {

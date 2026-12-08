@@ -2,6 +2,10 @@
 
 ## Manual workflow dispatch
 
+DTT enterprise-feed builds check immediately when the saved account is already connected on startup, and again when a later login connects. Repeated connected-state notifications do not trigger duplicate checks. Background periodic/resume checks wait while logged out; manual checks still use the saved gateway address. Available updates retain the existing confirmation, download, verification and installation flow.
+
+DTT production packages without `DTT_UPDATE_URL` reuse the saved enterprise login origin with the gateway's `/gateway/desktop-updates/` directory. Windows reads `latest.yml` and macOS reads `latest-mac.yml` under that directory. Upload only the installer and version through `/idm-admin/desktop-updates/`: the gateway calculates SHA-512 and generates the manifest automatically. Configure an HTTPS enterprise URL before checking. Login credentials are not attached to update requests. A changed enterprise origin requires a new update check before downloading or installing. An explicit `DTT_UPDATE_URL` still selects the build-time feed. Development packages remain disabled. This DTT behavior supersedes the general missing-feed policy below; LUOKUI packages retain that policy.
+
 The `Release desktop installers` workflow accepts a `mode` on `workflow_dispatch`. `target` defaults to `macos` and is always honored: `macos` does not start Windows jobs, and `windows` does not start macOS jobs.
 
 - `development` (default): isolated development packages with ad-hoc signing on macOS and unsigned installers on Windows. Packages are stored in a per-run draft GitHub Release (`dev-<run_id>-<run_attempt>`). Its location is recorded in the validation job summary.

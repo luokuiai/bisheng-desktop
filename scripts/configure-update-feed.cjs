@@ -3,9 +3,15 @@ const { desktopArtifactPrefix } = require('./desktop-artifacts.cjs')
 /** Resolve the public update directory before builder writes app-update.yml. */
 module.exports = function configureUpdateFeed(context) {
   const config = context.packager.config
-  const updateVariable = desktopArtifactPrefix() === 'tantan-ai' ? 'DTT_UPDATE_URL' : 'BISHENG_UPDATE_URL'
+  const isDtt = desktopArtifactPrefix() === 'tantan-ai'
+  const updateVariable = isDtt ? 'DTT_UPDATE_URL' : 'BISHENG_UPDATE_URL'
   const value = config.publish === null ? '' : process.env[updateVariable]?.trim()
-  config.extraMetadata = { ...config.extraMetadata, dshDesktopUpdatesEnabled: Boolean(value) }
+  const enterpriseFeed = config.publish !== null && isDtt && !value
+  config.extraMetadata = {
+    ...config.extraMetadata,
+    dshDesktopUpdatesEnabled: Boolean(value) || enterpriseFeed,
+    dshDesktopUpdateSource: enterpriseFeed ? 'enterprise' : 'packaged'
+  }
   if (config.publish === null) return
 
   if (!value) {
