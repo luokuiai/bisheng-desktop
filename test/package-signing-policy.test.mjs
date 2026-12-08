@@ -4,14 +4,30 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { parse } from 'yaml'
 
 const require = createRequire(import.meta.url)
-const { build } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+const metadata = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+const { build } = metadata
 const { Platform } = require('app-builder-lib')
+const { AppInfo } = require('app-builder-lib/out/appInfo.js')
 const { WinPackager } = require('app-builder-lib/out/winPackager.js')
+const { NsisTarget } = require('app-builder-lib/out/targets/nsis/NsisTarget.js')
 const { getAppUpdatePublishConfiguration } = require('app-builder-lib/out/publish/PublishManager.js')
 const { isSignAllowed } = require('app-builder-lib/out/codeSign/macCodeSign.js')
 const configureUpdateFeed = require('../scripts/configure-update-feed.cjs')
 
 afterEach(() => vi.unstubAllEnvs())
+
+it.each([
+  ['release', build],
+  ['development', require('../electron-builder.dev.cjs')]
+])('generates branded Windows installer properties for the %s build', (_mode, config) => {
+  const appInfo = new AppInfo({ config, metadata: { ...metadata, author: { name: metadata.author } } })
+  const properties = NsisTarget.prototype.computeVersionKey.call({
+    options: config.nsis,
+    packager: { appInfo, platformSpecificBuildOptions: config.win }
+  })
+  expect(properties).toContain('/LANG=1033 FileDescription "An AI workspace for everyday tasks, documents, and team workflows."')
+  expect(properties).toContain('/LANG=1033 LegalCopyright "Copyright © 2026 LUOKUI-AI"')
+})
 
 it('allows ad-hoc signing in GitHub macOS PR builds without injecting certificate secrets', async () => {
   const workflow = parse(await readFile(new URL('../.github/workflows/desktop-build.yml', import.meta.url), 'utf8'))
