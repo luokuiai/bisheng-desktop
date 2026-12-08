@@ -30,6 +30,8 @@ Harness 0.2.0-rc.2 的 `dsh-client-ui-input-trigger` 将 pointer hover 与 keybo
 
 Work 输入框从 52px 起随草稿增长。草稿手动换行或在单行布局下自动折行时，编辑区铺开，添加和发送按钮移到框内底部的独立一行。通过添加按钮打开的菜单及其子页跟随按钮，优先向下展开，按实际可用空间限制菜单高度。已有对话的输入框与消息列同宽。编辑区超过 8 个显示行时内部滚动。输入框和流光轨迹均使用固定 24px 圆角，宿主在装饰子树覆盖 Harness 的圆角形状变量，使裁剪轮廓和 Board UI 的 SVG 轨迹一致。`scripts/verify-composer-menu-bounds.mjs` 使用实际主题样式验证长草稿的滚动、菜单与按钮的距离和流光边界。
 
+Work 已有会话的普通对话输入区以会话正文为定位基准，不再跟随消息滚动区的 sticky 布局。消息区使用 Harness 已发布的 `--dsh-composer-height` 保留等高空间，输入区仍在原 DOM 层级，待办投影、滚动策略和菜单保持原有归属。新会话、轨迹和询问覆盖层沿用原布局。`scripts/verify-work-composer-dock.mjs` 在 Electron 中验证旧待办、长消息、新待办、回到底部和布局切换。
+
 Word、Excel 和 PPT 通过 `conversation.input.accessory` 显示已选模板。插件标记缩略图边框，Work 胶囊将该边框宽度限制为 56px，使 16:9 预览能放进输入区的 36px 内容高度。Electron 回归覆盖选中、移除和多行输入。
 
 `conversation.input.model.picker` 是会话作用域的单占用插槽。Work 从宿主已有 `/desktop-workspace` 资源加载 `luokuiai/luokuiai-ui` 的 `main` 提交 `602bde4` 中移植的 Board UI `ModelPicker`，使用原组件的服务商图标栏、模型单选列表、搜索和推理等级弹层。弹层标题使用本地化的「模型选择」，含当前模型的辅助说明用于触发按钮。模型目录和推理等级由原生 `ModelSelect` 注入，推理滑块在操作结束时提交所选等级。企业模型沿用账号页的 `服务商 / 模型` 展示约定，在第一个带空格的分隔符处分组，保留模型名内部的路径。无服务商前缀的条目归入「企业模型」。Work 按 Agent Team 的 `local-` 路由前缀与 `default` / `CLI default` 目录条目识别并隐藏 CLI 代理路由。选择动作提交原生目录的路由和模型 ID。其他界面使用上游选择器。Work 仅在原目录没有 CLI 代理路由时允许使用上游选择器作为回退。上游提供等价的选择器接缝后移除此处 slot 补丁。行为回归见 `test/workspace-conversation.test.mjs`。

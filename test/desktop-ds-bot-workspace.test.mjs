@@ -23,6 +23,7 @@ function workspaceRoute(resolveByPath) {
   let route
   apply({
     sessionProjections: { register() {} },
+    on: vi.fn(),
     inject(services, callback) {
       if (services.length === 1 && services[0] === 'systemPrompt') return
       expect(services).toEqual(['connection', 'workspaceRegistry'])
