@@ -25,6 +25,8 @@ export default defineConfig({
       'test/safe-mode*.test.ts',
       'test/update*.test.ts',
       'test/update-feed-config.test.mjs',
+      'test/enterprise-update-feed.test.ts',
+      'test/docx-template-fidelity.test.mjs',
       'test/browser-updater.test.mjs',
       'test/windows-directory-installer.test.ts',
       'test/package-signing-policy.test.mjs',
