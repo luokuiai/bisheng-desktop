@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
     allowPrerelease: true,
     autoInstallOnAppQuit: true,
     checkForUpdates: vi.fn(),
+    setFeedURL: vi.fn(),
     downloadUpdate: vi.fn(),
     installDownloadedUpdate: vi.fn(),
     on: vi.fn()
@@ -100,6 +101,109 @@ it('checks the stable feed on manual request and reports the current version', a
   expect(mocks.updater).toMatchObject({
     autoDownload: false, allowDowngrade: false, allowPrerelease: false, autoInstallOnAppQuit: false
   })
+})
+
+it.each(['win32', 'darwin'])('uses the enterprise login URL on %s and follows a changed base', async platform => {
+  Object.defineProperty(process, 'platform', { value: platform })
+  await writeFile(join(mocks.userData, 'package.json'), JSON.stringify({ dshDesktopUpdatesEnabled: true, dshDesktopUpdateSource: 'enterprise' }))
+  let base: string | undefined
+  manager.startUpdateManager({ enterpriseBase: () => base })
+  await manager.checkForUpdates(true)
+  expect(mocks.updater.checkForUpdates).not.toHaveBeenCalled()
+  expect(manager.getUpdateStatus()).toMatchObject({ phase: 'error', manual: true })
+  base = 'https://enterprise.example.com/platform'
+  await manager.checkForUpdates(true)
+  expect(mocks.updater.setFeedURL).toHaveBeenLastCalledWith({ provider: 'generic', url: 'https://enterprise.example.com/gateway/desktop-updates/' })
+  mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.2' }))
+  await manager.checkForUpdates(true)
+  base = 'https://another.example.com'
+  await manager.openUpdateDownload()
+  expect(mocks.updater.downloadUpdate).not.toHaveBeenCalled()
+  await manager.checkForUpdates(true)
+  expect(mocks.updater.setFeedURL).toHaveBeenLastCalledWith({ provider: 'generic', url: `${base}/gateway/desktop-updates/` })
+  await manager.openUpdateDownload()
+  expect(mocks.updater.downloadUpdate).toHaveBeenCalledOnce()
+})
+
+it('rejects an enterprise offer when the URL changes during the check', async () => {
+  await writeFile(join(mocks.userData, 'package.json'), JSON.stringify({ dshDesktopUpdatesEnabled: true, dshDesktopUpdateSource: 'enterprise' }))
+  let base = 'https://enterprise.example.com/'
+  manager.startUpdateManager({ enterpriseBase: () => base })
+  mocks.updater.checkForUpdates.mockImplementation(async () => {
+    base = 'https://another.example.com/'
+    emit('update-available', { version: '1.0.2' })
+  })
+  await manager.checkForUpdates(true)
+  expect(manager.getUpdateStatus().phase).toBe('error')
+  await manager.openUpdateDownload()
+  expect(mocks.updater.downloadUpdate).not.toHaveBeenCalled()
+})
+
+function enterpriseAccount(connected: boolean) {
+  let state = { connected, base: 'https://enterprise.example.com/' }
+  type AccountState = typeof state
+  let listener: ((state: AccountState) => void) | undefined
+  const unsubscribe = vi.fn(() => { listener = undefined })
+  return {
+    snapshot: () => state,
+    subscribe(callback: (state: AccountState) => void) { listener = callback; return unsubscribe },
+    emit(connected: boolean) { state = { ...state, connected }; listener?.(state) },
+    unsubscribe
+  }
+}
+
+it.each(['win32', 'darwin'])('checks immediately when entering %s with a connected enterprise account', async platform => {
+  Object.defineProperty(process, 'platform', { value: platform })
+  await writeFile(join(mocks.userData, 'package.json'), JSON.stringify({ dshDesktopUpdatesEnabled: true, dshDesktopUpdateSource: 'enterprise' }))
+  const account = enterpriseAccount(true)
+  mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.2' }))
+  manager.startUpdateManager({ enterpriseAccount: account })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
+  expect(manager.getUpdateStatus()).toMatchObject({ phase: 'available', manual: false, source: 'startup', availableVersion: '1.0.2' })
+  expect(mocks.updater.downloadUpdate).not.toHaveBeenCalled()
+  account.emit(true)
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
+})
+
+it('waits for login, checks on connection, pauses background checks on logout and unsubscribes on stop', async () => {
+  await writeFile(join(mocks.userData, 'package.json'), JSON.stringify({ dshDesktopUpdatesEnabled: true, dshDesktopUpdateSource: 'enterprise' }))
+  const account = enterpriseAccount(false)
+  manager.startUpdateManager({ enterpriseAccount: account })
+  await vi.advanceTimersByTimeAsync(6 * 60 * 60 * 1_000)
+  expect(mocks.updater.checkForUpdates).not.toHaveBeenCalled()
+  account.emit(true)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
+  account.emit(true)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
+  account.emit(false)
+  await vi.advanceTimersByTimeAsync(6 * 60 * 60 * 1_000)
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
+  account.emit(true)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledTimes(2)
+  manager.stopUpdateManager()
+  expect(account.unsubscribe).toHaveBeenCalledOnce()
+  account.emit(true)
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledTimes(2)
+})
+
+it('rejects installation from a previously configured enterprise URL', async () => {
+  await writeFile(join(mocks.userData, 'package.json'), JSON.stringify({ dshDesktopUpdatesEnabled: true, dshDesktopUpdateSource: 'enterprise' }))
+  let base = 'https://enterprise.example.com/'
+  manager.registerUpdateHandlers({ assertTrusted: () => {} })
+  manager.startUpdateManager({ enterpriseBase: () => base })
+  mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.2' }))
+  await manager.checkForUpdates(true)
+  await manager.openUpdateDownload()
+  expect(manager.getUpdateStatus().phase).toBe('downloaded')
+  base = 'https://another.example.com/'
+  expect(() => mocks.ipc.get('updates:quit-and-install')?.({})).toThrow('URL changed')
+  expect(mocks.updater.installDownloadedUpdate).not.toHaveBeenCalled()
 })
 
 it('checks automatically on startup and at the periodic interval', async () => {
