@@ -235,7 +235,9 @@ it('retries native usage failures and ignores results finishing after identity c
 async function builtInComponents(packageName, names) {
   const require = createRequire(import.meta.url)
   const path = require.resolve(`${packageName}/package.json`).replace('package.json', 'lib/client.js')
-  const code = (await readFile(path, 'utf8')).replace('exports.apply = apply;', `${names.map(name => `exports.${name} = ${name};`).join(' ')} exports.apply = apply;`)
+  const code = (await readFile(path, 'utf8'))
+    .replace(/return module\.exports\}\}\)/u, `return Object.assign({}, module.exports, { ${names.join(', ')} })}})`)
+    .replace('exports.apply = apply;', `${names.map(name => `exports.${name} = ${name};`).join(' ')} exports.apply = apply;`)
   let definition
   const loader = window.__ModuleLoader__
   try {

@@ -1,0 +1,72 @@
+const { main } = require('./verify-permission-schedule-ui.cjs')
+const fs = require('node:fs/promises')
+const { join } = require('node:path')
+const assert = require('node:assert/strict')
+
+main({
+  reviewName: 'input-trigger',
+  async prepareProfile(profile) {
+    const documents = join(profile, 'documents')
+    const workspace = join(documents, 'luokuiai-eai/default-workspace')
+    const web = join(profile, 'harness/profiles/web')
+    await fs.mkdir(workspace, { recursive: true })
+    await fs.mkdir(web, { recursive: true })
+    await fs.writeFile(join(web, 'cordis.patch.yml'), `- id: workspace-controller\n  config:\n    documentsDirectory: ${JSON.stringify(documents)}\n`)
+    await Promise.all(Array.from({ length: 24 }, (_, index) => fs.writeFile(join(workspace, `trigger-check-${String(index).padStart(2, '0')}.md`), '# Isolated candidate fixture\n')))
+  },
+  async verifyBoot({ page }) {
+    const graph = await page.evaluate(() => window.__DSH_BOOT__)
+    const batch = graph.batches.find(row => row.entries.includes('@deepseek-ai/dsh-client-ui-input-trigger'))
+    assert.ok(batch)
+    const response = await page.request.get(new URL(batch.url, page.url()).href)
+    assert.equal(response.status(), 200)
+    assert.ok((await response.text()).includes((await fs.readFile('.build/owned-settings-ui/ui-input-trigger/lib/client.js', 'utf8')).trim()))
+  },
+  async verifyAdditional({ page, settings, geometry, openSettings, theme, width, output, record }) {
+    await settings.getByRole('button', { name: '关闭', exact: true }).click()
+    await settings.waitFor({ state: 'hidden' })
+    await page.locator('[data-workspace-route="/chat"]').first().click()
+    const work = page.locator('#dsh-panel-work')
+    const editor = work.locator('[contenteditable="true"]').first()
+    await editor.focus()
+    await editor.pressSequentially('@trigger-check-')
+    const menu = page.locator('[data-trigger-menu="@"]:not([data-exiting])')
+    await menu.getByRole('option').first().waitFor()
+    const list = menu.getByRole('listbox')
+    assert.ok(await menu.getByRole('option').count() >= 10)
+    record.extraShots = []
+    record.menu = await geometry(menu)
+    await page.keyboard.press('ArrowUp')
+    const selected = menu.locator('[role="option"][aria-selected="true"]')
+    await geometry(selected)
+    const before = await list.evaluate(element => { element.scrollTop = 12; return element.scrollTop })
+    const visibleRow = list.getByRole('option').first()
+    await visibleRow.dispatchEvent('mousemove')
+    assert.equal(await list.evaluate(element => element.scrollTop), before, 'pointer highlight preserves the list scroll position')
+    await page.keyboard.press('ArrowDown')
+    await geometry(menu.locator('[role="option"][aria-selected="true"]'))
+    const shot = async (id, label) => {
+      const path = `shots/input-trigger-${id}-${theme}-${width}.png`
+      await page.screenshot({ path: join(output, path), animations: 'disabled' })
+      record.extraShots.push({ label, path })
+    }
+    await shot('reference', 'File candidates and keyboard/pointer scroll ownership')
+    await page.keyboard.press('Escape')
+    await menu.waitFor({ state: 'hidden' })
+    await editor.press('Control+A')
+    await editor.press('Backspace')
+    await editor.pressSequentially('/')
+    const commands = page.locator('[data-trigger-menu="/"]:not([data-exiting])')
+    await commands.getByRole('option').first().waitFor()
+    await geometry(commands)
+    await page.keyboard.press('ArrowDown')
+    await geometry(commands.locator('[role="option"][aria-selected="true"]'))
+    await shot('commands', 'Slash command candidates')
+    await page.keyboard.press('Escape')
+    await commands.waitFor({ state: 'hidden' })
+    await editor.press('Control+A')
+    await editor.press('Backspace')
+    await openSettings()
+    await settings.waitFor()
+  },
+}).catch(error => { console.error(error); process.exitCode = 1 })

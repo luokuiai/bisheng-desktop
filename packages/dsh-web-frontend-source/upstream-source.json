@@ -1,0 +1,96 @@
+{
+  "repository": "https://github.com/deepseek-ai/deepseek-harness",
+  "commit": "687f282e8625c6b8d11ff58211a90524be2e4317",
+  "files": [
+    {
+      "source": "apps/web/index.html",
+      "path": "index.html",
+      "gitBlob": "f5c2ffac0631ffc233a9d8bbbe61fa5414d1cc16"
+    },
+    {
+      "source": "apps/web/src/main.ts",
+      "path": "src/main.ts",
+      "gitBlob": "5f4786acb78e8aff68919ec0dc529e93b81357ab"
+    },
+    {
+      "source": "apps/web/src/node-module-stub.ts",
+      "path": "src/node-module-stub.ts",
+      "gitBlob": "15e2c1c8da23f66ae3a9ab7d45d60d2418df3b2d"
+    },
+    {
+      "source": "packages/client/web/package.json",
+      "path": "shell/package.json",
+      "gitBlob": "ce46e10f05349b41323c9372dd68a1873a17edf5"
+    },
+    {
+      "source": "packages/client/web/src/apply-injections.ts",
+      "path": "shell/src/apply-injections.ts",
+      "gitBlob": "bae4995638777301662fa6b0b5154c5b0eae3fae"
+    },
+    {
+      "source": "packages/client/web/src/base.css",
+      "path": "shell/src/base.css",
+      "gitBlob": "af74988cf1c2912f48af946d028bd2b84ce58aa4"
+    },
+    {
+      "source": "packages/client/web/src/boot-client.ts",
+      "path": "shell/src/boot-client.ts",
+      "gitBlob": "bbc8e215e2f9dc36bf198f999f43595fdaa2cc2d"
+    },
+    {
+      "source": "packages/client/web/src/boot-page.module.css",
+      "path": "shell/src/boot-page.module.css",
+      "gitBlob": "f154c4276157a2762ace729b1bfb7db404f0d57c"
+    },
+    {
+      "source": "packages/client/web/src/boot-page.ts",
+      "path": "shell/src/boot-page.ts",
+      "gitBlob": "23b27ad4bc40582b11437ff7cdcc9f1296f355ad"
+    },
+    {
+      "source": "packages/client/web/src/boot.ts",
+      "path": "shell/src/boot.ts",
+      "gitBlob": "6602223c4ca62a82804f2ac82869335f45e4edfb"
+    },
+    {
+      "source": "packages/client/web/src/css-modules.d.ts",
+      "path": "shell/src/css-modules.d.ts",
+      "gitBlob": "bc5e482353ccdad2cac56977c6880a9453324cd6"
+    },
+    {
+      "source": "packages/client/web/src/index.ts",
+      "path": "shell/src/index.ts",
+      "gitBlob": "32d90a81cad9f4600bc283a4f3cc86047be74be3"
+    },
+    {
+      "source": "packages/client/web/src/loader-status.ts",
+      "path": "shell/src/loader-status.ts",
+      "gitBlob": "097367697160f4b127e7cfc6202d749433e99a5d"
+    },
+    {
+      "source": "packages/client/web/src/mount.ts",
+      "path": "shell/src/mount.ts",
+      "gitBlob": "4836a92a6d81110d37f738b9fa9d37fe99214db1"
+    },
+    {
+      "source": "packages/client/web/src/platform.ts",
+      "path": "shell/src/platform.ts",
+      "gitBlob": "31035552150a39ab8daa8218c7ac6f0478ed4152"
+    },
+    {
+      "source": "packages/client/web/src/seed.ts",
+      "path": "shell/src/seed.ts",
+      "gitBlob": "bbba6643f3665c6c2f8a3bba73e6b0026fb9ce38"
+    },
+    {
+      "source": "packages/client/web/src/window-drag/recall.ts",
+      "path": "shell/src/window-drag/recall.ts",
+      "gitBlob": "b7f35fc83bd43064c8b115801b5f888ca51f6ec6"
+    },
+    {
+      "source": "packages/client/web/src/window-drag/regions.ts",
+      "path": "shell/src/window-drag/regions.ts",
+      "gitBlob": "1a4a976a78085ec45c4142fdf7b3bfaa94659e03"
+    }
+  ]
+}

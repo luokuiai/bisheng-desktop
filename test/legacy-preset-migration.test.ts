@@ -143,7 +143,8 @@ it('publishes a migrated custom preset through the real Harness web registry', a
     if (!href) throw new Error(`Preset preload URL missing: ${preload}`)
     const response = await fetch(new URL(href.replaceAll('&amp;', '&'), url), { headers: { Cookie: cookie } })
     expect(response.status).toBe(200)
-    expect(await response.text()).toContain('const previewImport = async (file) =>')
+    const ownedClient = await readFile(join(root, '.build/owned-settings-ui/ui-agent-preset/lib/client.js'), 'utf8')
+    expect(await response.text()).toContain(ownedClient.trim())
   } finally {
     await runtime.stop()
   }

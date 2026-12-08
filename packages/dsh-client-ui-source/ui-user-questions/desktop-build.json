@@ -1,0 +1,13 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-store",
+    "@deepseek-ai/dsh-client-ui-primitives",
+    "react",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/PlanReviewPanel.module.css": "LVzXQa",
+    "client/QuestionComposer.module.css": "Mbwy4a",
+    "client/QuestionReplyView.module.css": "ROF66W"
+  }
+}

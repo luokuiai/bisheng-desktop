@@ -1,0 +1,4 @@
+{
+  "hostModules": ["@deepseek-ai/cordis", "@deepseek-ai/dsh-client-ui-primitives", "@deepseek-ai/dsh-client-store", "react/jsx-runtime", "react"],
+  "cssNames": { "client/PopupSelectView.module.css": "mufS8W" }
+}

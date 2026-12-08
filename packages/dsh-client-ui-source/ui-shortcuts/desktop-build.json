@@ -1,0 +1,11 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-ui-primitives",
+    "@deepseek-ai/dsh-client-store",
+    "react/jsx-runtime",
+    "react"
+  ],
+  "cssNames": {
+    "client/Reference.module.css": "nhfO0a"
+  }
+}

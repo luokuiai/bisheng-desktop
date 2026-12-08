@@ -72,6 +72,40 @@ it('publishes the Work welcome and navigation agents through chat controls with 
   expect(Object.values(result.metafile.outputs)[0].exports).toEqual(['HeroAgents', 'MultiAgentNavIcon'])
 })
 
+it('ships every official DaisyUI rule and theme inside the Desktop component scope', async () => {
+  const frontend = path.resolve('node_modules/@deepseek-ai/dsh-web-frontend/dist')
+  const html = await readFile(path.join(frontend, 'index.html'), 'utf8')
+  expect(html).not.toMatch(/xel-fluent|xel-controls/u)
+  expect(html).toContain('href="/desktop-workspace/daisyui.css"')
+  const official = await Promise.all(['daisyui.css', 'themes.css'].map(async file =>
+    postcss.parse(await readFile(path.join('node_modules/daisyui', file), 'utf8'))))
+  // Compare complete declaration sets, including every responsive variant and theme.
+  const declarations = sheets => {
+    const values = []
+    for (const sheet of sheets) sheet.walkDecls(decl => values.push(`${decl.prop}:${decl.value}`))
+    return values.sort()
+  }
+  for (const directory of [path.join(frontend, 'desktop-workspace'), path.resolve('.build/desktop-workspace')]) {
+    const notice = await readFile(path.join(directory, 'NOTICE.daisyui.txt'), 'utf8')
+    expect(notice).toContain('Permission is hereby granted')
+    const sheet = postcss.parse(await readFile(path.join(directory, 'daisyui.css'), 'utf8'))
+    expect(declarations([sheet])).toEqual(declarations(official))
+    const scope = sheet.nodes.find(node => node.type === 'atrule' && node.name === 'scope' && node.params === '([data-dsh-daisyui])')
+    const selectors = []
+    scope.walkRules(rule => selectors.push(...rule.selectors))
+    for (const control of ['btn', 'input', 'select', 'toggle', 'modal', 'drawer', 'card', 'table', 'tooltip', 'loading', 'carousel']) {
+      expect(selectors).toContain('.' + control)
+    }
+    expect(selectors).toContain('[data-theme=dracula]')
+    const result = await build({
+      entryPoints: [path.join(directory, 'settings-controls.js')],
+      bundle: true, write: false, metafile: true, format: 'esm', external: ['/desktop-workspace/host-runtime.js']
+    })
+    expect(Object.values(result.metafile.outputs)[0].exports).toContain('daisySettingsControls')
+  }
+  expect((await readdir('.build/desktop-workspace')).filter(name => /xel/iu.test(name))).toEqual([])
+})
+
 it('keeps an open renderer’s lazy modules reachable and packages only the new workspace', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'desktop-workspace-publish-'))
   const live = path.join(root, 'live'), release = path.join(root, 'release')
@@ -136,7 +170,8 @@ it('pins the same generation for all packaging targets while a dev renderer upda
   const files = { from: '.build/desktop-workspace', to: 'node_modules/@deepseek-ai/dsh-web-frontend/dist/desktop-workspace' }
   let snapshots = 0
   const packager = {
-    projectDir: root, config: { files: ['out/**/*', files] },
+    // electron-builder normalizes ordinary filters into file sets without `from`.
+    projectDir: root, config: { files: ['out/**/*', { filter: ['package.json'] }, files] },
     info: { tempDirManager: { getTempDir: async () => { snapshots++; return mkdtemp(path.join(root, 'snapshot-')) } } }
   }
   try {

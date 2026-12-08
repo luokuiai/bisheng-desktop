@@ -1,0 +1,16 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-ui-primitives",
+    "react",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/tool/ToolCallTree.module.css": "ztWv_q",
+    "client/tool/components/AskQuestionCard.module.css": "fsXYAq",
+    "client/tool/components/ExitCodeBadge.module.css": "YJoo9W",
+    "client/tool/components/QuestionToolRow.module.css": "nvmz7W",
+    "client/tool/components/ToolDetails.module.css": "DXqwVW",
+    "client/tool/components/ToolRow.module.css": "o3BgMG",
+    "client/tool/toolviews/bash-sample.module.css": "CY-8Ka"
+  }
+}

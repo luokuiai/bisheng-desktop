@@ -1,0 +1,11 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-ui-primitives",
+    "react",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/GoalBar.module.css": "nLMEza",
+    "client/GoalCommandInputView.module.css": "oRe1gG"
+  }
+}

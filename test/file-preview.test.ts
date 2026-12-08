@@ -3,6 +3,9 @@ import path from 'node:path'
 import vm from 'node:vm'
 import { describe, expect, it, vi } from 'vitest'
 import { patchPath, projectRoot } from './patch-path'
+import { openResolvedHostFile as open } from '../packages/dsh-client-ui-source/ui-chat/src/client/host-file-open'
+import { fileAddressFor } from '@deepseek-ai/dsh-util-workspace-path'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 
 async function packageClient(name: string, file = 'lib/client.js'): Promise<string> {
   return readFile(path.join(projectRoot, 'node_modules', '@deepseek-ai', name, file), 'utf8')
@@ -10,12 +13,7 @@ async function packageClient(name: string, file = 'lib/client.js'): Promise<stri
 
 describe('uploaded file preview', () => {
   it('propagates native opener failures and preserves preview line options', async () => {
-    const chat = await packageClient('dsh-client-ui-chat')
-    const start = chat.indexOf('async function openResolvedHostFile(')
-    const end = chat.indexOf('\n\t\t//#endregion', start)
-    const open = new Function('fileAddressFor', `${chat.slice(start, end)}; return openResolvedHostFile`)(
-      () => 'authorized-file-address'
-    ) as (ctx: unknown, sessionId: string, cwd: string, path: string, options?: { line: number }) => Promise<void>
+    const sessionId = 'session' as SessionId
     const opened: unknown[] = []
     const nativeError = { code: 'open-failed', message: 'native opener failed' }
     const ctx = {
@@ -23,11 +21,11 @@ describe('uploaded file preview', () => {
       sidebarRight: { openResource: (...args: unknown[]) => opened.push(args) },
       remote: { session: { openWorkspacePath: async () => ({ ok: false, error: nativeError }) } }
     }
-    await expect(open(ctx, 'session', '/workspace', '/workspace/file')).rejects.toEqual(nativeError)
+    await expect(open(ctx, sessionId, '/workspace', '/workspace/file')).rejects.toEqual(nativeError)
     expect(opened).toEqual([])
     ctx.sidebarRightTabs.candidates = () => ['preview']
-    await open(ctx, 'session', '/workspace', '/workspace/file', { line: 17 })
-    expect(opened).toEqual([['authorized-file-address', { params: { line: 17 } }]])
+    await open(ctx, sessionId, '/workspace', '/workspace/file', { line: 17 })
+    expect(opened).toEqual([[fileAddressFor(sessionId, '/workspace', '/workspace/file'), { params: { line: 17 } }]])
   })
 
   it('exposes a session-authorized host path instead of file bytes', async () => {
@@ -63,14 +61,14 @@ describe('uploaded file preview', () => {
     const attachment = await packageClient('dsh-client-ui-attachment')
 
     expect(chat).toContain('ctx.provide("openUploadedAttachment"')
-    expect(chat).toContain('binding.session.readFileHostPath(attachmentId)')
+    expect(chat).toContain('readHostFile(binding.session, attachmentId)')
     expect(chat).toContain('openResolvedHostFile(ctx, sessionId, cwd, result.value.path)')
     expect(chat).toContain('sidebarRightTabs.candidates(address)')
-    expect(chat).toContain('ctx.remote.session.openWorkspacePath({ path: hostPath })')
+    expect(chat).toContain('ctx.remote.session.openWorkspacePath({ path })')
     expect(chat).toContain('ctx.sidebarRight.openResource')
     expect(chat).toContain('"sidebarRightTabs"')
-    expect(chat).toContain('opener.open(sessionId, attachmentId)')
-    expect(chat).toContain('onOpenUploadedFile(attachment.file.attachmentId)')
+    expect(chat).toContain('openUploadedFile(sessionId, attachmentId)')
+    expect(chat).toContain('onOpenUploadedFile(attachmentId)')
     expect(chat).not.toContain('openFile(attachment.file.name)')
     expect(chat).not.toContain('openFile(attachment.name)')
 
@@ -87,7 +85,7 @@ describe('uploaded file preview', () => {
   it('resolves assistant file mentions via unique attachment name before workspace path', async () => {
     const chat = await packageClient('dsh-client-ui-chat')
 
-    expect(chat).toContain('session.readFileHostPath({ name: path })')
+    expect(chat).toContain('readHostFile(session, { name: path })')
     expect(chat).toContain('openResolvedHostFile(ctx, sessionId, cwd, byName.value.path)')
     expect(chat).not.toContain('openResolvedHostFile(ctx, sessionId, cwd, byName.value.path, options)')
     expect(chat).toContain('hostPathForOpen(cwd, path)')
@@ -125,14 +123,15 @@ describe('uploaded file preview', () => {
     expect(host).not.toContain('if (error && typeof error === "object" && "code" in error && error.code === "EEXIST") return aliased;\n\t\tthrow error;')
   })
 
-  it('records the preview patches', async () => {
+  it('records owned Chat preview source alongside remaining host compatibility patches', async () => {
     const sessionPatch = await readFile(patchPath('@deepseek-ai/dsh-api-session-controller'), 'utf8')
-    const chatPatch = await readFile(patchPath('@deepseek-ai/dsh-client-ui-chat'), 'utf8')
-    const conversationPatch = await readFile(patchPath('@deepseek-ai/dsh-client-ui-conversation'), 'utf8')
-    const attachmentPatch = await readFile(patchPath('@deepseek-ai/dsh-client-ui-attachment'), 'utf8')
+    const chatPatch = (await Promise.all(['apply.ts', 'host-file-open.ts'].map(file => readFile(
+      path.join(projectRoot, 'packages/dsh-client-ui-source/ui-chat/src/client', file), 'utf8')))).join('\n')
+    const conversationPatch = await readFile(path.join(projectRoot, 'packages/dsh-client-ui-source/ui-conversation/src/client/apply.ts'), 'utf8')
+    const attachmentPatch = await readFile(path.join(projectRoot, 'packages/dsh-client-ui-source/ui-attachment/src/client/ComposerAttachments.tsx'), 'utf8')
     const uploadPatch = await readFile(patchPath('@deepseek-ai/dsh-client-file-upload'), 'utf8')
     const deliverablesPatch = await readFile(
-      patchPath('@deepseek-ai/dsh-client-ui-deliverables'),
+      path.join(projectRoot, 'packages/dsh-client-ui-source/ui-deliverables/src/client/turn-deliverables.ts'),
       'utf8'
     )
 
@@ -144,7 +143,7 @@ describe('uploaded file preview', () => {
     expect(sessionPatch).toContain('image preview alias failed')
     expect(sessionPatch).not.toContain('findStagedFilesByName')
     expect(chatPatch).toContain('openUploadedAttachment')
-    expect(chatPatch).toContain('readFileHostPath({ name: path })')
+    expect(chatPatch).toContain('readHostFile(session, { name: path })')
     expect(chatPatch).toContain('openResolvedHostFile(ctx, sessionId, cwd, byName.value.path)')
     expect(chatPatch).not.toContain('openResolvedHostFile(ctx, sessionId, cwd, byName.value.path, options)')
     expect(chatPatch).toContain('openResolvedHostFile')
@@ -340,6 +339,7 @@ async function mountLocalOpen(initial: {
   const timers = new Map<number, () => void>()
   let timerId = 0
   vm.runInNewContext(source, {
+    clearTimeout: (id: number) => { timers.delete(id) },
     window: {
       __ModuleLoader__: {
         load: (value: typeof definition) => {

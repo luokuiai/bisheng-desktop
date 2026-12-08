@@ -1,51 +1,64 @@
-import { readFileSync } from 'node:fs'
-import ts from 'typescript'
-import { expect, it, vi } from 'vitest'
+// @vitest-environment jsdom
+import React, { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, expect, it, vi } from 'vitest'
+import { AgentPresetSection } from '../packages/dsh-client-ui-source/ui-agent-preset/src/client/AgentPresetSection'
+import { en, zh } from '../packages/dsh-client-ui-source/ui-agent-preset/src/client/locales'
 
-const source = readFileSync('node_modules/@deepseek-ai/dsh-client-ui-agent-preset/lib/client.js', 'utf8')
-const ast = ts.createSourceFile('client.js', source, ts.ScriptTarget.Latest, true)
-let section
-function visit(node) {
-  if (ts.isFunctionDeclaration(node) && node.name?.text === 'AgentPresetSection') section = node.getText(ast)
-  ts.forEachChild(node, visit)
+vi.mock('@deepseek-ai/dsh-client-store', () => ({ createSnapshotStore: vi.fn() }))
+
+vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => new Proxy({
+  Button: ({ children, icon, variant, size, ...props }) => React.createElement('button', props, icon, children),
+  Tooltip: ({ children }) => children,
+  Tag: ({ children }) => React.createElement('span', null, children),
+  Modal: () => null,
+}, { has: () => true, get: (target, key) => key === 'then' ? undefined : target[key] ?? (() => null) }))
+
+let root
+afterEach(async () => {
+  if (root) await act(() => root.unmount())
+  document.body.replaceChildren()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function change(input, value) {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
 }
-visit(ast)
 
-it.each([['en', false], ['zh', false], ['en', true], ['zh', true]])('offers preset search and local import without an external action in %s with BoardUI enabled=%s', (lang, board) => {
-  const Button = () => {}
-  const BoardButton = () => {}
-  const Input = () => {}
-  const open = vi.fn()
-  const setSearch = vi.fn()
-  let stateIndex = 0
-  const jsx = (type, props) => ({ type, props })
-  const render = new Function('react', 'react_jsx_runtime', '_deepseek_ai_dsh_client_ui_primitives', 'AgentPresetSection_module_css_default', 'document', 'window', `${section}; return AgentPresetSection`)(
-    { useState: initial => [initial, stateIndex++ === 0 ? setSearch : () => {}], useRef: current => ({ current }), useEffect() {}, useLayoutEffect() {} },
-    { jsx, jsxs: jsx }, { Button, Modal: () => {} }, {}, { documentElement: { lang } }, { open }
-  )
-  const tree = render({ useAgentPresetSection: fn => fn({ rows: [], view: null, error: null }), useDeveloperTools: fn => fn(false), t: key => key,
-    controls: board ? { Button: BoardButton, Input } : undefined })
-  const nodes = []
-  function walk(node) {
-    if (Array.isArray(node)) return node.forEach(walk)
-    if (!node || typeof node !== 'object') return
-    nodes.push(node); walk(node.props?.children)
-  }
-  walk(tree)
-  const heading = nodes.find(n => n.props?.['data-dsh-preset-heading'] === '')
-  const actions = nodes.find(node => node.props?.['data-dsh-preset-actions'] === '')
-  expect(heading.props.children).toEqual([expect.objectContaining({ type: 'h2' }), actions])
-  const importButton = actions.props.children
-  expect(importButton.type).toBe(board ? BoardButton : Button)
-  expect(importButton.props.variant).toBe(board ? 'secondary' : 'outline')
-  expect(importButton.props.children).toBe('desktopImport')
-  const input = nodes.find(n => n.props?.type === 'file')
-  const click = vi.fn(); input.props.ref.current = { click }
-  importButton.props.onClick()
+it.each([['en', false], ['zh', false], ['en', true], ['zh', true]])('offers local import and working preset search in %s with Desktop controls=%s', async (lang, board) => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const dictionary = lang === 'zh' ? zh : en
+  const t = (key, args = {}) => dictionary[key].replace(/\{(\w+)\}/g, (_, name) => String(args[name]))
+  const BoardButton = ({ children, variant, size, ...props }) => React.createElement('button', { ...props, 'data-board': true }, children)
+  const Input = ({ onChange, ...props }) => React.createElement('input', { ...props, onChange: event => onChange(event.currentTarget.value) })
+  const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+  const state = { rows: [{ id: 'standard', isDefault: true }, { id: 'custom', name: 'Writer preset', isDefault: false }], view: null, error: null, saving: false }
+  const host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+  await act(() => root.render(React.createElement(AgentPresetSection, {
+    useAgentPresetSection: fn => fn(state), useDeveloperTools: fn => fn(false), t,
+    load: vi.fn(async () => {}), closeView: vi.fn(), close: vi.fn(),
+    controls: board ? { Button: BoardButton, Input } : undefined,
+  })))
+  const actions = host.querySelector('[data-dsh-preset-actions]')
+  expect(host.querySelector('[data-dsh-preset-heading]').children[1]).toBe(actions)
+  const importButton = actions.querySelector('button')
+  expect(importButton.textContent).toBe(dictionary.desktopImport)
+  expect(importButton.hasAttribute('data-board')).toBe(board)
+  const fileInput = host.querySelector('input[type=file]')
+  const click = vi.spyOn(fileInput, 'click').mockImplementation(() => {})
+  await act(() => importButton.click())
   expect(click).toHaveBeenCalledOnce()
   expect(open).not.toHaveBeenCalled()
-  const search = nodes.find(node => node.props?.type === 'search')
-  expect(search.type).toBe(board ? Input : 'input')
-  search.props.onChange(board ? 'test' : { target: { value: 'test' } })
-  expect(setSearch).toHaveBeenCalledWith('test')
+  expect(host.querySelectorAll('[data-agent-preset-id]')).toHaveLength(2)
+  const search = host.querySelector('input[type=search]')
+  await act(() => change(search, 'writer'))
+  expect(search.value).toBe('writer')
+  expect([...host.querySelectorAll('[data-agent-preset-id]')].map(node => node.dataset.agentPresetId)).toEqual(['custom'])
+  await act(() => change(search, 'no matching preset'))
+  expect(host.querySelectorAll('[data-agent-preset-id]')).toHaveLength(0)
+  await act(() => change(search, ''))
+  expect(host.querySelectorAll('[data-agent-preset-id]')).toHaveLength(2)
 })

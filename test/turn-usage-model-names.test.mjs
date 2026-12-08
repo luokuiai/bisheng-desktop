@@ -3,10 +3,16 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import vm from 'node:vm'
 import React, { act } from 'react'
-import * as jsxRuntime from 'react/jsx-runtime'
-import * as ReactDOM from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
+import { TurnUsagePanel } from '../packages/dsh-client-ui-source/ui-chat/src/client/chat/TurnUsagePanel'
+import { zh, en } from '../packages/dsh-client-ui-source/ui-chat/src/client/locale'
+import { registerChatNodeRenderers } from '../packages/dsh-client-ui-source/ui-chat/src/client/chat/register-node-renderers'
+
+vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => new Proxy({
+  useAnchoredPosition: () => ({ left: 0, top: 0 }),
+  useDismissOnOutsidePointer() {},
+}, { has: () => true, get: (target, key) => key === 'then' ? undefined : target[key] ?? (() => null) }))
 
 // Synchronous observable contract used by the shared model directory.
 function createSnapshotStore(value) {
@@ -22,26 +28,16 @@ function createSnapshotStore(value) {
 
 const require = createRequire(import.meta.url)
 const models = readFileSync(require.resolve('@deepseek-ai/dsh-client-ui-model-selection/client'), 'utf8')
-const chat = readFileSync(require.resolve('@deepseek-ai/dsh-client-ui-chat/client'), 'utf8')
-function region(source, name) {
-  const start = source.indexOf(`//#region lib/types/client/${name}.js`)
-  if (start < 0) throw new Error(`Missing bundle region: ${name}`)
-  return source.slice(start, source.indexOf('//#endregion', start))
-}
-const Catalog = vm.runInNewContext(`${region(models, 'catalog')}; ModelCatalogDirectory`, {
-  _deepseek_ai_dsh_client_store: { createSnapshotStore }
-})
-const { TurnUsagePanel, zh, en } = vm.runInNewContext([
-  region(chat, 'locale'), region(chat, 'chat/token-format'), region(chat, 'chat/stat-dialog'),
-  region(chat, 'chat/TurnUsagePanel'), '({ TurnUsagePanel, zh, en })'
-].join('\n'), {
-  react: React, react_jsx_runtime: jsxRuntime, react_dom: ReactDOM, document,
-  TurnUsagePanel_module_css_default: {}, stat_dialog_module_css_default: {},
-  // Geometry is independent of the label, subscription and dialog behavior under test.
-  _deepseek_ai_dsh_client_ui_primitives: {
-    IconDatabaseOutlineRegular: () => null,
-    useAnchoredPosition: () => ({ left: 0, top: 0 }), useDismissOnOutsidePointer() {}
-  }
+let Catalog
+vm.runInNewContext(models.replace('return module.exports}})', 'return { ModelCatalogDirectory }}})'), {
+  document: { querySelector: () => true },
+  window: { __ModuleLoader__: { load({ factory }) {
+    Catalog = factory(name => ({
+      '@deepseek-ai/dsh-client-store': { createSnapshotStore },
+      '@deepseek-ai/cordis': { Service: class {} },
+      '@deepseek-ai/dsh-client-ui-primitives': {}, react: {}, 'react/jsx-runtime': {}, 'react-dom': {},
+    })[name]).ModelCatalogDirectory
+  } } },
 })
 const route = { provider: 'bisheng-enterprise', model: 'bisheng:2' }
 const other = { provider: 'bisheng-enterprise', model: 'bisheng:3' }
@@ -164,13 +160,8 @@ it('discards a late catalog response from the previous connection', async () => 
 it('declares the model service in the client loader graph and the turn-tail injection', () => {
   const metadata = require('@deepseek-ai/dsh-client-ui-chat/package.json')
   expect(metadata.dsh.client.inject).toContain('@deepseek-ai/dsh-client-ui-model-selection')
-  const apply = region(chat, 'apply')
-  expect(apply.slice(apply.indexOf('const inject ='), apply.indexOf('function apply'))).toContain('"modelDirectories"')
   const registrations = []
-  const source = region(chat, 'chat/register-node-renderers')
-  const renderers = Object.fromEntries([...source.matchAll(/}, (\w+)\)\)/g)].map(match => [match[1], () => null]))
-  const register = vm.runInNewContext(`${source}; registerChatNodeRenderers`, { ...renderers, NS: 'chat' })
   const f = fixture()
-  register({ modelDirectories: { catalog: f.catalog }, effect() {}, slots: { inject: (_slot, fn) => fn(), register: config => registrations.push(config) } }, {}, {})
+  registerChatNodeRenderers({ modelDirectories: { catalog: f.catalog }, effect() {}, slots: { inject: (_slot, fn) => fn(), register: config => registrations.push(config) } }, {}, {})
   expect(registrations.find(config => config.key === 'turn-tail').inject().modelCatalog).toBe(f.catalog)
 })

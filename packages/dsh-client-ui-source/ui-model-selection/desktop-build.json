@@ -1,0 +1,4 @@
+{
+  "hostModules": ["@deepseek-ai/dsh-client-ui-primitives", "@deepseek-ai/cordis", "@deepseek-ai/dsh-client-store", "react/jsx-runtime", "react", "react-dom"],
+  "cssNames": { "client/ModelSelect.module.css": "_7KE1Ra" }
+}

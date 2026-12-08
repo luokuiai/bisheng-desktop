@@ -1,0 +1,14 @@
+{
+  "hostModules": ["react/jsx-runtime", "@deepseek-ai/dsh-client-ui-primitives", "react", "react-dom"],
+  "cssNames": {
+    "client/ScheduleCatalogAction.module.css": "-4LnlG",
+    "client/ScheduleCreateCard.module.css": "Ww4dvW",
+    "client/ScheduleTurnCard.module.css": "_0JXPmW",
+    "client/TaskManagerPage.module.css": "t-XoWW",
+    "client/PickerPopover.module.css": "ovHEHG",
+    "client/ClockPicker.module.css": "fonIYG",
+    "client/DatePicker.module.css": "nRqoaa",
+    "client/TaskMenu.module.css": "JYBKaa",
+    "client/SessionScheduleMark.module.css": "mBt53q"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-ui-primitives",
+    "react",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/SkillRow.module.css": "iWrAna"
+  }
+}

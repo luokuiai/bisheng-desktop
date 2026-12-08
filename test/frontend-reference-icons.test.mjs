@@ -1,15 +1,14 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { expect, it, vi } from 'vitest'
-import { prepareBootCopy, prepareMenuPresence, prepareModalClose, prepareReferenceIcons } from '../scripts/prepare-reference-icons.mjs'
 
 const frontend = new URL('../node_modules/@deepseek-ai/dsh-web-frontend/dist/', import.meta.url)
 const html = readFileSync(new URL('index.html', frontend), 'utf8')
 const entry = new URL(html.match(/<script[^>]*src="([^"?]+)/)[1], frontend)
 const bundle = readFileSync(entry, 'utf8')
-const primitives = readFileSync(new URL('../node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/index.js', import.meta.url), 'utf8')
 
 async function loadSharedModules() {
   // Execute the complete shipped web entry + vendor graph. Capture the exact
@@ -108,16 +107,18 @@ it('marks only the default close button of a shipped Harness modal and preserves
   } finally { close() }
 })
 
-it('reproduces identical output and rejects upstream contract drift', () => {
-  const upstream = bundle.replace(/\/\* BISHENG_REFERENCE_ICONS_BEGIN \*\/[\s\S]*?\/\* BISHENG_REFERENCE_ICONS_END \*\//, '')
-  expect(prepareReferenceIcons(upstream, primitives)).toBe(bundle)
-  expect(prepareReferenceIcons(bundle, primitives)).toBe(bundle)
-  expect(prepareMenuPresence(bundle)).toBe(bundle)
-  expect(prepareModalClose(bundle.replace('"data-dsh-modal-close":"",', ''))).toBe(bundle)
-  expect(prepareBootCopy(bundle.replace('.wordmark,"LUOKUI-AI")', '.wordmark,"HARNESS")')
-    .replace('.hint,"正在加载插件…")', '.hint,"Loading plugins…")'))).toBe(bundle)
-  expect(prepareBootCopy(bundle)).toBe(bundle)
-  expect(() => prepareBootCopy(bundle.replace('正在加载插件…', 'Loading…'))).toThrow('expected one loading status')
-  expect(() => prepareReferenceIcons(bundle.replace('ReferenceIconRegular:', 'RenamedIcon:'), primitives)).toThrow('public ReferenceIconRegular export')
-  expect(() => prepareReferenceIcons(bundle, primitives.replace('function HammerReferenceArtwork', 'function ChangedArtwork'))).toThrow('HammerReferenceArtwork')
+it('loads only current source-built frontend assets and owned primitive inputs', () => {
+  const manifest = JSON.parse(readFileSync(new URL('desktop-source-build.json', frontend), 'utf8'))
+  const hash = bytes => createHash('sha256').update(bytes).digest('hex')
+  for (const [file, expected] of Object.entries(manifest.files)) {
+    expect(hash(readFileSync(new URL(file, frontend))), file).toBe(expected)
+  }
+  for (const [file, expected] of Object.entries(manifest.primitives.inputs)) {
+    expect(hash(readFileSync(new URL('../packages/dsh-client-ui-source/ui-primitives/' + file, import.meta.url))), file).toBe(expected)
+  }
+  for (const [file, expected] of Object.entries(manifest.inputs)) {
+    expect(hash(readFileSync(new URL('../packages/dsh-web-frontend-source/' + file, import.meta.url))), file).toBe(expected)
+  }
+  expect(bundle).not.toContain('BISHENG_REFERENCE_ICONS_BEGIN')
+  expect(existsSync(new URL('../patches/@deepseek-ai+dsh-client-ui-primitives+0.2.1-rc.2.patch', import.meta.url))).toBe(false)
 })

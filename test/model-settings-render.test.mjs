@@ -1,126 +1,132 @@
-import { readFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import vm from 'node:vm'
-import { expect, it, vi } from 'vitest'
+// @vitest-environment jsdom
+import React, { act, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, expect, it, vi } from 'vitest'
+import { DeepSeekModelsEditor } from '../packages/dsh-client-ui-source/ui-settings-models/src/client/DeepSeekModelsEditor'
+import { ModelListEditor } from '../packages/dsh-client-ui-source/ui-settings-models/src/client/ModelListEditor'
+import { ModelsSection } from '../packages/dsh-client-ui-source/ui-settings-models/src/client/ModelsSection'
+import { ApiKeyInput } from '../packages/dsh-client-ui-source/ui-settings-models/src/client/ApiKeyInput'
+import { ModelControls } from '../packages/dsh-client-ui-source/ui-settings-models/src/client/model-controls'
 
-const mockContext = fallback => ({ Provider: ({ children }) => children, fallback })
+vi.mock('@deepseek-ai/dsh-client-store', () => ({ createSnapshotStore: vi.fn() }))
+vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => new Proxy({
+  Button: ({ children, variant, size, ...props }) => React.createElement('button', props, children),
+  Tooltip: ({ children }) => children,
+  Modal: ({ open, children, footer, title }) => open ? React.createElement('div', { role: 'dialog' }, title, children, footer) : null,
+}, { has: () => true, get: (target, key) => key === 'then' ? undefined : target[key] ?? (() => null) }))
 
-it.each([false, true])('retries a failed model directory load with BoardUI enabled=%s', async board => {
-  const require = createRequire(import.meta.url)
-  const path = require.resolve('@deepseek-ai/dsh-client-ui-settings-models/package.json').replace('package.json', 'lib/client.js')
-  const source = (await readFile(path, 'utf8')).replace('exports.apply = apply;', 'exports.ModelsSection = ModelsSection; exports.apply = apply;')
-  const jsx = (type, props) => typeof type === 'function' ? type(props) : { type, props }
-  const Button = props => ({ type: 'board-button', props })
-  const modules = {
-    react: { useState: initial => [initial, () => {}], useId: () => 'section', createContext: mockContext },
-    'react/jsx-runtime': { jsx, jsxs: jsx },
-    '@deepseek-ai/dsh-client-ui-primitives': {},
-    '@deepseek-ai/dsh-client-store': {}
-  }
-  let ModelsSection
-  vm.runInNewContext(source, { window: { __ModuleLoader__: { load({ factory }) {
-    ModelsSection = factory(id => modules[id]).ModelsSection
-  } } } })
+let root
+afterEach(async () => {
+  if (root) await act(() => root.unmount())
+  root = undefined
+  document.body.replaceChildren()
+  vi.unstubAllGlobals()
+})
+async function mount(component) {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+  await act(() => root.render(component))
+  return host
+}
+function change(input, value) {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+}
+const boardControls = {
+  Button: ({ children, variant, size, ...props }) => React.createElement('button', { ...props, 'data-board': true }, children),
+  Switch: ({ label, checked, onChange, ...props }) => React.createElement('input', { ...props, type: 'checkbox', checked, 'aria-label': label, onChange: event => onChange(event.currentTarget.checked) }),
+  Input: ({ onChange, ...props }) => React.createElement('input', { ...props, onChange: event => onChange(event.currentTarget.value) }),
+}
+const t = key => key
+
+it.each([false, true])('retries a failed directory load with Desktop controls=%s', async board => {
   const load = vi.fn()
-  const section = ModelsSection({
-    controller: { load }, operations: {}, schema: {},
-    useSnapshot: select => select({ status: 'error', error: 'Offline', rows: [] }), t: key => key,
-    controls: board ? { Button } : undefined
-  })
-  const retry = section.props.children[1]
-  expect(retry.type).toBe(board ? 'board-button' : 'button')
-  expect(retry.props.children).toBe('retry')
-  retry.props.onClick()
+  const host = await mount(React.createElement(ModelsSection, {
+    controller: { load }, operations: {}, schema: {}, t, renderSlot: () => null,
+    useSnapshot: select => select({ status: 'error', error: 'Offline', rows: [] }), controls: board ? boardControls : undefined,
+  }))
+  const retry = host.querySelector('button')
+  expect(retry.textContent).toBe('retry')
+  expect(retry.hasAttribute('data-board')).toBe(board)
+  await act(() => retry.click())
   expect(load).toHaveBeenCalledOnce()
 })
 
-it.each(['DeepSeekModelsEditor', 'ModelListEditor'].flatMap(editor => [[editor, false], [editor, true]]))('%s preserves model options with Board UI enabled=%s', async (editorName, board) => {
-  const require = createRequire(import.meta.url)
-  const path = require.resolve('@deepseek-ai/dsh-client-ui-settings-models/package.json').replace('package.json', 'lib/client.js')
-  const source = (await readFile(path, 'utf8')).replace('exports.apply = apply;', `exports.editor = ${editorName}; exports.apply = apply;`)
-  const states = []
-  let cursor = 0
-  let editor
-  const jsx = (type, props) => {
-    if (type === undefined) throw new Error('Undefined rendered component')
-    return typeof type === 'function' ? type(props) : { type, props }
+it.each([['deepseek', false], ['deepseek', true], ['pi-ai', false], ['pi-ai', true]])('%s edits the original filtered row and preserves model data with Desktop controls=%s', async (family, board) => {
+  const Editor = family === 'deepseek' ? DeepSeekModelsEditor : ModelListEditor
+  let current
+  function Probe() {
+    const [models, setModels] = useState([{ id: 'first' }, { id: 'target', name: 'Target', inputModalities: ['text', 'image'], input: ['text', 'image'], imagePixelBudget: 'low', imageMaxBytes: 12345, contextWindow: 128000, maxTokens: 8000, reasoning: { efforts: [{ id: 'high' }] } }])
+    const [query, setQuery] = useState('target')
+    current = models
+    return React.createElement(ModelControls.Provider, { value: board ? boardControls : undefined }, React.createElement(Editor, {
+      models, onChange: setModels, modelQuery: query, onModelQueryChange: setQuery, t, disabled: false,
+      operations: {}, probe: { settingsNs: 'llm-pi-ai' }, onBusyChange() {}, onReset() {},
+      defaultContextWindow: 256000, defaultMaxTokens: 32000,
+    }))
   }
-  const react = {
-    useState(initial) {
-      const index = cursor++
-      if (!(index in states)) states[index] = typeof initial === 'function' ? initial() : initial
-      return [states[index], value => { states[index] = typeof value === 'function' ? value(states[index]) : value }]
-    },
-    useMemo: fn => fn(), useEffect() {}, useRef: value => ({ current: value }),
-    createContext: mockContext, useContext: context => board ? {
-      Button: props => ({ type: 'board-button', props }),
-      Switch: ({ label, ...props }) => ({ type: 'board-switch', props: { ...props, 'aria-label': label } })
-    } : context.fallback
-  }
-  const primitivesSource = await readFile(require.resolve('@deepseek-ai/dsh-client-ui-primitives'), 'utf8')
-  const primitives = Object.fromEntries([...primitivesSource.matchAll(/const (Icon\w+) =/g)].map(match => [match[1], () => ({ type: 'svg', props: {} })]))
-  primitives.Button = props => ({ type: 'button', props })
-  primitives.Modal = props => props.open ? ({ type: 'dialog', props }) : null
-  vm.runInNewContext(source, { window: { __ModuleLoader__: { load({ factory }) {
-    editor = factory(id => ({ react, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' }, '@deepseek-ai/dsh-client-ui-primitives': primitives, '@deepseek-ai/dsh-client-store': {} })[id]).editor
-  } } } })
-  let models = [{ id: 'model', inputModalities: ['text', 'image'], input: ['text', 'image'], imagePixelBudget: 'low', imageMaxBytes: 12345, contextWindow: 128000, maxTokens: 8000 }]
-  const props = { probe: { settingsNs: 'llm-pi-ai' }, operations: {}, onBusyChange() {}, models, modelQuery: '', t: key => key, onChange: value => { models = value }, onReset() {}, defaultContextWindow: 256000, defaultMaxTokens: 32000 }
-  const render = () => { cursor = 0; return editor({ ...props, models }) }
-  const flatten = node => !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(flatten) : [node, ...flatten(node.props?.children)]
-  const find = (tree, label) => flatten(tree).find(node => node.props?.['aria-label'] === label)
-  const contextLabel = editorName === 'DeepSeekModelsEditor' ? 'contextWindow 1' : 'modelContextWindow 1'
-  const tokensLabel = editorName === 'DeepSeekModelsEditor' ? 'maxTokens 1' : 'modelMaxTokens 1'
-  let tree = render()
-  expect(find(tree, contextLabel)).toBeUndefined()
-  const advanced = find(tree, 'modelAdvanced 1')
-  expect(advanced.type).toBe(board ? 'board-button' : 'button')
-  advanced.props.onClick()
-  tree = render()
-  expect(find(tree, contextLabel).props.value).toBe('128K')
-  expect(find(tree, tokensLabel).props.value).toBe('8K')
-  find(tree, contextLabel).props.onChange({ target: { value: '256K' } })
-  expect(models[0].contextWindow).toBe(256000)
-  expect(models[0].inputModalities).toEqual(['text', 'image'])
-  tree = render()
-  find(tree, contextLabel).props.onBlur?.()
-  expect(find(render(), contextLabel).props.value).toBe('256K')
-  const inputToggle = find(render(), 'modelImageInput 1')
-  expect(inputToggle.type).toBe(board ? 'board-switch' : 'input')
-  inputToggle.props.onChange(board ? false : { target: { checked: false } })
-  const inputField = editorName === 'DeepSeekModelsEditor' ? 'inputModalities' : 'input'
-  expect(models[0][inputField]).toEqual(['text'])
-  if (editorName === 'DeepSeekModelsEditor') {
-    expect(models[0]).not.toHaveProperty('imagePixelBudget')
-    expect(models[0]).not.toHaveProperty('imageMaxBytes')
+  const host = await mount(React.createElement(Probe))
+  const byLabel = label => host.querySelector(`[aria-label="${label}"]`)
+  expect(byLabel('modelId 1')).toBeNull()
+  await act(() => byLabel('modelAdvanced 2').click())
+  const capacity = family === 'deepseek' ? 'contextWindow 2' : 'modelContextWindow 2'
+  expect(byLabel(capacity).value).toBe('128K')
+  await act(() => change(byLabel(capacity), '256K'))
+  expect(current[1].contextWindow).toBe(256000)
+  expect(current[0]).toEqual({ id: 'first' })
+  await act(() => byLabel('modelImageInput 2').click())
+  expect(current[1][family === 'deepseek' ? 'inputModalities' : 'input']).toEqual(['text'])
+  if (family === 'deepseek') {
+    expect(current[1]).not.toHaveProperty('imagePixelBudget')
+    expect(current[1]).not.toHaveProperty('imageMaxBytes')
   } else {
-    expect(models[0].imageMaxBytes).toBe(12345)
+    expect(current[1].imageMaxBytes).toBe(12345)
+    await act(() => change(byLabel('modelReasoningLevels 2'), 'low, high, '))
+    expect(byLabel('modelReasoningLevels 2').value).toBe('low, high, ')
+    expect(current[1].reasoningEfforts).toEqual({ low: 'low', high: 'high' })
+    expect(current[1]).not.toHaveProperty('reasoning')
+    await act(() => change(byLabel('modelReasoningLevels 2'), ''))
+    expect(current[1]).not.toHaveProperty('reasoningEfforts')
   }
-  expect(models[0].contextWindow).toBe(256000)
-  find(render(), 'modelImageInput 1').props.onChange(board ? true : { target: { checked: true } })
-  expect(models[0][inputField]).toEqual(['text', 'image'])
-  const remove = find(render(), 'removeModel 1')
-  expect(remove.type).toBe(board ? 'board-button' : 'button')
-  remove.props.onClick()
-  expect(models).toEqual([])
+  await act(() => byLabel('removeModel 2').click())
+  expect(current).toEqual([{ id: 'first' }])
+  expect(host.textContent).toContain('modelSearchEmpty')
+  await act(() => change(host.querySelector('input[type=search]'), ''))
+  expect(byLabel('modelId 1').value).toBe('first')
 })
 
-it.each(['loading', 'missing-key', 'ready', 'error'])('onboarding handles %s without an undefined readiness state', async status => {
-  const require = createRequire(import.meta.url)
-  const path = require.resolve('@deepseek-ai/dsh-client-ui-settings-models/package.json').replace('package.json', 'lib/client.js')
-  const source = (await readFile(path, 'utf8')).replace('exports.apply = apply;', 'exports.dialog = DeepSeekOnboardingDialog; exports.apply = apply;')
-  let dialog
-  const effects = []
-  const react = { useState: initial => [initial, () => {}], useEffect: fn => effects.push(fn), createContext: mockContext }
-  const jsx = (type, props) => ({ type, props })
-  vm.runInNewContext(source, { window: { __ModuleLoader__: { load({ factory }) {
-    dialog = factory(id => ({ react, 'react/jsx-runtime': { jsx, jsxs: jsx }, '@deepseek-ai/dsh-client-ui-primitives': {}, '@deepseek-ai/dsh-client-store': {} })[id]).dialog
-  } } } })
-  const row = { entry: { provider: 'deepseek-official', settingsNs: 'llm-deepseek', settingsPath: [], active: true }, apiKeyEnv: 'TEST_ONLY', credential: { configured: status === 'ready', writable: true } }
-  const state = { status: status === 'error' ? 'error' : status === 'loading' ? 'loading' : 'ready', rows: status === 'loading' ? [] : [row], namespaces: new Map([['llm-deepseek', {}]]), credentialError: null, writable: true }
-  let completed = 0
-  const result = dialog({ automatic: true, explicit: false, useModels: fn => fn(state), complete: () => completed++, controller: { load() {} }, t: key => key, renderSlot: (_name, _props, options) => options.fallback })
-  effects.forEach(fn => fn())
-  expect(result === null).toBe(status !== 'missing-key')
-  expect(completed).toBe(['ready', 'error'].includes(status) ? 1 : 0)
+it('selects and deselects discovered models without replacing existing overrides', async () => {
+  const discoverModels = vi.fn(async () => ({ kind: 'found', models: [{ id: 'existing', contextWindow: 1000 }, { id: 'new', inputModalities: ['text', 'image'] }] }))
+  let current
+  function Probe() {
+    const [models, setModels] = useState([{ id: 'existing', contextWindow: 128000 }])
+    current = models
+    return React.createElement(ModelListEditor, { models, onChange: setModels, modelQuery: '', onModelQueryChange() {},
+      probe: { settingsNs: 'llm-pi-ai', provider: 'openai' }, operations: { discoverModels }, t, disabled: false, onBusyChange() {} })
+  }
+  const host = await mount(React.createElement(Probe))
+  const button = text => [...host.querySelectorAll('button')].find(node => node.textContent === text)
+  await act(() => button('fetchModels').click())
+  expect(discoverModels).toHaveBeenCalledOnce()
+  await act(() => button('fetchSelectAll').click())
+  await act(() => button('fetchDeselectAll').click())
+  expect([...host.querySelectorAll('input[type=checkbox]')].filter(input => input.checked)).toHaveLength(0)
+  await act(() => button('fetchSelectAll').click())
+  await act(() => button('fetchAdopt').click())
+  expect(current).toEqual([{ id: 'existing', contextWindow: 128000 }, { id: 'new', input: ['text', 'image'] }])
+})
+
+it('masks a credential draft, reveals it on request and masks it again after editing', async () => {
+  function Probe() {
+    const [value, setValue] = useState('test-only-value')
+    return React.createElement(ApiKeyInput, { value, t, 'aria-label': 'key', onChange: event => setValue(event.currentTarget.value) })
+  }
+  const host = await mount(React.createElement(Probe))
+  const input = host.querySelector('input')
+  expect(input.type).toBe('password')
+  await act(() => host.querySelector('button').click())
+  expect(input.type).toBe('text')
+  await act(() => change(input, 'test-only-edited'))
+  expect(input.type).toBe('password')
 })

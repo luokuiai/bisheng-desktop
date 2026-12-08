@@ -1,0 +1,30 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-store",
+    "react/jsx-runtime",
+    "react",
+    "@deepseek-ai/dsh-client-ui-primitives",
+    "@tanstack/react-virtual",
+    "react-dom"
+  ],
+  "cssNames": {
+    "client/chat/TurnNavigator.module.css": "eGxaPq",
+    "client/chat/ChatView.module.css": "EvIC1a",
+    "client/chat/ChatGroupSeat.module.css": "O_Ebla",
+    "client/chat/MessageItem.module.css": "Sixlwa",
+    "client/chat/ContextBody.module.css": "ZkiH0q",
+    "client/chat/ContextInjectionRow.module.css": "XrJvXW",
+    "client/chat/MessageIconActions.module.css": "xzv4MW",
+    "client/chat/accessibility.module.css": "TTCZqG",
+    "client/chat/ReasoningRow.module.css": "lcKema",
+    "client/chat/AssistantMarkdown.module.css": "hWmORq",
+    "client/chat/GenericCommandCard.module.css": "_5OnbHa",
+    "client/chat/TurnProcessNodeView.module.css": "l_V-RG",
+    "client/chat/TurnUsagePanel.module.css": "Q51KRG",
+    "client/chat/stat-dialog.module.css": "bRhRbq",
+    "client/chat/TurnTailNodeView.module.css": "TS9iAW",
+    "client/chat/TurnTriggerNodeView.module.css": "oz9t_a",
+    "client/chat/StatsPills.module.css": "bOPqQW",
+    "client/settings/PreferenceRow.module.css": "_2XZxNq"
+  }
+}

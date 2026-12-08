@@ -55,7 +55,7 @@ describe('provider error classification patches', () => {
   })
 
   it('localizes enterprise chat failures from the platform code and hides that badge', async () => {
-    const patch = await readPatch('@deepseek-ai/dsh-client-ui-chat')
+    const client = await readFile(new URL('../node_modules/@deepseek-ai/dsh-client-ui-chat/lib/client.js', import.meta.url), 'utf8')
     for (const copy of [
       '模型服务调用失败，请稍后手动重试。',
       'The model request failed. Try again manually later.',
@@ -67,23 +67,23 @@ describe('provider error classification patches', () => {
       'The authorization service is temporarily unavailable. Try again later.',
       '当前模型服务尚未就绪，请确认账号已连接后再试。',
       'This model service is not ready. Confirm the account is connected, then try again.'
-    ]) expect(patch).toContain(copy)
-    expect(patch).toContain('case "upstream_error": return "message.failure.upstreamError";')
-    expect(patch).toContain('case "monthly_token_limit_exceeded": return "message.failure.monthlyTokenLimit";')
-    expect(patch).toContain('case "quota_unavailable": return "message.failure.quotaUnavailable";')
-    expect(patch).toContain('case "NO_ADAPTER": return "message.failure.noAdapter";')
-    expect(patch).toContain('if (platformKey) return t(platformKey);')
-    expect(patch).toContain('code === "CONTEXT_WINDOW_EXCEEDED" && message === "Model context length exceeded"')
-    expect(patch).toContain('if (bishengContextWindowFailure(message, code)) return t("message.failure.contextLength");')
-    expect(patch).toContain('localizedFailureKey(node.message, node.code) === void 0 && !bishengContextWindowFailure(node.message, node.code) && node.code !== void 0')
-    expect(patch).not.toContain('case "CONTEXT_WINDOW_EXCEEDED"')
+    ]) expect(client).toContain(copy)
+    expect(client).toMatch(/case "upstream_error":\s*return "message.failure.upstreamError";/)
+    expect(client).toMatch(/case "monthly_token_limit_exceeded":\s*return "message.failure.monthlyTokenLimit";/)
+    expect(client).toMatch(/case "quota_unavailable":\s*return "message.failure.quotaUnavailable";/)
+    expect(client).toMatch(/case "NO_ADAPTER":\s*return "message.failure.noAdapter";/)
+    expect(client).toContain('if (platformKey) return t(platformKey);')
+    expect(client).toContain('code === "CONTEXT_WINDOW_EXCEEDED" && message === "Model context length exceeded"')
+    expect(client).toContain('if (bishengContextWindowFailure(message, code)) return t("message.failure.contextLength");')
+    expect(client).toContain('localizedFailureKey(node.message, node.code) === void 0 && !bishengContextWindowFailure(node.message, node.code) && node.code !== void 0')
+    expect(client).not.toContain('case "CONTEXT_WINDOW_EXCEEDED"')
     for (const code of [
       'internal_error',
       'user_disabled',
       'UNKNOWN_MODEL',
       'STREAM_CLOSED',
       'enterprise_models_unavailable'
-    ]) expect(patch).toContain(`case "${code}":`)
+    ]) expect(client).toContain(`case "${code}":`)
     for (const copy of [
       '平台服务异常，请稍后重试或联系管理员。',
       'The platform service failed. Try again later or contact an administrator.',
@@ -93,11 +93,11 @@ describe('provider error classification patches', () => {
       'This model is not in the authorized list. Refresh the model list and choose again.',
       '当前模型不支持工具调用，请关闭工具或更换模型。',
       'This model does not support tools. Turn tools off or switch models.'
-    ]) expect(patch).toContain(copy)
+    ]) expect(client).toContain(copy)
   })
 
   it('localizes the same enterprise failures in the trajectory surface', async () => {
-    const patch = await readPatch('@deepseek-ai/dsh-client-ui-trajectory')
+    const patch = await readFile(new URL('../node_modules/@deepseek-ai/dsh-client-ui-trajectory/lib/client.js', import.meta.url), 'utf8')
     for (const copy of [
       '平台服务异常，请稍后重试或联系管理员。',
       'The platform service failed. Try again later or contact an administrator.',
@@ -107,9 +107,9 @@ describe('provider error classification patches', () => {
       'This model is not in the authorized list. Refresh the model list and choose again.'
     ]) expect(patch).toContain(copy)
     expect(patch).toContain('function trajectoryFailureKey(message, code)')
-    expect(patch).toContain('case "user_disabled": return "details.failure.userDisabled";')
-    expect(patch).toContain('case "UNKNOWN_MODEL": return "details.failure.unknownModel";')
-    expect(patch).toContain('const platformKey = trajectoryFailureKey(request.error, request.errorCode);')
+    expect(patch).toMatch(/case "user_disabled":\s*return "details.failure.userDisabled";/u)
+    expect(patch).toMatch(/case "UNKNOWN_MODEL":\s*return "details.failure.unknownModel";/u)
+    expect(patch).toContain('trajectoryFailureKey(request.error, request.errorCode)')
   })
 
   it('recovers a provider terminal message that omits its content array', async () => {

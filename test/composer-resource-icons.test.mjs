@@ -7,22 +7,10 @@ import * as zod from 'zod'
 import { expect, it } from 'vitest'
 import { ReferenceIconRegular } from './helpers/reference-icons.mjs'
 
-const source = readFileSync(new URL('../node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js', import.meta.url), 'utf8')
-function region(name) {
-  const start = source.indexOf(`//#region ${name}`)
-  const end = source.indexOf('//#endregion', start)
-  if (start < 0 || end < 0) throw new Error(`Missing runtime region: ${name}`)
-  return source.slice(start, end)
-}
-const { ReferenceChip, parseStoredDraft, snapshotDraft } = vm.runInNewContext(`(() => {
-  ${region('lib/types/client/draft.js')}
-  ${region('lib/types/client/input/editor/ReferenceChip.js')}
-  return { ReferenceChip, parseStoredDraft, snapshotDraft }
-})()`, {
-  zod, react_jsx_runtime: jsx,
-  clsx: (...values) => values.filter(Boolean).join(' '),
-  ReferenceChip_module_css_default: {}, composer_editor_module_css_default: {},
-  _deepseek_ai_dsh_client_ui_primitives: { ReferenceIconRegular }
+const { ownedConversationFixture } = await import('./helpers/owned-conversation-fixture.mjs')
+const { ReferenceChip, parseStoredDraft, snapshotDraft } = ownedConversationFixture({}, false, {
+  react: React, 'react/jsx-runtime': jsx,
+  '@deepseek-ai/dsh-client-ui-primitives': { ReferenceIconRegular },
 })
 
 it.each(['skill', 'tool', 'folder'])('retains the %s icon through persisted draft restoration', appearance => {
@@ -36,7 +24,8 @@ it.each(['skill', 'tool', 'folder'])('retains the %s icon through persisted draf
   expect(markup).toContain('Readable name')
   expect(markup).not.toContain('>@<')
   const expectedIcon = renderToStaticMarkup(React.createElement(ReferenceIconRegular, { kind: appearance, size: 14 }))
-  expect(markup).toContain(expectedIcon)
+  // The real CSS module adds a class to the SVG; compare its actual artwork.
+  expect(markup).toContain(expectedIcon.slice(expectedIcon.indexOf('>') + 1, expectedIcon.lastIndexOf('</svg>')))
 })
 
 it('preserves the legacy draft and file/session reference contracts', () => {

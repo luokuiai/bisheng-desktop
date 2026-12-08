@@ -58,12 +58,14 @@ const patchedPackages = [
 describe('permanent session deletion dependency patches', () => {
   it.each(patchedPackages)('$name patch is reproducible and installed', async ({ name, file, markers, version }) => {
     const [patch, installed] = await Promise.all([
-      readFile(path.join(projectRoot, 'patches', `@deepseek-ai+${name}+${version}.patch`), 'utf8'),
+      readFile(name === 'dsh-client-ui-workspace'
+        ? path.join(projectRoot, 'packages/dsh-client-ui-source/ui-workspace/src/client/navigation.ts')
+        : path.join(projectRoot, 'patches', `@deepseek-ai+${name}+${version}.patch`), 'utf8'),
       readFile(path.join(projectRoot, 'node_modules', '@deepseek-ai', name, file), 'utf8')
     ])
 
     for (const marker of markers) {
-      expect(patch).toContain(marker)
+      if (name !== 'dsh-client-ui-workspace') expect(patch).toContain(marker)
       expect(installed).toContain(marker)
     }
   })
@@ -85,7 +87,7 @@ describe('permanent session deletion dependency patches', () => {
       path.join(projectRoot, 'node_modules', '@deepseek-ai', 'dsh-client-ui-workspace', 'lib', 'client.js'),
       'utf8'
     )
-    expect(ui).toContain('renderSlot("sidebar.workspaces.session.menu.item", {')
+    expect(ui).toMatch(/renderSlot\(\s*"sidebar.workspaces.session.menu.item",\s*\{/u)
     expect(ui).toContain('groupBy === "flat"')
   })
 

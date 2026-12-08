@@ -3,6 +3,8 @@ import { lockWorkspacePublication, publishWorkspace } from './publish-workspace-
 import { compile } from '@tailwindcss/node'
 import { Scanner } from '@tailwindcss/oxide'
 import postcss from 'postcss'
+import { createRequire } from 'node:module'
+import { createHash } from 'node:crypto'
 import { cp, mkdir, mkdtemp, readFile, writeFile, readdir, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,6 +13,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const source = path.join(root, 'packages/dsh-desktop-client-ui/workspace')
 const frontend = path.join(root, 'node_modules/@deepseek-ai/dsh-web-frontend/dist')
 const pageScopes = '(.dshWorkspacePages, .dshWorkspacePortal, [data-workspace-right-sidebar-slot])'
+const require = createRequire(import.meta.url)
 
 function adaptRootSelectors(sheet) {
   // Harness owns the document. Resets, dark palettes and themed images must
@@ -26,10 +29,36 @@ function adaptRootSelectors(sheet) {
   })
 }
 
+async function buildDaisyStyles(outdir) {
+  const stylesheet = postcss.parse(await readFile(require.resolve('daisyui/daisyui.css'), 'utf8'))
+  const themes = postcss.parse(await readFile(require.resolve('daisyui/themes.css'), 'utf8'))
+  stylesheet.prepend(postcss.atRule({ name: 'layer', params: 'base' }).append(themes.nodes.slice()))
+  stylesheet.walkRules(rule => {
+    const darkTheme = rule.selectors.includes('[data-theme=dark]') && rule.parent.name === 'layer' && rule.parent.params === 'base'
+    rule.selectors = rule.selectors.flatMap(selector => {
+      const scoped = /^(?:html|body|:host)$/u.test(selector) ? ':scope' : selector.replace(/:root\b/gu, ':scope')
+      return /^\[data-theme(?:=|\])/u.test(scoped) ? [scoped, `:scope${scoped}`] : [scoped]
+    })
+    if (darkTheme) rule.selectors = [...rule.selectors, ':scope:not([data-theme]):where(.dark *)']
+  })
+  const scope = postcss.atRule({ name: 'scope', params: '([data-dsh-daisyui])' })
+  const output = postcss.root()
+  // Keep the browser's property and animation registrations available to the components.
+  stylesheet.walkAtRules(/^(?:property|keyframes)$/u, rule => {
+    output.append(rule.clone())
+    rule.remove()
+  })
+  scope.append(stylesheet.nodes.slice())
+  output.append(scope)
+  await writeFile(path.join(outdir, 'daisyui.css'), output.toString())
+  await cp(require.resolve('daisyui/LICENSE'), path.join(outdir, 'NOTICE.daisyui.txt'))
+}
+
 async function buildWorkspace(outdir) {
   await cp(path.join(source, 'public'), outdir, { recursive: true })
   await cp(path.join(source, 'static'), outdir, { recursive: true })
   await cp(path.join(source, 'NOTICE.md'), path.join(outdir, 'NOTICE.txt'))
+  await buildDaisyStyles(outdir)
 
   // The Harness module loader owns these singletons. Libraries in the workspace
   // bundle import the same objects as the surrounding slot (including portals).
@@ -116,7 +145,7 @@ async function buildWorkspace(outdir) {
   }
 
   const additionalSheets = (await readdir(path.join(source, 'static'))).filter(name => name.endsWith('.css') && name !== 'inter.css')
-  const sheets = ['inter.css', 'workspace.css', 'pages.css', ...additionalSheets]
+  const sheets = ['inter.css', 'workspace.css', 'daisyui.css', 'pages.css', ...additionalSheets]
   const entries = new Set(await readdir(outdir))
   return sheets.filter(name => entries.has(name)).map(name => `<link rel="stylesheet" href="/desktop-workspace/${name}">`).join('\n')
 
@@ -152,6 +181,18 @@ try {
       await writeFile(nextHtml, next)
       await rename(nextHtml, entry)
     }
+    // The packaged frontend must include this same generated HTML integration,
+    // not the earlier Vite entry without workspace styles and runtime links.
+    const ownedFrontend = path.join(cache, 'owned-frontend')
+    const manifestPath = path.join(ownedFrontend, 'desktop-source-build.json')
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+    manifest.files['index.html'] = createHash('sha256').update(next).digest('hex')
+    await writeFile(path.join(ownedFrontend, 'index.html'), next)
+    const metadata = JSON.stringify(manifest, null, 2) + '\n'
+    await writeFile(manifestPath, metadata)
+    const pendingManifest = path.join(scratch, 'desktop-source-build.json')
+    await writeFile(pendingManifest, metadata)
+    await rename(pendingManifest, path.join(frontend, 'desktop-source-build.json'))
   } finally {
     try { await rm(scratch, { recursive: true, force: true }) } finally { await release?.() }
   }

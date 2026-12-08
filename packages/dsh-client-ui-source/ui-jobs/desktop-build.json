@@ -1,0 +1,11 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-ui-primitives",
+    "react",
+    "react-dom",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/JobListAction.module.css": "QsffPG"
+  }
+}

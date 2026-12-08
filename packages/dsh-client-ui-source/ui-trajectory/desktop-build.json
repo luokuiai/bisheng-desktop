@@ -1,0 +1,9 @@
+{
+  "hostModules": ["@deepseek-ai/dsh-client-store", "react/jsx-runtime", "react", "@tanstack/react-virtual", "@deepseek-ai/dsh-client-ui-primitives"],
+  "cssNames": {
+    "client/TrajectoryTable.module.css": "Y0dWHa",
+    "client/TrajectoryToolbar.module.css": "fV0t5q",
+    "client/TrajectoryTimeline.module.css": "_1p9O6q",
+    "client/views.module.css": "qBU-ya"
+  }
+}

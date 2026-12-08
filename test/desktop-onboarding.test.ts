@@ -321,16 +321,15 @@ describe('DSH Desktop onboarding wizard', () => {
 
 describe('DSH Desktop onboarding composition', () => {
   it('shows the first-run notice at launch rather than only on a blank conversation', async () => {
-    const [patch, installed] = await Promise.all([
-      readFile(patchPath('@deepseek-ai/dsh-client-ui-settings-general'), 'utf8'),
+    const [source, installed] = await Promise.all([
+      readFile(path.join(projectRoot, 'packages/dsh-client-ui-source/ui-settings-general/src/client/SettingsRoot.tsx'), 'utf8'),
       readFile(
         path.join(projectRoot, 'node_modules', '@deepseek-ai', 'dsh-client-ui-settings-general', 'lib', 'client.js'),
         'utf8'
       )
     ])
-    const gate = 'const onboardingActive = useSessions((state) => state.phase === "ready");'
-    expect(patch).toContain('+\t\t\t' + gate)
-    expect(installed).toContain(gate)
+    expect(source).toContain("const onboardingActive = useSessions(state => state.phase === 'ready')")
+    expect(installed).toMatch(/const onboardingActive = useSessions\(\(?state\)? => state.phase === "ready"\)/)
     expect(installed).not.toContain('state.byId[state.current]?.blank === true));')
   })
 

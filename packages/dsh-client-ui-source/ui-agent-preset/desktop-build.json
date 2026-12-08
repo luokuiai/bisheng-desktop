@@ -1,0 +1,15 @@
+{
+  "hostModules": [
+    "react/jsx-runtime",
+    "react",
+    "@deepseek-ai/dsh-client-ui-primitives",
+    "@deepseek-ai/dsh-client-store"
+  ],
+  "cssNames": {
+    "client/AgentPresetLabel.module.css": "SVAs4q",
+    "client/CreatePluginMenuItem.module.css": "ejSU7q",
+    "client/AgentPresetSeat.module.css": "cubgiG",
+    "client/PresetGuideDialog.module.css": "LSQftG",
+    "client/AgentPresetSection.module.css": "rtSEdW"
+  }
+}

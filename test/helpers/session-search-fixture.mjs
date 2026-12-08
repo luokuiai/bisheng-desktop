@@ -23,7 +23,12 @@ export function createSessionSearchFixture(workspaceSource, desktopSource, { gro
       if (name in modules) return modules[name]
       throw new Error(`Unexpected fixture dependency: ${name}`)
     }) } }
-    try { new Function(source.replace('exports.apply = apply', `${exports}; exports.apply = apply`))() }
+    // SDK bundles assign exports directly; owned esbuild clients return a
+    // module namespace. Expose the same real components in either format.
+    const instrumented = source.includes('return module.exports}})')
+      ? source.replace('return module.exports}})', `${exports.replaceAll('exports.', 'module.exports.')}; return module.exports}})`)
+      : source.replace('exports.apply = apply', `${exports}; exports.apply = apply`)
+    try { new Function(instrumented)() }
     finally { window.__ModuleLoader__ = previous }
     return runtime
   }

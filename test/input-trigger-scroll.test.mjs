@@ -8,45 +8,39 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const source = readFileSync(path.resolve('node_modules/@deepseek-ai/dsh-client-ui-input-trigger/lib/client.js'), 'utf8')
-function region(name) {
-  const start = source.indexOf(`//#region ${name}`)
-  const end = source.indexOf('//#endregion', start)
-  if (start < 0 || end < 0) throw new Error(`Missing runtime region: ${name}`)
-  return source.slice(start, end)
-}
-
-const { menuReduce, MenuView, InputTriggerController } = vm.runInNewContext(`(() => {
-  ${region('../../context/file-reference/src/grammar.ts')}
-  ${region('lib/types/core/detect.js')}
-  ${region('lib/types/core/menu.js')}
-  ${region('lib/types/client/controller.js')}
-  ${region('lib/types/client/MenuView.js')}
-  return { menuReduce, MenuView, InputTriggerController }
-})()`, {
-  react: React,
-  react_jsx_runtime: jsx,
+let runtime
+vm.runInNewContext(source.replace('return module.exports}})', 'return { menuReduce, MenuView, InputTriggerController }}})'), {
+  window: { innerHeight: window.innerHeight, visualViewport: window.visualViewport,
+    addEventListener: window.addEventListener.bind(window), removeEventListener: window.removeEventListener.bind(window),
+    __ModuleLoader__: { load({ factory }) { runtime = factory(name => {
+    if (name === 'react') return React
+    if (name === 'react/jsx-runtime') return jsx
+    if (name === '@deepseek-ai/cordis') return { Service: class {} }
+    if (name === '@deepseek-ai/dsh-client-store') return {
+      createSnapshotStore(initial) {
+        let snapshot = initial
+        return { getSnapshot: () => snapshot, set: value => { snapshot = value } }
+      },
+    }
+    if (name === '@deepseek-ai/dsh-client-ui-primitives') return {
+      MenuSurface: React.forwardRef((props, ref) => React.createElement('div', { ...props, ref })),
+    }
+    throw new Error(`Unexpected input-trigger dependency: ${name}`)
+  }) } } },
+  // The menu uses the actual jsdom window for layout events, while the
+  // registration queue above remains a test-local global.
   document,
-  window,
+  // Expose layout APIs through the same registration window below.
   getComputedStyle,
   ResizeObserver: class {
     observe() {}
     disconnect() {}
   },
   Node,
+  HTMLElement,
   AbortController,
-  clsx: (...values) => values.filter(Boolean).join(' '),
-  MenuView_module_css_default: new Proxy({}, { get: (_, key) => String(key) }),
-  _deepseek_ai_dsh_client_store: {
-    createSnapshotStore(initial) {
-      let snapshot = initial
-      return { getSnapshot: () => snapshot, set: value => { snapshot = value } }
-    }
-  },
-  _deepseek_ai_dsh_client_ui_primitives: {
-    MenuSurface: React.forwardRef((props, ref) => React.createElement('div', { ...props, ref })),
-    useAnchoredMaxHeight: (_, cap) => cap
-  }
 })
+const { menuReduce, MenuView, InputTriggerController } = runtime
 
 it('preserves a manually opened menu across editor refocus and dismisses on toggle or draft change', async () => {
   const command = { name: 'command', candidates: async () => [{ name: 'file' }] }
@@ -134,6 +128,24 @@ describe('input trigger menu scroll ownership', () => {
     expect(list.scrollTop).toBe(0)
     expect(menu.style.maxHeight).toBe(height)
     expect(scrollIntoView).toHaveBeenCalledTimes(0)
+  })
+
+  it('updates the overflow fade when the viewport is scrolled or the results shrink', async () => {
+    const list = host.querySelector('[role=listbox]')
+    const menu = host.querySelector('[data-trigger-menu]')
+    Object.defineProperty(list, 'clientHeight', { value: 200 })
+    Object.defineProperty(list, 'scrollHeight', { value: 340, configurable: true })
+    await act(async () => list.dispatchEvent(new Event('scroll')))
+    expect(menu.hasAttribute('data-overflow-below')).toBe(true)
+    list.scrollTop = 140
+    await act(async () => list.dispatchEvent(new Event('scroll')))
+    expect(menu.hasAttribute('data-overflow-below')).toBe(false)
+    list.scrollTop = 0
+    await act(async () => list.dispatchEvent(new Event('scroll')))
+    expect(menu.hasAttribute('data-overflow-below')).toBe(true)
+    Object.defineProperty(list, 'scrollHeight', { value: 160 })
+    await act(async () => dispatch({ type: 'source-settled', source: 'command', generation: 1, items: [{ name: 'replacement' }] }))
+    expect(menu.hasAttribute('data-overflow-below')).toBe(false)
   })
 
   it('exposes complete desktop command labels and descriptions on hover', async () => {

@@ -20,6 +20,13 @@ async function pinWorkspace(packager) {
   try {
     await cp(prepared, snapshot, { recursive: true, mode: constants.COPYFILE_FICLONE })
     files.from = snapshot
+    for (const owned of packager.config.files.filter(entry => entry !== null && typeof entry === 'object' && typeof entry.from === 'string' &&
+      (entry.from.startsWith('.build/owned-settings-ui/') || ['.build/owned-primitives', '.build/owned-frontend'].includes(entry.from)))) {
+      const source = path.resolve(packager.projectDir, owned.from)
+      const pinned = await packager.info.tempDirManager.getTempDir({ prefix: 'owned-settings-ui' })
+      await cp(source, pinned, { recursive: true, mode: constants.COPYFILE_FICLONE })
+      owned.from = pinned
+    }
   } finally { await release() }
 }
 

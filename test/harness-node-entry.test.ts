@@ -88,7 +88,7 @@ describe('linked Profile plugin host dependency fallback', () => {
           }
         `)
       ])
-      await symlink(localPlugin, join(profileModules, 'linked-plugin'))
+      await symlink(localPlugin, join(profileModules, 'linked-plugin'), process.platform === 'win32' ? 'junction' : 'dir')
 
       const result = spawnSync(process.execPath, [
         join(projectRoot, 'build', 'harness-node-entry.mjs'),
@@ -188,7 +188,7 @@ describe('linked Profile plugin host dependency fallback', () => {
           }
         `)
       ])
-      await symlink(localPlugin, join(profileModules, 'linked-plugin'))
+      await symlink(localPlugin, join(profileModules, 'linked-plugin'), process.platform === 'win32' ? 'junction' : 'dir')
 
       const result = spawnSync(process.execPath, [
         join(projectRoot, 'build', 'harness-node-entry.mjs'),

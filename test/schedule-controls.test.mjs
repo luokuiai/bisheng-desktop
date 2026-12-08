@@ -47,11 +47,11 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-async function mount({ board = true, status = 'ready' } = {}) {
+async function mount({ board = true, status = 'ready', records = [] } = {}) {
   const onRetry = vi.fn()
-  const snapshot = { status, records: [], deleting: [] }
+  const snapshot = { status, records, deleting: [] }
   await act(async () => root.render(element(panel.component, {
-    ...panel.options.inject(), t: key => key,
+    ...panel.options.inject(), t: key => key === 'time.locale' ? 'en-US' : key,
     useCatalog: select => select(snapshot), onRetry,
     renderSlot(name, props, options) {
       expect(name).toBe('schedule.controls')
@@ -76,6 +76,29 @@ it('uses Board UI for both creation actions and keeps the creation callback', as
   expect(empty.hasAttribute('data-harness-button')).toBe(false)
   await act(async () => { header.click(); empty.click() })
   expect(startSession).toHaveBeenCalledTimes(2)
+})
+
+it('filters real catalog rows by status, title, prompt and session without treating markup as HTML', async () => {
+  await mount({ records: [
+    { id: 'task-a', sessionId: 'session-alpha', kind: 'at', status: 'active', title: '<img src=x onerror=alert(1)>', prompt: 'Release audit', scheduledAt: '2099-10-01T09:00:00.000Z' },
+    { id: 'task-b', sessionId: 'session-beta', kind: 'at', status: 'inactive', title: 'Completed audit', prompt: 'Summarize metrics', scheduledAt: '2099-10-02T09:00:00.000Z' },
+  ] })
+  const rows = () => [...container.querySelectorAll('ul[aria-label="list.label"] > li')]
+  expect(rows()).toHaveLength(2)
+  expect(container.querySelector('img')).toBeNull()
+  await act(async () => button('status.inactive').click())
+  expect(rows()).toHaveLength(1)
+  expect(rows()[0].textContent).toContain('Completed audit')
+  await act(async () => button('statusFilter.all').click())
+  const query = container.querySelector('input[type="search"]')
+  for (const [text, expected] of [['session-alpha', '<img'], ['metrics', 'Completed audit'], ['release', '<img']]) {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(query, text)
+      query.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(rows()).toHaveLength(1)
+    expect(rows()[0].textContent).toContain(expected)
+  }
 })
 
 it('renders one segmented status group and updates the filter without clearing the search', async () => {

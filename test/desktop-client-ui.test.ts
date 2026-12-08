@@ -253,9 +253,9 @@ describe('BISHENG client slot occupants', () => {
       'utf8'
     )
 
-    expect(source).toContain('children: renderSlot("conversation.hero.brand.title", {}, { fallback: [(0, react_jsx_runtime.jsx)("span", { children: t("hero.headline") })')
-    expect(source).toContain('className: HeroShell_module_css_default.previewBadge')
-    expect(source).toContain('children: t("hero.preview")')
+    expect(source).toContain('renderSlot("conversation.hero.brand.title", {}, { fallback:')
+    expect(source).toMatch(/className: \w+\.previewBadge/u)
+    expect(source).toMatch(/children: t\d*\("hero.preview"\)/u)
     expect(source).toContain('background:var(--dsw-alias-state-business-tertiary)')
     expect(source).toContain('color:var(--dsw-alias-label-primary-bluish)')
     expect(source).toContain('align-self:flex-start;margin-top:2px')
@@ -273,26 +273,12 @@ describe('BISHENG client slot occupants', () => {
       ),
       'utf8'
     )
-    const patch = await readFile(
-      path.join(
-        projectRoot,
-        'patches',
-        '@deepseek-ai+dsh-client-ui-conversation+0.2.1-rc.2.patch'
-      ),
-      'utf8'
-    )
 
     expect(source).toContain('"hero.headline": "来一起创造"')
     expect(source).toContain('"hero.preview": "企业版"')
     expect(source).not.toContain('"hero.headline": "探索未至之境"')
     expect(source).toContain('"hero.headline": "Let\'s Create Together"')
     expect(source).toContain('"hero.preview": "Enterprise"')
-    expect(patch).toContain('+\t\t\t"hero.headline": "来一起创造",')
-    expect(patch).toContain('+\t\t\t"hero.preview": "企业版",')
-    expect(patch).toContain('-\t\t\t"hero.headline": "探索未至之境",')
-    expect(patch).toContain('+\t\t\t"hero.headline": "Let\'s Create Together",')
-    expect(patch).toContain('+\t\t\t"hero.preview": "Enterprise",')
-    expect(patch).toContain('-\t\t\t"hero.headline": "Into the Unknown",')
   })
 
   it('shows the brand mark only in the collapsed rail, not beside the wide brand name', async () => {
@@ -308,10 +294,10 @@ describe('BISHENG client slot occupants', () => {
       'utf8'
     )
 
-    const logoRowStart = source.indexOf('className: SidebarRoot_module_css_default.logoRow')
+    const logoRowStart = source.indexOf('className: SidebarRoot_default.logoRow')
     expect(logoRowStart).toBeGreaterThan(-1)
     expect(source.slice(Math.max(0, logoRowStart - 220), logoRowStart)).toContain('!darwinDesktop && !windowsTitlebar &&')
-    expect(source).toContain('className: SidebarRoot_module_css_default.topStrip')
+    expect(source).toContain('className: SidebarRoot_default.topStrip')
     // Windows pins the toggle into the caption. Rendering it outside the logo
     // row lets that empty 40px band go away without losing the button.
     const windowsToggle = source.indexOf('windowsTitlebar && toggle')
@@ -319,8 +305,8 @@ describe('BISHENG client slot occupants', () => {
     expect(windowsToggle).toBeLessThan(logoRowStart)
     expect(source.slice(windowsToggle, logoRowStart)).not.toContain('logoRow')
 
-    const wideBrandStart = source.indexOf('children: [wide &&')
-    const wideBrandEnd = source.indexOf('})(), toggle]', wideBrandStart)
+    const wideBrandStart = source.indexOf('wide && (() =>', logoRowStart)
+    const wideBrandEnd = source.indexOf('})(),', wideBrandStart)
     const wideBrand = source.slice(wideBrandStart, wideBrandEnd)
     expect(wideBrandStart).toBeGreaterThan(-1)
     expect(wideBrandEnd).toBeGreaterThan(wideBrandStart)
@@ -333,10 +319,10 @@ describe('BISHENG client slot occupants', () => {
     expect(desktopClient).not.toContain('div[data-window-drag]:has([data-dsh-sidebar-brand-identity])')
 
     const railMarkStart = source.indexOf(
-      'className: SidebarRoot_module_css_default.railMark'
+      'className: SidebarRoot_default.railMark'
     )
     const railMarkEnd = source.indexOf(
-      'className: SidebarRoot_module_css_default.panelIcon',
+      'className: SidebarRoot_default.panelIcon',
       railMarkStart
     )
     const railMark = source.slice(railMarkStart, railMarkEnd)

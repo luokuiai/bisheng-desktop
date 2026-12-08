@@ -5,17 +5,9 @@ import { CloseButton } from '@/components/base/buttons/close-button'
 import { Input } from '@/components/base/input/input'
 import { SegmentedControl, SegmentedControlItem } from '@/components/base/segmented-control/segmented-control'
 import { Select, SelectItem } from '@/components/base/select/select'
-import { Switch } from '@/components/base/switch/switch'
 import { Tab, TabList, TabPanel, Tabs } from '@/components/base/tabs/tabs'
-
-type SettingsSelectProps = {
-  label: string
-  value?: string | null
-  placeholder?: string
-  options: readonly { id: string; label: string }[]
-  disabled?: boolean
-  onChange: (id: string) => void
-}
+import { Switch } from '@/components/base/switch/switch'
+import { SettingsDaisyButton, SettingsDaisySearch, SettingsDaisySelect, SettingsDaisySwitch, type SettingsSelectProps, type SettingsSwitchProps } from '@/daisy-controls'
 
 function SettingsSelect({ label, value, placeholder, options, disabled, onChange }: SettingsSelectProps) {
   const [dialog, setDialog] = useState<Element | null>(null)
@@ -33,21 +25,6 @@ function SettingsSelect({ label, value, placeholder, options, disabled, onChange
   </div>
 }
 
-type SettingsSwitchProps = {
-  label: string
-  checked: boolean
-  disabled?: boolean
-  title?: string
-  className?: string
-  onChange: (checked: boolean) => void
-}
-
-function SettingsSwitch({ label, checked, disabled, title, className, onChange }: SettingsSwitchProps) {
-  return <div className="dshSettingsControl" title={title}>
-    <Switch aria-label={label} data-window-drag-recall isSelected={checked} isDisabled={disabled} className={className} onChange={onChange} />
-  </div>
-}
-
 function SettingsInput(props: ComponentPropsWithoutRef<typeof Input>) {
   return <div className="dshSettingsControl">
     <Input {...props} />
@@ -61,6 +38,12 @@ const SettingsButton = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<ty
     <Button {...props} ref={ref} variant={variant} size={size} />
   </span>
 })
+
+function SettingsSwitch({ label, checked, disabled, title, className, onChange }: SettingsSwitchProps) {
+  return <div className="dshSettingsControl" title={title}>
+    <Switch aria-label={label} data-window-drag-recall isSelected={checked} isDisabled={disabled} className={className} onChange={onChange} />
+  </div>
+}
 
 type PluginButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: 'primary' | 'ghost' | 'outline' | 'toolbar'
@@ -92,6 +75,14 @@ function SettingsCloseButton(props: Omit<ComponentPropsWithoutRef<typeof CloseBu
   return <span className="dshSettingsControl dshSettingsCloseControl">
     <CloseButton {...props} aria-label={props['aria-label'] ?? ''} size="sm" />
   </span>
+}
+
+function SettingsInputWithSearch(props: ComponentPropsWithoutRef<typeof Input>) {
+  const { type, value, placeholder, onChange, 'aria-label': label, ...otherProps } = props
+  if (type === 'search' && typeof value === 'string' && label && onChange && Object.values(otherProps).every(prop => prop === undefined)) {
+    return <SettingsDaisySearch value={value} label={label} placeholder={placeholder} onChange={onChange} />
+  }
+  return <SettingsInput {...props} />
 }
 
 type StatusFilterProps = {
@@ -159,4 +150,12 @@ export const settingsControls = {
   StatusFilter,
   CloseButton: SettingsCloseButton,
   Tabs: SettingsTabs
+}
+
+export const daisySettingsControls = {
+  ...settingsControls,
+  Switch: SettingsDaisySwitch,
+  Input: SettingsInputWithSearch,
+  WorkStepsSelect: SettingsDaisySelect,
+  ShortcutButton: SettingsDaisyButton
 }

@@ -7,21 +7,11 @@ import * as jsx from 'react/jsx-runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const source = readFileSync('node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js', 'utf8')
-const regions = ['locales', 'resolution', 'option-groups', 'popup', 'presentation', 'service', 'PopupSelectView'].map(name => {
-  const prefix = `//#region lib/types/client/${name}.js`
-  const start = source.indexOf(prefix)
-  const end = source.indexOf('//#endregion', start)
-  if (start < 0 || end < 0) throw new Error(`Missing commands runtime region: ${name}`)
-  return source.slice(start, end)
-})
-
-const { CommandUiRuntime, PopupSelectController, PopupSelectView } = runInNewContext(
-  `${regions.join('\n')}\n({ CommandUiRuntime, PopupSelectController, PopupSelectView })`, {
-    document, Node, AbortController,
-    react: React,
-    react_jsx_runtime: jsx,
-    _deepseek_ai_cordis: { Service: class {} },
-    _deepseek_ai_dsh_client_store: {
+let commandsRuntime
+const shared = {
+    react: React, 'react/jsx-runtime': jsx,
+    '@deepseek-ai/cordis': { Service: class {} },
+    '@deepseek-ai/dsh-client-store': {
       createSnapshotStore(initial) {
         let snapshot = initial
         const listeners = new Set()
@@ -32,16 +22,21 @@ const { CommandUiRuntime, PopupSelectController, PopupSelectView } = runInNewCon
         }
       }
     },
-    _deepseek_ai_dsh_client_ui_primitives: {
+    '@deepseek-ai/dsh-client-ui-primitives': {
       MenuSurface: React.forwardRef((props, ref) => React.createElement('div', { ...props, ref })),
       observeStickyMenuGroups() {},
       useAnchoredMaxHeight: (_, cap) => cap,
       rankByName: (rows, query) => rows.filter(row => row.name.includes(query))
     },
-    PopupSelectView_module_css_default: new Proxy({}, { get: (_, key) => String(key) }),
-    clsx: (...values) => values.filter(Boolean).join(' ')
-  }
-)
+}
+runInNewContext(source.replace('return module.exports}})', 'return Object.assign({}, module.exports, { PopupSelectView })}})'), {
+  document, Node, AbortController,
+  window: { __ModuleLoader__: { load({ factory }) { commandsRuntime = factory(name => {
+    if (!(name in shared)) throw new Error(`Unexpected command fixture module: ${name}`)
+    return shared[name]
+  }) } } },
+})
+const { CommandUiRuntime, PopupSelectController, PopupSelectView } = commandsRuntime
 
 describe('Work command menus', () => {
   beforeEach(() => {

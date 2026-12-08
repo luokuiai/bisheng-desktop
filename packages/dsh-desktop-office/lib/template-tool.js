@@ -50,7 +50,12 @@ export function templateTool(ctx, library, modes, docx) {
       const directory = `office-templates/${prepared.item.id}-${randomUUID()}`
       const plan = await ctx.sandbox.confine([process.execPath, fileURLToPath(new URL('./template-writer.js', import.meta.url))], policy)
       const env = Object.fromEntries(Object.keys(process.env).map(key => [key, undefined]))
-      if (process.platform === 'win32') env.SystemRoot = process.env.SystemRoot
+      if (process.platform === 'win32') {
+        env.SystemRoot = process.env.SystemRoot
+        // ACL setup precedes the runner's private-temp environment rewrite.
+        env.TEMP = process.env.TEMP
+        env.TMP = process.env.TMP
+      }
       if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = '1'
       const facts = { templateId: prepared.item.id, revision: prepared.item.revision, directory }
       await modes.record(sessionId, 'office-template-start', facts)

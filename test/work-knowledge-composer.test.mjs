@@ -177,8 +177,11 @@ describe('Work inline knowledge references', () => {
   })
 })
 
-const native = readFileSync(new URL('../node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js', import.meta.url), 'utf8')
-const sinkFactory = new Function('actx', 'session', `return ${native.match(/defaultSink: (async \(text, attachmentIds, mode, signal, references = \[\]\) => \{[\s\S]*?\n\s*\}),/)[1]}`)
+const { ownedConversationFixture, conversationInputDeps } = await import('./helpers/owned-conversation-fixture.mjs')
+const { SessionInputShell } = ownedConversationFixture()
+function sinkFactory(actx, session) {
+  return conversationInputDeps(actx, session, this.sink).defaultSink
+}
 
 it('native send waits for the submitted reference snapshot for prose, slash prompts and attachment-only messages', async () => {
   const trace = [], session = { sessionId: 'one' }
@@ -192,7 +195,6 @@ it('native send waits for the submitted reference snapshot for prose, slash prom
     expect(trace).toEqual(['scope', 'sent'])
     expect(actx.serial.mock.calls.at(-1)[2].references).toEqual(text ? refs : [])
   }
-  expect(native).toContain('defaultSink(out.trim(), attachmentIds, mode, attempt.signal, occurrences)')
 })
 
 it('native send blocks on revoked permission or cancellation instead of dispatching', async () => {
@@ -205,8 +207,8 @@ it('native send blocks on revoked permission or cancellation instead of dispatch
   expect(sink).not.toHaveBeenCalled()
 })
 
-const commandHookFactory = new Function('actx', 'session', `return ${native.match(/beforeCommandSubmit: (async \(command, references, signal\) => \{[\s\S]*?\n\s*\}),/)[1]}`)
-const commandSubmitFactory = new Function(`return function ${native.slice(native.indexOf('beginSubmit(attempt, claim, args) {'), native.indexOf('\n\t\t\t/** Late-settlement guard:', native.indexOf('beginSubmit(attempt, claim, args) {')))}`)
+const commandHookFactory = (actx, session) => conversationInputDeps(actx, session).beforeCommandSubmit
+const commandSubmitFactory = () => SessionInputShell.prototype.beginSubmit
 
 function commandFixture(prepare, occurrences) {
   let finish

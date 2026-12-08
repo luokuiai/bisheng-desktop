@@ -1,0 +1,4 @@
+{
+  "hostModules": ["@deepseek-ai/cordis", "@deepseek-ai/dsh-client-store", "react/jsx-runtime", "@deepseek-ai/dsh-client-ui-primitives", "react"],
+  "cssNames": { "client/MenuView.module.css": "_3e4SsG" }
+}

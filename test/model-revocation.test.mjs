@@ -27,7 +27,8 @@ const react = {
   useMemo: fn => fn(), useEffect() {}, useLayoutEffect() {}, useId: () => 'test-model'
 }
 let modelClient
-vm.runInNewContext(modelSource.replace('exports.apply = apply;', 'exports.ModelSelect = ModelSelect; exports.optionsOf = optionsOf; exports.zh = zh; exports.en = en; exports.apply = apply;'), {
+vm.runInNewContext(modelSource.replace('return module.exports}})', 'return Object.assign({}, module.exports, { ModelSelect, optionsOf, zh, en })}})'), {
+  document: { querySelector: () => true },
   window: { __ModuleLoader__: { load({ factory }) {
     modelClient = factory(id => ({
       react, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-dom': {},
@@ -195,9 +196,8 @@ describe('model catalog revocation', () => {
 })
 
 // Run the actual submission boundary with the same shared ModelDirectory used by the selector.
-const conversationSource = readFileSync(require.resolve('@deepseek-ai/dsh-client-ui-conversation/client'), 'utf8')
-const hubSource = conversationSource.slice(conversationSource.indexOf('var InputHub = class'), conversationSource.indexOf('\n\t\t//#endregion', conversationSource.indexOf('var InputHub = class')))
-const InputHub = vm.runInNewContext(`${hubSource}; InputHub`)
+const { ownedConversationFixture } = await import('./helpers/owned-conversation-fixture.mjs')
+const { InputHub, inject: conversationInject } = ownedConversationFixture()
 function input(f) {
   const sendSession = vi.fn(async () => ({ kind: 'success' }))
   const services = { modelDirectories: { directoryFor: () => f.directory }, conversation: { sendSession } }
@@ -240,9 +240,8 @@ it('submits an unopened model directory through the installed Cordis scopes', as
     await ctx.plugin(modelClient.ModelDirectoryResolver)
 
     // Use the shipped declaration so the fixture has Conversation's actual inject boundary.
-    const declaration = conversationSource.match(/\/\/#region lib\/types\/client\/apply\.js[\s\S]*?const inject = (\[[\s\S]*?\]);/)?.[1]
-    expect(declaration).toBeDefined()
-    const inject = vm.runInNewContext(declaration)
+    const inject = conversationInject
+    expect(inject).toContain('remote.session')
     for (const service of inject) {
       if (ctx.get(service) === undefined) ctx.provide(service, {})
     }

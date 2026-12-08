@@ -11,7 +11,8 @@ it('prepares only the PPT runtime before focused Windows regressions', async () 
   ) as { scripts: Record<string, string> }
 
   expect(packageJson.scripts['pretest:windows']).toBe('npm run ppt:build')
-  expect(packageJson.scripts.pretest).toBe('npm run workspace:prepare && npm run reference-icons:prepare && npm run office:prepare && npm run ppt:build')
+  expect(packageJson.scripts.pretest).toBe('npm run workspace:prepare && npm run office:prepare && npm run ppt:build')
+  expect(packageJson.scripts['reference-icons:prepare']).toBe('npm run workspace:prepare')
   expect(packageJson.scripts.build).toContain('npm run office:prepare')
 })
 

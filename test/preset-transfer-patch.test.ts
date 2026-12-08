@@ -569,41 +569,34 @@ describe('agent preset package transfer', () => {
   })
 
   it('adds import preview, conflict rename, trust warning, and custom-card export controls', async () => {
-    const patch = await readFile(
-      patchPath('@deepseek-ai/dsh-client-ui-agent-preset'),
-      'utf8'
-    )
-
-    expect(patch).toContain('const previewImport = async (file) =>')
-    expect(patch).toContain('const confirmImport = async () =>')
-    expect(patch).toContain('const exportPreset = async (id) =>')
-    expect(patch).toContain('Custom presets can run tools and commands')
-    expect(patch).toContain('自定义预设可以使用与 Agent 相同权限的工具和命令')
-    expect(patch).toContain('importDraft.conflict')
-    expect(patch).toContain('setImportId(event.target.value)')
-    expect(patch).toContain('.dshpreset')
-    expect(patch).toContain('copy.restart')
-    expect(patch).toContain('"aria-label": `${copy.export}: ${display.name}`')
+    const source = path.join(projectRoot, 'packages/dsh-client-ui-source/ui-agent-preset/src/client')
+    const section = await readFile(path.join(source, 'AgentPresetSection.tsx'), 'utf8')
+    const transfer = await readFile(path.join(source, 'use-preset-transfer.ts'), 'utf8')
+    const locales = await readFile(path.join(source, 'locales.ts'), 'utf8')
+    expect(transfer).toContain('previewPresetImport(selected, signal, messages)')
+    expect(transfer).toContain('installPresetImport(file.current, id, signal, messages)')
+    expect(transfer).toContain('exportPresetArchive(presetId, signal, messages)')
+    expect(locales).toContain('Custom presets can run tools and commands')
+    expect(locales).toContain('自定义预设可以使用与 Agent 相同权限的工具和命令')
+    expect(section).toContain('transfer.draft.conflict')
+    expect(section).toContain('onChange={transfer.setId}')
+    expect(section).toContain('.dshpreset')
+    expect(transfer).toContain("t('transferRestart')")
+    expect(section).toContain("aria-label={`${t('transferExport')}: ${display.name}`}")
+    expect(section).not.toContain('document.documentElement.lang')
   })
 
-  it('leaves upstream preset stylesheet and class map intact', async () => {
-    const patch = await readFile(
-      patchPath('@deepseek-ai/dsh-client-ui-agent-preset'),
-      'utf8'
-    )
-    expect(patch).not.toContain('AgentPresetSection_module_css_default =')
-    expect(patch).not.toContain('const css$')
+  it('builds the preset stylesheet from source and preserves the existing Desktop integration names', async () => {
+    const compatibility = JSON.parse(await readFile(path.join(projectRoot, 'packages/dsh-client-ui-source/ui-agent-preset/desktop-build.json'), 'utf8'))
+    expect(compatibility.cssNames['client/AgentPresetSection.module.css']).toBe('rtSEdW')
+    await expect(readFile(path.join(projectRoot, 'patches/@deepseek-ai+dsh-client-ui-agent-preset+0.2.1-rc.2.patch'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
   it('keeps a large mode roster searchable, grouped, and compact', async () => {
-    const patch = await readFile(
-      patchPath('@deepseek-ai/dsh-client-ui-agent-preset'),
-      'utf8'
-    )
-
-    expect(patch).toContain('type: "search", value: search')
-    expect(patch).toContain('isBuiltInPreset(row) === builtIn')
-    expect(patch).toContain('presetDisplayText(row, t).name')
+    const section = await readFile(path.join(projectRoot, 'packages/dsh-client-ui-source/ui-agent-preset/src/client/AgentPresetSection.tsx'), 'utf8')
+    expect(section).toContain('type="search" value={search}')
+    expect(section).toContain('isBuiltInPreset(row) === builtIn')
+    expect(section).toContain('presetDisplayText(row, t).name')
   })
 
   it('keeps the loopback API discoverable by an explicitly requested online Skill', async () => {

@@ -1,11 +1,8 @@
 import { readFile } from 'node:fs/promises'
-import vm from 'node:vm'
 import { expect, it } from 'vitest'
+import { localizeHostDiagnostic } from '../packages/dsh-client-ui-source/ui-plugin-manager/src/client/presentation'
 
 const source = await readFile(new URL('../node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/client.js', import.meta.url), 'utf8')
-const start = source.indexOf('function localizeHostDiagnostic')
-const end = source.indexOf('function managementText')
-const localizeHostDiagnostic = vm.runInNewContext(`${source.slice(start, end)}\nlocalizeHostDiagnostic`)
 
 const copy = {
   zh: {
@@ -35,4 +32,13 @@ it('follows the interface language for a closed plugin market and a missing sche
   expect(localizeHostDiagnostic(schedule, translate('en'))).toBe('deepseek-harness-daily did not start. Enable the official Automation plugin first')
   expect(localizeHostDiagnostic('disk full', translate('zh'))).toBeUndefined()
   expect(source).toContain('localizeHostDiagnostic(problem.reason, t)')
+})
+
+it('separates multiple blocked plugin names and preserves mixed or unknown Host diagnostics', () => {
+  const waiting = 'first (first): pending (waiting for service: schedule)\nsecond (second): pending (waiting for service: schedule)'
+  expect(localizeHostDiagnostic(waiting, translate('zh'))).toContain('first、second')
+  expect(localizeHostDiagnostic(waiting, translate('en'))).toContain('first second')
+  expect(localizeHostDiagnostic(waiting + '\nthird (third): failed (disk full)', translate('zh'))).toBeUndefined()
+  expect(localizeHostDiagnostic(undefined, translate('zh'))).toBeUndefined()
+  expect(localizeHostDiagnostic('', translate('zh'))).toBeUndefined()
 })

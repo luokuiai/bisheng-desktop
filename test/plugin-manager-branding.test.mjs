@@ -1,17 +1,5 @@
-import { readFile } from 'node:fs/promises'
-import vm from 'node:vm'
 import { expect, it } from 'vitest'
-
-const source = await readFile(new URL('../node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/client.js', import.meta.url), 'utf8')
-
-function localeDictionary(name, endMarker) {
-  const start = source.indexOf(`const ${name} = `)
-  const end = source.indexOf(endMarker, start)
-  return vm.runInNewContext(`(${source.slice(start + `const ${name} = `.length, end).trim().replace(/;$/, '')})`)
-}
-
-const zh = localeDictionary('zh', '/** English dictionary')
-const en = localeDictionary('en', '//#endregion')
+import { zh, en } from '../packages/dsh-client-ui-source/ui-plugin-manager/src/client/locales'
 
 const brandedKeys = [
   'restartNotice',

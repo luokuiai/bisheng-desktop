@@ -22,6 +22,8 @@ Harness 0.2.0-rc.2 的 `dsh-client-ui-input-trigger` 将 pointer hover 与 keybo
 
 变更在依赖安装时由 patch-package 重放，类型声明同步；行为回归见 `test/input-trigger-scroll.test.mjs`，覆盖部分可见行悬停、手动滚动后的结果刷新、键盘循环及鼠标转键盘操作。上游提供同等输入来源区分与列表内滚动后删除本地兼容变更，并保留行为回归。此修复只影响原生 Work 候选菜单，网页 Chat 使用自己的菜单实现。
 
+0.2.1-rc.2 在窄窗反复展开右侧栏后，候选菜单测量溢出时可能反复触发 React 布局更新。既有补丁将滚动提示的更新放到菜单 DOM 属性上，保留其出现、消失和列表滚动行为。`test/input-trigger-scroll.test.mjs` 覆盖滚动和结果缩短后的提示，真实 Windows 验收覆盖三个尺寸下的 `@` 候选。
+
 ### Work 输入区动效与菜单外观（Harness 0.2.1-rc.2）
 
 `conversation.input.decoration` 是会话作用域的单占用插槽，位于原生编辑器的胶囊内。它接收 `InputBar` 已订阅的运行状态，工作界面用 Board UI 的 `ComposerLoader` 绘制边缘流光。装饰层不接收指针或键盘输入。Todo 面板保持现有投影、收起状态和进度文案，通过保留折叠内容的 DOM 支持双向展开动画，收起时隐藏可访问树中的列表。动效参考插件仓库 `develop` 的代码工作台。
@@ -204,7 +206,7 @@ PR #357 展示了两种应区别处理的变化：
 
 普通模式和安全模式的 Desktop 启动配置禁用 `session-log-deepseek` 与 `ui-settings-session-log`。因此旧 Profile 曾启用上传时，官方模型请求也会停止附带 Session Log。启动配置保留用户偏好文件、会话和手动导出能力。此规则在 Profile 组合阶段生效，验证见 `test/host-disabled-plugins.test.ts`。
 
-BoardUI 的设置原型、桌面设置与消息共用 `CloseButton`，用显式 `corner-shape: round` 覆盖 Harness 的全局超椭圆形状。Harness 内置 Modal 由预打包的前端共享模块提供，不开放独立的关闭按钮 slot。`scripts/prepare-reference-icons.mjs` 在固定版本的共享模块中给默认关闭按钮补 `data-dsh-modal-close`，由桌面 `host.css` 应用圆形样式。构建只增加样式标记，保留原有事件和焦点管理。回归见 `test/frontend-reference-icons.test.mjs`，上游提供稳定标记后移除这段投影。
+BoardUI 的设置原型、桌面设置与消息共用 `CloseButton`，用显式 `corner-shape: round` 覆盖 Harness 的全局超椭圆形状。Harness Modal 现由 Desktop 维护的 `packages/dsh-client-ui-source/ui-primitives/src/Modal.tsx` 构建，默认关闭按钮直接声明 `data-dsh-modal-close`，由桌面 `host.css` 应用圆形样式，保留原有事件和焦点管理。回归见 `test/frontend-reference-icons.test.mjs`；不再修改预打包共享模块。
 
 `settings.controls` 是可选的 single/root slot。设置外壳把组件传给当前分区、常规设置项和插件页签，每个功能仍持有选项、校验和写入动作。桌面通过同源 `/desktop-workspace/settings-controls.js` 加载 BoardUI 的下拉框、开关、输入框和按钮。下拉浮层留在设置弹框的焦点边界内，可以越过弹框边缘展开。导航和内容列各自保留圆角与滚动边界。企业账号、模型目录、企业插件市场和 Agent 预设工具栏按需消费同一组控件。Harness 侧接缝由 `0.2.1-rc.2` 版本补丁重放。组件资源随现有工作台资产构建并装入安装包，缺失时使用原控件。这里改的是客户端渲染，不改变普通 Profile 和 Safe Mode 的包解析规则。Harness 提供等价组件覆盖接口后移除对应补丁。回归见 `test/desktop-settings-view.test.mjs`、`test/enterprise-insecure-confirm-view.test.mjs`、`test/model-settings-render.test.mjs`、`test/enterprise-market-view.test.mjs` 和 `test/preset-toolbar.test.mjs`。
 
@@ -391,7 +393,7 @@ upstream V0.13.0 本身没有企业授权层，合并不会自动替代此接缝
 
 回归覆盖菜单插入、真实 ReferenceChip 渲染、草稿持久化、未知枚举拒绝、原 file/session/纯文字草稿兼容及资源序列化。使用局部真实运行时代码的组件验证与完整账号验收分别登记。
 
-实际加载补充：Harness web-frontend 把 primitives 预编译进共享模块，插件 require 与原生引用消费的是该共享模块。`scripts/prepare-reference-icons.mjs` 在安装、开发、构建和测试前从上述唯一图标定义生成对应分支；按公开 `ReferenceIconRegular` 导出定位实现，发现压缩符号并保留内置 session/file/folder 分支，生成区域可重复覆盖。版本或结构变化时构建失败，入口带内容摘要刷新缓存。生成内容留在依赖分发目录，Git 维护生成器和原定义。上游共享前端支持这些类型后一起移除生成步骤。
+实际加载补充：Desktop 从 `packages/dsh-web-frontend-source/` 构建前端入口，在同一静态模块表中引用 Desktop 自有 primitives，插件 require 与原生引用使用同一 React 和组件实例。图标分支、菜单退出动画和 Modal 标记直接维护于源码。`scripts/prepare-owned-primitives.mjs` 与 `scripts/prepare-owned-frontend.mjs` 生成不可变打包输入和内容摘要；已删除旧 bundle 文本投影生成器。版本与入口协议仍需通过实际前端共享模块回归和真实 Harness/Electron 验证。
 
 `dsh-web-frontend@0.2.1-rc.2` 的加载页在语言插件初始化前显示。桌面使用同一构建步骤把启动字标和加载提示改为「LUOKUI-AI」与「正在加载插件…」。该投影只改宿主安装目录中共享入口的两条文案，沿用原脚本与加载顺序。普通 Profile 和 Safe Mode 共用此资源。版本或文案接缝不匹配时构建报告失败。上游提供启动字标和语言配置后移除投影。回归见 `test/frontend-reference-icons.test.mjs`。
 

@@ -1,0 +1,18 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-store",
+    "@deepseek-ai/dsh-client-ui-dockkit",
+    "@deepseek-ai/dsh-client-ui-primitives",
+    "react",
+    "react-dom",
+    "react/jsx-runtime",
+    "zod"
+  ],
+  "cssNames": {
+    "client/shell/SidebarRight.module.css": "P3OORG",
+    "client/tabs/guide/GuideBody.module.css": "geFEbW"
+  },
+  "notices": [
+    "picomatch/LICENSE"
+  ]
+}

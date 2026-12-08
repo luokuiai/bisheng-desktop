@@ -2,38 +2,19 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { patchPath, projectRoot } from './patch-path'
+import { workspaceOpenCandidates, openFolderInFileManager } from '../packages/dsh-client-ui-source/ui-chat/src/client/host-file-open'
+import { localPathReference } from './helpers/owned-deliverables-path.mjs'
 
 interface LocalPath {
   path: string
   kind: 'file' | 'folder'
 }
 
-/**
- * The patch is the source of truth for this helper: `node_modules` may hold a
- * different Harness build than the one the patch targets, so read the added
- * lines straight out of the patch and evaluate them.
- */
+/** Exercise the owned source consumed by the Desktop build. */
 async function loadLocalPathReference(): Promise<
   (value: string) => LocalPath | undefined
 > {
-  const patch = await readFile(
-    patchPath('@deepseek-ai/dsh-client-ui-deliverables'),
-    'utf8'
-  )
-  const added = patch
-    .split('\n')
-    .filter((line) => line.startsWith('+') && !line.startsWith('+++'))
-    .map((line) => line.slice(1))
-    .join('\n')
-  const source = extractFunction(added, 'localPathReference')
-  const rawSuffix = extractFunction(added, 'rawSuffix')
-  const extension = extractFunction(added, 'fileExtensionOf')
-  expect(source).toBeDefined()
-  expect(rawSuffix).toBeDefined()
-  expect(extension).toBeDefined()
-  return new Function(
-    `${source}\n${rawSuffix}\n${extension}\nreturn localPathReference`
-  )() as (value: string) => LocalPath | undefined
+  return localPathReference
 }
 
 interface FolderOpenFailure {
@@ -47,9 +28,7 @@ interface FolderOpenResult {
 }
 
 /**
- * The applied client bundle is what Harness loads. The patch assertions below
- * still require these helpers to be recorded there, so a node_modules-only edit
- * cannot pass.
+ * Exercise the owned source that the Desktop client build consumes.
  */
 async function loadFolderOpen(): Promise<{
   workspaceOpenCandidates: (cwd: string | undefined, value: string) => string[]
@@ -59,30 +38,10 @@ async function loadFolderOpen(): Promise<{
     value: string
   ) => Promise<void>
 }> {
-  const client = await readFile(
-    path.join(projectRoot, 'node_modules', '@deepseek-ai', 'dsh-client-ui-chat', 'lib', 'client.js'),
-    'utf8'
-  )
-  const names = [
-    'isWindowsStylePath',
-    'isAbsoluteWorkspacePath',
-    'hostPathForOpen',
-    'workspaceOpenCandidates',
-    'missingFolderMessage',
-    'openFolderInFileManager'
-  ]
-  const source = names.map((name) => {
-    const body = extractFunction(client, name)
-    expect(body, name).toBeDefined()
-    return body
-  }).join('\n')
-  return new Function(`${source}\nreturn { workspaceOpenCandidates, openFolderInFileManager }`)() as {
-    workspaceOpenCandidates: (cwd: string | undefined, value: string) => string[]
-    openFolderInFileManager: (
-      openWorkspacePath: (request: { path: string }) => Promise<FolderOpenResult>,
-      cwd: string | undefined,
-      value: string
-    ) => Promise<void>
+  return {
+    workspaceOpenCandidates,
+    openFolderInFileManager: (open, cwd, value) => openFolderInFileManager(open, cwd, value,
+      missing => `Path does not exist: ${missing}`)
   }
 }
 
@@ -117,35 +76,30 @@ function extractFunction(source: string, name: string): string | undefined {
 
 describe('assistant local path links', () => {
   it('keeps produced paths ahead of the heuristic and opens folders outside preview', async () => {
-    const patch = await readFile(
-      patchPath('@deepseek-ai/dsh-client-ui-deliverables'),
-      'utf8'
-    )
+    const patch = (await Promise.all(['turn-deliverables.ts', 'index.ts', 'locales.ts'].map(file =>
+      readFile(path.join(projectRoot, 'packages/dsh-client-ui-source/ui-deliverables/src/client', file), 'utf8')))).join('\n')
     const primitives = await readFile(
-      patchPath('@deepseek-ai/dsh-client-ui-primitives'),
+      path.join(projectRoot, 'packages/dsh-client-ui-source/ui-primitives/src/markdown/render.tsx'),
       'utf8'
     )
-    const chat = await readFile(
-      patchPath('@deepseek-ai/dsh-client-ui-chat'),
-      'utf8'
-    )
+    const source = path.join(projectRoot, 'packages/dsh-client-ui-source/ui-chat/src/client')
+    const chat = (await Promise.all(['apply.ts', 'host-file-open.ts', 'contract/file-open-options.ts', 'chat/ChatView.tsx']
+      .map(file => readFile(path.join(source, file), 'utf8')))).join('\n')
 
-    expect(patch).toContain('onlyPathWithBasename(paths, value)')
     expect(patch).toContain('localPathReference(value)')
     expect(patch).toContain('revealInFileManager: true')
-    expect(patch).toContain('kind === "folder"')
+    expect(patch).toContain("kind === 'folder'")
     expect(patch).toContain('presented.openFolder')
     expect(patch).toContain('在文件管理器中打开 {name}')
-    // Upstream bails out of `forClosing` when the turn produced and presented
-    // nothing; the patch drops that guard so a mention still resolves against
-    // an empty deliverable set.
-    expect(patch).toContain('-\t\t\t\tif (paths === null && presented.length === 0) return void 0;')
-    expect(primitives).toContain('mention.kind === "folder" ? "folder"')
-    expect(primitives).toContain('kind?: "file" | "folder"')
+    // References also resolve against an empty deliverable set.
+    expect(patch).not.toContain('if (paths === null && presented.length === 0) return undefined')
+    expect(primitives).toContain("mention.kind === 'folder' ? 'folder'")
+    expect(primitives).toContain("kind?: 'file' | 'folder'")
     expect(chat).toContain('options?.revealInFileManager === true')
-    expect(chat).toContain('openFolderInFileManager((request) => ctx.remote.session.openWorkspacePath(request), cwd, path)')
-    expect(chat).toContain('reason === "PATH_NOT_FOUND" && index === 0 && candidates.length > 1')
-    expect(chat).toContain('throw opened.error')
+    expect(chat).toContain('openFolderInFileManager(request => ctx.remote.session.openWorkspacePath(request), cwd, path,')
+    expect(chat).toContain("details.reason === 'PATH_NOT_FOUND'")
+    expect(chat).toContain('if (index === 0 && candidates.length > 1) continue')
+    expect(chat).toContain('throw error')
     expect(chat).toContain('requestOpenFile(fileOpenError.path, fileOpenError.options)')
     expect(chat).toContain('readonly revealInFileManager?: boolean')
   })

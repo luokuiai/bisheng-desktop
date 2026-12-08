@@ -23,13 +23,13 @@
     "agent"
   ],
   "scripts": {
-    "postinstall": "patch-package && node scripts/prepare-reference-icons.mjs && node scripts/install-brand-assets.mjs && npm run workspace:prepare && install-electron --no",
-    "dev": "npm run workspace:prepare && npm run reference-icons:prepare && npm run office:prepare && npm run ppt:build && node scripts/run-desktop-development.mjs dev",
-    "build": "npm run workspace:prepare && npm run reference-icons:prepare && npm run office:prepare && npm run ppt:build && electron-vite build",
+    "postinstall": "patch-package && npm run workspace:prepare && install-electron --no",
+    "dev": "npm run workspace:prepare && npm run office:prepare && npm run ppt:build && node scripts/run-desktop-development.mjs dev",
+    "build": "npm run workspace:prepare && npm run office:prepare && npm run ppt:build && electron-vite build",
     "icons:generate": "node scripts/generate-app-icons.mjs",
     "preview": "node scripts/run-desktop-development.mjs preview",
     "mock:enterprise": "node scripts/mock-bisheng-enterprise.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc -p packages/dsh-desktop-client-ui/workspace/tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc -p packages/dsh-desktop-client-ui/workspace/tsconfig.json && npm run ui-source:check && tsc -p packages/dsh-web-frontend-source/tsconfig.json",
     "test": "vitest run",
     "test:windows": "vitest run --config vitest.windows.config.ts",
     "pretest:windows": "npm run ppt:build",
@@ -45,12 +45,13 @@
     "package:win": "node scripts/verify-target.mjs win32 x64 && npm run build && node scripts/electron-builder-windows.mjs --win --x64 --publish never",
     "package:win:unpacked": "node scripts/verify-target.mjs win32 x64 && npm run build && node scripts/electron-builder-windows.mjs --win --x64 --dir --publish never",
     "ppt:build": "node scripts/prepare-ppt-runtime.mjs",
-    "pretest": "npm run workspace:prepare && npm run reference-icons:prepare && npm run office:prepare && npm run ppt:build",
-    "pretest:watch": "npm run workspace:prepare && npm run reference-icons:prepare && npm run office:prepare && npm run ppt:build",
+    "pretest": "npm run workspace:prepare && npm run office:prepare && npm run ppt:build",
+    "pretest:watch": "npm run workspace:prepare && npm run office:prepare && npm run ppt:build",
     "office:prepare": "node scripts/office-runtime/prepare.mjs && node scripts/office-runtime/prepare-templates.mjs",
     "loader:generate": "node scripts/generate-loader-gifs.mjs",
-    "reference-icons:prepare": "node scripts/prepare-reference-icons.mjs",
-    "workspace:prepare": "node scripts/prepare-desktop-workspace.mjs"
+    "reference-icons:prepare": "npm run workspace:prepare",
+    "workspace:prepare": "node scripts/prepare-owned-primitives.mjs && node scripts/prepare-owned-settings-ui.mjs && node scripts/prepare-owned-frontend.mjs && node scripts/prepare-desktop-workspace.mjs",
+    "ui-source:check": "node scripts/check-owned-settings-ui.mjs"
   },
   "dependencies": {
     "@deepseek-ai/cordis": "4.0.5",
@@ -302,28 +303,69 @@
     "ws": "^8.21.3"
   },
   "devDependencies": {
+    "@deepseek-ai/dsh-client-ui-dockkit": "0.2.1-rc.2",
+    "@deepseek-ai/dsh-util-code-language": "0.2.1-rc.2",
     "@dnd-kit/core": "6.3.1",
     "@dnd-kit/sortable": "10.0.0",
     "@dnd-kit/utilities": "3.2.2",
     "@electron/notarize": "2.5.0",
+    "@fortune-sheet/core": "1.0.4",
+    "@fortune-sheet/react": "1.0.4",
     "@internationalized/date": "3.12.4",
+    "@lexical/headless": "0.49.0",
+    "@lexical/history": "0.49.0",
+    "@lexical/plain-text": "0.49.0",
+    "@lexical/text": "0.49.0",
+    "@lexical/utils": "0.49.0",
     "@remixicon/react": "4.9.0",
+    "@shikijs/langs": "4.4.3",
     "@tailwindcss/node": "4.3.3",
     "@tailwindcss/oxide": "4.3.3",
+    "@tanstack/react-virtual": "3.14.10",
     "@types/js-yaml": "4.0.9",
+    "@types/mdast": "4.0.4",
     "@types/node": "24.10.1",
+    "@types/papaparse": "5.3.16",
+    "@types/picomatch": "4.0.3",
     "@types/qrcode": "^1.5.6",
     "@types/react": "18.3.32",
     "@types/react-dom": "18.3.7",
     "@types/ws": "^8.18.1",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "anser": "2.3.5",
+    "clsx": "2.1.1",
+    "daisyui": "5.8.3",
+    "diff": "9.0.0",
+    "dompurify": "3.4.16",
     "electron": "43.0.0",
     "electron-builder": "26.15.3",
     "electron-vite": "5.0.0",
     "esbuild": "0.25.12",
+    "exceljs": "4.4.0",
+    "fast-xml-parser": "5.11.1",
     "fflate": "0.8.3",
+    "immer": "10.1.1",
     "jsdom": "29.1.1",
+    "katex": "0.18.7",
+    "lexical": "0.49.0",
+    "mdast-util-from-markdown": "2.0.3",
+    "mdast-util-gfm": "3.1.0",
+    "mdast-util-math": "3.0.0",
+    "micromark-core-commonmark": "2.0.3",
+    "micromark-extension-gfm": "3.0.0",
+    "micromark-extension-math": "3.1.0",
+    "micromark-factory-space": "2.0.1",
+    "micromark-util-character": "2.1.1",
+    "micromark-util-classify-character": "2.0.1",
+    "micromark-util-sanitize-uri": "2.0.1",
+    "micromark-util-symbol": "2.0.1",
+    "micromark-util-types": "2.0.2",
     "motion": "12.43.0",
+    "papaparse": "5.7.0",
     "patch-package": "^8.0.1",
+    "pdfjs-dist": "6.3.289",
+    "picomatch": "4.0.7",
     "postcss": "8.5.23",
     "prism-react-renderer": "2.4.1",
     "proper-lockfile": "4.1.2",
@@ -331,12 +373,17 @@
     "react-aria-components": "1.22.1",
     "react-is": "18.3.1",
     "recharts": "3.11.0",
+    "shiki": "4.4.3",
+    "simple-icons": "16.31.0",
     "tailwind-merge": "3.7.0",
     "tailwindcss": "4.3.3",
     "tar": "7.5.22",
     "typescript": "5.9.3",
+    "use-sync-external-store": "1.6.0",
     "vitest": "^4.1.10",
-    "yaml": "^2.8.3"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "yaml": "^2.8.3",
+    "zustand": "4.5.7"
   },
   "overrides": {
     "@deepseek-ai/libreoffice-kit": "0.1.5",
@@ -372,7 +419,755 @@
       "out/**/*",
       "node_modules/**/*",
       "!node_modules/dsh-desktop-client-ui/workspace{,/**}",
-      "!node_modules/@deepseek-ai/dsh-web-frontend/dist/desktop-workspace{,/**}",
+      "!node_modules/@deepseek-ai/dsh-web-frontend/dist{,/**}",
+      "!node_modules/@deepseek-ai/dsh-client-ui-primitives/lib{,/**}",
+      "!node_modules/@deepseek-ai/dsh-client-ui-renderer/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-renderer/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-renderer/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-renderer/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-renderer",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-renderer",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-session/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-session/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-session/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-session/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-session",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-session",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-plan/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-plan/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-plan/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-plan/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-plan",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-plan",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-reference/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-reference/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-reference/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-reference/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-reference",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-reference",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-tool/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-tool/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-tool/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-tool/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-tool",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-tool",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-user-questions/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-user-questions/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-user-questions/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-user-questions/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-user-questions",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-user-questions",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-subagent/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-subagent/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-subagent/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-subagent/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-subagent",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-subagent",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar-right/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar-right/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar-right/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar-right/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-sidebar-right",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-sidebar-right",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar-files/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar-files/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar-files/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar-files/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-sidebar-files",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-sidebar-files",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar-documentpreview/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar-documentpreview/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar-documentpreview/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar-documentpreview/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-sidebar-documentpreview",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-sidebar-documentpreview",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar-terminal/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar-terminal/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar-terminal/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar-terminal/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-sidebar-terminal",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-sidebar-terminal",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-settings-agent-loop/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-settings-agent-loop/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-settings-agent-loop/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-settings-agent-loop/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-settings-agent-loop",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-settings-agent-loop",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-settings-shell/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-settings-shell/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-settings-shell/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-settings-shell/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-settings-shell",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-settings-shell",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-settings-subagent/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-settings-subagent/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-settings-subagent/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-settings-subagent/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-settings-subagent",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-settings-subagent",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-settings-web-search/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-settings-web-search/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-settings-web-search/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-settings-web-search/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-settings-web-search",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-settings-web-search",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-approval/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-approval/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-approval/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-approval/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-approval",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-approval",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-directory-picker-native/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-directory-picker-native/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-directory-picker-native/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-directory-picker-native/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-directory-picker-native",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-directory-picker-native",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-open-in-app/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-open-in-app/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-open-in-app/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-open-in-app/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-open-in-app",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-open-in-app",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-jobs/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-jobs/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-jobs/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-jobs/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-jobs",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-jobs",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-goal/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-goal/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-goal/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-goal/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-goal",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-goal",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-message-feedback/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-message-feedback/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-message-feedback/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-message-feedback/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-message-feedback",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-message-feedback",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-secret-mask/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-secret-mask/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-secret-mask/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-secret-mask/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-secret-mask",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-secret-mask",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-skill/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-skill/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-skill/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-skill/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-skill",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-skill",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-workflow-run/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-workflow-run/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-workflow-run/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-workflow-run/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-workflow-run",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-workflow-run",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-deepseek-model-label-1017/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-deepseek-model-label-1017/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-deepseek-model-label-1017/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-deepseek-model-label-1017/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-deepseek-model-label-1017",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-deepseek-model-label-1017",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-cordis/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-cordis/lib/client*.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-cordis/locale/**/*",
+      "!node_modules/@deepseek-ai/dsh-client-ui-cordis/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-cordis",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-cordis",
+        "filter": [
+          "lib/client*.js",
+          "locale/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-slots/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-slots/lib/index.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-slots/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-slots",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-slots",
+        "filter": [
+          "lib/index.js",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-dockkit/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-dockkit/lib/index.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-dockkit/lib/types{,/**}",
+      {
+        "from": ".build/owned-settings-ui/ui-dockkit",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-dockkit",
+        "filter": [
+          "lib/index.js",
+          "lib/types/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt",
+          "THIRD-PARTY.desktop-ui.txt"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-theme/lib/styles{,/**}",
+      "!node_modules/@deepseek-ai/dsh-client-ui-theme/lib/client.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-theme/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-layout/lib/client.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-layout/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar/lib/client.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-sidebar/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-workspace/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-input-trigger/lib/client.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-input-trigger/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-model-selection/lib/client.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-model-selection/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-attachment/lib/client.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-attachment/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-commands/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-conversation/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-trajectory/lib/client.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-trajectory/package.json",
+      "!node_modules/@deepseek-ai/dsh-client-ui-deliverables/lib/client.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-deliverables/package.json",
+      {
+        "from": ".build/owned-settings-ui/ui-deliverables",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-deliverables",
+        "filter": ["lib/client.js", "lib/types/**/*", "package.json", "locale/**/*", "build-inputs.json", "NOTICE.desktop-ui.txt"]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-trajectory",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-trajectory",
+        "filter": ["lib/client.js", "lib/types/**/*", "package.json", "locale/**/*", "build-inputs.json", "NOTICE.desktop-ui.txt"]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-conversation",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-conversation",
+        "filter": ["lib/client.js", "lib/types/**/*", "package.json", "locale/**/*", "build-inputs.json", "NOTICE.desktop-ui.txt"]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-commands",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-commands",
+        "filter": [
+          "lib/client.js",
+          "lib/types/**/*",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-attachment",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-attachment",
+        "filter": [
+          "lib/client.js",
+          "lib/types/**/*",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-model-selection",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-model-selection",
+        "filter": [
+          "lib/client.js",
+          "lib/types/**/*",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-input-trigger",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-input-trigger",
+        "filter": [
+          "lib/client.js",
+          "lib/types/**/*",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-workspace",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-workspace",
+        "filter": [
+          "lib/client.js",
+          "lib/types/**/*",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-sidebar",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-sidebar",
+        "filter": [
+          "lib/client.js",
+          "lib/types/**/*",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-layout",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-layout",
+        "filter": [
+          "lib/client.js",
+          "lib/types/**/*",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-theme",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-theme",
+        "filter": [
+          "lib/client.js",
+          "lib/styles/**/*",
+          "lib/types/**/*",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-primitives",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-primitives",
+        "filter": [
+          "lib/**/*",
+          "package.json",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-frontend",
+        "to": "node_modules/@deepseek-ai/dsh-web-frontend/dist",
+        "filter": [
+          "**/*"
+        ]
+      },
+      "!node_modules/@deepseek-ai/dsh-client-ui-{settings,settings-general,shortcuts,chat,agent-preset,settings-models,settings-plugin-inventory,settings-plugins,plugin-manager,permission-presets,schedule}/lib/client.js",
+      "!node_modules/@deepseek-ai/dsh-client-ui-{settings,settings-general,shortcuts,chat,agent-preset,settings-models,settings-plugin-inventory,settings-plugins,plugin-manager,permission-presets,schedule}/package.json",
+      {
+        "from": ".build/owned-settings-ui/ui-permission-presets",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-permission-presets",
+        "filter": [
+          "lib/client.js",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-schedule",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-schedule",
+        "filter": [
+          "lib/client.js",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-plugin-manager",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-plugin-manager",
+        "filter": [
+          "lib/client.js",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-settings-plugins",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-settings-plugins",
+        "filter": [
+          "lib/client.js",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-settings-plugin-inventory",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-settings-plugin-inventory",
+        "filter": [
+          "lib/client.js",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-settings-models",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-settings-models",
+        "filter": [
+          "lib/client.js",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-agent-preset",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-agent-preset",
+        "filter": [
+          "lib/client.js",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-settings",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-settings",
+        "filter": [
+          "lib/client.js",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-settings-general",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-settings-general",
+        "filter": [
+          "lib/client.js",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-shortcuts",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-shortcuts",
+        "filter": [
+          "lib/client.js",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
+      {
+        "from": ".build/owned-settings-ui/ui-chat",
+        "to": "node_modules/@deepseek-ai/dsh-client-ui-chat",
+        "filter": [
+          "lib/client.js",
+          "package.json",
+          "locale/**/*",
+          "build-inputs.json",
+          "NOTICE.desktop-ui.txt"
+        ]
+      },
       {
         "from": ".build/desktop-workspace",
         "to": "node_modules/@deepseek-ai/dsh-web-frontend/dist/desktop-workspace",

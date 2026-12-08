@@ -37,6 +37,17 @@ On PowerShell, set the same variables using `$env:BISHENG_DEV_USER_DATA` and `$e
 
 The overview and workspace routes are rendered by `dsh-desktop-client-ui` inside the authenticated Harness document. Use `npm run workspace:prepare` after editing page components, CSS, chrome modules or media. Reload the app to pick up a rebuilt entry point. Open renderers keep access to their previous lazy chunks during development. Before enumerating files, electron-builder pins a clean copy of `.build/desktop-workspace` for the entire packaging run. The package check compares all lazy chunks, media and fonts against that copy. The build uses the host React runtime and serves all fonts and media locally.
 
+The migrated settings, conversation and supporting UI modules are compiled from
+[`packages/dsh-client-ui-source`](../packages/dsh-client-ui-source/README.md).
+`workspace:prepare`, including the call from `postinstall`, checks these sources,
+emits declarations and builds the original Harness module IDs into
+`.build/owned-settings-ui`. Development loads a generated projection in the
+installed SDK packages. Electron Builder snapshots the outputs and verifies their
+hashes, including lazy preview and terminal chunks. The web frontend seeds the
+source-built slots and docking libraries once for all client modules. The locked
+SDK supplies the server and protocol code. Run `npm run ui-source:check` to check
+the UI sources separately.
+
 ### Local enterprise web
 
 The enterprise workspace Chat view loads the origin issued by the enterprise login. To work on that web app locally, start its dev server and launch the desktop with a loopback origin override:

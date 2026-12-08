@@ -1,0 +1,10 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-store",
+    "@deepseek-ai/dsh-client-ui-primitives",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/WebSearchCard.module.css": "ebPkbG"
+  }
+}

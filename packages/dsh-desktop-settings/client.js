@@ -66,7 +66,7 @@ window.__ModuleLoader__.load({
             runtime.bindHost(require)
             return import('/desktop-workspace/settings-controls.js')
           })
-          .then(module => module.settingsControls)
+          .then(module => module.daisySettingsControls)
           .catch(error => {
             controlsRequest = undefined
             console.error('[desktop-settings] Could not load BoardUI controls', error)

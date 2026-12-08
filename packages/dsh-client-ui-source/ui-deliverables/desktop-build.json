@@ -1,0 +1,10 @@
+{
+  "hostModules": ["@deepseek-ai/dsh-client-store", "react/jsx-runtime", "react", "@deepseek-ai/dsh-client-ui-primitives"],
+  "cssNames": {
+    "client/PresentRow.module.css": "_93YTAG",
+    "client/FileDiff.module.css": "IP6KhG",
+    "client/ChangedFiles.module.css": "hz8-rW",
+    "client/Deliverables.module.css": "nyYjTG",
+    "client/ReviewTab.module.css": "ZDDmpq"
+  }
+}

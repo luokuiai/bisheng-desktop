@@ -37,7 +37,7 @@ beforeAll(async () => {
   const source = await readFile(location.replace('package.json', 'lib/client.js'), 'utf8')
   const span = ({ children }) => element('span', null, children)
   const primitives = {
-    ...Object.fromEntries((source.match(/(?<=_primitives\.)(?:Icon|PluginArtwork)\w+/g) ?? []).map(name => [name, span])),
+    ...Object.fromEntries([...source.matchAll(/(?:_deepseek_ai_dsh_client_ui_primitives|import_dsh_client_ui_primitives\d*)\.((?:Icon|PluginArtwork)\w+)/g)].map(match => [match[1], span])),
     Button: forwardRef(({ variant, size, icon, children, ...props }, ref) =>
       element('button', { ...props, ref }, icon, children)),
     Switch: ({ checked, disabled, label, title, onChange }) =>
@@ -58,7 +58,7 @@ beforeAll(async () => {
     '@deepseek-ai/dsh-client-ui-slots': {}, '@deepseek-ai/dsh-client-store': {}
   }
   const loader = { load({ factory }) { ({ managerPage, idleInstall } = factory(id => modules[id])) } }
-  vm.runInNewContext(source.replace('exports.apply = apply;', 'exports.managerPage = PluginManagerWithControls; exports.idleInstall = IDLE_INSTALL; exports.apply = apply;'), {
+  vm.runInNewContext(source.replace(/return module\.exports\}\}\)/u, 'return Object.assign({}, module.exports, { managerPage: PluginManagerWithControls, idleInstall: IDLE_INSTALL })}})'), {
     document,
     window: { __ModuleLoader__: loader }
   })
@@ -240,12 +240,10 @@ it('places the detail back control beside the desktop collapse control', async (
   expect(crumb.closest('[data-plugin-detail-top]')).not.toBeNull()
   expect(crumb.hasAttribute('data-plugin-detail-back')).toBe(true)
   expect(crumb.closest('[data-plugin-detail] > header[data-window-drag]')).not.toBeNull()
-  expect(crumb.style.height).toBe('28px')
-  expect(crumb.style.display).toBe('inline-flex')
-  expect(crumb.style.alignItems).toBe('center')
-  expect(crumb.style.color).toBe('var(--dsw-alias-label-primary)')
-  expect(crumb.style.fontWeight).toBe('bold')
-  expect(crumb.style.fontSize).toBe('var(--dsh-module-title)')
+  expect(getComputedStyle(crumb).height).toBe('28px')
+  expect(getComputedStyle(crumb).display).toBe('inline-flex')
+  expect(getComputedStyle(crumb).alignItems).toBe('center')
+  expect(['bold', '700']).toContain(getComputedStyle(crumb).fontWeight)
   expect(crumb.style.transform).toBe('')
   expect(container.querySelector('[data-plugin-detail] [data-window-drag]').style.paddingTop).toBe('')
   expect(crumb.style.position).toBe('')

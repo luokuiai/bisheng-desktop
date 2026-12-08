@@ -1,26 +1,17 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs'
-import vm from 'node:vm'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { useMenuLayout } from '../packages/dsh-client-ui-source/ui-input-trigger/src/client/menu-layout'
 
-const source = readFileSync('node_modules/@deepseek-ai/dsh-client-ui-input-trigger/lib/client.js', 'utf8')
-const start = source.indexOf('//#region lib/types/client/MenuView.js')
 const observers = []
-const { useMenuLayout } = vm.runInNewContext(`(() => {
-  ${source.slice(start, source.indexOf('//#endregion', start))}
-  return { useMenuLayout }
-})()`, {
-  react: React, window, getComputedStyle,
-  ResizeObserver: class {
-    constructor(callback) { this.callback = callback; this.elements = []; this.disconnect = vi.fn(); observers.push(this) }
-    observe(element) { this.elements.push(element) }
-  }
-})
 let root, host, geometry, render
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback) { this.callback = callback; this.elements = []; this.disconnect = vi.fn(); observers.push(this) }
+    observe(element) { this.elements.push(element) }
+  })
   observers.length = 0
   geometry = { clip: 130, bottom: 360, lineHeight: 20 }
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(1600)

@@ -1,25 +1,14 @@
 import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
 import { describe, expect, it, vi } from 'vitest'
+import { ownedWorkspaceFixture } from './helpers/owned-workspace-fixture.mjs'
 
 const Service = { tracker: Symbol('service-tracker') }
 
-// Execute the installed Workspace service so these tests cover the patched
+// Execute the installed Workspace service so these tests cover the owned
 // navigation behavior while keeping Cordis boot and the renderer out of scope.
-const source = await readFile(new URL('../node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js', import.meta.url), 'utf8')
 const workbenchSource = await readFile(new URL('../packages/dsh-desktop-workbenches/client.js', import.meta.url), 'utf8')
-const classStart = source.indexOf('class extends', source.indexOf('var UiWorkspaceService ='))
-const classEnd = source.indexOf('\n\t\t};', classStart) + '\n\t\t};'.length
-const recentStart = source.indexOf('function recentWorkspace(', classEnd)
-const recentEnd = source.indexOf('\n\t\t//#endregion', recentStart)
-if ([classStart, classEnd, recentStart, recentEnd].some(index => index < 0)) throw new Error('Workspace service extraction failed; check the installed Harness navigation module.')
-const UiWorkspaceService = vm.runInNewContext(`(() => {
-  ${source.slice(recentStart, recentEnd)}
-  return (${source.slice(classStart, classEnd).trim().replace(/;$/, '')})
-})()`, {
-  _deepseek_ai_cordis: { Service: class {} }, AbortController, AbortSignal, console, setTimeout, clearTimeout,
-  document: { querySelector: selector => selector === 'meta[name="dsh-initial-session"][content="new"]' }
-})
+const { UiWorkspaceService } = await ownedWorkspaceFixture()
 let apply, Workbenches
 // Workbench routing only runs once the user has switched the feature on.
 const enabledStorage = { getItem: key => key === 'dsh-workbench-enabled' ? 'true' : null, setItem: () => {}, removeItem: () => {} }

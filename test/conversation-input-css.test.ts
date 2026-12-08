@@ -1,30 +1,17 @@
-import { readFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { runInNewContext } from 'node:vm'
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 
-const require = createRequire(import.meta.url)
-
 describe('packaged conversation input CSS', () => {
-  it('injects the accessory row without an undefined client variable', async () => {
-    const entry = require.resolve('@deepseek-ai/dsh-client-ui-conversation/package.json')
-      .replace(/package\.json$/u, 'lib/client.js')
-    const bundle = await readFile(entry, 'utf8')
-    const start = bundle.lastIndexOf('//#region', bundle.indexOf('const css$1 ='))
-    const end = bundle.indexOf('var InputBar_module_css_default', start)
-    expect(start).toBeGreaterThan(-1)
-    expect(end).toBeGreaterThan(start)
-
-    const styles: Array<{ textContent?: string }> = []
-    const document = {
-      querySelector: () => null,
-      createElement: () => ({ dataset: {}, textContent: '' }),
-      head: { appendChild: (style: { textContent?: string }) => { styles.push(style) } }
-    }
-    runInNewContext(bundle.slice(start, end), { document })
-    expect(styles).toHaveLength(1)
-    expect(styles[0]?.textContent).toContain('.uV2eYG_promptRow>.uV2eYG_accessory:has(>[data-slot]:only-child:empty){display:none}')
-    expect(styles[0]?.textContent).toContain('.uV2eYG_input{padding-left:12px}')
-    expect(styles[0]?.textContent).toContain('.uV2eYG_placeholder{left:12px}')
+  it('injects the accessory row and aligns the editor without an undefined client variable', async () => {
+    // Execute the complete shipped factory; bundler regions are not a public contract.
+    const { ownedConversationFixture } = await import('./helpers/owned-conversation-fixture.mjs')
+    ownedConversationFixture({ document })
+    const style = document.querySelector('style[data-plugin-css="@deepseek-ai/dsh-client-ui-conversation/client/skeleton/InputBar.module.css"]')
+    const css = style?.textContent ?? ''
+    expect(css).toMatch(/\.uV2eYG_promptRow\s*>\s*\.uV2eYG_accessory:has\(>\s*\[data-slot\]:only-child:empty\)/u)
+    expect(css).toMatch(/\.uV2eYG_input\s*\{padding-left:12px/u)
+    expect(css).toMatch(/\.uV2eYG_placeholder\s*\{left:12px/u)
+    ownedConversationFixture({ document })
+    expect(document.querySelectorAll('style[data-plugin-css="@deepseek-ai/dsh-client-ui-conversation/client/skeleton/InputBar.module.css"]')).toHaveLength(1)
   })
 })

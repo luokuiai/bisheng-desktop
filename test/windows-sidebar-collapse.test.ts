@@ -5,20 +5,10 @@ import { expect, it } from 'vitest'
 import { WINDOWS_TITLEBAR_HEIGHT } from '../src/shared/desktop-menu'
 import { markWindowsTitlebar } from '../src/preload/windows-titlebar'
 import { mountMacosWindowChrome } from '../src/preload/macos-window-chrome'
+import { computeColumns, SIDEBAR_COLLAPSED } from '../packages/dsh-client-ui-source/ui-layout/src/client/columns'
 
 const client = readFileSync('node_modules/@deepseek-ai/dsh-client-ui-layout/lib/client.js', 'utf8')
 const ast = ts.createSourceFile('client.js', client, ts.ScriptTarget.Latest, true)
-
-function functionSource(name: string): string {
-  let source: string | undefined
-  const visit = (node: ts.Node): void => {
-    if (ts.isFunctionDeclaration(node) && node.name?.text === name) source = node.getText(ast)
-    ts.forEachChild(node, visit)
-  }
-  visit(ast)
-  if (!source) throw new Error(`Harness layout function ${name} is unavailable`)
-  return source
-}
 
 function declarationSource(name: string): string {
   let source: string | undefined
@@ -36,9 +26,7 @@ function declarationSource(name: string): string {
 interface CollapsedLayout { sidebar: number; center: number; leadingMounted: boolean }
 
 function createColumns(doc: Document): () => CollapsedLayout {
-  const compute = new Function('document', `
-    ${functionSource('clampWidth')}
-    ${functionSource('computeColumns')}
+  const compute = new Function('document', 'computeColumns', 'SIDEBAR_COLLAPSED', `
     const darwin = document.documentElement.dataset.platform === 'darwin'
     return () => {
       const sidebarCollapsed = true
@@ -46,8 +34,8 @@ function createColumns(doc: Document): () => CollapsedLayout {
       ${declarationSource('leadingMounted')}
       return { ...computeColumns(1200, 0, 0, collapsedWidth), leadingMounted }
     }
-  `) as (doc: Document) => () => CollapsedLayout
-  return compute(doc)
+  `) as (doc: Document, columns: typeof computeColumns, collapsed: number) => () => CollapsedLayout
+  return compute(doc, computeColumns, SIDEBAR_COLLAPSED)
 }
 
 it('keeps the Windows collapsed column at zero even with a fullscreen marker', () => {

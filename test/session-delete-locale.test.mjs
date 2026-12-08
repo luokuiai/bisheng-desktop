@@ -17,15 +17,13 @@ beforeAll(async () => {
   const bundle = execFileSync(process.execPath, ['--input-type=module', '-e',
     `import { build } from 'esbuild'; import { readFileSync } from 'node:fs'; import { createRequire } from 'node:module';
     const require = createRequire(import.meta.url);
-    const source = readFileSync(require.resolve('@deepseek-ai/dsh-client-ui-primitives'), 'utf8');
-    const boundary = source.indexOf('//#region lib/types/RiskConfirmation.js');
-    if (boundary < 0) throw new Error('Recheck the installed primitive layout');
-    const result = await build({ stdin: { contents: source.slice(0, boundary) + '\\nexport { Modal, Menu, MenuItemButton, Button };', resolveDir: process.cwd() },
+    const source = "export { Modal } from './packages/dsh-client-ui-source/ui-primitives/src/Modal.tsx'; export { Menu, MenuItemButton } from './packages/dsh-client-ui-source/ui-primitives/src/Menu.tsx'; export { Button } from './packages/dsh-client-ui-source/ui-primitives/src/Button.tsx';";
+    const result = await build({ stdin: { contents: source, resolveDir: process.cwd() },
       bundle: true, write: false, format: 'cjs', platform: 'browser',
       plugins: [{ name: 'ui-only', setup(build) {
         build.onResolve({ filter: /\\.css$/ }, args => ({ path: args.path, namespace: 'css' }));
         build.onLoad({ filter: /.*/, namespace: 'css' }, () => ({ contents: 'export default {}', loader: 'js' }));
-        build.onResolve({ filter: /^[^./]/ }, args => ({ path: args.path, external: true, sideEffects: false }));
+        build.onResolve({ filter: /^(react(?:\\/.*)?|react-dom(?:\\/.*)?|clsx)$/ }, args => ({ path: args.path, external: true, sideEffects: false }));
       } }]
     }); process.stdout.write(result.outputFiles[0].text)`
   ], { encoding: 'utf8', maxBuffer: 4_000_000 })

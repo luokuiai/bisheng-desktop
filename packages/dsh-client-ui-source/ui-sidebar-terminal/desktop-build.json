@@ -1,0 +1,19 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-ui-primitives",
+    "react",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/terminal.module.css": "_UE8Aa",
+    "client/TerminalGuide.module.css": "zjup-W",
+    "client/TerminalTitle.module.css": "ymsBma"
+  },
+  "chunks": {
+    "client.terminal.js": "client/terminal.tsx"
+  },
+  "notices": [
+    "@xterm/xterm/LICENSE",
+    "@xterm/addon-fit/LICENSE"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-ui-primitives",
+    "react",
+    "react-dom",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/SubagentHeaderLineage.module.css": "ZKlsPq",
+    "client/SubagentReadOnlyComposer.module.css": "XJ7liG",
+    "client/sidebar-chat/SidebarChat.module.css": "olTFqa"
+  }
+}

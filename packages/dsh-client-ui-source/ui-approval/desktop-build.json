@@ -1,0 +1,10 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-ui-primitives",
+    "react",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/ApprovalPanel.module.css": "mna1RW"
+  }
+}

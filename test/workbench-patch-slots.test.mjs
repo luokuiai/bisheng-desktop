@@ -15,7 +15,7 @@ function loadSidebar() {
     documentElement: { hasAttribute: () => false },
     querySelector: () => null,
     createElement: () => ({ dataset: {} }),
-    head: { appendChild: () => {} }
+    head: { appendChild: () => {}, append: () => {} }
   }
   const window = {
     setTimeout,

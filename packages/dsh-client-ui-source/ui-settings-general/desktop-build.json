@@ -1,0 +1,20 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-ui-slots",
+    "@deepseek-ai/dsh-client-ui-primitives",
+    "@deepseek-ai/dsh-client-store",
+    "react/jsx-runtime",
+    "react",
+    "react-dom"
+  ],
+  "cssNames": {
+    "client/SettingsRoot.module.css": "VOzbGW",
+    "client/DesktopUpdateIndicator.module.css": "DOUpOa",
+    "client/chrome.module.css": "UQsH_q",
+    "client/GeneralSection.module.css": "_WvWnq",
+    "client/CurrentVersionRow.module.css": "yIbyla",
+    "client/DeveloperToolsRow.module.css": "Pt1bsG",
+    "client/SettingsDocumentAction.module.css": "me01iq",
+    "client/HostReleasePrompt.module.css": "_64N1GW"
+  }
+}

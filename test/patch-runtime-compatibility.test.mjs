@@ -16,6 +16,16 @@ it('all patched JavaScript has no unresolved local identifiers', () => {
   const failures = program.getSemanticDiagnostics().filter(diagnostic => {
     if (![2304, 2552, 18004].includes(diagnostic.code)) return false
     const name = diagnostic.file.text.slice(diagnostic.start, diagnostic.start + diagnostic.length)
+    // ExcelJS's vendored UMD bundle includes optional AMD/Deno/legacy hosts
+    // and unresolved documentation-only typedefs; these are not local variables.
+    if (diagnostic.file.fileName.endsWith('exceljs/dist/exceljs.js')) {
+      let token = ts.getTokenAtPosition(diagnostic.file, diagnostic.start)
+      while (token) {
+        if (token.kind >= ts.SyntaxKind.FirstJSDocNode && token.kind <= ts.SyntaxKind.LastJSDocNode) return false
+        token = token.parent
+      }
+      if (['define', 'Deno', 'Pebble', 'msCrypto'].includes(name)) return false
+    }
     if (name === '__dirname' && diagnostic.file.commonJsModuleIndicator) return false
     return !['global', 'setImmediate', 'clearImmediate'].includes(name)
   }).map(diagnostic => `${diagnostic.file.fileName}:${diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start).line + 1}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')}`)

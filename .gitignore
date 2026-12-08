@@ -23,6 +23,7 @@ __pycache__/
 
 # Local test artifacts, diagnostics and smoke-test output
 /artifacts/
+/.ui-verify/
 
 # Local-only design docs
 docs/plugin-management.zh.md

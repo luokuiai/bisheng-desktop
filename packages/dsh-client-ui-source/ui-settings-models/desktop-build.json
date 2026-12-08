@@ -1,0 +1,9 @@
+{
+  "hostModules": ["react/jsx-runtime", "react", "@deepseek-ai/dsh-client-ui-primitives", "@deepseek-ai/dsh-client-store"],
+  "cssNames": {
+    "client/ModelsSection.module.css": "zGbnIq",
+    "client/OnboardingModal.module.css": "jLrgrW",
+    "client/DeepSeekOnboardingDialog.module.css": "GL8Viq",
+    "client/WelcomeNotice.module.css": "t1T8VW"
+  }
+}

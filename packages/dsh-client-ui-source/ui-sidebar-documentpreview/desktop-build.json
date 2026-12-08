@@ -1,0 +1,36 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-store",
+    "@deepseek-ai/dsh-client-ui-primitives",
+    "react",
+    "react-dom",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/LoadingIndicator.module.css": "tKrPPq",
+    "client/TextPreview.module.css": "dhJKeW",
+    "client/code/CodeBody.module.css": "Java6a",
+    "client/html/HtmlBody.module.css": "HyIruq",
+    "client/image/ImageBody.module.css": "JFRUHG",
+    "client/markdown/frontmatter-fields.module.css": "y2eVsa",
+    "client/office/FontNotice.module.css": "JqwYuG",
+    "client/office/OfficeBody.module.css": "Ku8BfW",
+    "client/pdf/PdfBody.module.css": "E0GbtG",
+    "client/zoom/ZoomControls.module.css": "lyqg2a",
+    "client/zoom/ZoomViewport.module.css": "rIfSMq"
+  },
+  "chunks": {
+    "client.excel.js": "client/excel/excel.tsx",
+    "client.frontmatter-fields.js": "client/markdown/frontmatter-fields.tsx",
+    "client.pdf.js": "client/pdf/pdf.tsx"
+  },
+  "notices": [
+    "./licenses/FortuneSheet.txt",
+    "dompurify/LICENSE-MPL",
+    "exceljs/LICENSE",
+    "fast-xml-parser/LICENSE",
+    "fflate/LICENSE",
+    "papaparse/LICENSE",
+    "xlsx/LICENSE"
+  ]
+}

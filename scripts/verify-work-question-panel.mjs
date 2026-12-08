@@ -11,27 +11,12 @@ const temporary = await mkdtemp(join(tmpdir(), 'dsh-work-question-'))
 const evidence = resolve(process.env.DSH_QUESTION_EVIDENCE ?? join(temporary, 'evidence'))
 await mkdir(evidence, { recursive: true })
 try {
-  const source = await readFile(join(root, 'node_modules/@deepseek-ai/dsh-client-ui-user-questions/lib/client.js'), 'utf8')
-  const stylesStart = source.indexOf('\t\tconst css$1 = ')
-  const stylesEnd = source.indexOf('//#endregion', stylesStart)
-  const componentStart = source.indexOf('//#region lib/types/client/QuestionComposer.js')
-  const componentEnd = source.indexOf('//#endregion', componentStart)
-  assert.ok(stylesStart >= 0 && stylesEnd > stylesStart && componentStart >= 0 && componentEnd > componentStart)
   const desktopCss = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/work-conversation.css'), 'utf8')
   await build({ stdin: { resolveDir: root, loader: 'jsx', contents: `
     import * as react from 'react'
-    import React from 'react'
-    import * as react_jsx_runtime from 'react/jsx-runtime'
     import { createRoot } from 'react-dom/client'
     import { flushSync } from 'react-dom'
-    const clsx = (...values) => values.filter(Boolean).join(' ')
-    const Icon = props => <svg {...props} viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" /></svg>
-    const _deepseek_ai_dsh_client_ui_primitives = new Proxy({
-      Button: ({ variant, ...props }) => <button {...props} data-fixture-button="" />,
-      MarkdownText: ({ text }) => <div>{text}</div>
-    }, { get: (target, name) => target[name] ?? Icon })
-    ${source.slice(stylesStart, stylesEnd)}
-    ${source.slice(componentStart, componentEnd)}
+    import { QuestionComposer } from './packages/dsh-client-ui-source/ui-user-questions/src/client/QuestionComposer.tsx'
     const renderer = createRoot(document.getElementById('root'))
     const listeners = new Set()
     let state = { progressByRequest: {} }, sequence = 0, submitted, closed
@@ -64,7 +49,7 @@ try {
       }
       flushSync(() => renderer.render(<section id="dsh-panel-work">
         <header className="wSkVaW_header">Conversation</header>
-        <QuestionFlow pending={pending} t={key => key} useStore={useStore}
+        <QuestionComposer matched={pending} t={key => key} useStore={useStore}
           useQuestionCard={(_key, selector) => selector(card)} actions={actions} />
       </section>))
       await settle()
@@ -80,7 +65,7 @@ try {
         headingInset: Math.round(heading.left - bounds.left),
         rightInset: Math.round(bounds.right - closeBounds.right),
         topInset: Math.round(closeBounds.top - bounds.top),
-        gap: getComputedStyle(controls).gap, closeWidth: closeBounds.width, closeHeight: closeBounds.height,
+        gap: getComputedStyle(controls).gap, closeWidth: Number(closeBounds.width.toFixed(2)), closeHeight: Number(closeBounds.height.toFixed(2)),
         closeRadius: getComputedStyle(close).borderRadius, iconWidth: close.querySelector('svg').getBoundingClientRect().width,
         controlsInside: closeBounds.right <= bounds.right && collapse.getBoundingClientRect().left >= bounds.left,
         conversationInset: getComputedStyle(document.querySelector('.wSkVaW_header')).paddingInline
@@ -93,19 +78,20 @@ try {
       click('nav.maximize'); await settle()
       const restored = Boolean(document.querySelector('[data-question-scroll]'))
       document.querySelector('[role=radio]').click(); await settle()
-      const submit = [...document.querySelectorAll('[data-fixture-button]')].find(button => button.textContent === 'submit')
+      const submit = [...document.querySelectorAll('button')].find(button => button.textContent === 'submit')
       const enabled = !submit.disabled
       submit.click(); await settle()
       const answer = submitted
       await window.setup('light'); click('nav.close'); await settle()
       return { minimized, restored, enabled, answer, closed }
     }
-  ` }, outfile: join(temporary, 'renderer.js'), bundle: true, define: { 'process.env.NODE_ENV': '"production"' } })
-  await writeFile(join(temporary, 'index.html'), `<!doctype html><html><head><meta charset="utf-8"><style>
+  ` }, outfile: join(temporary, 'renderer.js'), bundle: true, jsx: 'automatic',
+  loader: { '.png': 'dataurl', '.svg': 'dataurl', '.woff': 'dataurl', '.woff2': 'dataurl', '.ttf': 'dataurl' },
+  define: { 'process.env.NODE_ENV': '"production"' } })
+  await writeFile(join(temporary, 'index.html'), `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="renderer.css"><style>
     html,body{margin:0;min-height:100%;font-family:system-ui,sans-serif}
     body{padding:16px;box-sizing:border-box;background:#f5f6f7;--dsh-chat-content-width:768px;--dsh-composer-side-clearance:0px;--dsw-radius-xl:20px;--dsw-radius-md:8px;--dsw-radius-xs:4px;--dsw-alias-label-primary:#202124;--dsw-alias-label-tertiary:#787c85;--dsw-alias-label-secondary:#62666e;--dsw-alias-bg-overlay:#eef0f3;--dsw-specific-input-major:#fff;--dsw-alias-interactive-bg-hover:#eef0f3;--dsw-alias-interactive-bg-active:#e1e4e8;--dsw-alias-state-business-primary:#466ef6;--dsw-elevation-panel:0 0 0 1px #dfe1e5}
     body[data-theme=dark]{background:#17181b;--dsw-specific-input-major:#25262a;--dsw-alias-label-primary:#f2f2f3;--dsw-alias-label-tertiary:#aaaeb7;--dsw-alias-interactive-bg-hover:#35363b}
-    .fixture-button,button[data-fixture-button]{padding:8px 14px;border:1px solid #ddd;border-radius:10px;font:inherit}
     ${desktopCss}
   </style></head><body data-dsh-workspace-scene="chat"><div id="root"></div><script src="renderer.js"></script></body></html>`)
   const entry = join(temporary, 'main.cjs')
@@ -119,13 +105,13 @@ try {
         webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } })
       await window.loadFile(${JSON.stringify(join(temporary, 'index.html'))})
       const results = []
-      for (const width of [900, 540, 360]) for (const theme of ['light', 'dark']) {
-        window.setSize(width, 720)
+      for (const [width, height] of [[1280, 800], [1024, 700], [920, 660], [540, 720], [360, 720]]) for (const theme of ['light', 'dark']) {
+        window.setSize(width, height)
         const measured = await window.webContents.executeJavaScript('window.setup(' + JSON.stringify(theme) + ')')
         assert.deepEqual(measured, { headingInset: 20, rightInset: 20, topInset: 16, gap: '8px', closeWidth: 28,
           closeHeight: 28, closeRadius: '50%', iconWidth: 16, controlsInside: true, conversationInset: '0px' })
-        results.push({ width, theme, ...measured })
-        if (width === 900 && theme === 'light') writeFileSync(${JSON.stringify(join(evidence, 'question-panel.png'))}, (await window.webContents.capturePage()).toPNG())
+        results.push({ width, height, theme, ...measured })
+        if (width >= 920) writeFileSync(${JSON.stringify(evidence)} + '/question-' + theme + '-' + width + '.png', (await window.webContents.capturePage()).toPNG())
       }
       const actions = await window.webContents.executeJavaScript('window.checkActions()')
       assert.deepEqual(actions, { minimized: true, restored: true, enabled: true,

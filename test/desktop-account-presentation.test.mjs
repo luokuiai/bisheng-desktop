@@ -33,6 +33,7 @@ function runClient(source, dom, readPalette) {
   const { window } = dom
   vm.runInNewContext(source, {
     window, document: window.document, MutationObserver: window.MutationObserver,
+    setTimeout, clearTimeout,
     ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
     queueMicrotask: window.queueMicrotask.bind(window),
     getComputedStyle(node) {

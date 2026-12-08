@@ -155,7 +155,6 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     .replaceAll("import('/desktop-workspace/host-runtime.js')", 'Promise.resolve(hostRuntime)')
     .replace("import('/desktop-workspace/work-model-picker.js')", 'loadWorkModelPicker()')
     .replace("import('/desktop-workspace/pages.js')", 'getWorkspacePages()')
-    .replace("import('/desktop-workspace/xel.js')", 'Promise.resolve(null)')
   let hostBound = false
   new Function('hostRuntime', 'loadWorkspaceChrome', 'loadChatControls', 'loadWorkConversation', 'loadWorkModelPicker', 'getWorkspacePages', client)(
     { bindHost() { hostBound = true } },
@@ -400,20 +399,12 @@ it('renders the shared agents above the Work welcome only on a blank Harness con
   vi.stubGlobal('cancelAnimationFrame', vi.fn())
   vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
   const draw = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
-  const harness = await readFile('node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js', 'utf8')
-  const parts = ['conversationPhase', 'ConversationMainPanel', 'ConversationContent', 'HeroShell'].map(name => {
-    const start = harness.indexOf(`function ${name}(`)
-    expect(start).toBeGreaterThan(-1)
-    return harness.slice(start, harness.indexOf('\n\t\t}', start) + 4)
-  })
   const noop = () => null
-  const { ConversationMainPanel, ConversationContent } = runInNewContext(
-    parts.join('\n') + '\n;({ConversationMainPanel, ConversationContent})', {
-      react: React, react_jsx_runtime: {
+  const { ownedConversationFixture } = await import('./helpers/owned-conversation-fixture.mjs')
+  const { ConversationMainPanel, ConversationContent } = ownedConversationFixture({ ResizeObserver, requestAnimationFrame: animate, cancelAnimationFrame: () => {}, window: { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) } }, false, {
+      react: React, 'react/jsx-runtime': {
         ...jsx, jsxs: (tag, props) => (Array.isArray(props.children) ? jsx.jsxs : jsx.jsx)(tag, props)
-      }, ResizeObserver, CONTENT_SLOTS: {}, clsx: (...names) => names.filter(Boolean).join(' '),
-      ConversationRoot_module_css_default: {}, HeroShell_module_css_default: {}, HeroFish: noop,
-      WorkspaceChip: noop, ConversationSessionView: noop, NoConversationWidthControls: noop
+      }, '@deepseek-ai/dsh-client-ui-primitives': new Proxy({}, { get: () => noop }),
     })
   const render = blank => {
     const session = { blank, openState: 'open' }

@@ -1,0 +1,8 @@
+{
+  "name": "LUOKUI-AI",
+  "short_name": "LUOKUI-AI",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "icons": [{ "src": "/dsh-desktop-logo.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" }]
+}

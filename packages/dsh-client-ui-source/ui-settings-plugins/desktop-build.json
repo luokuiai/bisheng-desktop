@@ -1,0 +1,6 @@
+{
+  "hostModules": ["@deepseek-ai/dsh-client-ui-slots", "react/jsx-runtime", "react"],
+  "cssNames": {
+    "client/PluginsSettingsSection.module.css": "pbvGtq"
+  }
+}
