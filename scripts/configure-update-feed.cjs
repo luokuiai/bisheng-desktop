@@ -2,11 +2,16 @@
 module.exports = function configureUpdateFeed(context) {
   const config = context.packager.config
   const value = config.publish === null ? '' : process.env.BISHENG_UPDATE_URL?.trim()
-  config.extraMetadata = { ...config.extraMetadata, dshDesktopUpdatesEnabled: Boolean(value) }
+  const enterpriseFeed = config.publish !== null && !value
+  config.extraMetadata = {
+    ...config.extraMetadata,
+    dshDesktopUpdatesEnabled: Boolean(value) || enterpriseFeed,
+    dshDesktopUpdateSource: enterpriseFeed ? 'enterprise' : 'packaged'
+  }
   if (config.publish === null) return
 
   if (!value) {
-    // Keep generating release YAML; this build's embedded policy disables all online checks.
+    // The runtime selects the saved enterprise gateway; still export release YAML.
     config.publish = [{ provider: 'generic', url: '' }]
     return
   }

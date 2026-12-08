@@ -3888,7 +3888,7 @@ async function bootstrap(): Promise<void> {
   } else {
     await launchHarness()
   }
-  if (!developmentBuild) startUpdateManager()
+  if (!developmentBuild) startUpdateManager({ enterpriseAccount: enterpriseDesktop })
 }
 
 if (isDaemonLaunch(process.env, process.platform)) {

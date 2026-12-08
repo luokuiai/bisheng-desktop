@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { MacUpdater } from './mac-updater'
 import type { WindowsUpdater } from './windows-updater'
 import type { UpdateStatus } from '../../shared/contracts'
+import { enterpriseUpdateFeed } from './enterprise-feed'
 import {
   shouldCheckAfterResume,
   supportsAutoUpdates,
@@ -44,6 +45,15 @@ let skipLoaded = false
 let manualCheck = false
 let manualCheckRequested = false
 let packagedFeedEnabled: boolean | undefined
+let usesEnterpriseFeed = false
+let enterpriseBase: (() => string | undefined) | undefined
+let checkedFeed: string | undefined
+interface EnterpriseUpdateAccount {
+  snapshot(): { connected: boolean; base?: string }
+  subscribe(listener: (state: { connected: boolean; base?: string }) => void): () => void
+}
+let enterpriseAccount: EnterpriseUpdateAccount | undefined
+let unsubscribeEnterprise: (() => void) | undefined
 
 export function getUpdateStatus(): UpdateStatus {
   return { ...status, locale: updateLocale?.(), downloadMode: 'in-app' }
@@ -64,6 +74,7 @@ export function registerUpdateHandlers(options: { locale?: () => 'en' | 'zh'; as
     if (!options.assertTrusted) throw new Error('The update install handler requires a trusted main-window sender.')
     options.assertTrusted(event)
     if (status.phase !== 'downloaded') throw new Error('No downloaded update is ready to install.')
+    assertCurrentFeed()
     if (installQuitRequested) return
     installQuitRequested = true
     return autoUpdater.installDownloadedUpdate().catch(error => {
@@ -102,8 +113,10 @@ export function skipUpdate(version: unknown): UpdateStatus {
   return getUpdateStatus()
 }
 
-export function startUpdateManager(): void {
+export function startUpdateManager(options: { enterpriseBase?: () => string | undefined; enterpriseAccount?: EnterpriseUpdateAccount } = {}): void {
   if (started) return
+  enterpriseAccount = options.enterpriseAccount
+  enterpriseBase = options.enterpriseBase ?? (() => enterpriseAccount?.snapshot().base)
   started = true
 
   if (!supportsUpdates()) {
@@ -124,10 +137,22 @@ export function startUpdateManager(): void {
     }
     configureUpdater()
   })().catch(error => transition({ type: 'error', message: errorMessage(error) }))
-  startupTimer = setTimeout(
-    () => void checkForUpdates(false, 'startup'),
-    UPDATE_STARTUP_DELAY_MS + Math.random() * UPDATE_STARTUP_JITTER_MS
-  )
+  if (usesEnterpriseFeed && enterpriseAccount) {
+    let connectedBase: string | undefined
+    const onAccountChange = (state: { connected: boolean; base?: string }): void => {
+      const nextBase = state.connected ? state.base : undefined
+      if (nextBase === connectedBase) return
+      connectedBase = nextBase
+      if (nextBase) void checkForUpdates(false, 'startup')
+    }
+    unsubscribeEnterprise = enterpriseAccount.subscribe(onAccountChange)
+    onAccountChange(enterpriseAccount.snapshot())
+  } else {
+    startupTimer = setTimeout(
+      () => void checkForUpdates(false, 'startup'),
+      UPDATE_STARTUP_DELAY_MS + Math.random() * UPDATE_STARTUP_JITTER_MS
+    )
+  }
   intervalTimer = setInterval(() => void checkForUpdates(), UPDATE_CHECK_INTERVAL_MS)
   powerMonitor.on('resume', checkAfterResume)
 }
@@ -157,6 +182,25 @@ export async function checkForUpdates(manual = false, source: UpdateStatus['sour
     await checkPromise
     return getUpdateStatus()
   }
+  // Wait for restored credentials or login before background checks. Manual
+  // checks remain available against the saved enterprise gateway address.
+  if (!manual && usesEnterpriseFeed && enterpriseAccount && !enterpriseAccount.snapshot().connected) {
+    return getUpdateStatus()
+  }
+  try {
+    if (usesEnterpriseFeed) {
+      const feed = enterpriseUpdateFeed(enterpriseBase?.())
+      if (feed !== checkedFeed) {
+        if (openingDownload) return getUpdateStatus()
+        autoUpdater.setFeedURL({ provider: 'generic', url: feed })
+        checkedFeed = feed
+        transition({ type: 'reset' })
+      }
+    }
+  } catch (error) {
+    transition({ type: 'error', message: errorMessage(error) }, manual)
+    return getUpdateStatus()
+  }
   if (openingDownload || status.phase === 'downloaded' || (!manual && status.phase === 'available')) {
     if (manual) {
       manualCheck = true
@@ -171,6 +215,7 @@ export async function checkForUpdates(manual = false, source: UpdateStatus['sour
   lastCheckedAt = Date.now()
   checkPromise = (async () => {
     await autoUpdater.checkForUpdates()
+    assertCurrentFeed()
   })()
   try {
     await checkPromise
@@ -192,8 +237,10 @@ export async function openUpdateDownload(): Promise<UpdateStatus> {
   if (!canOpen() || status.availableVersion !== expectedVersion || openingDownload) return getUpdateStatus()
   openingDownload = true
   try {
+    assertCurrentFeed()
     transition({ type: 'downloading' })
     await autoUpdater.downloadUpdate()
+    assertCurrentFeed()
     transition({ type: 'downloaded' })
   } catch (error) {
     transition({ type: 'error', message: errorMessage(error) }, true)
@@ -204,6 +251,8 @@ export async function openUpdateDownload(): Promise<UpdateStatus> {
 }
 
 export function stopUpdateManager(): void {
+  unsubscribeEnterprise?.()
+  unsubscribeEnterprise = undefined
   if (startupTimer) clearTimeout(startupTimer)
   if (intervalTimer) clearInterval(intervalTimer)
   startupTimer = undefined
@@ -264,12 +313,20 @@ function supportsUpdates(): boolean {
       const metadata: unknown = JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))
       packagedFeedEnabled = typeof metadata === 'object' && metadata !== null &&
         'dshDesktopUpdatesEnabled' in metadata && metadata.dshDesktopUpdatesEnabled === true
+      usesEnterpriseFeed = packagedFeedEnabled && typeof metadata === 'object' && metadata !== null &&
+        'dshDesktopUpdateSource' in metadata && metadata.dshDesktopUpdateSource === 'enterprise'
     } catch (error) {
       console.warn('[updater] Could not read packaged update policy; online updates disabled.', error)
       packagedFeedEnabled = false
     }
   }
   return packagedFeedEnabled
+}
+
+function assertCurrentFeed(): void {
+  if (usesEnterpriseFeed && enterpriseUpdateFeed(enterpriseBase?.()) !== checkedFeed) {
+    throw new Error('The enterprise login URL changed. Check for updates again before downloading or installing.')
+  }
 }
 
 function errorMessage(error: unknown): string {

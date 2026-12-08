@@ -49,7 +49,8 @@ it.each(feedCases)('embeds the build-time feed and enablement for $platform with
   await beforePack({ packager, electronPlatformName: platform })
   const transform = createTransformer(projectRoot, config, config.extraMetadata)
   const metadata = JSON.parse(await transform(path.join(projectRoot, 'package.json')))
-  expect(metadata.dshDesktopUpdatesEnabled).toBe(Boolean(value?.trim()))
+  expect(metadata.dshDesktopUpdatesEnabled).toBe(true)
+  expect(metadata.dshDesktopUpdateSource).toBe(value?.trim() ? 'packaged' : 'enterprise')
   // A user's launch environment cannot change the URL already embedded by packaging.
   vi.stubEnv('BISHENG_UPDATE_URL', undefined)
   const handlers = []
