@@ -168,20 +168,6 @@ window.__ModuleLoader__.load({
       }) : fallback
     }
 
-    function subscribeWorkspaceToolbar(listener) {
-      document.addEventListener('luokui:workspace-right-sidebar-slot-ready', listener)
-      return () => document.removeEventListener('luokui:workspace-right-sidebar-slot-ready', listener)
-    }
-
-    function workspaceSessionToolbar() {
-      return document.querySelector('[data-workspace-session-toolbar]')
-    }
-
-    function WorkSessionToolbar({ row }) {
-      const toolbar = React.useSyncExternalStore(subscribeWorkspaceToolbar, workspaceSessionToolbar)
-      return toolbar ? require('react-dom').createPortal(row, toolbar) : row
-    }
-
     function ConversationBrandTitle({ navigation, services, t }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
       const showArt = state.workspacePath === '/chat' && state.mode === 'work' && !state.panelOpen && Boolean(services)
@@ -2410,9 +2396,6 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         name: 'conversation.input.model.picker', id: 'desktop-work-model-picker',
         inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS) })
       }, WorkModelPickerSeat))
-      ctx.slots.inject('conversation.session.header.toolbar', () => ctx.slots.register({
-        name: 'conversation.session.header.toolbar', id: 'desktop-work-session-toolbar'
-      }, WorkSessionToolbar))
       ctx.slots.inject('sidebar.workspaces.title', () => ctx.slots.register({ name: 'sidebar.workspaces.title', inject: () => ({ t: ctx.locale.bind(MODES_NS) }) }, ({ flat, t }) => t(flat ? 'all' : 'projects')))
       ctx.slots.inject('desktop.mode.content', () => ctx.slots.register({ name: 'desktop.mode.content', id: 'desktop-chat-work', inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS), locale: ctx.locale, slots: ctx.slots, shortcuts: ctx.get?.('shortcuts'), botSidebarText: ctx.locale.bind(BOT_SIDEBAR_NS) }) }, DesktopModeSeat))
       ctx.slots.inject('sidebar.workspaces.collection', () => ctx.slots.register({ name: 'sidebar.workspaces.collection', id: 'desktop-shared-collection', inject: () => ({ navigation, botNavigation, t: ctx.locale.bind(MODES_NS), deleteText: ctx.locale.bind(CLOUD_DELETE_NS) }) }, SharedCollection))

@@ -186,9 +186,9 @@ try {
       console.log('Checked ' + sidebarFrames + ' rendered sidebar transition frames')
       const workCaption = await run(
         '(() => { document.body.dataset.dshWorkspaceScene = "chat"; delete document.body.dataset.dshWorkspaceNative;' +
-        'const toolbar = document.querySelector(".dshWorkspaceToolbar"); toolbar.insertAdjacentHTML("afterbegin", "<span class=dshModeDragHole></span><div data-workspace-session-toolbar><button>Inspector</button></div>");' +
+        'const toolbar = document.querySelector(".dshWorkspaceToolbar"); toolbar.insertAdjacentHTML("afterbegin", "<span class=dshModeDragHole></span><div data-workspace-right-sidebar-slot><button>Inspector</button></div>");' +
         'toolbar.insertAdjacentHTML("afterend", "<div class=dshModes><div class=dshWorkspaceModePicker><span class=dshChatSegment><button>Work</button></span></div></div>");' +
-        'return [toolbar, toolbar.querySelector(".dshModeDragHole"), toolbar.querySelector("[data-workspace-session-toolbar]"), toolbar.querySelector("[data-workspace-session-toolbar] button"), document.querySelector(".dshWorkspaceModePicker"), document.querySelector(".dshChatSegment")].map(e => getComputedStyle(e).webkitAppRegion) })()')
+        'return [toolbar, toolbar.querySelector(".dshModeDragHole"), toolbar.querySelector("[data-workspace-right-sidebar-slot]"), toolbar.querySelector("[data-workspace-right-sidebar-slot] button"), document.querySelector(".dshWorkspaceModePicker"), document.querySelector(".dshChatSegment")].map(e => getComputedStyle(e).webkitAppRegion) })()')
       assert.deepEqual(workCaption, ['drag', 'no-drag', 'none', 'no-drag', 'none', 'no-drag'], 'Only the visible Work caption controls exclude drag input')
       const pluginCaption = await run(
         '(() => { document.body.dataset.dshWorkspaceScene = "workspace";' +
