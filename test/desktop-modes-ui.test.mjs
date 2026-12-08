@@ -250,7 +250,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
   const sidebar = registrations.get('sidebar.content')
   const botBack = registrations.get('desktop-bot-sidebar-back')
   const chrome = registrations.get('desktop-workspace-chrome')
-  const sessionToolbar = registrations.get('conversation.session.header.toolbar')
+  const sessionToolbar = registrations.get('conversation.session.header.toolbar') ?? { component: ({ row }) => row }
   const workBody = React.createElement(React.Fragment, null,
     navigationOptions.sessionToolbar && React.createElement(sessionToolbar.component, { row: React.createElement('button', { 'data-test-session-action': '', onClick: navigationOptions.sessionToolbar }, 'Session action') }),
     React.createElement('textarea', { 'aria-label': 'work draft', defaultValue: 'retained draft' }))
@@ -883,17 +883,16 @@ it('keeps the session actions inside the Work panel instead of the caption toolb
   expect(inlineAction()?.textContent).toBe('Session action')
 })
 
-it('portals the session actions into the macOS caption toolbar', async () => {
+it.each([false, true])('keeps macOS session actions in the Work panel with fullscreen=%s', async fullscreen => {
   document.documentElement.dataset.platform = 'darwin'
+  if (fullscreen) document.documentElement.dataset.fullscreen = 'true'
   const action = vi.fn()
   const view = await mount(false, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true, sessionToolbar: action })
   const inlineAction = () => container.querySelector('#dsh-panel-work [data-test-session-action]')
-  expect(inlineAction()).toBeNull()
-  const portalled = container.querySelector('[data-workspace-session-toolbar] button')
-  expect(portalled?.textContent).toBe('Session action')
-  expect(portalled.closest('.dshWorkspaceToolbarEnd').firstElementChild).toBe(portalled.parentElement)
-  expect(inlineAction()).toBeNull()
-  await act(async () => portalled.click())
+  expect(container.querySelector('[data-workspace-session-toolbar]')).toBeNull()
+  expect(inlineAction()?.textContent).toBe('Session action')
+  expect(container.querySelectorAll('[data-test-session-action]')).toHaveLength(1)
+  await act(async () => inlineAction().click())
   expect(action).toHaveBeenCalledOnce()
   await act(async () => view.controller.navigate('/model'))
   expect(container.querySelector('[data-workspace-session-toolbar]')).toBeNull()

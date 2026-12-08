@@ -282,7 +282,7 @@ body[data-dsh-workspace-scene] :is(.dshWorkspaceToolbar,.dshWorkspaceDirectory,.
   color: var(--dsw-alias-label-primary);
   font-family: var(--font-inter), 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
-:is(.dshWorkspaceToolbar,.dshWorkspaceRail,.dshWorkspaceDirectory) button:where(:not([data-workspace-session-toolbar] *)) {
+:is(.dshWorkspaceToolbar,.dshWorkspaceRail,.dshWorkspaceDirectory) button {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -297,12 +297,12 @@ body[data-dsh-workspace-scene] :is(.dshWorkspaceToolbar,.dshWorkspaceDirectory,.
   cursor: pointer;
   -webkit-app-region: no-drag;
 }
-:is(.dshWorkspaceToolbar,.dshWorkspaceRail,.dshWorkspaceDirectory) button:where(:not([data-workspace-session-toolbar] *)):hover { background: var(--dsw-alias-interactive-bg-hover); }
-:is(.dshWorkspaceToolbar,.dshWorkspaceRail,.dshWorkspaceDirectory) button:where(:not([data-workspace-session-toolbar] *)):focus-visible {
+:is(.dshWorkspaceToolbar,.dshWorkspaceRail,.dshWorkspaceDirectory) button:hover { background: var(--dsw-alias-interactive-bg-hover); }
+:is(.dshWorkspaceToolbar,.dshWorkspaceRail,.dshWorkspaceDirectory) button:focus-visible {
   outline: 2px solid var(--dsw-alias-state-business-primary);
   outline-offset: -2px;
 }
-:is(.dshWorkspaceToolbar,.dshWorkspaceRail,.dshWorkspaceDirectory) svg:where(:not([data-workspace-session-toolbar] *)) { width: 17px; height: 17px; flex: none; }
+:is(.dshWorkspaceToolbar,.dshWorkspaceRail,.dshWorkspaceDirectory) svg { width: 17px; height: 17px; flex: none; }
 .dshWorkspaceToolbar {
   --dsh-toolbar-start: 16px;
   --dsh-toolbar-end: 16px;
@@ -407,27 +407,7 @@ html[data-dsh-modal-open] .dshWorkspaceToolbar { -webkit-app-region: no-drag; }
 .dshWorkspaceToolbarStart,.dshWorkspaceToolbarEnd,.dshWorkspaceTools { display:flex; align-items:center; min-width:0; }
 .dshWorkspaceToolbarStart { box-sizing: border-box; flex: none; gap: 12px; }
 .dshWorkspaceToolbarEnd { flex: 1; gap: 8px; }
-/* Keep the navigation button under the pointer while toggling. A conversation
-   title starts over its own content column, past both navigation lists. */
-body[data-dsh-workspace-scene=chat] .pI_x6G_frame:not([data-rightbar-fullscreen]) .dshWorkspaceToolbarStart:has(+ .dshWorkspaceToolbarEnd [data-workspace-session-toolbar]) {
-  min-inline-size: max(30px, calc(var(--dsh-workspace-nav-width) + var(--dsh-workspace-context-width) - var(--dsh-toolbar-start)));
-  transition: min-inline-size var(--dsh-workspace-motion);
-}
-[data-workspace-session-toolbar] { flex: 1; min-width: 0; }
-html:not([data-platform=darwin]) [data-workspace-session-toolbar] { -webkit-app-region: no-drag; }
-[data-workspace-session-toolbar] .wSkVaW_titleRow { padding-inline-start: 0; }
-[data-workspace-session-toolbar] .wSkVaW_headerCorner { margin-inline-end: 0; }
 .dshWorkspaceTools { gap: 5px; margin-inline-start: auto; }
-.dshWorkspaceToolbarEnd:has([data-workspace-session-toolbar] [data-sidebar-right-expand]) .dshWorkspaceTools {
-  margin-inline-end: 36px;
-}
-.dshWorkspaceToolbar [data-workspace-session-toolbar] [data-conversation-header-corner]:has([data-sidebar-right-expand]) {
-  position: absolute;
-  inset-block-start: 50%;
-  inset-inline-end: var(--dsh-toolbar-end);
-  translate: 0 -50%;
-  margin: 0;
-}
 html:not([data-windows-titlebar]:not([data-fullscreen])) body[data-dsh-workspace-scene=chat] .pI_x6G_frame .dshWorkspaceToolbar {
   right: anchor(--dsh-workspace-dock left, 0px);
 }
