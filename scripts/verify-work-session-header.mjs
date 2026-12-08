@@ -24,7 +24,9 @@ try {
   const modeCss = desktop.match(/function installDesktopModes\(ctx(?:, services)?\)[\s\S]*?style\.textContent = `([\s\S]*?)`/)
   assert.ok(modeCss)
   const css = await Promise.all(['workspace-chrome.css', 'work-conversation.css'].map(name => readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static', name), 'utf8')))
-  const marks = await Promise.all(['luokui-ai-logo.png', 'luokui-ai-logo-dark.png'].map(async name => 'data:image/png;base64,' + (await readFile(join(root, '.build/desktop-workspace', name))).toString('base64')))
+  const chromeSource = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.js'), 'utf8')
+  const markNames = ['luokui-ai-logo.png', ...(chromeSource.includes('dshWorkspaceNavMarkDark') ? ['luokui-ai-logo-dark.png'] : [])]
+  const marks = await Promise.all(markNames.map(async name => 'data:image/png;base64,' + (await readFile(join(root, '.build/desktop-workspace', name))).toString('base64')))
   const html = join(temporary, 'index.html')
   await writeFile(html, `<!doctype html><html data-platform="darwin"><head><meta charset="utf-8"><style>
     ${JSON.parse(headerCss[1])}\n${modeCss[1]}\n${css.join('\n')}
@@ -79,8 +81,9 @@ try {
             </header><div className="fixture-message">我会起草一份日常工作通知，并整理成可编辑的 Word 文档。</div>
           </div></div></section>
         </div></main></>))
-      document.querySelector('.dshWorkspaceNavMarkLight').src = ${JSON.stringify(marks[0])}
-      document.querySelector('.dshWorkspaceNavMarkDark').src = ${JSON.stringify(marks[1])}
+      document.querySelectorAll('.dshWorkspaceNavBrand img').forEach(image => {
+        image.src = image.classList.contains('dshWorkspaceNavMarkDark') ? ${JSON.stringify(marks[1] ?? marks[0])} : ${JSON.stringify(marks[0])}
+      })
     }
   ` }, outfile: join(temporary, 'renderer.js'), bundle: true, platform: 'browser' })
   const entry = join(temporary, 'main.cjs')
