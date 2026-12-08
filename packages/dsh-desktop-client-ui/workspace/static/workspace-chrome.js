@@ -137,10 +137,6 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
     const railRef = React.useRef(null)
     const scene = native ? 'workspace' : workspaceScene(path)
     const surface = native ? nativeSurfaces.get(path) : undefined
-    // Only the macOS caption hosts the conversation header. Windows keeps it in
-    // the chat card so the AI chat top stays under the caption row.
-    const captionSessionToolbar = document.documentElement.dataset.platform === 'darwin'
-    const sessionToolbar = captionSessionToolbar && scene === 'chat' && state.mode === 'work' && state.nativeWork && !state.panelOpen
     const accountPlacement = compact ? 'compact' : 'expanded'
     const toggle = () => {
       if ((compact ? railRef.current : navRef.current)?.contains(document.activeElement)) {
@@ -170,7 +166,7 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
       const signal = () => document.dispatchEvent(new Event('luokui:workspace-right-sidebar-slot-ready'))
       signal()
       return () => queueMicrotask(signal)
-    }, [sessionToolbar])
+    }, [])
     React.useLayoutEffect(() => {
       const signal = () => document.dispatchEvent(new Event('luokui:workspace-account-slot-ready'))
       signal()
@@ -199,7 +195,7 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
     // Windows keeps the switch in the card content, so it needs no hole.
     const headerRef = React.useRef(null)
     React.useLayoutEffect(() => {
-      if (scene !== 'chat' || !captionSessionToolbar) return
+      if (scene !== 'chat' || document.documentElement.dataset.platform !== 'darwin') return
       const header = headerRef.current
       if (!header) return
       // The measured drag hole is an enhancement for real Chromium pages; the
@@ -279,7 +275,6 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
           }),
           path.startsWith('/templates/') && tool('templates', t('templates'), () => navigate('/templates'))),
         h('div', { className: 'dshWorkspaceToolbarEnd' },
-          sessionToolbar && h('div', { 'data-workspace-session-toolbar': '' }),
           h('div', { className: 'dshWorkspaceTools' },
             h('span', { 'data-workspace-actions-slot': '', className: 'dshWorkspacePortal dshWorkspaceActions' }),
             h('span', { 'data-workspace-right-sidebar-slot': '' })))),

@@ -59,13 +59,12 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-chat:not([hidden]) {
 html[data-platform=darwin] .dshModes > .dshWorkspaceModePicker { -webkit-app-region: initial; }
 /* macOS: the switch sits in the caption row so the chat card starts at the
    window edge. The strip stays click-through (only the switch takes input) and
-   paints above the toolbar, which keeps its own buttons reachable. Windows keeps
-   both the switch and the conversation header inside the card. */
+   paints above the toolbar, which keeps its own buttons reachable. The Work
+   conversation header stays in the card below the switch on both platforms. */
 html[data-platform=darwin] body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
   top: calc(anchor(top) - var(--dsh-workspace-bar));
   height: var(--dsh-workspace-bar);
-  /* Above the shell overlay layer (z-index 20) that hosts the toolbar and its
-     session title row, otherwise that row swallows the switch's clicks. */
+   /* Above the shell overlay layer (z-index 20) that hosts the toolbar. */
   z-index: 30;
 }
 html[data-platform=darwin][data-dsh-modal-open] .dshWorkspaceModePicker { display: none; }
@@ -202,9 +201,6 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > sectio
 body[data-dsh-workspace-scene=chat] .wSkVaW_headerBlank {
   height: 48px;
   min-height: 48px;
-}
-body[data-dsh-workspace-scene=chat]:has([data-workspace-session-toolbar] .wSkVaW_titleRow) #dsh-panel-work .wSkVaW_header:not(:has(.wSkVaW_titleRow, [data-conversation-tabs])) {
-  display: none;
 }
 .dshWorkChatBlankTitle {
   display: none;

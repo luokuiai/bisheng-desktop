@@ -81,7 +81,7 @@ it('starts each workspace compact and retains manual changes while navigating in
   chat.click()
   expect(navigation.navigate).toHaveBeenLastCalledWith('/chat')
   await render('/chat')
-  expect(toolbar.querySelector('[data-workspace-session-toolbar]')).not.toBeNull()
+  expect(toolbar.querySelector('[data-workspace-session-toolbar]')).toBeNull()
   expect(toolbar.querySelector('[data-workspace-actions-slot]')).toBe(actions)
   expect(toolbar.querySelector('[data-workspace-right-sidebar-slot]')).toBe(right)
   toolbar.querySelector('[data-workspace-actions-slot] button').click()
@@ -749,31 +749,6 @@ it('hides the header identity on desktop workspace pages while leaving the foote
     expect(getComputedStyle(container.querySelector('[data-account=footer]')).display).not.toBe('none')
     await render('/templates/finance')
     expect(getComputedStyle(container.querySelector('[data-account=top]')).display).not.toBe('none')
-  } finally {
-    sheet.remove()
-  }
-})
-
-it('reserves the toolbar end for the native right sidebar button only while it is present', async () => {
-  const sheet = document.head.appendChild(document.createElement('style'))
-  try {
-    sheet.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
-    container.innerHTML = `
-      <header class="dshWorkspaceToolbar">
-        <div class="dshWorkspaceToolbarEnd">
-          <div data-workspace-session-toolbar>
-            <div data-conversation-header-corner><button data-sidebar-right-expand></button></div>
-          </div>
-          <div class="dshWorkspaceTools"></div>
-        </div>
-      </header>`
-    const corner = container.querySelector('[data-conversation-header-corner]')
-    const tools = container.querySelector('.dshWorkspaceTools')
-    expect(getComputedStyle(corner).position).toBe('absolute')
-    expect(getComputedStyle(tools).marginInlineEnd).toBe('36px')
-    corner.firstElementChild.remove()
-    expect(getComputedStyle(corner).position).not.toBe('absolute')
-    expect(getComputedStyle(tools).marginInlineEnd).not.toBe('36px')
   } finally {
     sheet.remove()
   }
