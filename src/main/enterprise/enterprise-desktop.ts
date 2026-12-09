@@ -29,6 +29,7 @@ export interface EnterpriseDesktopRuntime {
 
 export async function startEnterpriseDesktop(options: {
   desktopVersion?: string
+  configuredBase?: string
   activateDesktop?: () => Promise<void> | void
   userDataPath: string
   safeStorage: SafeStorageCryptoAdapter
@@ -56,6 +57,7 @@ export async function startEnterpriseDesktop(options: {
       }
     },
     desktopVersion: options.desktopVersion,
+    configuredBase: options.configuredBase,
     activateDesktop: options.activateDesktop,
     vault,
     fetchImpl: options.fetchImpl,
