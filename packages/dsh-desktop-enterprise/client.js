@@ -711,9 +711,9 @@ window.__ModuleLoader__.load({
 
     function readLastBase() {
       try {
-        return localStorage.getItem(LAST_BASE_KEY) || ''
+        return localStorage.getItem(LAST_BASE_KEY) || undefined
       } catch {
-        return ''
+        return undefined
       }
     }
 
@@ -907,8 +907,9 @@ window.__ModuleLoader__.load({
         const next = await api('/api/enterprise.state')
         applyAccountState(next)
         if (!next.configuredBase && next.base) {
-          setBase(next.base)
-          rememberBase(next.base)
+          // Reopening an in-progress form restores its target without replacing a new draft.
+          setBase(current => next.phase === 'authorizing' ? current ?? next.base : next.base)
+          if (next.phase !== 'authorizing') rememberBase(next.base)
         }
         return next
       }, [applyAccountState])
@@ -986,7 +987,7 @@ window.__ModuleLoader__.load({
 
       const connected = state?.connected === true
       const configuredBase = state?.configuredBase
-      const base = configuredBase ?? manualBase
+      const base = configuredBase ?? manualBase ?? state?.defaultBase ?? ''
       const models = Array.isArray(state?.models) ? state.models : []
       const language = readUiLanguage()
 
@@ -1057,12 +1058,13 @@ window.__ModuleLoader__.load({
                       return
                     }
                     const result = await api('/api/enterprise.login.start', { base: inspected.base })
+                    if (!configuredBase) setBase(result.base)
                     openAuthorization(result)
                     await refreshState()
                   })
                 }, state?.phase === 'authorizing' ? t('loginAgain') : t('login')))))
 
-      const manualFallback = !connected && manualFallbackReady
+      const manualFallback = !connected && manualFallbackReady && base === state?.base
         ? h('div', { className: 'dshEnterpriseManual' },
           h('p', { className: 'dshEnterpriseLoginHelp' }, t('manualHelp')),
           h(Input, {

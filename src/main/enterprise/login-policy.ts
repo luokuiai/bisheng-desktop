@@ -1,10 +1,19 @@
 import { app } from 'electron'
 
-declare const __DSH_ENTERPRISE_PLATFORM_ORIGIN__: string
+interface EnterpriseLoginBuild {
+  configuredBase?: string
+  defaultBase?: string
+}
+
+declare const __DSH_ENTERPRISE_LOGIN_BUILD__: EnterpriseLoginBuild
+
+export function enterpriseLoginBuild(): EnterpriseLoginBuild {
+  // Source development and tests do not consume a packaged login policy.
+  return app.isPackaged && typeof __DSH_ENTERPRISE_LOGIN_BUILD__ !== 'undefined'
+    ? __DSH_ENTERPRISE_LOGIN_BUILD__
+    : {}
+}
 
 export function builtInEnterprisePlatformOrigin(): string | undefined {
-  // Tests can load the source without Vite's build-time replacement.
-  return app.isPackaged && typeof __DSH_ENTERPRISE_PLATFORM_ORIGIN__ !== 'undefined'
-    ? __DSH_ENTERPRISE_PLATFORM_ORIGIN__ || undefined
-    : undefined
+  return enterpriseLoginBuild().configuredBase
 }

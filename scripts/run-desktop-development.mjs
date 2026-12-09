@@ -45,6 +45,9 @@ function prepareMacDevelopmentApp(electron) {
 }
 
 const env = { ...process.env }
+// The repository suppresses npm's raw argument banner. Keep that setting out
+// of the app's development environment so its pnpm subprocesses report errors.
+if (env.npm_config_loglevel === 'silent') delete env.npm_config_loglevel
 if (process.platform === 'darwin' && !env.ELECTRON_EXEC_PATH) {
   env.ELECTRON_EXEC_PATH = prepareMacDevelopmentApp(require('electron'))
 }

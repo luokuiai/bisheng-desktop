@@ -12,7 +12,9 @@ it('prepares only the PPT runtime before focused Windows regressions', async () 
 
   expect(packageJson.scripts['pretest:windows']).toBe('npm run ppt:build')
   expect(packageJson.scripts.pretest).toBe('npm run workspace:prepare && npm run reference-icons:prepare && npm run office:prepare && npm run ppt:build')
-  expect(packageJson.scripts.build).toContain('npm run office:prepare')
+  expect(packageJson.scripts.build).toBe('node scripts/desktop-build.mjs build')
+  const buildScript = await readFile(path.join(projectRoot, 'scripts/desktop-build.mjs'), 'utf8')
+  expect(buildScript).toContain("['workspace:prepare', 'reference-icons:prepare', 'office:prepare', 'ppt:build']")
 })
 
 it('defaults Windows to focused regressions and makes recovery UI an explicit dispatch check', async () => {

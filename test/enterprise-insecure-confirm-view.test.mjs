@@ -248,6 +248,24 @@ it('displays and submits the locked address ahead of the saved address', async (
   expect(requests.find(item => item.path === '/api/enterprise.base.inspect')?.body).toEqual({ base: SERVICE })
 })
 
+it('prefills an editable build origin for a fresh account and gives the saved manual address priority', async () => {
+  const defaultBase = 'https://platform.example.test'
+  const { document: page, requests, click } = await mountEnterprise({ ...idleAccount(), base: undefined, defaultBase })
+  const address = page.querySelector('input[type="url"]')
+  expect(address.value).toBe(defaultBase)
+  expect(address.disabled).toBe(false)
+  expect(page.defaultView.localStorage.getItem('dshDesktopEnterprise.lastBase')).toBeNull()
+  await click('在浏览器中登录')
+  expect(requests.find(item => item.path === '/api/enterprise.base.inspect')?.body).toEqual({ base: defaultBase })
+})
+
+it('restores a remembered manual address for editable builds', async () => {
+  const lastBase = 'https://chosen.example.test'
+  const { document: page } = await mountEnterprise({ ...idleAccount(), base: undefined, defaultBase: 'https://platform.example.test' }, { lastBase })
+  expect(page.querySelector('input[type="url"]').value).toBe(lastBase)
+  expect(page.querySelector('input[type="url"]').disabled).toBe(false)
+})
+
 it('ignores a same-origin login link while browser sign-in is already in progress', async () => {
   const { text, requests, deliverLoginLink } = await mountEnterprise({
     ...idleAccount(),
