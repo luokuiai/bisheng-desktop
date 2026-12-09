@@ -283,11 +283,6 @@ jobs:
             .build/ppt-runtime
           key: shared-runtime-assets-v2-${{ hashFiles('scripts/office-runtime/**', 'packages/dsh-desktop-office/**', 'packages/ppt-runtime/**', 'scripts/ppt/**', 'package-lock.json') }}
       - run: npm run typecheck
-      - name: Configure enterprise login for release
-        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))
-        env:
-          BISHENG_ENTERPRISE_LOGIN_CONFIG: ${{ secrets.BISHENG_ENTERPRISE_LOGIN_CONFIG }}
-        run: node -e "require('node:fs').writeFileSync('enterprise-login.config.json', process.env.BISHENG_ENTERPRISE_LOGIN_CONFIG || '')"
       - name: Build macOS application once
         env:
           DESKTOP_BUILD_MODE: ${{ (github.ref_type == 'tag' || inputs.mode == 'signed' || inputs.mode == 'prerelease') && 'production' || 'development' }}
@@ -393,11 +388,6 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'signed' && inputs.signed_version != ''
         run: npm version --no-git-tag-version --allow-same-version "${{ inputs.signed_version }}"
       - run: npm ci --prefer-offline
-      - name: Configure enterprise login for release
-        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))
-        env:
-          BISHENG_ENTERPRISE_LOGIN_CONFIG: ${{ secrets.BISHENG_ENTERPRISE_LOGIN_CONFIG }}
-        run: node -e "require('node:fs').writeFileSync('enterprise-login.config.json', process.env.BISHENG_ENTERPRISE_LOGIN_CONFIG || '')"
       - name: Build Windows application once
         env:
           DESKTOP_BUILD_MODE: ${{ (github.ref_type == 'tag' || inputs.mode == 'signed' || inputs.mode == 'prerelease') && 'production' || 'development' }}

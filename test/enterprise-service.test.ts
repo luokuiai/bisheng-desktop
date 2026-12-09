@@ -29,7 +29,7 @@ function memorySafeStorage(): SafeStorageCryptoAdapter {
 
 async function createService(
   fetchImpl: EnterpriseFetch = createEnterpriseFetch(globalThis.fetch),
-  options: Pick<EnterpriseServiceOptions, 'desktopVersion' | 'activateDesktop' | 'now' | 'startCallback' | 'configuredBase'> = {}
+  options: Pick<EnterpriseServiceOptions, 'desktopVersion' | 'activateDesktop' | 'now' | 'startCallback' | 'configuredBase' | 'defaultBase'> = {}
 ) {
   const directory = await mkdtemp(join(tmpdir(), 'enterprise-service-'))
   const vault = new SecureEnterpriseCredentialVault(join(directory, ENTERPRISE_VAULT_FILENAME), memorySafeStorage())
@@ -105,6 +105,27 @@ describe('enterprise service login loop', () => {
     expect(fetchImpl.mock.calls.every(([url]) => new URL(url).origin === origin)).toBe(true)
     expect(service.snapshot()).toMatchObject({ connected: true, base: origin, configuredBase: origin })
     expect((await vault.read()).session?.base).toBe(origin)
+  })
+
+  it('publishes a default without restricting authentication or persisted accounts to that address', async () => {
+    const platform = createMockEnterpriseServer({ port: 0 })
+    const selected = await platform.listen()
+    cleanups.push(async () => platform.close())
+    const fetchImpl = vi.fn(createEnterpriseFetch(globalThis.fetch))
+    const defaultBase = 'https://platform.example.test'
+    const { service, vault } = await createService(fetchImpl, { defaultBase })
+    expect(service.snapshot()).toMatchObject({ defaultBase, connected: false })
+    expect(service.snapshot().configuredBase).toBeUndefined()
+    await expect(service.inspectBase(selected)).resolves.toEqual({ base: selected })
+    await completeBrowserLogin(selected, (await service.startLogin(selected)).authorizationUrl)
+    await waitFor(() => service.snapshot().connected)
+    expect((await vault.read()).session?.base).toBe(selected)
+
+    const restarted = new EnterpriseService({ vault, fetchImpl, defaultBase, allowInsecureLoopback: true })
+    cleanups.push(async () => restarted.stop())
+    await restarted.restore()
+    expect(restarted.snapshot()).toMatchObject({ connected: true, base: selected, defaultBase })
+    expect(fetchImpl.mock.calls.every(([url]) => new URL(url).origin === selected)).toBe(true)
   })
 
   it.each(['login', 'refresh'])('keeps the previously encrypted account when Keychain rejects a %s write', async action => {
