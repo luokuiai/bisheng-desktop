@@ -69,6 +69,7 @@ window.__ModuleLoader__.load({
       signInTitle: '登录企业账号',
       signInIntro: '登录后可使用聊天，以及企业为你授权的模型、工具和技能。',
       platformHelp: '填写你平时访问企业平台的地址，也可以向管理员获取。',
+      configuredPlatformHelp: '此地址由安装包配置。',
       browserHelp: '下一步将在浏览器中打开企业平台登录页。',
       authorizationHelp: '请在浏览器中完成登录并授权，再回到客户端继续。',
       manualHelp: '已经在浏览器中完成授权？也可以粘贴页面提供的一次性登录码。',
@@ -130,6 +131,7 @@ window.__ModuleLoader__.load({
       signInTitle: 'Sign in to your enterprise account',
       signInIntro: 'Sign in to use Chat and the models, tools, and skills authorized by your organization.',
       platformHelp: 'Enter the URL you normally use for your enterprise platform, or ask your administrator for it.',
+      configuredPlatformHelp: 'This address is configured by the installer.',
       browserHelp: 'The next step opens the enterprise platform sign-in page in your browser.',
       authorizationHelp: 'Complete sign-in and authorization in your browser, then return to the app to continue.',
       manualHelp: 'Already authorized in your browser? You can also paste the one-time code provided on that page.',
@@ -868,9 +870,9 @@ window.__ModuleLoader__.load({
             vision) : null))
     }
 
-    function EnterpriseInput({ label, onChange, ...props }) {
+    function EnterpriseInput({ label, onChange, isDisabled, ...props }) {
       return h('label', { className: 'dshEnterpriseLabel' }, label,
-        h('input', { ...props, className: 'dshEnterpriseInput', onChange: event => onChange(event.target.value) }))
+        h('input', { ...props, disabled: isDisabled, className: 'dshEnterpriseInput', onChange: event => onChange(event.target.value) }))
     }
 
     function EnterpriseSection({ t, renderSlot, controls }) {
@@ -878,7 +880,7 @@ window.__ModuleLoader__.load({
       const Input = controls?.Input ?? EnterpriseInput
       const buttonStyle = (variant, className) => controls?.Button ? { variant } : { className }
       const [state, setState] = useState(null)
-      const [base, setBase] = useState(readLastBase)
+      const [manualBase, setBase] = useState(readLastBase)
       const [ticket, setTicket] = useState('')
       const [manualFallbackReady, setManualFallbackReady] = useState(false)
       const [busy, setBusy] = useState(false)
@@ -904,7 +906,7 @@ window.__ModuleLoader__.load({
       const refreshState = useCallback(async () => {
         const next = await api('/api/enterprise.state')
         applyAccountState(next)
-        if (next.base) {
+        if (!next.configuredBase && next.base) {
           setBase(next.base)
           rememberBase(next.base)
         }
@@ -983,6 +985,8 @@ window.__ModuleLoader__.load({
       }
 
       const connected = state?.connected === true
+      const configuredBase = state?.configuredBase
+      const base = configuredBase ?? manualBase
       const models = Array.isArray(state?.models) ? state.models : []
       const language = readUiLanguage()
 
@@ -1021,13 +1025,16 @@ window.__ModuleLoader__.load({
               autoComplete: 'url',
               'aria-describedby': 'dsh-enterprise-platform-help',
               placeholder: 'https://platform.example.com',
-              value: base,
+              value: state ? base : '',
+              isDisabled: !state || Boolean(configuredBase),
               onChange: value => {
+                if (configuredBase) return
                 setBase(value)
                 rememberBase(value)
               }
             })),
-          h('p', { id: 'dsh-enterprise-platform-help', className: 'dshEnterpriseLoginHelp' }, t('platformHelp')),
+          h('p', { id: 'dsh-enterprise-platform-help', className: 'dshEnterpriseLoginHelp' },
+            t(configuredBase ? 'configuredPlatformHelp' : 'platformHelp')),
           state?.secureStorageAvailable === false
             ? h('p', { className: 'dshEnterpriseError' }, t('secureUnavailable'))
             : h(React.Fragment, null,
@@ -1041,9 +1048,9 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dshEnterpriseActions' },
                 h(Button, {
                   ...buttonStyle('primary', 'dshEnterpriseButton login'),
-                  disabled: busy || !base.trim(),
+                  disabled: !state || busy || !base.trim(),
                   onClick: () => run(async () => {
-                    rememberBase(base)
+                    if (!configuredBase) rememberBase(base)
                     const inspected = await api('/api/enterprise.base.inspect', { base })
                     if (inspected.insecurePrivateHttp) {
                       setConfirmation({ base: inspected.base, insecurePrivateHttp: true })
@@ -1102,8 +1109,10 @@ window.__ModuleLoader__.load({
                   ...(confirmation.insecurePrivateHttp ? { confirmInsecurePrivateHttp: true } : {})
                 })
                 setConfirmation(null)
-                setBase(result.base)
-                rememberBase(result.base)
+                if (!configuredBase) {
+                  setBase(result.base)
+                  rememberBase(result.base)
+                }
                 openAuthorization(result)
                 await refreshState()
               })

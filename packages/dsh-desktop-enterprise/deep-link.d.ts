@@ -8,6 +8,9 @@ export interface EnterpriseUrlOptions {
   allowInsecureLoopback?: boolean
   allowInsecurePrivateHttp?: boolean
 }
+export interface EnterpriseLoginDeepLinkOptions extends EnterpriseUrlOptions {
+  requiredServerUrl?: string
+}
 export declare function isInsecurePrivateHttpOrigin(value: string): boolean
 export declare function normalizeEnterpriseServerUrl(
   value: string,
@@ -15,9 +18,9 @@ export declare function normalizeEnterpriseServerUrl(
 ): string
 export declare function parseEnterpriseLoginDeepLink(
   value: string,
-  options?: EnterpriseUrlOptions
+  options?: EnterpriseLoginDeepLinkOptions
 ): EnterpriseLoginDeepLink
 export declare function enterpriseLoginDeepLinkFromArgv(
   argv: readonly string[],
-  options?: EnterpriseUrlOptions
+  options?: EnterpriseLoginDeepLinkOptions
 ): EnterpriseLoginDeepLink | undefined

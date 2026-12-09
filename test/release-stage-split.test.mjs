@@ -35,6 +35,11 @@ it('prepares application inputs once before CI tests and reuses the build for pa
     const builds = steps.filter(item => item.run?.includes('npm run build'))
     expect(builds).toHaveLength(1)
     const buildIndex = steps.indexOf(builds[0])
+    const enterpriseConfig = step(job, 'Configure enterprise login for release')
+    expect(steps.indexOf(enterpriseConfig)).toBeLessThan(buildIndex)
+    expect(enterpriseConfig.if).toBe(steps.find(item => item.name?.endsWith('release package')).if)
+    expect(enterpriseConfig.env.BISHENG_ENTERPRISE_LOGIN_CONFIG).toBe('${{ secrets.BISHENG_ENTERPRISE_LOGIN_CONFIG }}')
+    expect(builds[0].env.DESKTOP_BUILD_MODE).toContain("&& 'production' || 'development'")
     const tests = steps.filter(item => item.run?.startsWith('npx --no-install vitest run'))
     expect(tests.length).toBeGreaterThan(0)
     for (const test of tests) expect(steps.indexOf(test)).toBeGreaterThan(buildIndex)
@@ -65,7 +70,7 @@ it('reuses checkout history and installs formal release note tooling once', () =
 
 it('builds and stages unsigned Windows installers directly and preserves development installers', () => {
   const build = step('windows-x64', 'Build Windows application once').run
-  expect(build).toBe('node scripts/verify-target.mjs win32 x64 && npm run build')
+  expect(build).toBe('node scripts/verify-target.mjs win32 x64 && npm run build -- --mode "$env:DESKTOP_BUILD_MODE"')
   expect(step('windows-x64', 'Build Windows release package').run)
     .toBe('node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.release.cjs')
   expect(step('windows-x64', 'Build Windows branch package').run).toBe('node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs')

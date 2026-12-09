@@ -5,6 +5,7 @@ import {
   ENTERPRISE_LOGIN_PROTOCOL
 } from 'dsh-desktop-enterprise/deep-link'
 import { sameHarnessOrigin } from './harness-origin'
+import { builtInEnterprisePlatformOrigin } from './login-policy'
 
 export { sameHarnessOrigin }
 
@@ -32,7 +33,8 @@ export async function parseEnterpriseLoginLink(value: string) {
   const { parseEnterpriseLoginDeepLink } = await import('dsh-desktop-enterprise/deep-link')
   return parseEnterpriseLoginDeepLink(value, {
     allowInsecureLoopback: allowInsecureEnterpriseLoopback(),
-    allowInsecurePrivateHttp: true
+    allowInsecurePrivateHttp: true,
+    requiredServerUrl: builtInEnterprisePlatformOrigin()
   })
 }
 
@@ -40,6 +42,7 @@ export async function enterpriseLoginFromArgv(argv: readonly string[]) {
   const { enterpriseLoginDeepLinkFromArgv } = await import('dsh-desktop-enterprise/deep-link')
   return enterpriseLoginDeepLinkFromArgv(argv, {
     allowInsecureLoopback: allowInsecureEnterpriseLoopback(),
-    allowInsecurePrivateHttp: true
+    allowInsecurePrivateHttp: true,
+    requiredServerUrl: builtInEnterprisePlatformOrigin()
   })
 }

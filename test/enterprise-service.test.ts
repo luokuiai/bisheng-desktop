@@ -29,7 +29,7 @@ function memorySafeStorage(): SafeStorageCryptoAdapter {
 
 async function createService(
   fetchImpl: EnterpriseFetch = createEnterpriseFetch(globalThis.fetch),
-  options: Pick<EnterpriseServiceOptions, 'desktopVersion' | 'activateDesktop' | 'now' | 'startCallback'> = {}
+  options: Pick<EnterpriseServiceOptions, 'desktopVersion' | 'activateDesktop' | 'now' | 'startCallback' | 'configuredBase'> = {}
 ) {
   const directory = await mkdtemp(join(tmpdir(), 'enterprise-service-'))
   const vault = new SecureEnterpriseCredentialVault(join(directory, ENTERPRISE_VAULT_FILENAME), memorySafeStorage())
@@ -77,6 +77,36 @@ async function waitFor(predicate: () => boolean, timeoutMs = 5_000): Promise<voi
 }
 
 describe('enterprise service login loop', () => {
+  it('locks login to the built-in origin and leaves an account from another origin dormant', async () => {
+    const platform = createMockEnterpriseServer({ port: 0 })
+    const origin = await platform.listen()
+    cleanups.push(async () => platform.close())
+    const fetchImpl = vi.fn(createEnterpriseFetch(globalThis.fetch))
+    const { service, vault, notes } = await createService(fetchImpl, { configuredBase: origin })
+    const previousBase = 'https://previous.example.test'
+    const expires = new Date(Date.now() + 300_000).toISOString()
+    const previous = await vault.replace(0, {
+      base: previousBase,
+      access_token: 'old-access',
+      refresh_token: 'old-refresh',
+      access_expires_at: expires,
+      refresh_expires_at: expires
+    })
+    await service.restore()
+    expect(service.snapshot()).toMatchObject({ connected: false, phase: 'idle', configuredBase: origin })
+    expect(service.snapshot().base).toBeUndefined()
+    expect(notes).toContain('restore_origin_mismatch')
+    expect(fetchImpl).not.toHaveBeenCalled()
+    expect(await vault.read()).toEqual(previous)
+
+    await expect(service.inspectBase(previousBase)).resolves.toEqual({ base: origin })
+    await completeBrowserLogin(origin, (await service.startLogin(previousBase)).authorizationUrl)
+    await waitFor(() => notes.includes('login_committed'))
+    expect(fetchImpl.mock.calls.every(([url]) => new URL(url).origin === origin)).toBe(true)
+    expect(service.snapshot()).toMatchObject({ connected: true, base: origin, configuredBase: origin })
+    expect((await vault.read()).session?.base).toBe(origin)
+  })
+
   it.each(['login', 'refresh'])('keeps the previously encrypted account when Keychain rejects a %s write', async action => {
     const platform = createMockEnterpriseServer({ port: 0 })
     const origin = await platform.listen()
