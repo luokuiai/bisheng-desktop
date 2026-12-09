@@ -110,11 +110,21 @@ Harness includes architecture-specific native dependencies. Build each installer
 
 ### Enterprise login configuration
 
-For a release build, copy [`enterprise-login.config.example.json`](../enterprise-login.config.example.json) to `enterprise-login.config.json` at the project root and fill `platformOrigin` with the enterprise platform origin. The local file is ignored by Git. The value must use HTTPS or HTTP on a supported private IP address, with an optional port and trailing slash. The build rejects a missing value, credentials, a path, a query, or a fragment. Private HTTP keeps the existing trusted-source confirmation before sign-in. Supply an HTTPS origin to use it for the enterprise update feed.
+Pass `--ENTERPRISE_PLATFORM_ORIGIN` and `--DESKTOP_TEST` after npm's `--`. For example, this command builds a Windows installer whose sign-in page initially displays an editable address.
 
-`npm run build` validates the configuration and embeds the normalized origin into the Electron main bundle. The release package commands below run that build automatically. The address is visible in the sign-in page, so use an origin without credentials. Release CI reads the same JSON from the `BISHENG_ENTERPRISE_LOGIN_CONFIG` Actions secret.
+```bash
+npm run package:win -- --ENTERPRISE_PLATFORM_ORIGIN=https://platform.example.com/ --DESKTOP_TEST=true
+```
 
-The account menu opens enterprise sign-in in all three modes. The release input displays the built-in origin and is disabled. A stored account from another origin stays signed out until the user signs in to the configured platform. The existing one-time code flow applies in every mode. With `npm run dev`, the address remains editable and the local enterprise web override described above is available.
+| Build arguments | Enterprise sign-in |
+| --- | --- |
+| Origin omitted or blank | The address field is editable and starts empty on a fresh Profile. |
+| Origin supplied, `DESKTOP_TEST=true` | The origin prefills an editable field on first sign-in. Existing manual address history and accounts take precedence. Browser authorization and one-time codes use the address accepted when starting sign-in. Use **Sign in again** after changing the address during an authorization. |
+| Origin supplied, `DESKTOP_TEST=false`, blank, or omitted | The origin is displayed and locked. Browser authorization, one-time codes and login links use that origin. A saved account from another origin stays signed out until new authentication succeeds. |
+
+The build accepts HTTPS or HTTP on a supported private IP address, with an optional port and trailing slash. Private HTTP keeps the trusted-source confirmation. Credentials, paths, query strings, fragments and values other than lowercase `true` or `false` for `DESKTOP_TEST` fail the build. Each build uses its own arguments. The packaged app has no launch-time setup step. To migrate from `enterprise-login.config.json` or the JSON formerly stored as `BISHENG_ENTERPRISE_LOGIN_CONFIG`, pass its `platformOrigin` as `--ENTERPRISE_PLATFORM_ORIGIN`. Retire those inputs and the previous `BISHENG_ENTERPRISE_PLATFORM_ORIGIN` environment setting.
+
+For macOS Apple Silicon and Intel, use `package:mac:arm64` and `package:mac:x64` with the same arguments. The Windows and macOS `package:test:*` commands also accept both arguments. `DESKTOP_TEST` sets address editability only. The original package commands select the artifact name, channel and updater policy. Existing builder arguments still work and follow npm's `--`, for example `--config.directories.output=dist-customer`. `npm run dev` keeps the editable sign-in form and the independent local web override above.
 
 ### Release and delivery-test builds
 
@@ -131,7 +141,7 @@ npm run package:mac:x64
 npm run package:win
 ```
 
-For an editable enterprise address in a delivery-test installer, run the matching native command. These commands produce `*-delivery-test-*` artifacts in `dist-test`, use the entered platform address for authentication and disable the local enterprise web override and online updates.
+For a delivery-test installer, run the matching native command. These commands produce `*-delivery-test-*` artifacts in `dist-test` and disable the local enterprise web override and online updates. Leave the origin unset for a blank editable address, or supply an origin with `--DESKTOP_TEST=true` to prefill it.
 
 ```bash
 npm run package:test:mac:arm64

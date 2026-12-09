@@ -121,6 +121,7 @@ export interface EnterprisePublicState {
   modelsAvailable: boolean
   base?: string
   configuredBase?: string
+  defaultBase?: string
   user?: EnterprisePublicIdentity
   tenant?: EnterprisePublicIdentity
   usage?: EnterprisePublicUsage
@@ -158,6 +159,7 @@ export interface EnterpriseServiceNote {
 export interface EnterpriseServiceOptions {
   desktopVersion?: string
   configuredBase?: string
+  defaultBase?: string
   activateDesktop?: () => Promise<void> | void
   vault: SecureEnterpriseCredentialVault
   fetchImpl: EnterpriseFetch
@@ -248,6 +250,7 @@ export class EnterpriseService {
       modelsAvailable: this.modelsAvailable && (this.phase === 'connected' || this.phase === 'refreshing'),
       ...(this.session?.base ? { base: this.session.base } : {}),
       ...(this.options.configuredBase ? { configuredBase: this.options.configuredBase } : {}),
+      ...(this.options.defaultBase ? { defaultBase: this.options.defaultBase } : {}),
       ...(publicIdentity(this.session?.user) ? { user: publicIdentity(this.session?.user) } : {}),
       ...(publicIdentity(this.session?.tenant) ? { tenant: publicIdentity(this.session?.tenant) } : {}),
       ...(this.usage ? { usage: { ...this.usage } } : {}),
