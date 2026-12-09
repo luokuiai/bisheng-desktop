@@ -120,6 +120,7 @@ export interface EnterprisePublicState {
   models: EnterprisePublicModel[]
   modelsAvailable: boolean
   base?: string
+  configuredBase?: string
   user?: EnterprisePublicIdentity
   tenant?: EnterprisePublicIdentity
   usage?: EnterprisePublicUsage
@@ -156,6 +157,7 @@ export interface EnterpriseServiceNote {
 
 export interface EnterpriseServiceOptions {
   desktopVersion?: string
+  configuredBase?: string
   activateDesktop?: () => Promise<void> | void
   vault: SecureEnterpriseCredentialVault
   fetchImpl: EnterpriseFetch
@@ -245,6 +247,7 @@ export class EnterpriseService {
       })),
       modelsAvailable: this.modelsAvailable && (this.phase === 'connected' || this.phase === 'refreshing'),
       ...(this.session?.base ? { base: this.session.base } : {}),
+      ...(this.options.configuredBase ? { configuredBase: this.options.configuredBase } : {}),
       ...(publicIdentity(this.session?.user) ? { user: publicIdentity(this.session?.user) } : {}),
       ...(publicIdentity(this.session?.tenant) ? { tenant: publicIdentity(this.session?.tenant) } : {}),
       ...(this.usage ? { usage: { ...this.usage } } : {}),
@@ -267,6 +270,11 @@ export class EnterpriseService {
       const stored = await this.options.vault.read(beforeKeychainAccess)
       this.vaultGeneration = stored.generation
       if (!stored.session) return
+      if (this.options.configuredBase && stored.session.base !== this.options.configuredBase) {
+        // Keep the previous vault generation until authentication at the configured origin succeeds.
+        this.note('restore_origin_mismatch')
+        return
+      }
       this.session = stored.session
       this.authEnabled = true
       const { isInsecurePrivateHttpOrigin } = await import('dsh-desktop-enterprise/deep-link')
@@ -301,7 +309,7 @@ export class EnterpriseService {
     const { isInsecurePrivateHttpOrigin, normalizeEnterpriseServerUrl } = await import(
       'dsh-desktop-enterprise/deep-link'
     )
-    const base = normalizeEnterpriseServerUrl(baseValue, {
+    const base = normalizeEnterpriseServerUrl(this.options.configuredBase ?? baseValue, {
       ...this.platformRequestOptions(),
       allowInsecurePrivateHttp: true
     })
@@ -326,26 +334,16 @@ export class EnterpriseService {
           status: 503
         })
       }
-      const { isInsecurePrivateHttpOrigin, normalizeEnterpriseServerUrl } = await import(
-        'dsh-desktop-enterprise/deep-link'
-      )
-      const preview = normalizeEnterpriseServerUrl(baseValue, {
-        ...this.platformRequestOptions(),
-        allowInsecurePrivateHttp: true
-      })
-      if (isInsecurePrivateHttpOrigin(preview) && options.confirmInsecurePrivateHttp !== true) {
+      const { base, insecurePrivateHttp } = await this.inspectBase(baseValue)
+      if (insecurePrivateHttp && options.confirmInsecurePrivateHttp !== true) {
         throw Object.assign(new Error('HTTP intranet addresses require explicit confirmation.'), {
           status: 400
         })
       }
-      const base = normalizeEnterpriseServerUrl(baseValue, {
-        ...this.platformRequestOptions(),
-        allowInsecurePrivateHttp: options.confirmInsecurePrivateHttp === true
-      })
       // A rejected startup unlock leaves the saved generation unknown. Capture it
       // before requesting new tokens so the eventual write has a meaningful CAS.
       if (this.vaultGeneration === undefined) this.vaultGeneration = (await this.options.vault.read()).generation
-      this.allowPrivateHttpForSession = isInsecurePrivateHttpOrigin(base)
+      this.allowPrivateHttpForSession = insecurePrivateHttp === true
       const contract = await loadEnterpriseContract()
       await this.cancelPendingLogin()
       this.epoch += 1

@@ -2,9 +2,11 @@
 
 ## Manual workflow dispatch
 
-DTT enterprise-feed builds check immediately when the saved account is already connected on startup, and again when a later login connects. Repeated connected-state notifications do not trigger duplicate checks. Background periodic/resume checks wait while logged out; manual checks still use the saved gateway address. Available updates retain the existing confirmation, download, verification and installation flow.
+DTT enterprise-feed builds check immediately when the saved account is already connected on startup, and again when a later login connects. Repeated connected-state notifications do not trigger duplicate checks. Background periodic/resume checks wait while logged out. Manual checks use the configured gateway address. Available updates retain the existing confirmation, download, verification and installation flow.
 
-DTT production packages without `DTT_UPDATE_URL` reuse the saved enterprise login origin with the gateway's `/gateway/desktop-updates/` directory. Windows reads `latest.yml` and macOS reads `latest-mac.yml` under that directory. Upload only the installer and version through `/idm-admin/desktop-updates/`: the gateway calculates SHA-512 and generates the manifest automatically. Configure an HTTPS enterprise URL before checking. Login credentials are not attached to update requests. A changed enterprise origin requires a new update check before downloading or installing. An explicit `DTT_UPDATE_URL` still selects the build-time feed. Development packages remain disabled. This DTT behavior supersedes the general missing-feed policy below; LUOKUI packages retain that policy.
+DTT production packages without `DTT_UPDATE_URL` use the configured enterprise login origin with the gateway's `/gateway/desktop-updates/` directory. Windows reads `latest.yml` and macOS reads `latest-mac.yml` under that directory. Upload only the installer and version through `/idm-admin/desktop-updates/`: the gateway calculates SHA-512 and generates the manifest automatically. Configure an HTTPS enterprise URL before checking. Login credentials are not attached to update requests. An explicit `DTT_UPDATE_URL` still selects the build-time feed. Branch and delivery-test packages disable online updates. LUOKUI packages retain the general missing-feed policy below.
+
+Before running a tagged release or dispatching `signed` or `prerelease`, set the `BISHENG_ENTERPRISE_LOGIN_CONFIG` Actions secret to the complete JSON configuration described in the [development guide](development.md#enterprise-login-configuration). Both native jobs validate it while building the application. The local `package:test:*` installers with editable addresses are separate from the legacy CI `signed` channel.
 
 The `Release desktop installers` workflow accepts a `mode` on `workflow_dispatch`. `target` defaults to `macos` and is always honored: `macos` does not start Windows jobs, and `windows` does not start macOS jobs.
 
@@ -36,7 +38,7 @@ Pull requests targeting branches starting with `dtt` and pushes to those branche
 
 Push a `dtt-vX.Y.Z` tag pointing to a commit reachable from a branch starting with `dtt` to publish a DTT release. The installed version is `X.Y.Z`. The workflow stages and verifies the `tantan-ai` installers and update assets, then publishes under the DTT tag with GitHub's Latest setting disabled. Manual DTT builds store their packages in GitHub drafts. The `signed` and `prerelease` modes prefix the draft's tag with `dtt-` to keep the usual version numbers available to both products.
 
-Set the optional `DTT_UPDATE_URL` repository variable to the DTT HTTPS update directory. Publish the `tantan-ai` installers and macOS ZIPs to that directory before uploading their update YAML files. An empty value disables DTT online updates. The `tantan-ai` prefix applies to deliverable filenames and release titles. All packages use the same TanTan-AI install identity.
+Set the optional `DTT_UPDATE_URL` repository variable to an explicit DTT HTTPS update directory. For that directory, publish the `tantan-ai` installers and macOS ZIPs before uploading their update YAML files. An empty value selects the enterprise gateway feed for DTT release builds. The `tantan-ai` prefix applies to deliverable filenames and release titles. All packages use the same TanTan-AI install identity.
 
 ## Build layout and timing
 

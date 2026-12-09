@@ -109,6 +109,9 @@ export function parseEnterpriseLoginDeepLink(value, options = {}) {
     throw new Error('The enterprise login link must contain only one server parameter.')
   }
   const serverUrl = normalizeEnterpriseServerUrl(entries[0][1], options)
+  if (options.requiredServerUrl && serverUrl !== options.requiredServerUrl) {
+    throw new Error('The enterprise login link does not match the configured platform address.')
+  }
   const canonical = new URL(`${url.protocol}//login`)
   canonical.searchParams.set('server', serverUrl)
   return { url: canonical.toString(), serverUrl }
