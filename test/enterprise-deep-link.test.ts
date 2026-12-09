@@ -101,4 +101,13 @@ describe('BiSheng enterprise deep link', () => {
       'luokuiai://login?server=https%3A%2F%2Fplatform.example.com'
     ])?.serverUrl).toBe('https://platform.example.com')
   })
+
+  it('accepts only the configured origin when it is locked, including for startup arguments', () => {
+    const other = 'luokuiai://login?server=https%3A%2F%2Fother.example.test'
+    const same = 'luokuiai://login?server=https%3A%2F%2Fplatform.example.test%2F'
+    const options = { requiredServerUrl: 'https://platform.example.test' }
+    expect(() => parseEnterpriseLoginDeepLink(other, options)).toThrow('does not match')
+    expect(enterpriseLoginDeepLinkFromArgv([other, same], options)?.serverUrl).toBe(options.requiredServerUrl)
+    expect(enterpriseLoginDeepLinkFromArgv([other])?.serverUrl).toBe('https://other.example.test')
+  })
 })

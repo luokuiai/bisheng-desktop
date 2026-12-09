@@ -23,7 +23,7 @@ npm run dev
 
 The application icon sources are `build/app-icon.svg` (light/default) and `build/app-icon-dark.svg` (dark). After changing either, run `npm run icons:generate` manually and include the updated PNG, macOS ICNS, and Windows ICO files in the change. These icon files remain checked in as packaging inputs; ordinary builds consume them directly. Generation works on all build platforms without `iconutil`. The sidebar and default conversation mark select the installed light/dark icons through the Harness theme service. About and update dialogs follow the resolved `documentElement.style.colorScheme` published by the Harness layout presenter; no image theme token is provided for these preload-owned surfaces. Packaged desktop icons retain the default artwork. The wordmark remains a separate branding input.
 
-Development builds use the application name `LUOKUI-AI` and the login protocol `luokuiai-dev://login`. Fresh development profiles default to `luokuiai-dev`. If that directory is absent, the app reuses an existing development profile from the previous default path. Development installers use the same `luokui-ai-<platform>-<arch>` filename prefix as release installers, with output under `dist-dev`.
+Production installers use `luokuiai://login`. Development and delivery-test installers use application ID `com.luokuiai.eai.dev`, the `luokuiai-dev://login` protocol, and the development Profile. Fresh development Profiles default to `luokuiai-dev`. If that directory is absent, the app reuses an existing development Profile from the previous default path. Development installers retain the `luokui-ai-<platform>-<arch>` filename prefix and build to `dist-dev`. Delivery-test installers build to `dist-test`.
 
 To run another worktree concurrently, set `BISHENG_DEV_USER_DATA` to a distinct profile path and use `BISHENG_DEV_PORT_OFFSET` to select a free port pair. For example, on macOS:
 
@@ -58,7 +58,7 @@ Run the core checks before submitting a change:
 ```bash
 npm test
 npm run typecheck
-npm run build
+npm run build -- --mode development
 ```
 
 Static checks are not a substitute for runtime verification. Changes that affect startup, profiles, plugins, native dialogs, updates, mobile access, or packaging should also be exercised through the corresponding real application flow.
@@ -108,7 +108,17 @@ When upgrading Harness:
 
 Harness includes architecture-specific native dependencies. Build each installer on the operating system and architecture where it will run.
 
-To enable updates in a production package, set `BISHENG_UPDATE_URL` to the public HTTPS update directory containing `latest-mac.yml`, `latest.yml`, and their referenced packages. On macOS use `export BISHENG_UPDATE_URL="https://updates.example.com/desktop/"`; on Windows PowerShell use `$env:BISHENG_UPDATE_URL = "https://updates.example.com/desktop/"`. The URL is embedded in `resources/app-update.yml` during packaging. Missing, empty, or whitespace-only values allow packaging but disable online checks, with no upstream fallback. Nonempty invalid URLs fail packaging. Release YAML is still generated when the URL is blank; its existence does not enable updates in that build. `package:dev:*` commands require no update URL and keep online updates disabled. For GitHub builds, set the repository Actions variable of the same name; see the [release runbook](release-runbook.md).
+### Enterprise login configuration
+
+For a release build, copy [`enterprise-login.config.example.json`](../enterprise-login.config.example.json) to `enterprise-login.config.json` at the project root and fill `platformOrigin` with the enterprise platform origin. The local file is ignored by Git. The value must use HTTPS or HTTP on a supported private IP address, with an optional port and trailing slash. The build rejects a missing value, credentials, a path, a query, or a fragment. Private HTTP keeps the existing trusted-source confirmation before sign-in. Supply an HTTPS origin to use it for the enterprise update feed.
+
+`npm run build` validates the configuration and embeds the normalized origin into the Electron main bundle. The release package commands below run that build automatically. The address is visible in the sign-in page, so use an origin without credentials. Release CI reads the same JSON from the `BISHENG_ENTERPRISE_LOGIN_CONFIG` Actions secret.
+
+The account menu opens enterprise sign-in in all three modes. The release input displays the built-in origin and is disabled. A stored account from another origin stays signed out until the user signs in to the configured platform. The existing one-time code flow applies in every mode. With `npm run dev`, the address remains editable and the local enterprise web override described above is available.
+
+### Release and delivery-test builds
+
+Production packages use the configured enterprise origin's `/gateway/desktop-updates/` directory by default when the origin uses HTTPS. To specify a public HTTPS update directory containing `latest-mac.yml`, `latest.yml`, and their referenced packages, set `BISHENG_UPDATE_URL`. On macOS use `export BISHENG_UPDATE_URL="https://updates.example.com/desktop/"`. On Windows PowerShell use `$env:BISHENG_UPDATE_URL = "https://updates.example.com/desktop/"`. The explicit URL is embedded in `resources/app-update.yml` during packaging. Nonempty invalid URLs fail packaging. `package:dev:*` and `package:test:*` disable online updates. For GitHub builds, set the repository Actions variable of the same name. See the [release runbook](release-runbook.md).
 
 ```bash
 # macOS Apple Silicon, on an Apple Silicon Mac or runner
@@ -119,6 +129,14 @@ npm run package:mac:x64
 
 # Windows x64 NSIS installer, on a Windows x64 machine or runner
 npm run package:win
+```
+
+For an editable enterprise address in a delivery-test installer, run the matching native command. These commands produce `*-delivery-test-*` artifacts in `dist-test`, use the entered platform address for authentication and disable the local enterprise web override and online updates.
+
+```bash
+npm run package:test:mac:arm64
+npm run package:test:mac:x64
+npm run package:test:win
 ```
 
 Do not invoke `electron-builder --win` from macOS or Linux for a distributable Windows package. The target verification scripts intentionally reject host/target mismatches.

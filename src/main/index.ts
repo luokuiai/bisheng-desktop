@@ -96,6 +96,7 @@ import {
 } from './gpu-fallback'
 import { secureWindow } from './security'
 import { startEnterpriseDesktop, type EnterpriseDesktopRuntime } from './enterprise/enterprise-desktop'
+import { builtInEnterprisePlatformOrigin } from './enterprise/login-policy'
 import {
   createWorkDeliverableSurfaceStore,
   registerWorkDeliverableSurfaceHandlers,
@@ -3543,6 +3544,7 @@ async function bootstrap(): Promise<void> {
   try {
     enterpriseDesktop = await startEnterpriseDesktop({
       desktopVersion: app.getVersion(),
+      configuredBase: builtInEnterprisePlatformOrigin(),
       activateDesktop: async () => {
         const snapshot = runtime.snapshot()
         if (snapshot.phase === 'ready' && snapshot.url) {
@@ -3888,7 +3890,10 @@ async function bootstrap(): Promise<void> {
   } else {
     await launchHarness()
   }
-  if (!developmentBuild) startUpdateManager({ enterpriseAccount: enterpriseDesktop })
+  if (!developmentBuild) startUpdateManager({
+    enterpriseAccount: enterpriseDesktop,
+    enterpriseBase: () => builtInEnterprisePlatformOrigin() ?? enterpriseDesktop?.snapshot().base
+  })
 }
 
 if (isDaemonLaunch(process.env, process.platform)) {

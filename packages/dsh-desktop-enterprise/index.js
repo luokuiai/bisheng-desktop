@@ -420,7 +420,8 @@ export function apply(ctx) {
   registerJsonRoute(connection, LOCAL_PATHS.state, ['GET'], async () => readBrokerState())
   registerJsonRoute(connection, LOCAL_PATHS.inspectBase, ['POST'], async (request) => {
     const body = await readJson(request)
-    return inspectedBase(normalizeEnterpriseServerUrl(String(body?.base ?? ''), inspectUrlOptions()))
+    const state = broker && await brokerJson('/v1/state')
+    return inspectedBase(state?.configuredBase ?? normalizeEnterpriseServerUrl(String(body?.base ?? ''), inspectUrlOptions()))
   })
   registerJsonRoute(connection, LOCAL_PATHS.start, ['POST'], async (request) => {
     const body = await readJson(request)
@@ -437,7 +438,11 @@ export function apply(ctx) {
   })
   registerJsonRoute(connection, LOCAL_PATHS.inspectDeepLink, ['POST'], async (request) => {
     const body = await readJson(request)
-    const parsed = parseEnterpriseLoginDeepLink(String(body?.url ?? ''), inspectUrlOptions())
+    const state = broker && await brokerJson('/v1/state')
+    const parsed = parseEnterpriseLoginDeepLink(String(body?.url ?? ''), {
+      ...inspectUrlOptions(),
+      requiredServerUrl: state?.configuredBase
+    })
     return inspectedBase(parsed.serverUrl)
   })
   registerJsonRoute(connection, LOCAL_PATHS.confirmDeepLink, ['POST'], async (request) => {
