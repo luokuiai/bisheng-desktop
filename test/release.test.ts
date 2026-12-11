@@ -501,16 +501,55 @@ describe('GitHub release contract', () => {
     ).toHaveLength(2)
   })
 
-  it('uses ad-hoc macOS signing without certificate, notarization or signature-verification jobs', async () => {
+  it('requires Developer ID signing only for DTT macOS releases before upload', async () => {
     const packageJson = JSON.parse(await readFile(path.join(projectRoot, 'package.json'), 'utf8')) as {
       build: { mac: { identity: string; forceCodeSigning: boolean; notarize: boolean }; afterSign?: string }
     }
     expect(packageJson.build.mac).toMatchObject({ identity: '-', forceCodeSigning: true, notarize: false })
     expect(packageJson.build.afterSign).toBeUndefined()
-    const workflow = await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')
-    expect(workflow).toContain('Build ad-hoc ${{ matrix.label }} release package')
-    expect(workflow).not.toMatch(/codesign\s+--(?:verify|display)|Signature=adhoc/)
-    expect(workflow).not.toMatch(/secrets\.DESKTOP_(CSC|APPLE)|notarytool|stapler|signing_keychain/)
+    const { env, jobs } = createRequire(import.meta.url)('js-yaml').load(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')) as {
+      env: { DESKTOP_ARTIFACT_PREFIX: string }
+      jobs: { macos: { steps: Array<{ name?: string; if?: string; run?: string; env?: Record<string, string> }> } }
+    }
+    const { steps } = jobs.macos
+    const signIndex = steps.findIndex(step => step.name === 'Build signed ${{ matrix.label }} release package')
+    const sign = steps[signIndex]
+    const adHocIndex = steps.findIndex(step => step.name === 'Build ad-hoc ${{ matrix.label }} release package')
+    const stageIndex = steps.findIndex(step => step.name === 'Stage ${{ matrix.label }} assets in draft release')
+    expect(signIndex).toBeGreaterThanOrEqual(0)
+    expect(adHocIndex).toBeGreaterThanOrEqual(0)
+    expect(stageIndex).toBeGreaterThan(signIndex)
+    expect(stageIndex).toBeGreaterThan(adHocIndex)
+    expect(sign?.run).toContain('scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.release.cjs "$MACOS_OUTPUT_DIR"')
+    expect(steps[adHocIndex]?.run).toContain('electron-builder.release.cjs')
+    expect(sign?.env).toEqual({
+      CSC_LINK: '${{ secrets.DTT_MAC_CSC_LINK }}',
+      CSC_KEY_PASSWORD: '${{ secrets.DTT_MAC_CSC_KEY_PASSWORD }}',
+      APPLE_ID: '${{ secrets.DTT_APPLE_ID }}',
+      APPLE_APP_SPECIFIC_PASSWORD: '${{ secrets.DTT_APPLE_APP_SPECIFIC_PASSWORD }}',
+      APPLE_TEAM_ID: '${{ secrets.DTT_APPLE_TEAM_ID }}'
+    })
+    expect(steps.filter(step => Object.values(step.env ?? {}).some(value => /\bsecrets\.DTT_(?:MAC|APPLE)_/.test(value)))).toEqual([sign])
+    const resolvePrefix = new Function('github', 'startsWith', `return (${env.DESKTOP_ARTIFACT_PREFIX.slice(3, -2)})`)
+    const evaluate = (expression: string | undefined) => new Function('github', 'inputs', 'env', `return (${expression})`)
+    const shouldSign = evaluate(sign?.if)
+    const shouldBuildAdHoc = evaluate(steps[adHocIndex]?.if)
+    const shouldStage = evaluate(steps[stageIndex]?.if)
+    for (const [ref, mode, signed, adHoc] of [
+      ['refs/tags/dtt-v1.2.3', '', true, false],
+      ['refs/tags/v1.2.3', '', false, true],
+      ['refs/heads/dtt', 'signed', true, false],
+      ['refs/heads/dtt-develop', 'prerelease', true, false],
+      ['refs/heads/develop', 'signed', false, true],
+      ['refs/heads/main', 'prerelease', false, true],
+      ['refs/heads/dtt-develop', 'development', false, false]
+    ] as const) {
+      const github = { ref, ref_type: mode ? 'branch' : 'tag', event_name: mode ? 'workflow_dispatch' : 'push' }
+      const buildEnv = { DESKTOP_ARTIFACT_PREFIX: resolvePrefix(github, (value: string, prefix: string) => value.startsWith(prefix)) }
+      expect(shouldSign(github, { mode }, buildEnv), ref).toBe(signed)
+      expect(shouldBuildAdHoc(github, { mode }, buildEnv), ref).toBe(adHoc)
+      expect(shouldStage(github, { mode }, buildEnv), ref).toBe(signed || adHoc)
+    }
   })
 
   it('stages unsigned Windows installers directly before publication', async () => {

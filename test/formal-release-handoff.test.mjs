@@ -97,7 +97,7 @@ it('verifies draft handoff before exporting formal artifacts and publishing othe
   expect(step('validate-dispatch', 'Prepare draft release for verified publication').if).toContain(formal)
   expect(step('validate-dispatch', 'Prepare draft release for verified publication').if).toContain("github.event_name == 'workflow_dispatch'")
   for (const [job, name] of [
-    ['macos', 'Stage ad-hoc ${{ matrix.label }} assets in draft release'],
+    ['macos', 'Stage ${{ matrix.label }} assets in draft release'],
     ['windows-x64', 'Stage unsigned Windows assets in draft release']
   ]) {
     expect(step(job, name).if).toContain(formal)

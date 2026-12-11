@@ -155,7 +155,7 @@ For local branch packages, use the corresponding `package:dev:*` command. All in
 
 Packages run Harness and package commands through the packaged Electron runtime (a utility process and the Helper in Node mode on macOS, the executable in Node mode on Windows); no standalone `node_modules/node` may be present under `app.asar.unpacked`. Verify the packaged native-module, pnpm and Harness smokes, then the final installer's separate installed-app smoke before handoff. Office preparation is included in dev, build and test: it fetches hash-locked native Python and wheels into `.build/office-runtime`, outside ASAR, and ships no second Node runtime. See [Office runtime](office-runtime.md). The locked Electron 43.0.0 must remain compatible with the native loader: `scripts/verify-target.mjs` fails packaging when Electron in Node mode cannot load it, and changing Electron still requires a new Windows package qualification. Before packaging, `node scripts/probe-electron-node-runtime.mjs` boots Harness from the repository through Electron Node mode with a disposable `DSH_HOME` and checks an authenticated HTTP response; the Windows CI job runs it on every build.
 
-Formal release artifacts are built and published by the tag workflow using the same signing policy. A local build or pull-request check is not formal release evidence.
+DTT macOS releases and pushes to `dtt-develop` or `dtt` use the CI signing policy in the [release runbook](release-runbook.md). A local build or pull-request check is not formal release evidence.
 
 ## Contribution hygiene
 

@@ -17,7 +17,7 @@ on:
           - windows
           - macos
       mode:
-        description: development=development packages; signed=test channel (no certificate signing); prerelease=GitHub and ModelScope
+        description: development=development packages; signed=test channel (DTT macOS signed); prerelease=GitHub and ModelScope
         required: false
         default: development
         type: choice
@@ -292,8 +292,21 @@ jobs:
         env:
           DESKTOP_ARTIFACT_PREFIX: luokui-ai
         run: npx --no-install vitest run
+      - name: Build signed ${{ matrix.label }} release package
+        if: >-
+          env.DESKTOP_ARTIFACT_PREFIX == 'tantan-ai' &&
+          (github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease')))
+        env:
+          CSC_LINK: ${{ secrets.DTT_MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.DTT_MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.DTT_APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.DTT_APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.DTT_APPLE_TEAM_ID }}
+        run: bash scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.release.cjs "$MACOS_OUTPUT_DIR"
       - name: Build ad-hoc ${{ matrix.label }} release package
-        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))
+        if: >-
+          env.DESKTOP_ARTIFACT_PREFIX != 'tantan-ai' &&
+          (github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease')))
         run: node scripts/verify-target.mjs darwin ${{ matrix.arch }} && npx --no-install electron-builder --mac --${{ matrix.arch }} --publish never --config electron-builder.release.cjs --config.directories.output="$MACOS_OUTPUT_DIR"
       - name: Build ${{ matrix.label }} branch package
         if: ${{ github.ref_type != 'tag' && (github.event_name != 'workflow_dispatch' || inputs.mode == 'development') }}
@@ -301,7 +314,7 @@ jobs:
       - name: Preserve ${{ matrix.label }} update metadata
         if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))
         run: mv "$MACOS_OUTPUT_DIR/latest-mac.yml" "$MACOS_OUTPUT_DIR/latest-mac-${{ matrix.arch }}.yml"
-      - name: Stage ad-hoc ${{ matrix.label }} assets in draft release
+      - name: Stage ${{ matrix.label }} assets in draft release
         if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))
         env:
           GH_TOKEN: ${{ github.token }}
