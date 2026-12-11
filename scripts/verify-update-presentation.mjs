@@ -147,6 +147,8 @@ try {
             await transfer
             await settle()
             assert.equal(await shadow('return Boolean(this.querySelector("[role=progressbar]"))'),false,'Completion removes the progress track')
+            assert.equal(manager.getUpdateStatus().phase, 'downloaded')
+            assert.equal(await shadow('return this.querySelector(".primary").textContent'), locale === 'zh' ? '安装并重启' : 'Install and restart', 'Completion still offers installation')
             globalThis.updateFixtureTransport.emit('update-available',{version:'1.2.0'})
             await settle()
             await close()
@@ -170,7 +172,7 @@ try {
       assert.equal(await shadow('return Boolean(this.querySelector("[role=progressbar]"))'),false,'Failure removes the progress track')
       assert.notEqual(results[0].background, results[3].background, 'Both actual card themes were applied')
       await writeFile(join(evidence, 'report.json'), JSON.stringify({ status:'PASS', platform:process.platform, results },null,2))
-      await writeFile(join(evidence, 'report.md'), '# Update presentation: PASS\\n\\nProduction preload and update manager with the real settings IPC bridge. Controlled account notifications and remote updater transport; settings backdrop is a fixture.\\n\\nChinese/English × light/dark × 1280×800, 1024×700, 800×600: 12 cases. Login automatically offers 1.2.0; closing and manually checking reopens it; repeated same-request events remain dismissed; reconnecting reoffers it. No horizontal overflow, clipped/covered buttons, card overflow or targets below 24px. Actual card colors and bounds are recorded in report.json.\\n\\nDownload progress: unknown size is indeterminate; 0%, 42.5%, 100% match measured fill widths in all 12 cases (36 progress screenshots). The four-pixel track spans the bottom edge within the card border. Completion and failure remove the track.\\n\\nScreenshots: shots/{zh,en}-{light,dark}-{1280x800,1024x700,800x600}.png and shots/progress-*.png.\\n\\nLimitations: full browser authorization and installed application upgrade were not automated; no actual installer download or installation performed.\\n')
+      await writeFile(join(evidence, 'report.md'), '# Update presentation: PASS\\n\\nProduction preload and update manager with the real settings IPC bridge. Controlled account notifications and remote updater transport; settings backdrop is a fixture.\\n\\nChinese/English × light/dark × 1280×800, 1024×700, 800×600: 12 cases. Login automatically offers 1.2.0; closing and manually checking reopens it; repeated same-request events remain dismissed; reconnecting reoffers it. No horizontal overflow, clipped/covered buttons, card overflow or targets below 24px. Actual card colors and bounds are recorded in report.json.\\n\\nDownload progress: unknown size is indeterminate; 0%, 42.5%, 100% match measured fill widths in all 12 cases (36 progress screenshots). The four-pixel track spans the bottom edge within the card border. Completion still offers installation; failures remain visible.\\n\\nScreenshots: shots/{zh,en}-{light,dark}-{1280x800,1024x700,800x600}.png and shots/progress-*.png.\\n\\nLimitations: full browser authorization and installed application upgrade were not automated; no actual installer download or installation performed by this UI fixture.\\n')
       console.log('PASS: 12 production preload update cases; evidence: ' + evidence)
       manager.stopUpdateManager(); win.destroy(); app.exit(0)
     }).catch(async error => {

@@ -28,6 +28,7 @@ vi.mock('electron', () => ({ app: { once: mocks.once, quit: mocks.quit } }))
 vi.mock('electron-updater', () => ({
   default: {
     NsisUpdater: class {
+      httpExecutor = { download: vi.fn() }
       netSession = { webRequest: { onBeforeRequest: mocks.onBeforeRequest }, closeAllConnections: mocks.closeAllConnections }
       install = mocks.install
       doDownloadUpdate(options: DownloadUpdateOptions) {
