@@ -508,7 +508,7 @@
     "publish": [
       {
         "provider": "generic",
-        "url": "${env.BISHENG_UPDATE_URL}"
+        "url": ""
       }
     ],
     "detectUpdateChannel": false,

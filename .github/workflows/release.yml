@@ -53,7 +53,6 @@ permissions:
   contents: write
 
 env:
-  BISHENG_UPDATE_URL: ${{ vars.BISHENG_UPDATE_URL }}
   DTT_UPDATE_URL: ${{ vars.DTT_UPDATE_URL }}
   ENTERPRISE_PLATFORM_ORIGIN: ${{ vars.ENTERPRISE_PLATFORM_ORIGIN }}
   DESKTOP_ARTIFACT_PREFIX: ${{ (startsWith(github.ref, 'refs/tags/dtt-v') || startsWith(github.ref, 'refs/heads/dtt')) && 'tantan-ai' || 'luokui-ai' }}

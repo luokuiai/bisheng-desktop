@@ -23,7 +23,7 @@ npm run dev
 
 The application icon sources are `build/app-icon.svg` (light/default) and `build/app-icon-dark.svg` (dark). After changing either, run `npm run icons:generate` manually and include the updated PNG, macOS ICNS, and Windows ICO files in the change. These icon files remain checked in as packaging inputs; ordinary builds consume them directly. Generation works on all build platforms without `iconutil`. The sidebar and default conversation mark select the installed light/dark icons through the Harness theme service. About and update dialogs follow the resolved `documentElement.style.colorScheme` published by the Harness layout presenter; no image theme token is provided for these preload-owned surfaces. Packaged desktop icons retain the default artwork. The wordmark remains a separate branding input.
 
-All installers, including `package:dev:*`, `package:test:*` and branch CI builds, use the application name `TanTan-AI`, application ID `com.tantanai.eai`, login protocol `tantanai://login`, and `tantanai` in the OS application-data directory. Installers share the release installation identity and Profile. The `package:dev:*` commands retain output under `dist-dev` and disable online updates. Unpackaged `npm run dev` uses `tantanai-dev://login` and the isolated `tantanai-dev` data directory.
+All installers, including `package:dev:*`, `package:test:*` and branch CI builds, use the application name `TanTan-AI`, application ID `com.tantanai.eai`, login protocol `tantanai://login`, and `tantanai` in the OS application-data directory. Installers share the release installation identity and Profile. Packaged development and test builds enable online updates through the enterprise address; unpackaged `npm run dev` remains unsupported for online updates and uses `tantanai-dev://login` with the isolated `tantanai-dev` data directory.
 
 To run another worktree concurrently, set `BISHENG_DEV_USER_DATA` to a distinct profile path and use `BISHENG_DEV_PORT_OFFSET` to select a free port pair. For example, on macOS:
 
@@ -130,7 +130,7 @@ For macOS Apple Silicon and Intel, use `package:mac:arm64` and `package:mac:x64`
 
 ### Release and delivery-test builds
 
-To enable updates in a production package, set `BISHENG_UPDATE_URL` to the public HTTPS update directory containing `latest-mac.yml`, `latest.yml`, and their referenced packages. On macOS use `export BISHENG_UPDATE_URL="https://updates.example.com/desktop/"`; on Windows PowerShell use `$env:BISHENG_UPDATE_URL = "https://updates.example.com/desktop/"`. The URL is embedded in `resources/app-update.yml` during packaging. Missing, empty, or whitespace-only values allow packaging but disable online checks, with no upstream fallback. Nonempty invalid URLs fail packaging. Release YAML is still generated when the URL is blank; its existence does not enable updates in that build. `package:dev:*` commands require no update URL and keep online updates disabled. For GitHub builds, set the repository Actions variable of the same name; see the [release runbook](release-runbook.md).
+Packaged builds use the locked enterprise login origin or the active enterprise account's HTTPS origin and request `/gateway/desktop-updates/`. Set `DTT_UPDATE_URL` only when a build must use an explicit public HTTPS update directory instead. The URL is embedded in `resources/app-update.yml` during packaging. Missing, empty, or whitespace-only `DTT_UPDATE_URL` values enable the enterprise update source. Nonempty invalid URLs fail packaging. `package:dev:*` and `package:test:*` commands require no update URL. For GitHub builds, set the repository Actions variable `DTT_UPDATE_URL` only for an explicit public feed; see the [release runbook](release-runbook.md).
 
 ```bash
 # macOS Apple Silicon, on an Apple Silicon Mac or runner
@@ -143,7 +143,7 @@ npm run package:mac:x64
 npm run package:win
 ```
 
-For a delivery-test installer, run the matching native command. These commands produce `*-delivery-test-*` artifacts in `dist-test` and disable the local enterprise web override and online updates. Leave the origin unset for a blank editable address, or supply an origin with `--DESKTOP_TEST=true` to prefill it.
+For a delivery-test installer, run the matching native command. These commands produce `*-delivery-test-*` artifacts in `dist-test` and disable the local enterprise web override; packaged builds still use the enterprise update source. Leave the origin unset for a blank editable address, or supply an origin with `--DESKTOP_TEST=true` to prefill it.
 
 ```bash
 npm run package:test:mac:arm64
