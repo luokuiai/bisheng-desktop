@@ -1,0 +1,44 @@
+# DTT exact boundary review
+
+Maintainer review requested for the mechanism and the exact scope of the Desktop v1.4.2 integration. The path ledger records the unchanged verifier’s rejections. Each disposition is a starting point for review and requires an explicit decision.
+
+| Input | Pinned object |
+| --- | --- |
+| Desktop candidate (local) | `574a71e9d59ecf1b7984ecd63c7d3574b23c30f5` |
+| Candidate tree | `d015ca05ade88479503c6e651ed02d5ac22f39f2` |
+| DTT first parent | `2bf937fb28399f741a6d1e5d6b185c51fb7e48f0` |
+| Desktop second parent | `71871496f42b53578e9143ac592a1a48b960fa08` |
+| Reviewed `upstream/V0.14.1` | `9c43780d32cfe6ee49597a8a03b5a8714b5260ed` |
+| Common ancestor | `bbc7494aa9ed1cda0b89888264d7ee74a26ec50e` |
+
+## Verifier output
+
+`npm run verify:boundary` exited 1 on the clean fixed candidate. Of 1,277 checked paths, 860 were outside the static path rules. Eight of those passed the existing exact-blob override and 852 were rejected. The release-path correction left the rejection set unchanged.
+
+| Rejected disposition | Paths |
+| --- | ---: |
+| DTT first-parent bytes; confirm required product baseline behavior | 659 |
+| requires mode or type review; current override supports regular 100644 only | 1 |
+| integration bytes; inspect functional diff and applicable acceptance evidence | 191 |
+| requires deletion review; current override cannot represent absent files | 1 |
+
+The eight existing exact matches are:
+
+- `cordis.yml` (`100644`, `85a037023111579a8c3f0ec80ef720ba52f5f776`)
+- `docs/desktop-deep-links.md` (`100644`, `28d640560366021e4b2f1cca57eb42bc4e114392`)
+- `docs/desktop-product-identity.md` (`100644`, `d0764cc748db650fca5e3bab674a88f69230c7c9`)
+- `docs/enterprise-workbench-offline-install.md` (`100644`, `6398c7ad1b65465b4817a26985b52da765b2b7ad`)
+- `src/main/shell/deep-links.ts` (`100644`, `773bac89cc2bb952c2c7098fb2d5ec77eca3d12b`)
+- `src/main/shell/product-identity.ts` (`100644`, `cb05239f6d749634d4be2fb74e2a99debdc0cc45`)
+- `test/shell/deep-links.test.ts` (`100644`, `804387cceb609ee3d3f5cbdf6afcf5a87e5275ec`)
+- `test/shell/product-identity.test.ts` (`100644`, `0638a19805e219cbe07d406fe4120ee770c8323a`)
+
+## Review decisions
+
+- Confirm whether the existing path and exact regular-file blob mechanism is appropriate for the DTT integration, including the trust source for every approved blob.
+- Record which inherited DTT paths preserve required behavior and which integration changes need source review, upstream synchronization, or verification of a supported extension point. Use the actual object and mode for each path in `paths.tsv`.
+- Decide how to handle the separately identified deletions and non-100644 entries. The current override matches only exact `100644` regular files; other entries need separate disposition and cannot be admitted by the current mechanism.
+- Match signing scope to DTT #101. For changed runtime contracts, record the original v1.4.2 research or 3.1.0 clause, applicable regression test, and independent native or deployed QA evidence before final integration.
+- Record approved and outstanding paths in PR review. Approval applies to reviewed paths and object identities only. A new candidate needs a fresh exact comparison, and the existing upstream reference and verifier still determine the gate result.
+
+This review PR contains the inventory and review request. The candidate tree is held locally; source or diff evidence for any integration-only object should be provided through the repository’s approved review channel before approving that entry.
