@@ -3,6 +3,7 @@ import electronUpdater from 'electron-updater'
 import type { DownloadUpdateOptions } from 'electron-updater/out/AppUpdater'
 import { ElectronHttpExecutor } from 'electron-updater/out/electronHttpExecutor.js'
 import { prepareMacUpdate, launchMacUpdateInstaller } from './mac-update-installer'
+import { retryUpdateDownload } from './download-retry'
 
 export class MacUpdater extends electronUpdater.AppUpdater {
   private readonly downloader = new ElectronHttpExecutor((info, callback) => this.emit('login', info, callback))
@@ -42,7 +43,7 @@ export class MacUpdater extends electronUpdater.AppUpdater {
       throw new Error(`The macOS update feed must offer an HTTPS ${architecture} DMG with a SHA-512 digest.`)
     }
 
-    return this.executeDownload({
+    return retryUpdateDownload(() => this.executeDownload({
       fileExtension: 'dmg',
       fileInfo: file,
       downloadUpdateOptions: options,
@@ -51,6 +52,10 @@ export class MacUpdater extends electronUpdater.AppUpdater {
         this.downloaded = { path: event.downloadedFile, version: info.version, sha512: file.info.sha512 }
         this.dispatchUpdateDownloaded(event)
       }
+    }), {
+      cancelled: () => options.cancellationToken.cancelled,
+      closeConnections: () => this.netSession.closeAllConnections(),
+      retrying: () => this.logger?.warn('Retrying the update download after a network stream failure.')
     })
   }
 }

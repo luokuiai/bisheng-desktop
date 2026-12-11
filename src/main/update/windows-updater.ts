@@ -4,6 +4,7 @@ import { createReadStream } from 'node:fs'
 import { lstat } from 'node:fs/promises'
 import electronUpdater from 'electron-updater'
 import type { DownloadUpdateOptions } from 'electron-updater/out/AppUpdater'
+import { retryUpdateDownload } from './download-retry'
 
 export class WindowsUpdater extends electronUpdater.NsisUpdater {
   constructor() {
@@ -37,6 +38,13 @@ export class WindowsUpdater extends electronUpdater.NsisUpdater {
         !/^[A-Za-z0-9+/]{86}==$/u.test(file.info.sha512)) {
       throw new Error('The Windows update feed must offer one HTTPS x64 installer with a SHA-512 digest.')
     }
-    return super.doDownloadUpdate(options)
+    return retryUpdateDownload(
+      retry => super.doDownloadUpdate(retry ? { ...options, disableDifferentialDownload: true } : options),
+      {
+        cancelled: () => options.cancellationToken.cancelled,
+        closeConnections: () => this.netSession.closeAllConnections(),
+        retrying: () => this.logger?.warn('Retrying the update download after a network stream failure.')
+      }
+    )
   }
 }
