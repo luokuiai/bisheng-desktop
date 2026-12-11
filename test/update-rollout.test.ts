@@ -291,7 +291,6 @@ it('keeps unsupported platforms and unpackaged builds disabled', async () => {
 it.each(['win32', 'darwin'])('does not initialize or check updates on %s when the packaged feed is disabled', async platform => {
   Object.defineProperty(process, 'platform', { value: platform })
   await writeFile(join(mocks.userData, 'package.json'), JSON.stringify({ dshDesktopUpdatesEnabled: false }))
-  vi.stubEnv('BISHENG_UPDATE_URL', 'https://updates.example.com/should-not-enable/')
   start()
   manager.registerUpdateHandlers()
   await mocks.ipc.get('updates:check')?.()

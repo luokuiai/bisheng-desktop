@@ -18,6 +18,7 @@ permissions:
 
 env:
   DESKTOP_ARTIFACT_PREFIX: ${{ (startsWith(github.base_ref, 'dtt') || startsWith(github.ref, 'refs/heads/dtt')) && 'tantan-ai' || 'luokui-ai' }}
+  DTT_UPDATE_URL: ${{ vars.DTT_UPDATE_URL }}
   ENTERPRISE_PLATFORM_ORIGIN: ${{ vars.ENTERPRISE_PLATFORM_ORIGIN }}
 
 jobs:

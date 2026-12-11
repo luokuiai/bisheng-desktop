@@ -10,5 +10,5 @@ module.exports = {
   extraMetadata: {
     productName: packageJson.build.productName
   },
-  publish: null
+  publish: [{ provider: 'generic', url: '' }]
 }

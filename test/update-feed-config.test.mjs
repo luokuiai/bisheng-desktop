@@ -29,7 +29,7 @@ const feedCases = ['darwin', 'win32'].flatMap(platform =>
 )
 
 it.each(feedCases)('embeds the build-time feed and enablement for $platform with URL $value', async ({ platform, value }) => {
-  vi.stubEnv('BISHENG_UPDATE_URL', value)
+  vi.stubEnv('DTT_UPDATE_URL', value)
   const config = await getConfig(projectRoot)
   const appInfo = { version: '1.2.3', updaterCacheDirName: 'desktop-updater' }
   const directory = await mkdtemp(path.join(tmpdir(), 'desktop-update-feed-'))
@@ -49,9 +49,10 @@ it.each(feedCases)('embeds the build-time feed and enablement for $platform with
   await beforePack({ packager, electronPlatformName: platform })
   const transform = createTransformer(projectRoot, config, config.extraMetadata)
   const metadata = JSON.parse(await transform(path.join(projectRoot, 'package.json')))
-  expect(metadata.dshDesktopUpdatesEnabled).toBe(Boolean(value?.trim()))
+  expect(metadata.dshDesktopUpdatesEnabled).toBe(true)
+  expect(metadata.dshDesktopUpdateSource).toBe(value?.trim() ? 'packaged' : 'enterprise')
   // A user's launch environment cannot change the URL already embedded by packaging.
-  vi.stubEnv('BISHENG_UPDATE_URL', undefined)
+  vi.stubEnv('DTT_UPDATE_URL', undefined)
   const handlers = []
   new PublishManager({
     cancellationToken: new CancellationToken(),
@@ -92,36 +93,45 @@ it.each(['not-a-url', '/updates/', 'file:///updates/',
   'ftp://updates.example.com/', 'https://user@updates.example.com/',
   'https://updates.example.com/?token=example', 'https://updates.example.com/#latest',
   'https://updates.example.com/latest-mac.yml'])('rejects an invalid nonempty feed: %s', value => {
-  vi.stubEnv('BISHENG_UPDATE_URL', value)
+  vi.stubEnv('DTT_UPDATE_URL', value)
   expect(() => configureUpdateFeed({ packager: { config: { publish: [{ provider: 'generic' }] } } }))
-    .toThrow(/BISHENG_UPDATE_URL/)
+    .toThrow(/DTT_UPDATE_URL/)
 })
 
 it.each([
-  ['win32', 'luokui-ai', 'BISHENG_UPDATE_URL'],
-  ['darwin', 'luokui-ai', 'BISHENG_UPDATE_URL'],
-  ['win32', 'tantan-ai', 'DTT_UPDATE_URL'],
-  ['darwin', 'tantan-ai', 'DTT_UPDATE_URL']
-])('requires HTTPS for %s in-app updates for %s', (platform, prefix, feedVariable) => {
-  vi.stubEnv('DESKTOP_ARTIFACT_PREFIX', prefix)
+  ['win32', 'DTT_UPDATE_URL'],
+  ['darwin', 'DTT_UPDATE_URL']
+])('requires HTTPS for %s in-app updates for %s', (platform, feedVariable) => {
   vi.stubEnv(feedVariable, 'http://updates.example.com/desktop/')
   const config = { publish: [{ provider: 'generic' }] }
   const packager = { config }
   expect(() => configureUpdateFeed({ packager, electronPlatformName: platform })).toThrow(`${feedVariable} must use HTTPS`)
 })
 
-it.each([undefined, 'https://updates.example.com/desktop/'])('keeps development packages without an update feed with URL %s', async value => {
-  vi.stubEnv('BISHENG_UPDATE_URL', value)
+it.each([undefined, 'https://updates.example.com/desktop/'])('enables development packages with URL %s', async value => {
+  vi.stubEnv('DTT_UPDATE_URL', value)
   const config = await getConfig(projectRoot, 'electron-builder.dev.cjs')
   configureUpdateFeed({ packager: { config } })
-  const result = await getAppUpdatePublishConfiguration({ config, platformSpecificBuildOptions: config.win }, null, 1, false)
-  expect(result).toBeNull()
-  expect(config.extraMetadata.dshDesktopUpdatesEnabled).toBe(false)
+  const appInfo = { version: '1.2.3', updaterCacheDirName: 'desktop-updater' }
+  const result = await getAppUpdatePublishConfiguration(
+    {
+      config,
+      platformSpecificBuildOptions: config.win,
+      appInfo,
+      info: { config, appInfo },
+      expandMacro: macro => macro
+    },
+    null,
+    1,
+    false
+  )
+  expect(result).not.toBeNull()
+  expect(config.extraMetadata.dshDesktopUpdatesEnabled).toBe(true)
+  expect(config.extraMetadata.dshDesktopUpdateSource).toBe(value ? 'packaged' : 'enterprise')
 })
 
-it.each([undefined, 'https://updates.example.com/dtt'])('keeps the DTT update feed independent with URL %s', value => {
+it.each([undefined, 'https://updates.example.com/dtt'])('uses the explicit DTT feed when configured with URL %s', value => {
   vi.stubEnv('DESKTOP_ARTIFACT_PREFIX', 'tantan-ai')
-  vi.stubEnv('BISHENG_UPDATE_URL', 'https://updates.example.com/desktop/')
   vi.stubEnv('DTT_UPDATE_URL', value)
   const config = { publish: [{ provider: 'generic' }] }
   configureUpdateFeed({ packager: { config } })
@@ -130,8 +140,7 @@ it.each([undefined, 'https://updates.example.com/dtt'])('keeps the DTT update fe
   expect(config.extraMetadata.dshDesktopUpdateSource).toBe(value ? 'packaged' : 'enterprise')
 })
 
-it('passes the separate repository update variables into the release workflow', async () => {
-  const { env } = parse(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8'))
-  expect(env.BISHENG_UPDATE_URL).toBe('${{ vars.BISHENG_UPDATE_URL }}')
+it.each(['release.yml', 'desktop-build.yml'])('passes the DTT update variable into %s', async workflowName => {
+  const { env } = parse(await readFile(path.join(projectRoot, '.github/workflows', workflowName), 'utf8'))
   expect(env.DTT_UPDATE_URL).toBe('${{ vars.DTT_UPDATE_URL }}')
 })
