@@ -143,7 +143,12 @@ it('packages PRs and pushes on the standard and DTT branches', async () => {
   const artifactStep = build.steps.findIndex(step => step.uses?.startsWith('actions/upload-artifact@'))
   expect(packageStep).toBeGreaterThanOrEqual(0)
   expect(build.steps[packageStep].if).toBe("runner.os != 'macOS'")
-  expect(build.steps[packageStep].env).toBeUndefined()
+  expect(build.steps[packageStep].env).toEqual({
+    DESKTOP_WINDOWS_SIGNING: "${{ github.event_name != 'pull_request' && 'certum' || '' }}",
+    CERTUM_EMAIL: "${{ github.event_name != 'pull_request' && secrets.CERTUM_EMAIL || '' }}",
+    CERTUM_OTP: "${{ github.event_name != 'pull_request' && secrets.CERTUM_OTP || '' }}",
+    WINDOWS_PUBLISHER_NAME: "${{ github.event_name != 'pull_request' && vars.WINDOWS_PUBLISHER_NAME || '' }}"
+  })
   expect(source).not.toMatch(/codesign\s+--(?:verify|display)|Signature=adhoc/)
   expect(artifactStep).toBeGreaterThan(packageStep)
   const upload = build.steps[artifactStep]
@@ -314,7 +319,7 @@ it('stages every signed and prerelease target for the requested platforms', asyn
       const prepare = jobs['validate-dispatch'].steps.find(step => step.name === 'Prepare draft release for verified publication')
       expect(evaluate(prepare.if, mode, target)).toBe(true)
       for (const [job, name] of [
-        ['windows-x64', 'Stage unsigned Windows assets in draft release'],
+        ['windows-x64', 'Stage Windows assets in draft release'],
         ['macos', 'Stage ${{ matrix.label }} assets in draft release']
       ]) {
         expect(evaluate(jobs[job].steps.find(step => step.name === name).if, mode, target)).toBe(mode !== 'development')
