@@ -124,6 +124,8 @@ npm run package:win -- --ENTERPRISE_PLATFORM_ORIGIN=https://platform.example.com
 
 The build accepts HTTPS or HTTP on a supported private IP address, with an optional port and trailing slash. Private HTTP keeps the trusted-source confirmation. Credentials, paths, query strings, fragments and values other than lowercase `true` or `false` for `DESKTOP_TEST` fail the build. Each build uses its own arguments. The packaged app has no launch-time setup step. To migrate from `enterprise-login.config.json` or the JSON formerly stored as `BISHENG_ENTERPRISE_LOGIN_CONFIG`, pass its `platformOrigin` as `--ENTERPRISE_PLATFORM_ORIGIN`. Retire those inputs and the previous `BISHENG_ENTERPRISE_PLATFORM_ORIGIN` environment setting.
 
+The GitHub packaging workflows read the repository Actions variable `ENTERPRISE_PLATFORM_ORIGIN` and pass it to the application build. Leave it unset to keep the editable sign-in address. A nonempty value is validated by the same build-argument rules and fails the build when invalid.
+
 For macOS Apple Silicon and Intel, use `package:mac:arm64` and `package:mac:x64` with the same arguments. The Windows and macOS `package:test:*` commands also accept both arguments. `DESKTOP_TEST` sets address editability only. The original package commands select the artifact name, channel and updater policy. Existing builder arguments still work and follow npm's `--`, for example `--config.directories.output=dist-customer`. `npm run dev` keeps the editable sign-in form and the independent local web override above.
 
 ### Release and delivery-test builds

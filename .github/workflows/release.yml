@@ -55,6 +55,7 @@ permissions:
 env:
   BISHENG_UPDATE_URL: ${{ vars.BISHENG_UPDATE_URL }}
   DTT_UPDATE_URL: ${{ vars.DTT_UPDATE_URL }}
+  ENTERPRISE_PLATFORM_ORIGIN: ${{ vars.ENTERPRISE_PLATFORM_ORIGIN }}
   DESKTOP_ARTIFACT_PREFIX: ${{ (startsWith(github.ref, 'refs/tags/dtt-v') || startsWith(github.ref, 'refs/heads/dtt')) && 'tantan-ai' || 'luokui-ai' }}
   DTT_DRAFT_TAG_PREFIX: ${{ startsWith(github.ref, 'refs/heads/dtt') && 'dtt-' || '' }}
   RELEASE_NOTES_MODEL: gpt-6-luna
@@ -288,7 +289,9 @@ jobs:
       - name: Build macOS application once
         env:
           DESKTOP_BUILD_MODE: ${{ (github.ref_type == 'tag' || inputs.mode == 'signed' || inputs.mode == 'prerelease') && 'production' || 'development' }}
-        run: npm run build -- --mode "$DESKTOP_BUILD_MODE"
+        run: >-
+          npm run build -- --mode "$DESKTOP_BUILD_MODE"
+          --ENTERPRISE_PLATFORM_ORIGIN="$ENTERPRISE_PLATFORM_ORIGIN"
       - name: Run complete macOS test suite on prepared inputs
         if: matrix.arch == 'arm64'
         env:
@@ -427,7 +430,10 @@ jobs:
       - name: Build Windows application once
         env:
           DESKTOP_BUILD_MODE: ${{ (github.ref_type == 'tag' || inputs.mode == 'signed' || inputs.mode == 'prerelease') && 'production' || 'development' }}
-        run: node scripts/verify-target.mjs win32 x64 && npm run build -- --mode "$env:DESKTOP_BUILD_MODE"
+        run: >-
+          node scripts/verify-target.mjs win32 x64 &&
+          npm run build -- --mode "$env:DESKTOP_BUILD_MODE"
+          --ENTERPRISE_PLATFORM_ORIGIN="$env:ENTERPRISE_PLATFORM_ORIGIN"
       - name: Run focused Windows regressions
         if: inputs.windows_full_tests != true
         env:

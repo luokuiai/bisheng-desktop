@@ -18,6 +18,7 @@ permissions:
 
 env:
   DESKTOP_ARTIFACT_PREFIX: ${{ (startsWith(github.base_ref, 'dtt') || startsWith(github.ref, 'refs/heads/dtt')) && 'tantan-ai' || 'luokui-ai' }}
+  ENTERPRISE_PLATFORM_ORIGIN: ${{ vars.ENTERPRISE_PLATFORM_ORIGIN }}
 
 jobs:
   build:
@@ -34,12 +35,10 @@ jobs:
           - target: mac-arm64
             runner: macos-15
             arch: arm64
-            script: package:dev:mac:arm64
             installer: mac-arm64.dmg
           - target: windows-x64
             runner: windows-2022
             arch: x64
-            script: package:dev:win
             installer: windows-x64-setup.exe
     steps: &desktop-build-steps
       - uses: actions/checkout@v4
@@ -72,7 +71,7 @@ jobs:
           "SSIGN_PATH=$($executable.FullName)" >> $env:GITHUB_ENV
       - name: Build macOS application
         if: runner.os == 'macOS'
-        run: npm run build -- --mode development
+        run: npm run build -- --mode development --ENTERPRISE_PLATFORM_ORIGIN="$ENTERPRISE_PLATFORM_ORIGIN"
       - name: Build signed macOS package
         if: runner.os == 'macOS'
         env:
@@ -83,13 +82,20 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.DTT_APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.DTT_APPLE_TEAM_ID }}
         run: bash scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.dev.cjs dist-dev
-      - run: npm run ${{ matrix.script }}
-        if: runner.os != 'macOS'
+      - name: Build Windows application
+        if: runner.os == 'Windows'
+        run: >-
+          node scripts/verify-target.mjs win32 x64 &&
+          npm run build -- --mode development
+          --ENTERPRISE_PLATFORM_ORIGIN="$env:ENTERPRISE_PLATFORM_ORIGIN"
+      - name: Build Windows package
+        if: runner.os == 'Windows'
         env:
           DESKTOP_WINDOWS_SIGNING: ${{ github.event_name != 'pull_request' && 'certum' || '' }}
           CERTUM_EMAIL: ${{ github.event_name != 'pull_request' && secrets.CERTUM_EMAIL || '' }}
           CERTUM_OTP: ${{ github.event_name != 'pull_request' && secrets.CERTUM_OTP || '' }}
           WINDOWS_PUBLISHER_NAME: ${{ github.event_name != 'pull_request' && vars.WINDOWS_PUBLISHER_NAME || '' }}
+        run: node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs
       - name: Verify Windows Authenticode signatures
         if: runner.os == 'Windows' && github.event_name != 'pull_request'
         shell: pwsh
@@ -153,6 +159,5 @@ jobs:
           - target: mac-x64
             runner: macos-15-intel
             arch: x64
-            script: package:dev:mac:x64
             installer: mac-x64.dmg
     steps: *desktop-build-steps
