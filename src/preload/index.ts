@@ -7,8 +7,10 @@ import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import type { UpdateStatus } from '../shared/contracts'
 import { setupDesktopStoragePersistence } from './desktop-storage'
 import { setupDesktopNotificationBridge } from './desktop-notification'
+import { createUpdateDownloadProgress, UPDATE_DOWNLOAD_PROGRESS_STYLES } from './update-download-progress'
 import {
   isUpdateDismissed,
+  isNewManualPresentation,
   shouldShowUpdate,
   updateHeadline,
   updateDownloadLabel,
@@ -775,7 +777,15 @@ function mount(): void {
   render()
 }
 
-function applyStatus(status: UpdateStatus): void {
+function applyStatus(status: UpdateStatus, delivery: 'event' | 'snapshot' = 'event'): void {
+  // A close dismisses one presentation. A new explicit check (including a
+  // cached offer) or a fresh login must not inherit that dismissal.
+  if (isNewManualPresentation(status, currentStatus, delivery) ||
+      (delivery === 'event' && status.source === 'startup' && status.phase === 'checking' &&
+       (currentStatus?.phase !== 'checking' || status.presentationId !== currentStatus.presentationId))) {
+    dismissedVersion = null
+    dismissedTransientPhase = null
+  }
   if (status.phase === 'downloaded' && currentStatus?.phase === 'downloading') {
     dismissedVersion = null
     dismissedTransientPhase = null
@@ -865,6 +875,8 @@ function render(): void {
   row.appendChild(close)
 
   card.appendChild(row)
+  const progress = createUpdateDownloadProgress(document, status, locale)
+  if (progress) card.appendChild(progress)
   content.replaceChildren(card)
 }
 
@@ -1007,9 +1019,12 @@ function button(label: string, className: string): HTMLButtonElement {
 
 const styles = `
   ${APP_ICON_STYLES}
+  ${UPDATE_DOWNLOAD_PROGRESS_STYLES}
   :host { color-scheme: light dark; }
   * { box-sizing: border-box; }
   .card {
+    position: relative;
+    overflow: hidden;
     color: var(--dsw-alias-label-primary, #202124);
     background: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.98));
     border: 1px solid var(--dsw-alias-border-l2, rgba(32, 33, 36, 0.14));
@@ -1291,7 +1306,7 @@ window.addEventListener('keydown', (event) => {
 void ipcRenderer
   .invoke('updates:status')
   .then((status: UpdateStatus) => {
-    if (!receivedStatusEvent) applyStatus(status)
+    if (!receivedStatusEvent) applyStatus(status, 'snapshot')
   })
   .catch((error: unknown) => console.warn('[updater] unable to read update status', error))
 

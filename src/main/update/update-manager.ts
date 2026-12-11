@@ -44,6 +44,7 @@ let skippedVersion: string | undefined
 let skipLoaded = false
 let manualCheck = false
 let manualCheckRequested = false
+let presentationId = 0
 let packagedFeedEnabled: boolean | undefined
 let usesEnterpriseFeed = false
 let enterpriseBase: (() => string | undefined) | undefined
@@ -56,7 +57,7 @@ let enterpriseAccount: EnterpriseUpdateAccount | undefined
 let unsubscribeEnterprise: (() => void) | undefined
 
 export function getUpdateStatus(): UpdateStatus {
-  return { ...status, locale: updateLocale?.(), downloadMode: 'in-app' }
+  return { ...status, presentationId, locale: updateLocale?.(), downloadMode: 'in-app' }
 }
 
 export function registerUpdateHandlers(options: { locale?: () => 'en' | 'zh'; assertTrusted?: (event: IpcMainInvokeEvent) => void } = {}): void {
@@ -158,6 +159,7 @@ export function startUpdateManager(options: { enterpriseBase?: () => string | un
 }
 
 export async function checkForUpdates(manual = false, source: UpdateStatus['source'] = manual ? 'manual' : 'runtime'): Promise<UpdateStatus> {
+  if (manual || source === 'startup') presentationId += 1
   // Development builds never start this manager. Their menu/IPC entry points
   // must not initialize an updater against the production feed.
   if (!started || !supportsUpdates()) {
@@ -201,7 +203,7 @@ export async function checkForUpdates(manual = false, source: UpdateStatus['sour
     transition({ type: 'error', message: errorMessage(error) }, manual)
     return getUpdateStatus()
   }
-  if (openingDownload || status.phase === 'downloaded' || (!manual && status.phase === 'available')) {
+  if (openingDownload || status.phase === 'downloaded' || (!manual && source !== 'startup' && status.phase === 'available')) {
     if (manual) {
       manualCheck = true
       transition({ type: 'present-manual' })
@@ -285,6 +287,11 @@ function configureUpdater(): void {
   })
   autoUpdater.on('update-not-available', () => {
     transition({ type: 'not-available' })
+  })
+  autoUpdater.on('download-progress', (progress: unknown) => {
+    if (!openingDownload || status.phase !== 'downloading' || !progress || typeof progress !== 'object' ||
+        !('percent' in progress) || typeof progress.percent !== 'number' || !Number.isFinite(progress.percent)) return
+    transition({ type: 'download-progress', percent: progress.percent })
   })
   autoUpdater.on('error', (error) => {
     installQuitRequested = false

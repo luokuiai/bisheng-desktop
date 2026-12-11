@@ -5,6 +5,7 @@ export type UpdateStateEvent =
   | { type: 'available'; version: string; releaseNotes?: string }
   | { type: 'external-download' }
   | { type: 'downloading' }
+  | { type: 'download-progress'; percent: number }
   | { type: 'downloaded' }
   | { type: 'not-available' }
   | { type: 'error'; message: string }
@@ -38,9 +39,13 @@ export function reduceUpdateStatus(
         ...(event.releaseNotes === undefined ? {} : { releaseNotes: event.releaseNotes })
       }
     case 'external-download':
-    case 'downloading':
     case 'downloaded':
       return { ...current, phase: event.type }
+    case 'downloading':
+      return { ...current, phase: 'downloading', downloadPercent: undefined }
+    case 'download-progress':
+      if (current.phase !== 'downloading' || !Number.isFinite(event.percent)) return current
+      return { ...current, downloadPercent: Math.min(100, Math.max(0, event.percent)) }
     case 'not-available':
       return { ...base, phase: 'up-to-date' }
     case 'error':
