@@ -4,7 +4,7 @@
 
 本仓库是独立的私有仓库，保留上游 Git 历史。初始化基线为上游 `main` 的 `a23788a7817b4f3980e3c4aa96ed48e24e653e74`。协作与同步方式见 [私有仓库开发说明](docs/bisheng-work.md)。
 
-TanTan-AI 的 Windows 可执行文件为 `TanTan-AI.exe`，DTT 发布资产使用 `tantan-ai` 文件名前缀。分支和 tag 安装包统一使用应用 ID `com.tantanai.eai`、企业登录入口 `tantanai://login` 及数据目录 `tantanai`；从源码运行时使用独立的 `tantanai-dev://login` 和 `tantanai-dev` 目录。安装标识和 Profile 兼容策略见 [发布手册](docs/release-runbook.md)。DTT 生产包通过 `DTT_UPDATE_URL` 设置更新地址，留空时关闭在线更新。正式版更新资产导出至 Actions artifacts，测试和预发布渠道仍使用 ModelScope。**以下下载、发布及产品介绍均属于上游 DSH Desktop。** 上游及第三方代码保留各自许可，新增非开源功能应明确其授权范围。
+TanTan-AI 的 Windows 可执行文件为 `TanTan-AI.exe`，DTT 发布资产使用 `tantan-ai` 文件名前缀。本地生产打包也默认使用该前缀；显式设置 `DESKTOP_ARTIFACT_PREFIX` 可覆盖资产命名。分支和 tag 安装包统一使用应用 ID `com.tantanai.eai`、企业登录入口 `tantanai://login` 及数据目录 `tantanai`；从源码运行时使用独立的 `tantanai-dev://login` 和 `tantanai-dev` 目录。安装标识和 Profile 兼容策略见 [发布手册](docs/release-runbook.md)。DTT 安装包优先通过 `DTT_UPDATE_URL` 设置更新地址，留空时使用企业平台的 `/gateway/desktop-updates/`；本次修改保留各渠道已有的更新策略。正式版更新资产导出至 Actions artifacts，测试和预发布渠道仍使用 ModelScope。**以下下载、发布及产品介绍均属于上游 DSH Desktop。** 上游及第三方代码保留各自许可，新增非开源功能应明确其授权范围。
 
 ---
 
