@@ -126,7 +126,8 @@ export function installWindowsDirectoryInstaller() {
     const section = join(directory, 'installSection.nsh')
     await writeFile(section, directoryInstallSection(await readFile(join(templates, 'installSection.nsh'), 'utf8')))
     const { executable, licenseDirectory } = await windows7zipTool()
-    await copyFile(executable, join(directory, '7za.exe'))
+    const tool = join(directory, '7za.exe')
+    await copyFile(executable, tool)
     let adapted = replaceOnce(source, '!include "installSection.nsh"', `!include "${section}"`)
     for (const helper of ['allowOnlyOneInstallerInstance.nsh', 'installUtil.nsh']) {
       const path = join(directory, helper)
