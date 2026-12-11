@@ -4,8 +4,8 @@ Maintainer review requested for the mechanism and the exact scope of the Desktop
 
 | Input | Pinned object |
 | --- | --- |
-| Desktop candidate (local) | `574a71e9d59ecf1b7984ecd63c7d3574b23c30f5` |
-| Candidate tree | `d015ca05ade88479503c6e651ed02d5ac22f39f2` |
+| Desktop candidate (local) | `22b1f5e9f413d783802e1b9e765ba334b500c60d` |
+| Candidate tree | `8e560b752ed9a93815324d8ddf36162daced7d9b` |
 | DTT first parent | `2bf937fb28399f741a6d1e5d6b185c51fb7e48f0` |
 | Desktop second parent | `71871496f42b53578e9143ac592a1a48b960fa08` |
 | Reviewed `upstream/V0.14.1` | `9c43780d32cfe6ee49597a8a03b5a8714b5260ed` |
@@ -13,7 +13,7 @@ Maintainer review requested for the mechanism and the exact scope of the Desktop
 
 ## Verifier output
 
-`npm run verify:boundary` exited 1 on the clean fixed candidate. Of 1,277 checked paths, 860 were outside the static path rules. Eight of those passed the existing exact-blob override and 852 were rejected. The release-path correction left the rejection set unchanged.
+`npm run verify:boundary` exited 1 on the clean fixed candidate. Of 1,277 checked paths, 860 were outside the static path rules. Eight of those passed the existing exact-blob override and 852 were rejected. The release-path and RunningStatus test corrections left the rejection set unchanged.
 
 | Rejected disposition | Paths |
 | --- | ---: |
@@ -32,6 +32,12 @@ The eight existing exact matches are:
 - `src/main/shell/product-identity.ts` (`100644`, `cb05239f6d749634d4be2fb74e2a99debdc0cc45`)
 - `test/shell/deep-links.test.ts` (`100644`, `804387cceb609ee3d3f5cbdf6afcf5a87e5275ec`)
 - `test/shell/product-identity.test.ts` (`100644`, `0638a19805e219cbe07d406fe4120ee770c8323a`)
+
+## Candidate refresh
+
+The integration tree changed in one path since `574a71e9d59ecf1b7984ecd63c7d3574b23c30f5`. `test/workspace-conversation.test.mjs` now limits the fake clock to time reads and interval functions while retaining the timer cleanup assertion. Its updated blob is `cc0661e42e403201e6c962b90dccb826b2889b0f`. The 852-path rejection set and the other 851 candidate objects are unchanged. The focused workspace and boundary-contract suites passed 36 tests across two files. Full qualification remains open.
+
+The current exact-blob mechanism cannot cover either `.github/scripts/github_release_notes.py` (mode `100755`) or the deletion of `test/feishu-release-notes.test.ts`. Please record a separate disposition for each.
 
 ## Review decisions
 
