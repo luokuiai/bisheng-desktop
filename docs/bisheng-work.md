@@ -42,7 +42,7 @@ git merge upstream/main
 
 ## 当前状态与发布前工作
 
-应用名称为 LUOKUI-AI，Windows 可执行文件为 `LUOKUI-AI.exe`，发布资产使用 `luokui-ai` 文件名前缀。两类构建均采用 macOS ad-hoc 签名和 Windows 未签名安装包。生产包通过 `BISHENG_UPDATE_URL` 设置更新地址，留空时关闭在线更新。正式版更新资产导出至 Actions artifacts，由部署方上传到企业更新目录。测试和预发布渠道仍使用 ModelScope。安装标识及 Profile 兼容策略见 [发布手册](release-runbook.md)。
+应用名称为 LUOKUI-AI，Windows 可执行文件为 `LUOKUI-AI.exe`，发布资产使用 `luokui-ai` 文件名前缀。两类构建均采用 macOS ad-hoc 签名和 Windows 未签名安装包。打包版本默认根据企业登录地址检查更新，也可通过 `DTT_UPDATE_URL` 指定公共 HTTPS 更新目录。正式版更新资产导出至 Actions artifacts，由部署方上传到企业更新目录。测试和预发布渠道仍使用 ModelScope。安装标识及 Profile 兼容策略见 [发布手册](release-runbook.md)。
 
 企业网页使用 `tantanai://login?server=https%3A%2F%2Fplatform.example.com` 唤起正式版，使用 `tantanai-dev://login?server=https%3A%2F%2Fplatform.example.com` 唤起开发版。`server` 为经 URL 编码的平台地址，网页端应同步更新。
 

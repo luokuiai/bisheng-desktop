@@ -62,7 +62,7 @@ it('skips Authenticode signing for the executable and installer while preserving
 })
 
 it('generates updater configuration without a certificate publisher requirement', async () => {
-  vi.stubEnv('BISHENG_UPDATE_URL', 'https://updates.example.com/desktop/')
+  vi.stubEnv('DTT_UPDATE_URL', 'https://updates.example.com/desktop/')
   const configBuild = structuredClone(build)
   configureUpdateFeed({ packager: { config: configBuild } })
   const verification = Object.getOwnPropertyDescriptor(WinPackager.prototype, 'isForceCodeSigningVerification').get

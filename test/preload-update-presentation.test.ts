@@ -116,10 +116,12 @@ it('renders actual download progress at the tip edge and removes it after succes
   ui.emit('available', { availableVersion: '1.2.0' })
   expect(ui.shadow.querySelector('[role="progressbar"]')).toBeNull()
   ui.emit('downloading', { availableVersion: '1.2.0' })
+  expect(ui.host.style.display).toBe('block')
   expect(ui.shadow.querySelector('[role="progressbar"]')?.hasAttribute('aria-valuenow')).toBe(false)
   expect(ui.shadow.querySelector('.download-progress')?.classList.contains('indeterminate')).toBe(true)
   for (const percent of [0, 42.5, 100]) {
     ui.emit('downloading', { availableVersion: '1.2.0', downloadPercent: percent })
+    expect(ui.host.style.display).toBe('block')
     expect(ui.shadow.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe(String(percent))
     expect(ui.shadow.querySelector<HTMLElement>('.download-progress-fill')?.style.width).toBe(`${percent}%`)
   }

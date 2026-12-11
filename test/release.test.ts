@@ -369,7 +369,7 @@ describe('GitHub release contract', () => {
     expect(packageJson.build.publish).toEqual([
       {
         provider: 'generic',
-        url: '${env.BISHENG_UPDATE_URL}'
+        url: ''
       }
     ])
     expect(packageJson.build.win.verifyUpdateCodeSignature).toBe(false)

@@ -4,6 +4,7 @@ import type { DownloadUpdateOptions } from 'electron-updater/out/AppUpdater'
 import { ElectronHttpExecutor } from 'electron-updater/out/electronHttpExecutor.js'
 import { prepareMacUpdate, launchMacUpdateInstaller } from './mac-update-installer'
 import { retryUpdateDownload } from './download-retry'
+import { downloadUpdateHttp1 } from './http1-download'
 
 export class MacUpdater extends electronUpdater.AppUpdater {
   private readonly downloader = new ElectronHttpExecutor((info, callback) => this.emit('login', info, callback))
@@ -43,11 +44,14 @@ export class MacUpdater extends electronUpdater.AppUpdater {
       throw new Error(`The macOS update feed must offer an HTTPS ${architecture} DMG with a SHA-512 digest.`)
     }
 
-    return retryUpdateDownload(() => this.executeDownload({
+    return retryUpdateDownload(retry => this.executeDownload({
       fileExtension: 'dmg',
       fileInfo: file,
       downloadUpdateOptions: options,
-      task: (destination, downloadOptions) => this.downloader.download(file.url, destination, downloadOptions),
+      task: (destination, downloadOptions) => retry
+        ? downloadUpdateHttp1(file.url, destination, downloadOptions, this.netSession,
+          () => this.logger?.warn('Resuming the update download after a network stream interruption.'))
+        : this.downloader.download(file.url, destination, downloadOptions),
       done: async event => {
         this.downloaded = { path: event.downloadedFile, version: info.version, sha512: file.info.sha512 }
         this.dispatchUpdateDownloaded(event)
@@ -55,7 +59,7 @@ export class MacUpdater extends electronUpdater.AppUpdater {
     }), {
       cancelled: () => options.cancellationToken.cancelled,
       closeConnections: () => this.netSession.closeAllConnections(),
-      retrying: () => this.logger?.warn('Retrying the update download after a network stream failure.')
+      retrying: () => this.logger?.warn('Retrying the update download over HTTP/1.1 after a network stream failure.')
     })
   }
 }
