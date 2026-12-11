@@ -318,6 +318,12 @@ body[data-dsh-workspace-scene=chat] [data-dsh-hero-controls] :is(
   border-color: var(--color-border-button-active, var(--dsw-alias-border-l2));
   background: var(--color-background-primary-active, var(--dsw-alias-interactive-bg-hover-solid));
 }
+/* Override the plugins' selected palette too, so hover and selection stay in sync. */
+body[data-dsh-workspace-scene=chat] [data-dsh-hero-controls] :is(button[data-desktop-ppt], button[data-office-mode]):is(:hover, [aria-pressed=true]):not(:disabled) {
+  border-color: var(--dsw-alias-label-primary) !important;
+  background: var(--dsw-alias-label-primary) !important;
+  color: var(--dsw-alias-bg-base) !important;
+}
 body[data-dsh-workspace-scene=chat] [data-dsh-hero-controls] :is(button[data-desktop-ppt], button[data-office-mode]):disabled {
   background: var(--color-background-primary-disabled, var(--dsw-alias-bg-layer-2));
   color: var(--color-text-tertiary, var(--dsw-alias-label-tertiary));
