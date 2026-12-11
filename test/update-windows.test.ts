@@ -17,6 +17,7 @@ type RequestListener = (details: { url: string }, callback: (result: { cancel: b
 
 const mocks = vi.hoisted(() => ({
   onBeforeRequest: vi.fn<(listener: RequestListener) => void>(),
+  closeAllConnections: vi.fn(async () => {}),
   download: vi.fn(async (_options: DownloadUpdateOptions) => ['installer.exe']),
   once: vi.fn(),
   quit: vi.fn(),
@@ -27,7 +28,7 @@ vi.mock('electron', () => ({ app: { once: mocks.once, quit: mocks.quit } }))
 vi.mock('electron-updater', () => ({
   default: {
     NsisUpdater: class {
-      netSession = { webRequest: { onBeforeRequest: mocks.onBeforeRequest } }
+      netSession = { webRequest: { onBeforeRequest: mocks.onBeforeRequest }, closeAllConnections: mocks.closeAllConnections }
       install = mocks.install
       doDownloadUpdate(options: DownloadUpdateOptions) {
         return mocks.download(options)
@@ -98,6 +99,13 @@ it('hands only a full HTTPS x64 installer with a SHA-512 digest to NSIS download
   expect(mocks.download).not.toHaveBeenCalled()
   await expect(updater.download(options)).resolves.toEqual(['installer.exe'])
   expect(mocks.download).toHaveBeenCalledExactlyOnceWith(options)
+  mocks.download.mockClear()
+  mocks.closeAllConnections.mockClear()
+  mocks.download.mockRejectedValueOnce(new Error('net::ERR_HTTP2_PROTOCOL_ERROR'))
+  await expect(updater.download(options)).resolves.toEqual(['installer.exe'])
+  expect(mocks.closeAllConnections).toHaveBeenCalledOnce()
+  expect(mocks.download).toHaveBeenCalledTimes(2)
+  expect(mocks.download).toHaveBeenLastCalledWith({ ...options, disableDifferentialDownload: true })
 })
 
 it.each([0, 1])('arms a silent restart only after verification and only runs on a clean exit (%i)', async exitCode => {
