@@ -36,6 +36,7 @@ it('prepares application inputs once before CI tests and reuses the build for pa
     expect(builds).toHaveLength(1)
     const buildIndex = steps.indexOf(builds[0])
     expect(JSON.stringify(steps)).not.toMatch(/BISHENG_ENTERPRISE_(LOGIN_CONFIG|PLATFORM_ORIGIN)|enterprise-login\.config\.json/)
+    expect(builds[0].run).toContain('--ENTERPRISE_PLATFORM_ORIGIN=')
     expect(builds[0].env.DESKTOP_BUILD_MODE).toContain("&& 'production' || 'development'")
     const tests = steps.filter(item => item.run?.startsWith('npx --no-install vitest run'))
     expect(tests.length).toBeGreaterThan(0)
@@ -69,7 +70,7 @@ it('reuses checkout history and installs formal release note tooling once', () =
 
 it('builds, signs and stages Windows installers directly and preserves development installers', () => {
   const build = step('windows-x64', 'Build Windows application once').run
-  expect(build).toBe('node scripts/verify-target.mjs win32 x64 && npm run build -- --mode "$env:DESKTOP_BUILD_MODE"')
+  expect(build).toBe('node scripts/verify-target.mjs win32 x64 && npm run build -- --mode "$env:DESKTOP_BUILD_MODE" --ENTERPRISE_PLATFORM_ORIGIN="$env:ENTERPRISE_PLATFORM_ORIGIN"')
   const signingEnv = {
     DESKTOP_WINDOWS_SIGNING: 'certum',
     CERTUM_EMAIL: '${{ secrets.CERTUM_EMAIL }}',

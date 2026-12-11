@@ -390,6 +390,9 @@ describe('GitHub release contract', () => {
     expect(workflow).toContain('Verify release assets before publication')
     expect(workflow).toContain('verify-release-assets.mjs release-assets')
     expect(workflow).toContain('Configure isolated macOS output')
+    expect(workflow).toContain('ENTERPRISE_PLATFORM_ORIGIN: ${{ vars.ENTERPRISE_PLATFORM_ORIGIN }}')
+    expect(workflow).toContain('--ENTERPRISE_PLATFORM_ORIGIN="$ENTERPRISE_PLATFORM_ORIGIN"')
+    expect(workflow).toContain('--ENTERPRISE_PLATFORM_ORIGIN="$env:ENTERPRISE_PLATFORM_ORIGIN"')
     expect(workflow).toContain(
       'MACOS_OUTPUT_DIR=$RUNNER_TEMP/luokui-ai-macos-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-${{ matrix.arch }}'
     )

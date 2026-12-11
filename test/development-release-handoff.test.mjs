@@ -117,6 +117,7 @@ it('packages PRs and pushes on the standard and DTT branches', async () => {
   const workflow = YAML.parse(source)
   expect(workflow.on.pull_request).toEqual({ branches: ['develop', 'dtt**'] })
   expect(workflow.on.push).toEqual({ branches: ['develop', 'dtt**'] })
+  expect(workflow.env.ENTERPRISE_PLATFORM_ORIGIN).toBe('${{ vars.ENTERPRISE_PLATFORM_ORIGIN }}')
   expect(workflow.on.workflow_dispatch.inputs.build_mac_x64).toMatchObject({
     required: false,
     default: false,
@@ -135,20 +136,23 @@ it('packages PRs and pushes on the standard and DTT branches', async () => {
     expect(resolvePrefix({ ref, base_ref: baseRef }, (value, prefix) => value.startsWith(prefix))).toBe(expected)
   }
   const build = workflow.jobs.build
-  expect(build.strategy.matrix.include.map(({ script, installer }) => [script, installer])).toEqual([
-    ['package:dev:mac:arm64', 'mac-arm64.dmg'],
-    ['package:dev:win', 'windows-x64-setup.exe']
+  expect(build.strategy.matrix.include.map(({ target, installer }) => [target, installer])).toEqual([
+    ['mac-arm64', 'mac-arm64.dmg'],
+    ['windows-x64', 'windows-x64-setup.exe']
   ])
-  const packageStep = build.steps.findIndex(step => step.run === 'npm run ${{ matrix.script }}')
+  const windowsBuild = build.steps.find(step => step.name === 'Build Windows application')
+  const packageStep = build.steps.findIndex(step => step.name === 'Build Windows package')
   const artifactStep = build.steps.findIndex(step => step.uses?.startsWith('actions/upload-artifact@'))
+  expect(windowsBuild.run).toBe('node scripts/verify-target.mjs win32 x64 && npm run build -- --mode development --ENTERPRISE_PLATFORM_ORIGIN="$env:ENTERPRISE_PLATFORM_ORIGIN"')
   expect(packageStep).toBeGreaterThanOrEqual(0)
-  expect(build.steps[packageStep].if).toBe("runner.os != 'macOS'")
+  expect(build.steps[packageStep].if).toBe("runner.os == 'Windows'")
   expect(build.steps[packageStep].env).toEqual({
     DESKTOP_WINDOWS_SIGNING: "${{ github.event_name != 'pull_request' && 'certum' || '' }}",
     CERTUM_EMAIL: "${{ github.event_name != 'pull_request' && secrets.CERTUM_EMAIL || '' }}",
     CERTUM_OTP: "${{ github.event_name != 'pull_request' && secrets.CERTUM_OTP || '' }}",
     WINDOWS_PUBLISHER_NAME: "${{ github.event_name != 'pull_request' && vars.WINDOWS_PUBLISHER_NAME || '' }}"
   })
+  expect(build.steps[packageStep].run).toBe('node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs')
   expect(source).not.toMatch(/codesign\s+--(?:verify|display)|Signature=adhoc/)
   expect(artifactStep).toBeGreaterThan(packageStep)
   const upload = build.steps[artifactStep]
@@ -176,7 +180,6 @@ it('skips Intel macOS by default and builds it only when explicitly enabled', as
     target: 'mac-x64',
     runner: 'macos-15-intel',
     arch: 'x64',
-    script: 'package:dev:mac:x64',
     installer: 'mac-x64.dmg'
   }])
 
@@ -229,7 +232,7 @@ it('signs every macOS package and skips fork pull requests', async () => {
   const build = steps.find(step => step.name === 'Build macOS application')
   const signedPackage = steps.find(step => step.name === 'Build signed macOS package')
   expect(build.if).toBe("runner.os == 'macOS'")
-  expect(build.run).toBe('npm run build -- --mode development')
+  expect(build.run).toBe('npm run build -- --mode development --ENTERPRISE_PLATFORM_ORIGIN="$ENTERPRISE_PLATFORM_ORIGIN"')
   expect(signedPackage.if).toBe("runner.os == 'macOS'")
   expect(signedPackage.run).toBe('bash scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.dev.cjs dist-dev')
   expect(signedPackage.env).toEqual({
