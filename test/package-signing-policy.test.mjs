@@ -96,12 +96,39 @@ it('enables Certum ssign signing only for an explicitly configured build', () =>
     signExecutable: true,
     verifyUpdateCodeSignature: true,
     forceCodeSigning: true,
+    signExts: ['TanTan-AI.exe', '-setup.exe', '!.exe'],
     signtoolOptions: {
       sign: './scripts/ssign-windows-hook.mjs',
       signingHashAlgorithms: ['sha256'],
       publisherName: 'CN=Example, O=Example Corp, C=US'
     }
   })
+})
+
+it('signs shipped Windows artifacts and skips bundled third-party executables', () => {
+  const config = getWindowsSigningConfig({
+    DESKTOP_WINDOWS_SIGNING: 'certum',
+    CERTUM_EMAIL: 'signer@example.com',
+    CERTUM_OTP: 'BASE32SEED',
+    WINDOWS_PUBLISHER_NAME: 'CN=Example, O=Example Corp, C=US'
+  })
+  const shouldSignFile = WinPackager.prototype.shouldSignFile
+  const packager = { platformSpecificBuildOptions: config }
+  for (const file of [
+    'D:\\dist\\win-unpacked\\TanTan-AI.exe',
+    'D:\\dist\\win-unpacked\\Uninstall TanTan-AI.exe',
+    'D:\\dist\\luokui-ai-windows-x64-setup.exe',
+    'D:\\dist\\tantan-ai-windows-x64-setup.exe'
+  ]) {
+    expect(shouldSignFile.call(packager, file), file).toBe(true)
+  }
+  for (const file of [
+    'D:\\dist\\win-unpacked\\resources\\app.asar.unpacked\\node_modules\\node-pty\\third_party\\conpty\\1.25.260303002\\win10-x64\\OpenConsole.exe',
+    'D:\\dist\\win-unpacked\\resources\\office-runtime\\primary-runtime\\dependencies\\python\\python.exe',
+    'D:\\dist\\win-unpacked\\resources\\app.asar.unpacked\\node_modules\\pnpm\\dist\\vendor\\fastlist-0.3.0-x64.exe'
+  ]) {
+    expect(shouldSignFile.call(packager, file), file).toBe(false)
+  }
 })
 
 it('applies the Certum signing configuration to development builds', () => {

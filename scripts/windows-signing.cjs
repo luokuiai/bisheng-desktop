@@ -25,6 +25,11 @@ function getWindowsSigningConfig(env = process.env) {
     signExecutable: true,
     verifyUpdateCodeSignature: true,
     forceCodeSigning: true,
+    // electron-builder otherwise signs every .exe under the app directory,
+    // including Microsoft-signed helpers such as node-pty's OpenConsole.exe
+    // and unsigned third-party runtimes under resources/. ssign refuses files
+    // that already carry a signature, so only sign the artifacts we ship.
+    signExts: ['TanTan-AI.exe', '-setup.exe', '!.exe'],
     signtoolOptions: {
       sign: './scripts/ssign-windows-hook.mjs',
       signingHashAlgorithms: ['sha256'],
