@@ -87,9 +87,15 @@ export async function verifyReleaseAssets(releaseDir, version, options = {}) {
   const minimumBytes = { ...DEFAULT_MINIMUM_BYTES, ...options.minimumBytes }
   const prefix = desktopArtifactPrefix(options.prefix)
   const installers = desktopInstallerNames(prefix)
-  const macZips = [`${prefix}-mac-arm64.zip`, `${prefix}-mac-x64.zip`]
+  const includeMacX64 = options.includeMacX64 !== false
+  const macZips = [
+    `${prefix}-mac-arm64.zip`,
+    ...(includeMacX64 ? [`${prefix}-mac-x64.zip`] : [])
+  ]
   const requiredAssets = [
-    ...Object.values(installers),
+    installers.macArm64,
+    installers.windowsX64,
+    ...(includeMacX64 ? [installers.macX64] : []),
     ...macZips,
     ...macZips.map(name => `${name}.blockmap`),
     `${installers.windowsX64}.blockmap`,
@@ -109,17 +115,22 @@ export async function verifyReleaseAssets(releaseDir, version, options = {}) {
   }
 
   await assertUpdateEntry(root, 'latest.yml', version, installers.windowsX64)
-  for (const name of [...macZips, installers.macArm64, installers.macX64]) {
+  for (const name of [
+    ...macZips,
+    installers.macArm64,
+    ...(includeMacX64 ? [installers.macX64] : [])
+  ]) {
     await assertUpdateEntry(root, 'latest-mac.yml', version, name)
   }
 }
 
 async function main() {
-  const [releaseDir, version] = process.argv.slice(2)
-  if (!releaseDir || !/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(version ?? '')) {
+  const [releaseDir, version, ...flags] = process.argv.slice(2)
+  if (!releaseDir || !/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(version ?? '') ||
+      flags.some(flag => flag !== '--arm64-only')) {
     throw new Error('Usage: node scripts/verify-release-assets.mjs <release-dir> <semver>')
   }
-  await verifyReleaseAssets(releaseDir, version)
+  await verifyReleaseAssets(releaseDir, version, { includeMacX64: !flags.includes('--arm64-only') })
   console.log(`Verified release assets for ${version}.`)
 }
 

@@ -10,6 +10,10 @@ arch=$1
 config=$2
 output_dir=$3
 
+# electron-builder skips signing on pull_request events unless this is set.
+# This wrapper is only used when a Developer ID signature is mandatory.
+export CSC_FOR_PULL_REQUEST=true
+
 for credential in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
   if [[ -z "${!credential:-}" ]]; then
     echo "::error::Missing macOS signing credential: $credential" >&2

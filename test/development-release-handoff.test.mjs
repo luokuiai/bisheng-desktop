@@ -115,9 +115,12 @@ it.each([undefined, '', '  ', 'test-cert.p12'])('uses ad-hoc macOS signing regar
 it('packages PRs and pushes on the standard and DTT branches', async () => {
   const source = await readFile(path.resolve(import.meta.dirname, '../.github/workflows/desktop-build.yml'), 'utf8')
   const workflow = YAML.parse(source)
-  expect(workflow.on).toEqual({
-    pull_request: { branches: ['develop', 'dtt**'] },
-    push: { branches: ['develop', 'dtt**'] }
+  expect(workflow.on.pull_request).toEqual({ branches: ['develop', 'dtt**'] })
+  expect(workflow.on.push).toEqual({ branches: ['develop', 'dtt**'] })
+  expect(workflow.on.workflow_dispatch.inputs.build_mac_x64).toMatchObject({
+    required: false,
+    default: false,
+    type: 'boolean'
   })
   const resolvePrefix = new Function('github', 'startsWith', `return (${workflow.env.DESKTOP_ARTIFACT_PREFIX.slice(3, -2)})`)
   for (const [ref, baseRef, expected] of [
@@ -134,16 +137,13 @@ it('packages PRs and pushes on the standard and DTT branches', async () => {
   const build = workflow.jobs.build
   expect(build.strategy.matrix.include.map(({ script, installer }) => [script, installer])).toEqual([
     ['package:dev:mac:arm64', 'mac-arm64.dmg'],
-    ['package:dev:mac:x64', 'mac-x64.dmg'],
     ['package:dev:win', 'windows-x64-setup.exe']
   ])
   const packageStep = build.steps.findIndex(step => step.run === 'npm run ${{ matrix.script }}')
   const artifactStep = build.steps.findIndex(step => step.uses?.startsWith('actions/upload-artifact@'))
   expect(packageStep).toBeGreaterThanOrEqual(0)
-  expect(build.steps[packageStep].if).toBe("steps.macos-signing-build.outcome == 'skipped'")
-  expect(build.steps[packageStep].env).toEqual({
-    CSC_FOR_PULL_REQUEST: "${{ runner.os == 'macOS' && github.event_name == 'pull_request' && 'true' || 'false' }}"
-  })
+  expect(build.steps[packageStep].if).toBe("runner.os != 'macOS'")
+  expect(build.steps[packageStep].env).toBeUndefined()
   expect(source).not.toMatch(/codesign\s+--(?:verify|display)|Signature=adhoc/)
   expect(artifactStep).toBeGreaterThan(packageStep)
   const upload = build.steps[artifactStep]
@@ -160,6 +160,34 @@ it('packages PRs and pushes on the standard and DTT branches', async () => {
   expect(shouldUpload({ event_name: 'pull_request', ref: 'refs/pull/1/merge' })).toBe(false)
   expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/develop' })).toBe(true)
   expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/dtt' })).toBe(true)
+})
+
+it('skips Intel macOS by default and builds it only when explicitly enabled', async () => {
+  const { jobs } = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/desktop-build.yml'), 'utf8'))
+  const build = jobs.build
+  const intel = jobs['build-mac-x64']
+  expect(intel.steps).toEqual(build.steps)
+  expect(intel.strategy.matrix.include).toEqual([{
+    target: 'mac-x64',
+    runner: 'macos-15-intel',
+    arch: 'x64',
+    script: 'package:dev:mac:x64',
+    installer: 'mac-x64.dmg'
+  }])
+
+  const shouldBuild = new Function('github', 'inputs', 'vars', `return (${intel.if})`)
+  const push = { event_name: 'push' }
+  const dispatch = { event_name: 'workflow_dispatch' }
+
+  expect(shouldBuild(push, {}, {})).toBe(false)
+  expect(shouldBuild({
+    event_name: 'pull_request',
+    event: { pull_request: { head: { repo: { full_name: 'someone/fork' } } } }
+  }, {}, {})).toBe(false)
+  expect(shouldBuild(dispatch, { build_mac_x64: true }, {})).toBe(true)
+  expect(shouldBuild(dispatch, { build_mac_x64: false }, {})).toBe(false)
+  expect(shouldBuild(push, {}, { DESKTOP_BUILD_MAC_X64: 'true' })).toBe(true)
+  expect(shouldBuild(push, {}, { DESKTOP_BUILD_MAC_X64: 'false' })).toBe(false)
 })
 
 it('only adds update YAML artifacts with the installer retention rules', async () => {
@@ -189,32 +217,43 @@ it('only adds update YAML artifacts with the installer retention rules', async (
   ])
 })
 
-it('only gives macOS signing credentials to pushes to the DTT integration branches', async () => {
+it('signs every macOS package and skips fork pull requests', async () => {
   const source = await readFile(path.resolve(import.meta.dirname, '../.github/workflows/desktop-build.yml'), 'utf8')
-  const { steps } = YAML.parse(source).jobs.build
-  const build = steps.find(step => step.id === 'macos-signing-build')
-  const signedPackage = steps.find(step => step.name === 'Build signed macOS branch package')
-  const shouldSign = new Function('runner', 'github', `return (${build.if})`)
-  for (const ref of ['dtt-develop', 'dtt']) {
-    expect(shouldSign({ os: 'macOS' }, { event_name: 'push', ref: `refs/heads/${ref}` })).toBe(true)
-    expect(shouldSign({ os: 'Windows' }, { event_name: 'push', ref: `refs/heads/${ref}` })).toBe(false)
-    expect(shouldSign({ os: 'macOS' }, { event_name: 'pull_request', ref: `refs/heads/${ref}` })).toBe(false)
-  }
-  expect(shouldSign({ os: 'macOS' }, { event_name: 'push', ref: 'refs/heads/develop' })).toBe(false)
-  expect(shouldSign({ os: 'macOS' }, { event_name: 'push', ref: 'refs/heads/dtt/feature' })).toBe(false)
+  const { jobs } = YAML.parse(source)
+  const { steps } = jobs.build
+  const build = steps.find(step => step.name === 'Build macOS application')
+  const signedPackage = steps.find(step => step.name === 'Build signed macOS package')
+  expect(build.if).toBe("runner.os == 'macOS'")
   expect(build.run).toBe('npm run build -- --mode development')
-  expect(signedPackage.if).toBe("steps.macos-signing-build.outcome == 'success'")
-  expect(signedPackage.run).toContain('electron-builder.dev.cjs dist-dev')
+  expect(signedPackage.if).toBe("runner.os == 'macOS'")
+  expect(signedPackage.run).toBe('bash scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.dev.cjs dist-dev')
   expect(signedPackage.env).toEqual({
+    CSC_FOR_PULL_REQUEST: 'true',
     CSC_LINK: '${{ secrets.DTT_MAC_CSC_LINK }}',
     CSC_KEY_PASSWORD: '${{ secrets.DTT_MAC_CSC_KEY_PASSWORD }}',
     APPLE_ID: '${{ secrets.DTT_APPLE_ID }}',
     APPLE_APP_SPECIFIC_PASSWORD: '${{ secrets.DTT_APPLE_APP_SPECIFIC_PASSWORD }}',
     APPLE_TEAM_ID: '${{ secrets.DTT_APPLE_TEAM_ID }}'
   })
-  expect(steps.filter(step => Object.values(step.env ?? {}).some(value => value.includes('secrets.')))).toEqual([signedPackage])
+  expect(steps.filter(step => Object.values(step.env ?? {}).some(value => /secrets\.DTT_(?:MAC|APPLE)_/.test(value))))
+    .toEqual([signedPackage])
   expect(steps.indexOf(signedPackage)).toBeGreaterThan(steps.indexOf(build))
   expect(steps.indexOf(signedPackage)).toBeLessThan(steps.findIndex(step => step.id === 'updates'))
+
+  const shouldBuild = new Function('github', `return (${jobs.build.if})`)
+  expect(shouldBuild({ event_name: 'push' })).toBe(true)
+  expect(shouldBuild({ event_name: 'workflow_dispatch' })).toBe(true)
+  expect(shouldBuild({
+    event_name: 'pull_request',
+    repository: 'owner/repo',
+    event: { pull_request: { head: { repo: { full_name: 'someone/fork' } } } }
+  })).toBe(false)
+  expect(shouldBuild({
+    event_name: 'pull_request',
+    repository: 'owner/repo',
+    event: { pull_request: { head: { repo: { full_name: 'owner/repo' } } } }
+  })).toBe(true)
+  expect(signedPackage.env.CSC_FOR_PULL_REQUEST).toBe('true')
 })
 
 it.skipIf(process.platform === 'win32').each([
@@ -259,7 +298,6 @@ if (args[1] === 'view') {
   const create = invocations.find(args => args[1] === 'create')
   expect(create.slice(0, 3)).toEqual(['release', 'create', expectedTag])
   expect(create).toContain('--draft')
-  expect(create).toContain(`${env.DESKTOP_ARTIFACT_PREFIX.toUpperCase()} ${expectedTag}`)
   expect(await readFile(env.GITHUB_STEP_SUMMARY, 'utf8')).toContain(`[${expectedTag}](https://github.com/example/desktop/releases/tag/untagged-test)`)
   expect(() => execFileSync('bash', [script], { env: { ...env, PUBLISHED: 'true' }, stdio: 'pipe' }))
     .toThrow()

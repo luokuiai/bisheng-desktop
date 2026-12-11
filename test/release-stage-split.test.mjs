@@ -30,7 +30,7 @@ it('gates Windows builds on shared checks while retaining native coverage', asyn
 })
 
 it('prepares application inputs once before CI tests and reuses the build for packaging', () => {
-  for (const job of ['macos', 'windows-x64']) {
+  for (const job of ['macos', 'macos-x64', 'windows-x64']) {
     const steps = jobs[job].steps
     const builds = steps.filter(item => item.run?.includes('npm run build'))
     expect(builds).toHaveLength(1)
@@ -40,7 +40,9 @@ it('prepares application inputs once before CI tests and reuses the build for pa
     const tests = steps.filter(item => item.run?.startsWith('npx --no-install vitest run'))
     expect(tests.length).toBeGreaterThan(0)
     for (const test of tests) expect(steps.indexOf(test)).toBeGreaterThan(buildIndex)
-    const packages = steps.filter(item => item.run?.includes('--publish never'))
+    const packages = steps.filter(item =>
+      item.run?.includes('--publish never') || item.run?.includes('scripts/package-signed-macos.sh')
+    )
     expect(packages.length).toBeGreaterThan(0)
     for (const pack of packages) {
       expect(steps.indexOf(pack)).toBeGreaterThan(buildIndex)
@@ -79,9 +81,10 @@ it('builds and stages unsigned Windows installers directly and preserves develop
   expect(jobs['windows-x64'].steps.some(item => item.run?.includes('archive-windows-unpacked.mjs'))).toBe(false)
   expect(jobs['sign-windows']).toBeUndefined()
   for (const name of ['publish', 'publish-prerelease', 'publish-signed']) {
-    expect(jobs[name].needs).toEqual(['macos', 'windows-x64'])
+    expect(jobs[name].needs).toEqual(['macos', 'macos-x64', 'windows-x64'])
     expect(jobs[name].if).toContain("needs.macos.result == 'success'")
     expect(jobs[name].if).toContain("needs.windows-x64.result == 'success'")
+    expect(jobs[name].if).toContain("needs.macos-x64.result == 'skipped'")
   }
 })
 
@@ -122,7 +125,8 @@ if (args[1] === 'download') {
     const env = {
       ...process.env,
       PATH: `${directory}${path.delimiter}${process.env.PATH}`,
-      GITHUB_REF_NAME: tag, GITHUB_REPOSITORY: 'example/desktop', DESKTOP_ARTIFACT_PREFIX: prefix
+      GITHUB_REF_NAME: tag, GITHUB_REPOSITORY: 'example/desktop', DESKTOP_ARTIFACT_PREFIX: prefix,
+      MAC_X64_ENABLED: 'true'
     }
     const download = step('publish', 'Download verified platform assets from draft release')
     for (const name of ['Upload macOS ARM64 update ZIP', 'Publish verified GitHub release']) {

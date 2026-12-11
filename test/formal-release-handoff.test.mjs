@@ -26,11 +26,21 @@ it('exports each verified formal ZIP, manual-install DMG and YAML in its origina
       archive: false,
       overwrite: true
     })
-    expect(step.if).toBeUndefined()
+    if (step.name?.startsWith('Upload macOS Intel')) {
+      expect(step.if).toBe("needs.macos-x64.result == 'success'")
+    } else {
+      expect(step.if).toBeUndefined()
+    }
   }
-  const expression = jobs.publish.if.replaceAll('needs.windows-x64', 'needs["windows-x64"]')
+  const expression = jobs.publish.if
+    .replaceAll('needs.macos-x64', 'needs["macos-x64"]')
+    .replaceAll('needs.windows-x64', 'needs["windows-x64"]')
   const shouldPublish = new Function('github', 'needs', 'inputs', 'always', 'startsWith', `return (${expression})`)
-  const context = { macos: { result: 'success' }, 'windows-x64': { result: 'success' } }
+  const context = {
+    macos: { result: 'success' },
+    'macos-x64': { result: 'success' },
+    'windows-x64': { result: 'success' }
+  }
   const evaluate = (ref, result = 'success') => shouldPublish(
     { ref_type: ref.startsWith('refs/tags/') ? 'tag' : 'branch' },
     { ...context, 'windows-x64': { result } }, { prerelease_tag: '' }, () => true, (value, prefix) => value.startsWith(prefix)
@@ -110,7 +120,7 @@ it('verifies draft handoff before exporting formal artifacts and publishing othe
   }
   expect(jobs).not.toHaveProperty('sign-windows')
   for (const job of ['publish', 'publish-prerelease', 'publish-signed']) {
-    expect(jobs[job].needs).toEqual(['macos', 'windows-x64'])
+    expect(jobs[job].needs).toEqual(['macos', 'macos-x64', 'windows-x64'])
   }
   for (const asset of ['$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe', '$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe.blockmap', 'latest.yml']) {
     expect(step('windows-x64', 'Stage unsigned Windows assets in draft release').run)

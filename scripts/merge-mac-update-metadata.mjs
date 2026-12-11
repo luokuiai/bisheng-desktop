@@ -2,14 +2,14 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { parse, stringify } from 'yaml'
 
-export function mergeMacUpdateMetadata(arm64, x64) {
+export function mergeMacUpdateMetadata(arm64, x64 = null) {
   assertMetadata(arm64, 'arm64')
-  assertMetadata(x64, 'x64')
-  if (arm64.version !== x64.version) {
+  if (x64) assertMetadata(x64, 'x64')
+  if (x64 && arm64.version !== x64.version) {
     throw new Error(`macOS update versions differ: ${arm64.version} and ${x64.version}`)
   }
 
-  const files = deduplicateFiles([...arm64.files, ...x64.files]).filter((file) =>
+  const files = deduplicateFiles([...arm64.files, ...(x64?.files ?? [])]).filter((file) =>
     file.url.endsWith('.zip') || file.url.endsWith('.dmg')
   )
   const primary = files.find((file) => file.url.includes('arm64') && file.url.endsWith('.zip'))
@@ -20,7 +20,7 @@ export function mergeMacUpdateMetadata(arm64, x64) {
     files,
     path: primary.url,
     sha512: primary.sha512,
-    releaseDate: latestReleaseDate(arm64.releaseDate, x64.releaseDate)
+    releaseDate: latestReleaseDate(arm64.releaseDate, x64?.releaseDate)
   }
 }
 
@@ -51,21 +51,24 @@ function deduplicateFiles(files) {
   return [...unique.values()].sort((left, right) => left.url.localeCompare(right.url))
 }
 
-function latestReleaseDate(left, right) {
-  const dates = [left, right].filter((value) => typeof value === 'string').sort()
+function latestReleaseDate(...values) {
+  const dates = values.filter((value) => typeof value === 'string').sort()
   return dates.at(-1)
 }
 
 async function main() {
-  const [arm64Path, x64Path, outputPath] = process.argv.slice(2)
-  if (!arm64Path || !x64Path || !outputPath) {
+  const args = process.argv.slice(2)
+  if (args.length !== 2 && args.length !== 3) {
     throw new Error(
-      'Usage: node scripts/merge-mac-update-metadata.mjs <arm64.yml> <x64.yml> <output.yml>'
+      'Usage: node scripts/merge-mac-update-metadata.mjs <arm64.yml> [<x64.yml>] <output.yml>'
     )
   }
+  const [arm64Path, x64Path, outputPath] = args.length === 3
+    ? args
+    : [args[0], undefined, args[1]]
   const [arm64, x64] = await Promise.all([
     readFile(arm64Path, 'utf8').then(parse),
-    readFile(x64Path, 'utf8').then(parse)
+    x64Path ? readFile(x64Path, 'utf8').then(parse) : undefined
   ])
   const merged = mergeMacUpdateMetadata(arm64, x64)
   await writeFile(outputPath, stringify(merged), 'utf8')

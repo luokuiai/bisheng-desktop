@@ -32,7 +32,9 @@ it('keeps portable checks on Linux and macOS preparation and builds on hosted na
   expect(jobs['prepare-shared-runtime-assets']['runs-on']).toBe('macos-15')
   expect(jobs.macos['runs-on']).toBe('${{ matrix.runner }}')
   expect(jobs.macos.strategy.matrix.include.map(({ arch, runner }) => ({ arch, runner }))).toEqual([
-    { arch: 'arm64', runner: 'macos-15' },
+    { arch: 'arm64', runner: 'macos-15' }
+  ])
+  expect(jobs['macos-x64'].strategy.matrix.include.map(({ arch, runner }) => ({ arch, runner }))).toEqual([
     { arch: 'x64', runner: 'macos-15-intel' }
   ])
   expect(jobs['windows-x64']['runs-on']).toBe('windows-2022')

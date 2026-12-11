@@ -11,7 +11,6 @@ const { AppInfo } = require('app-builder-lib/out/appInfo.js')
 const { WinPackager } = require('app-builder-lib/out/winPackager.js')
 const { NsisTarget } = require('app-builder-lib/out/targets/nsis/NsisTarget.js')
 const { getAppUpdatePublishConfiguration } = require('app-builder-lib/out/publish/PublishManager.js')
-const { isSignAllowed } = require('app-builder-lib/out/codeSign/macCodeSign.js')
 const configureUpdateFeed = require('../scripts/configure-update-feed.cjs')
 
 afterEach(() => vi.unstubAllEnvs())
@@ -29,25 +28,20 @@ it.each([
   expect(properties).toContain('/LANG=1033 LegalCopyright "Copyright © 2026 TanTan-AI"')
 })
 
-it('allows ad-hoc signing in GitHub macOS PR builds without injecting certificate secrets', async () => {
+it('signs every macOS workflow build and skips fork pull requests', async () => {
   const workflow = parse(await readFile(new URL('../.github/workflows/desktop-build.yml', import.meta.url), 'utf8'))
-  const step = workflow.jobs.build.steps.find(step => step.run === 'npm run ${{ matrix.script }}')
-  const expression = step.env.CSC_FOR_PULL_REQUEST.slice(3, -2)
-  const enabled = new Function('runner', 'github', `return (${expression})`)
-  const original = Object.getOwnPropertyDescriptor(process, 'platform')
-  try {
-    Object.defineProperty(process, 'platform', { value: 'darwin' })
-    vi.stubEnv('GITHUB_BASE_REF', 'develop')
-    vi.stubEnv('CSC_FOR_PULL_REQUEST', undefined)
-    expect(isSignAllowed(false)).toBe(false)
-    vi.stubEnv('CSC_FOR_PULL_REQUEST', enabled({ os: 'macOS' }, { event_name: 'pull_request' }))
-    expect(isSignAllowed(false)).toBe(true)
-    expect(build.mac.identity).toBe('-')
-    expect(Object.keys(step.env)).toEqual(['CSC_FOR_PULL_REQUEST'])
-    expect(enabled({ os: 'Windows' }, { event_name: 'pull_request' })).toBe('false')
-  } finally {
-    Object.defineProperty(process, 'platform', original)
-  }
+  const steps = workflow.jobs.build.steps
+  const signed = steps.find(step => step.name === 'Build signed macOS package')
+  expect(signed.if).toBe("runner.os == 'macOS'")
+  expect(signed.env).toEqual({
+    CSC_FOR_PULL_REQUEST: 'true',
+    CSC_LINK: '${{ secrets.DTT_MAC_CSC_LINK }}',
+    CSC_KEY_PASSWORD: '${{ secrets.DTT_MAC_CSC_KEY_PASSWORD }}',
+    APPLE_ID: '${{ secrets.DTT_APPLE_ID }}',
+    APPLE_APP_SPECIFIC_PASSWORD: '${{ secrets.DTT_APPLE_APP_SPECIFIC_PASSWORD }}',
+    APPLE_TEAM_ID: '${{ secrets.DTT_APPLE_TEAM_ID }}'
+  })
+  expect(build.mac.identity).toBe('-')
 })
 
 it('skips Authenticode signing for the executable and installer while preserving resource editing', async () => {
