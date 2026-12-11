@@ -4,8 +4,8 @@ Maintainer review requested for the mechanism and the exact scope of the Desktop
 
 | Input | Pinned object |
 | --- | --- |
-| Desktop candidate (local) | `22b1f5e9f413d783802e1b9e765ba334b500c60d` |
-| Candidate tree | `8e560b752ed9a93815324d8ddf36162daced7d9b` |
+| Desktop candidate (local) | `a0ac370ac05a1355a0fdfd0473a35840e25593f3` |
+| Candidate tree | `1f08f2a9dc686a871432b955c7c55d9ab1dd81c0` |
 | DTT first parent | `2bf937fb28399f741a6d1e5d6b185c51fb7e48f0` |
 | Desktop second parent | `71871496f42b53578e9143ac592a1a48b960fa08` |
 | Reviewed `upstream/V0.14.1` | `9c43780d32cfe6ee49597a8a03b5a8714b5260ed` |
@@ -13,13 +13,13 @@ Maintainer review requested for the mechanism and the exact scope of the Desktop
 
 ## Verifier output
 
-`npm run verify:boundary` exited 1 on the clean fixed candidate. Of 1,277 checked paths, 860 were outside the static path rules. Eight of those passed the existing exact-blob override and 852 were rejected. The release-path and RunningStatus test corrections left the rejection set unchanged.
+`npm run verify:boundary` exited 1 on this clean candidate. Of 1,279 checked paths, 862 were outside the static path rules. Eight passed the existing exact-blob overrides and 854 were rejected. Two newly changed storage bridge paths joined the rejection list.
 
 | Rejected disposition | Paths |
 | --- | ---: |
 | DTT first-parent bytes; confirm required product baseline behavior | 659 |
 | requires mode or type review; current override supports regular 100644 only | 1 |
-| integration bytes; inspect functional diff and applicable acceptance evidence | 191 |
+| integration bytes; inspect functional diff and applicable acceptance evidence | 192 |
 | requires deletion review; current override cannot represent absent files | 1 |
 
 The eight existing exact matches are:
@@ -38,6 +38,18 @@ The eight existing exact matches are:
 The integration tree changed in one path since `574a71e9d59ecf1b7984ecd63c7d3574b23c30f5`. `test/workspace-conversation.test.mjs` now limits the fake clock to time reads and interval functions while retaining the timer cleanup assertion. Its updated blob is `cc0661e42e403201e6c962b90dccb826b2889b0f`. The 852-path rejection set and the other 851 candidate objects are unchanged. The focused workspace and boundary-contract suites passed 36 tests across two files. Full qualification remains open.
 
 The current exact-blob mechanism cannot cover either `.github/scripts/github_release_notes.py` (mode `100755`) or the deletion of `test/feishu-release-notes.test.ts`. Please record a separate disposition for each.
+
+### Repair Agent navigation
+
+After `22b1f5e9f413d783802e1b9e765ba334b500c60d`, an Electron trace showed the outgoing page saving its ordinary session after Repair Agent selected the new session. The replacement page then received conflicting session data and left the draft out of the work composer. The candidate writes repair navigation while the replacement preload reads its storage snapshot. The regression exercises the late write, a foreign window request, and cancellation. Three serial focused runs each passed 34 tests, including the real Electron launcher, repair draft and storage contracts, viewport, and RunningStatus.
+
+| Path | Candidate mode and blob | Review scope |
+| --- | --- | --- |
+| `src/main/shell/app.ts` | `100644:9732389d1d97753fd30ecf486871bce76f96d5f4` | Changed candidate blob |
+| `src/main/shell/desktop-storage-bridge.ts` | `100644:06a0d52124c81857613bfc791c6d176e61618b27` | Added to the rejection list |
+| `test/shell/desktop-storage-bridge.test.ts` | `100644:d114dd5a29e6588e56c7eb6b141c7ffeb6539d0c` | Added to the rejection list |
+
+The other 851 ledger rows and the eight existing exact matches retain their prior object identities. The unchanged verifier still rejects this candidate. Comprehensive qualification and deployed acceptance remain pending.
 
 ## Review decisions
 
