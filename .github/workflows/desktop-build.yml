@@ -5,6 +5,13 @@ on:
     branches: [develop, 'dtt**']
   push:
     branches: [develop, 'dtt**']
+  workflow_dispatch:
+    inputs:
+      build_mac_x64:
+        description: Build the Intel macOS package
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -17,6 +24,9 @@ jobs:
     name: Build ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
     strategy:
       fail-fast: false
       matrix:
@@ -26,17 +36,12 @@ jobs:
             arch: arm64
             script: package:dev:mac:arm64
             installer: mac-arm64.dmg
-          - target: mac-x64
-            runner: macos-15-intel
-            arch: x64
-            script: package:dev:mac:x64
-            installer: mac-x64.dmg
           - target: windows-x64
             runner: windows-2022
             arch: x64
             script: package:dev:win
             installer: windows-x64-setup.exe
-    steps:
+    steps: &desktop-build-steps
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -47,15 +52,13 @@ jobs:
           cache: npm
       - run: npm ci --prefer-offline
       - run: npm run typecheck
-      - name: Build macOS application for branch signing
-        id: macos-signing-build
-        if: >-
-          runner.os == 'macOS' && github.event_name == 'push' &&
-          (github.ref == 'refs/heads/dtt-develop' || github.ref == 'refs/heads/dtt')
+      - name: Build macOS application
+        if: runner.os == 'macOS'
         run: npm run build -- --mode development
-      - name: Build signed macOS branch package
-        if: steps.macos-signing-build.outcome == 'success'
+      - name: Build signed macOS package
+        if: runner.os == 'macOS'
         env:
+          CSC_FOR_PULL_REQUEST: 'true'
           CSC_LINK: ${{ secrets.DTT_MAC_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.DTT_MAC_CSC_KEY_PASSWORD }}
           APPLE_ID: ${{ secrets.DTT_APPLE_ID }}
@@ -63,9 +66,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.DTT_APPLE_TEAM_ID }}
         run: bash scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.dev.cjs dist-dev
       - run: npm run ${{ matrix.script }}
-        if: steps.macos-signing-build.outcome == 'skipped'
-        env:
-          CSC_FOR_PULL_REQUEST: ${{ runner.os == 'macOS' && github.event_name == 'pull_request' && 'true' || 'false' }}
+        if: runner.os != 'macOS'
       - name: Prepare development update metadata
         id: updates
         if: github.event_name == 'push'
@@ -90,3 +91,23 @@ jobs:
           retention-days: 1
           archive: false
           overwrite: true
+
+  build-mac-x64:
+    name: Build mac-x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    if: >-
+      (github.event_name != 'pull_request' ||
+        github.event.pull_request.head.repo.full_name == github.repository) &&
+      ((github.event_name == 'workflow_dispatch' && inputs.build_mac_x64 == true) ||
+        vars.DESKTOP_BUILD_MAC_X64 == 'true')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: mac-x64
+            runner: macos-15-intel
+            arch: x64
+            script: package:dev:mac:x64
+            installer: mac-x64.dmg
+    steps: *desktop-build-steps

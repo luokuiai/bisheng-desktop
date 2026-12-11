@@ -109,12 +109,13 @@ print('signed test build behavior passed')
     const yaml = require('js-yaml') as { load(source: string): { jobs: Record<string, { needs: string[]; if: string }> } }
     const workflow = yaml.load(readFileSync('.github/workflows/release.yml', 'utf8'))
     const job = workflow.jobs['publish-signed']
-    expect(job?.needs).toEqual(['macos', 'windows-x64'])
+    expect(job?.needs).toEqual(['macos', 'macos-x64', 'windows-x64'])
     expect(job?.if).toContain("inputs.mode == 'signed'")
     expect(job?.if).toContain("inputs.signed_version != ''")
     expect(job?.if).toContain("inputs.target == 'all' && needs.macos.result == 'success' && needs.windows-x64.result == 'success'")
     expect(job?.if).toContain("inputs.target == 'windows' && needs.windows-x64.result == 'success'")
     expect(job?.if).toContain("inputs.target == 'macos' && needs.macos.result == 'success'")
+    expect(job?.if).toContain("needs.macos-x64.result == 'skipped'")
   })
 
   it('summarizes Chinese test changes with validated output and real git ranges', () => {

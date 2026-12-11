@@ -393,7 +393,12 @@ describe('GitHub release contract', () => {
     expect(workflow).toContain(
       'MACOS_OUTPUT_DIR=$RUNNER_TEMP/luokui-ai-macos-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-${{ matrix.arch }}'
     )
-    expect(workflow).toContain('--config.directories.output="$MACOS_OUTPUT_DIR"')
+    expect(workflow).toContain(
+      'scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.release.cjs "$MACOS_OUTPUT_DIR"'
+    )
+    expect(workflow).toContain(
+      'scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.dev.cjs "$MACOS_OUTPUT_DIR"'
+    )
     expect(workflow).toContain(
       'stage-development-assets.mjs ${{ matrix.arch }} "$MACOS_OUTPUT_DIR"'
     )
@@ -501,54 +506,53 @@ describe('GitHub release contract', () => {
     ).toHaveLength(2)
   })
 
-  it('requires Developer ID signing only for DTT macOS releases before upload', async () => {
+  it('requires Developer ID signing for every macOS release and development package', async () => {
     const packageJson = JSON.parse(await readFile(path.join(projectRoot, 'package.json'), 'utf8')) as {
       build: { mac: { identity: string; forceCodeSigning: boolean; notarize: boolean }; afterSign?: string }
     }
     expect(packageJson.build.mac).toMatchObject({ identity: '-', forceCodeSigning: true, notarize: false })
     expect(packageJson.build.afterSign).toBeUndefined()
-    const { env, jobs } = createRequire(import.meta.url)('js-yaml').load(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')) as {
-      env: { DESKTOP_ARTIFACT_PREFIX: string }
+    const { jobs } = createRequire(import.meta.url)('js-yaml').load(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')) as {
       jobs: { macos: { steps: Array<{ name?: string; if?: string; run?: string; env?: Record<string, string> }> } }
     }
     const { steps } = jobs.macos
     const signIndex = steps.findIndex(step => step.name === 'Build signed ${{ matrix.label }} release package')
     const sign = steps[signIndex]
-    const adHocIndex = steps.findIndex(step => step.name === 'Build ad-hoc ${{ matrix.label }} release package')
+    const developmentIndex = steps.findIndex(step => step.name === 'Build signed ${{ matrix.label }} development package')
+    const development = steps[developmentIndex]
     const stageIndex = steps.findIndex(step => step.name === 'Stage ${{ matrix.label }} assets in draft release')
     expect(signIndex).toBeGreaterThanOrEqual(0)
-    expect(adHocIndex).toBeGreaterThanOrEqual(0)
+    expect(developmentIndex).toBeGreaterThanOrEqual(0)
     expect(stageIndex).toBeGreaterThan(signIndex)
-    expect(stageIndex).toBeGreaterThan(adHocIndex)
     expect(sign?.run).toContain('scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.release.cjs "$MACOS_OUTPUT_DIR"')
-    expect(steps[adHocIndex]?.run).toContain('electron-builder.release.cjs')
-    expect(sign?.env).toEqual({
+    expect(development?.run).toContain('scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.dev.cjs "$MACOS_OUTPUT_DIR"')
+    const signingEnv = {
       CSC_LINK: '${{ secrets.DTT_MAC_CSC_LINK }}',
       CSC_KEY_PASSWORD: '${{ secrets.DTT_MAC_CSC_KEY_PASSWORD }}',
       APPLE_ID: '${{ secrets.DTT_APPLE_ID }}',
       APPLE_APP_SPECIFIC_PASSWORD: '${{ secrets.DTT_APPLE_APP_SPECIFIC_PASSWORD }}',
       APPLE_TEAM_ID: '${{ secrets.DTT_APPLE_TEAM_ID }}'
-    })
-    expect(steps.filter(step => Object.values(step.env ?? {}).some(value => /\bsecrets\.DTT_(?:MAC|APPLE)_/.test(value)))).toEqual([sign])
-    const resolvePrefix = new Function('github', 'startsWith', `return (${env.DESKTOP_ARTIFACT_PREFIX.slice(3, -2)})`)
-    const evaluate = (expression: string | undefined) => new Function('github', 'inputs', 'env', `return (${expression})`)
+    }
+    expect(sign?.env).toEqual(signingEnv)
+    expect(development?.env).toEqual(signingEnv)
+    expect(steps.filter(step => Object.values(step.env ?? {}).some(value => /\bsecrets\.DTT_(?:MAC|APPLE)_/.test(value)))).toEqual([sign, development])
+    const evaluate = (expression: string | undefined) => new Function('github', 'inputs', `return (${expression})`)
     const shouldSign = evaluate(sign?.if)
-    const shouldBuildAdHoc = evaluate(steps[adHocIndex]?.if)
+    const shouldBuildDevelopment = evaluate(development?.if)
     const shouldStage = evaluate(steps[stageIndex]?.if)
-    for (const [ref, mode, signed, adHoc] of [
+    for (const [ref, mode, signed, developmentBuild] of [
       ['refs/tags/dtt-v1.2.3', '', true, false],
-      ['refs/tags/v1.2.3', '', false, true],
+      ['refs/tags/v1.2.3', '', true, false],
       ['refs/heads/dtt', 'signed', true, false],
       ['refs/heads/dtt-develop', 'prerelease', true, false],
-      ['refs/heads/develop', 'signed', false, true],
-      ['refs/heads/main', 'prerelease', false, true],
-      ['refs/heads/dtt-develop', 'development', false, false]
+      ['refs/heads/develop', 'signed', true, false],
+      ['refs/heads/main', 'prerelease', true, false],
+      ['refs/heads/dtt-develop', 'development', false, true]
     ] as const) {
       const github = { ref, ref_type: mode ? 'branch' : 'tag', event_name: mode ? 'workflow_dispatch' : 'push' }
-      const buildEnv = { DESKTOP_ARTIFACT_PREFIX: resolvePrefix(github, (value: string, prefix: string) => value.startsWith(prefix)) }
-      expect(shouldSign(github, { mode }, buildEnv), ref).toBe(signed)
-      expect(shouldBuildAdHoc(github, { mode }, buildEnv), ref).toBe(adHoc)
-      expect(shouldStage(github, { mode }, buildEnv), ref).toBe(signed || adHoc)
+      expect(shouldSign(github, { mode }), ref).toBe(signed)
+      expect(shouldBuildDevelopment(github, { mode }), ref).toBe(developmentBuild)
+      expect(shouldStage(github, { mode }), ref).toBe(signed)
     }
   })
 
@@ -563,14 +567,15 @@ describe('GitHub release contract', () => {
     expect(workflow).toContain("if (Test-Path $packagedNode) { throw 'Standalone Windows node.exe must not be packaged.' }")
   })
 
-  it('gates publication on both native platform builds', async () => {
+  it('gates publication on ARM64 and Windows, with Intel optional', async () => {
     const { jobs } = createRequire(import.meta.url)('js-yaml').load(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')) as {
       jobs: Record<string, { needs?: string | string[]; if?: string; steps?: Array<{ run?: string }> }>
     }
     expect(jobs['sign-windows']).toBeUndefined()
     for (const name of ['publish', 'publish-prerelease', 'publish-signed']) {
-      expect(jobs[name]?.needs).toEqual(['macos', 'windows-x64'])
+      expect(jobs[name]?.needs).toEqual(['macos', 'macos-x64', 'windows-x64'])
       expect(jobs[name]?.if).toContain("needs.windows-x64.result == 'success'")
+      expect(jobs[name]?.if).toContain("needs.macos-x64.result == 'skipped'")
     }
     for (const name of ['publish', 'publish-prerelease']) {
       const download = jobs[name]?.steps?.find((step) => step.run?.includes('gh release download'))

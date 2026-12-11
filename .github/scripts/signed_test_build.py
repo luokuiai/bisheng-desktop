@@ -35,11 +35,13 @@ INSTALLERS = {
 }
 
 
-def installer_paths(directory: Path, target: str) -> list[tuple[str, Path]]:
+def installer_paths(directory: Path, target: str, include_mac_x64: bool = True) -> list[tuple[str, Path]]:
     if target not in ("all", *INSTALLERS):
         raise ValueError("Invalid test target")
     platforms = ["macos", "windows"] if target == "all" else [target]
     installers = [(label, directory / name) for platform in platforms for label, name in INSTALLERS[platform]]
+    if not include_mac_x64:
+        installers = [(label, file) for label, file in installers if "mac-x64" not in file.name]
     for _, file in installers:
         if not file.is_file() or file.stat().st_size == 0:
             raise ValueError(f"Missing or empty signed installer: {file.name}")
@@ -154,7 +156,11 @@ def main() -> None:
     token = os.environ["MODELSCOPE_TOKEN"]
     if not token:
         raise ValueError("ModelScope token is required for signed test builds")
-    installers = installer_paths(args.directory, args.target)
+    installers = installer_paths(
+        args.directory,
+        args.target,
+        os.environ.get("MAC_X64_ENABLED", "true") != "false",
+    )
     repository_url = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}"
     changes = build_test_changes(repository_url)
     changes_file = args.directory / "test-changes.md"

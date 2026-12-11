@@ -16,8 +16,13 @@ on:
           - all
           - windows
           - macos
+      build_mac_x64:
+        description: Also build the Intel macOS package
+        required: false
+        default: false
+        type: boolean
       mode:
-        description: development=development packages; signed=test channel (DTT macOS signed); prerelease=GitHub and ModelScope
+        description: development=development packages; signed=test channel (macOS signed); prerelease=GitHub and ModelScope
         required: false
         default: development
         type: choice
@@ -237,13 +242,10 @@ jobs:
           - arch: arm64
             label: Apple Silicon
             runner: macos-15
-          - arch: x64
-            label: Intel
-            runner: macos-15-intel
     runs-on: ${{ matrix.runner }}
     env:
       npm_config_arch: ${{ matrix.arch }}
-    steps:
+    steps: &macos-release-steps
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -294,8 +296,8 @@ jobs:
         run: npx --no-install vitest run
       - name: Build signed ${{ matrix.label }} release package
         if: >-
-          env.DESKTOP_ARTIFACT_PREFIX == 'tantan-ai' &&
-          (github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease')))
+          github.ref_type == 'tag' ||
+          (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))
         env:
           CSC_LINK: ${{ secrets.DTT_MAC_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.DTT_MAC_CSC_KEY_PASSWORD }}
@@ -303,14 +305,17 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.DTT_APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.DTT_APPLE_TEAM_ID }}
         run: bash scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.release.cjs "$MACOS_OUTPUT_DIR"
-      - name: Build ad-hoc ${{ matrix.label }} release package
+      - name: Build signed ${{ matrix.label }} development package
         if: >-
-          env.DESKTOP_ARTIFACT_PREFIX != 'tantan-ai' &&
-          (github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease')))
-        run: node scripts/verify-target.mjs darwin ${{ matrix.arch }} && npx --no-install electron-builder --mac --${{ matrix.arch }} --publish never --config electron-builder.release.cjs --config.directories.output="$MACOS_OUTPUT_DIR"
-      - name: Build ${{ matrix.label }} branch package
-        if: ${{ github.ref_type != 'tag' && (github.event_name != 'workflow_dispatch' || inputs.mode == 'development') }}
-        run: node scripts/verify-target.mjs darwin ${{ matrix.arch }} && npx --no-install electron-builder --mac --${{ matrix.arch }} --publish never --config electron-builder.dev.cjs --config.directories.output="$MACOS_OUTPUT_DIR"
+          github.ref_type != 'tag' &&
+          (github.event_name != 'workflow_dispatch' || inputs.mode == 'development')
+        env:
+          CSC_LINK: ${{ secrets.DTT_MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.DTT_MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.DTT_APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.DTT_APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.DTT_APPLE_TEAM_ID }}
+        run: bash scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.dev.cjs "$MACOS_OUTPUT_DIR"
       - name: Preserve ${{ matrix.label }} update metadata
         if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))
         run: mv "$MACOS_OUTPUT_DIR/latest-mac.yml" "$MACOS_OUTPUT_DIR/latest-mac-${{ matrix.arch }}.yml"
@@ -331,6 +336,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/stage-development-assets.mjs ${{ matrix.arch }} "$MACOS_OUTPUT_DIR"
+  macos-x64:
+    name: macOS Intel
+    needs: [validate-dispatch, prepare-shared-runtime-assets]
+    if: >-
+      (github.ref_type == 'tag' ||
+        (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'macos'))) &&
+      (inputs.build_mac_x64 == true || vars.DESKTOP_BUILD_MAC_X64 == 'true')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            label: Intel
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    env:
+      npm_config_arch: ${{ matrix.arch }}
+    steps: *macos-release-steps
   windows-preflight:
     name: Windows shared checks
     needs: validate-dispatch
@@ -616,9 +639,11 @@ jobs:
       github.ref_type == 'tag' &&
       inputs.prerelease_tag == '' &&
       needs.macos.result == 'success' &&
-      needs.windows-x64.result == 'success'
+      needs.windows-x64.result == 'success' &&
+      (needs.macos-x64.result == 'success' || needs.macos-x64.result == 'skipped')
     needs:
       - macos
+      - macos-x64
       - windows-x64
     runs-on: ubuntu-24.04
     steps:
@@ -633,6 +658,7 @@ jobs:
       - name: Download verified platform assets from draft release
         env:
           GH_TOKEN: ${{ github.token }}
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
         run: |
           set -euo pipefail
           mkdir -p release-assets
@@ -641,27 +667,49 @@ jobs:
             --pattern 'latest*.yml' \
             --dir release-assets \
             --repo "$GITHUB_REPOSITORY"
-          node scripts/verify-release-staging.mjs "$GITHUB_REF_NAME" release-assets \
-            "$DESKTOP_ARTIFACT_PREFIX-mac-arm64.dmg" "$DESKTOP_ARTIFACT_PREFIX-mac-arm64.zip" \
-            "$DESKTOP_ARTIFACT_PREFIX-mac-arm64.zip.blockmap" latest-mac-arm64.yml \
-            "$DESKTOP_ARTIFACT_PREFIX-mac-x64.dmg" "$DESKTOP_ARTIFACT_PREFIX-mac-x64.zip" \
-            "$DESKTOP_ARTIFACT_PREFIX-mac-x64.zip.blockmap" latest-mac-x64.yml \
-            "$DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe" \
+          expected=(
+            "$DESKTOP_ARTIFACT_PREFIX-mac-arm64.dmg" "$DESKTOP_ARTIFACT_PREFIX-mac-arm64.zip"
+            "$DESKTOP_ARTIFACT_PREFIX-mac-arm64.zip.blockmap" latest-mac-arm64.yml
+          )
+          if [ "${MAC_X64_ENABLED:-false}" = "true" ]; then
+            expected+=(
+              "$DESKTOP_ARTIFACT_PREFIX-mac-x64.dmg" "$DESKTOP_ARTIFACT_PREFIX-mac-x64.zip"
+              "$DESKTOP_ARTIFACT_PREFIX-mac-x64.zip.blockmap" latest-mac-x64.yml
+            )
+          fi
+          expected+=(
+            "$DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe"
             "$DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe.blockmap" latest.yml
+          )
+          node scripts/verify-release-staging.mjs "$GITHUB_REF_NAME" release-assets "${expected[@]}"
       - name: Merge macOS update metadata
+        env:
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
         run: |
           set -euo pipefail
-          node scripts/merge-mac-update-metadata.mjs \
-            release-assets/latest-mac-arm64.yml \
-            release-assets/latest-mac-x64.yml \
-            release-assets/latest-mac.yml
+          if [ "${MAC_X64_ENABLED:-false}" = "true" ]; then
+            node scripts/merge-mac-update-metadata.mjs \
+              release-assets/latest-mac-arm64.yml \
+              release-assets/latest-mac-x64.yml \
+              release-assets/latest-mac.yml
+          else
+            node scripts/merge-mac-update-metadata.mjs \
+              release-assets/latest-mac-arm64.yml \
+              release-assets/latest-mac.yml
+          fi
           find release-assets -maxdepth 1 \
             \( -name latest-mac-arm64.yml -o -name latest-mac-x64.yml \) \
             -delete
       - name: Verify release assets before publication
+        env:
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
         run: |
           set -euo pipefail
-          node scripts/verify-release-assets.mjs release-assets "${GITHUB_REF_NAME##*v}"
+          args=()
+          if [ "${MAC_X64_ENABLED:-false}" != "true" ]; then
+            args+=(--arm64-only)
+          fi
+          node scripts/verify-release-assets.mjs release-assets "${GITHUB_REF_NAME##*v}" "${args[@]}"
       - name: Upload macOS ARM64 update ZIP
         uses: actions/upload-artifact@v7
         with:
@@ -681,6 +729,7 @@ jobs:
           archive: false
           overwrite: true
       - name: Upload macOS Intel update ZIP
+        if: needs.macos-x64.result == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ env.DESKTOP_ARTIFACT_PREFIX }}-mac-x64.zip
@@ -690,6 +739,7 @@ jobs:
           archive: false
           overwrite: true
       - name: Upload macOS Intel update DMG
+        if: needs.macos-x64.result == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ env.DESKTOP_ARTIFACT_PREFIX }}-mac-x64.dmg
@@ -778,9 +828,11 @@ jobs:
       inputs.target == 'all' &&
       inputs.prerelease_tag != '' &&
       needs.macos.result == 'success' &&
-      needs.windows-x64.result == 'success'
+      needs.windows-x64.result == 'success' &&
+      (needs.macos-x64.result == 'success' || needs.macos-x64.result == 'skipped')
     needs:
       - macos
+      - macos-x64
       - windows-x64
     runs-on: ubuntu-24.04
     steps:
@@ -796,6 +848,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.prerelease_tag }}
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
         run: |
           set -euo pipefail
           mkdir -p release-assets
@@ -804,25 +857,48 @@ jobs:
             --pattern 'latest*.yml' \
             --dir release-assets \
             --repo "$GITHUB_REPOSITORY"
-          node scripts/verify-release-staging.mjs "$RELEASE_TAG" release-assets \
-            luokui-ai-mac-arm64.dmg luokui-ai-mac-arm64.zip \
-            luokui-ai-mac-arm64.zip.blockmap latest-mac-arm64.yml \
-            luokui-ai-mac-x64.dmg luokui-ai-mac-x64.zip \
-            luokui-ai-mac-x64.zip.blockmap latest-mac-x64.yml \
-            luokui-ai-windows-x64-setup.exe \
+          expected=(
+            luokui-ai-mac-arm64.dmg luokui-ai-mac-arm64.zip
+            luokui-ai-mac-arm64.zip.blockmap latest-mac-arm64.yml
+          )
+          if [ "${MAC_X64_ENABLED:-false}" = "true" ]; then
+            expected+=(
+              luokui-ai-mac-x64.dmg luokui-ai-mac-x64.zip
+              luokui-ai-mac-x64.zip.blockmap latest-mac-x64.yml
+            )
+          fi
+          expected+=(
+            luokui-ai-windows-x64-setup.exe
             luokui-ai-windows-x64-setup.exe.blockmap latest.yml
+          )
+          node scripts/verify-release-staging.mjs "$RELEASE_TAG" release-assets "${expected[@]}"
       - name: Merge macOS update metadata
+        env:
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
         run: |
           set -euo pipefail
-          node scripts/merge-mac-update-metadata.mjs \
-            release-assets/latest-mac-arm64.yml \
-            release-assets/latest-mac-x64.yml \
-            release-assets/latest-mac.yml
+          if [ "${MAC_X64_ENABLED:-false}" = "true" ]; then
+            node scripts/merge-mac-update-metadata.mjs \
+              release-assets/latest-mac-arm64.yml \
+              release-assets/latest-mac-x64.yml \
+              release-assets/latest-mac.yml
+          else
+            node scripts/merge-mac-update-metadata.mjs \
+              release-assets/latest-mac-arm64.yml \
+              release-assets/latest-mac.yml
+          fi
           find release-assets -maxdepth 1 \
             \( -name latest-mac-arm64.yml -o -name latest-mac-x64.yml \) \
             -delete
       - name: Verify release assets before publication
-        run: node scripts/verify-release-assets.mjs release-assets "${{ inputs.prerelease_tag }}"
+        env:
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
+        run: |
+          args=()
+          if [ "${MAC_X64_ENABLED:-false}" != "true" ]; then
+            args+=(--arm64-only)
+          fi
+          node scripts/verify-release-assets.mjs release-assets "${{ inputs.prerelease_tag }}" "${args[@]}"
       - name: Mirror pre-release assets to ModelScope
         env:
           MODELSCOPE_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
@@ -879,6 +955,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.prerelease_tag }}
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
         run: |
           set -euo pipefail
           node scripts/prune-github-release-assets.mjs "$RELEASE_TAG"
@@ -887,7 +964,11 @@ jobs:
             --repo "$GITHUB_REPOSITORY"
           base="https://modelscope.cn/models/alexyaojin/bisheng-work/resolve/master/releases/prerelease/$RELEASE_TAG"
           echo "## Pre-release downloads" >> "$GITHUB_STEP_SUMMARY"
-          echo "[Windows x64 installer]($base/luokui-ai-windows-x64-setup.exe) · [macOS Apple Silicon DMG]($base/luokui-ai-mac-arm64.dmg) · [macOS Intel DMG]($base/luokui-ai-mac-x64.dmg)" >> "$GITHUB_STEP_SUMMARY"
+          links="[Windows x64 installer]($base/luokui-ai-windows-x64-setup.exe) · [macOS Apple Silicon DMG]($base/luokui-ai-mac-arm64.dmg)"
+          if [ "${MAC_X64_ENABLED:-false}" = "true" ]; then
+            links="$links · [macOS Intel DMG]($base/luokui-ai-mac-x64.dmg)"
+          fi
+          echo "$links" >> "$GITHUB_STEP_SUMMARY"
 
   publish-signed:
     name: Publish test build to ModelScope
@@ -898,12 +979,15 @@ jobs:
       inputs.mode == 'signed' &&
       inputs.signed_version != '' &&
       (
-        (inputs.target == 'all' && needs.macos.result == 'success' && needs.windows-x64.result == 'success') ||
-        (inputs.target == 'macos' && needs.macos.result == 'success') ||
+        (inputs.target == 'all' && needs.macos.result == 'success' && needs.windows-x64.result == 'success' &&
+          (needs.macos-x64.result == 'success' || needs.macos-x64.result == 'skipped')) ||
+        (inputs.target == 'macos' && needs.macos.result == 'success' &&
+          (needs.macos-x64.result == 'success' || needs.macos-x64.result == 'skipped')) ||
         (inputs.target == 'windows' && needs.windows-x64.result == 'success')
       )
     needs:
       - macos
+      - macos-x64
       - windows-x64
     runs-on: ubuntu-24.04
     steps:
@@ -920,6 +1004,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.signed_version }}
           TARGET: ${{ inputs.target }}
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
         run: |
           set -euo pipefail
           mkdir -p release-assets
@@ -930,11 +1015,15 @@ jobs:
               luokui-ai-mac-arm64.zip
               luokui-ai-mac-arm64.zip.blockmap
               latest-mac-arm64.yml
-              luokui-ai-mac-x64.dmg
-              luokui-ai-mac-x64.zip
-              luokui-ai-mac-x64.zip.blockmap
-              latest-mac-x64.yml
             )
+            if [ "${MAC_X64_ENABLED:-false}" = "true" ]; then
+              assets+=(
+                luokui-ai-mac-x64.dmg
+                luokui-ai-mac-x64.zip
+                luokui-ai-mac-x64.zip.blockmap
+                latest-mac-x64.yml
+              )
+            fi
           fi
           if [ "$TARGET" = "all" ] || [ "$TARGET" = "windows" ]; then
             assets+=(
@@ -954,24 +1043,40 @@ jobs:
           node scripts/verify-release-staging.mjs "$RELEASE_TAG" release-assets "${assets[@]}"
       - name: Merge macOS update metadata
         if: inputs.target == 'all' || inputs.target == 'macos'
+        env:
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
         run: |
           set -euo pipefail
-          node scripts/merge-mac-update-metadata.mjs \
-            release-assets/latest-mac-arm64.yml \
-            release-assets/latest-mac-x64.yml \
-            release-assets/latest-mac.yml
+          if [ "${MAC_X64_ENABLED:-false}" = "true" ]; then
+            node scripts/merge-mac-update-metadata.mjs \
+              release-assets/latest-mac-arm64.yml \
+              release-assets/latest-mac-x64.yml \
+              release-assets/latest-mac.yml
+          else
+            node scripts/merge-mac-update-metadata.mjs \
+              release-assets/latest-mac-arm64.yml \
+              release-assets/latest-mac.yml
+          fi
           find release-assets -maxdepth 1 \
             \( -name latest-mac-arm64.yml -o -name latest-mac-x64.yml \) \
             -delete
       - name: Verify test assets before publication
         if: inputs.target == 'all'
-        run: node scripts/verify-release-assets.mjs release-assets "${{ inputs.signed_version }}"
+        env:
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
+        run: |
+          args=()
+          if [ "${MAC_X64_ENABLED:-false}" != "true" ]; then
+            args+=(--arm64-only)
+          fi
+          node scripts/verify-release-assets.mjs release-assets "${{ inputs.signed_version }}" "${args[@]}"
       - name: Mirror test assets to ModelScope
         env:
           MODELSCOPE_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
           MODELSCOPE_REPO_ID: alexyaojin/bisheng-work
           RELEASE_TAG: ${{ inputs.signed_version }}
           TARGET: ${{ inputs.target }}
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
         run: |
           set -euo pipefail
           test -n "$MODELSCOPE_TOKEN" || { echo "::error::Missing secret MODELSCOPE_TOKEN"; exit 1; }
