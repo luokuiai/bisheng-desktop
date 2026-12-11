@@ -36,6 +36,8 @@ export interface UpdateStatus {
   currentVersion: string
   availableVersion?: string
   downloadMode?: 'in-app'
+  /** Actual updater download percentage; absent until the transfer reports progress. */
+  downloadPercent?: number
   message?: string
   manual: boolean
   source?: 'startup' | 'runtime' | 'manual'

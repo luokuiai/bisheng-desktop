@@ -28,6 +28,7 @@ export default defineConfig({
       'test/profile-*.test.{ts,js,mjs}',
       'test/safe-mode*.test.ts',
       'test/update*.test.ts',
+      'test/preload-update-presentation.test.ts',
       'test/update-feed-config.test.mjs',
       'test/enterprise-update-feed.test.ts',
       'test/docx-template-fidelity.test.mjs',
