@@ -2,6 +2,10 @@
 
 ## Manual workflow dispatch
 
+Local production commands `package:mac`, `package:mac:arm64`, `package:mac:x64`, and `package:win` explicitly load `electron-builder.release.cjs`. They share the same update-source policy: an explicit `BISHENG_UPDATE_URL` takes precedence; otherwise use the locked enterprise origin or the enterprise address saved in the application. macOS reads `/gateway/desktop-updates/latest-mac.yml`, and Windows reads `/gateway/desktop-updates/latest.yml`. Development and delivery-test package policies remain unchanged, and explicit builder configurations still override the default.
+
+Version 1.2.0 temporarily hides the download progress track and percentage while preserving downloading, failure, and install-and-restart states.
+
 Enterprise-feed builds check immediately when the saved account is already connected on startup, and again when a later login connects. Repeated connected-state notifications do not trigger duplicate checks. Background periodic and resume checks wait while logged out. Manual checks use the configured gateway address. Available updates retain the existing confirmation, download, verification and installation flow.
 
 Production packages without `BISHENG_UPDATE_URL` use the locked HTTPS login origin or the active enterprise account's HTTPS origin with the gateway's `/gateway/desktop-updates/` directory. Windows reads `latest.yml` and macOS reads `latest-mac.yml` under that directory. Upload only the installer and version through `/idm-admin/desktop-updates/`. The gateway calculates SHA-512 and generates the manifest automatically. Configure an HTTPS enterprise URL before checking. Update requests omit login credentials. An explicit `BISHENG_UPDATE_URL` still selects the build-time feed. Development and delivery-test packages disable online updates. The enterprise feed supersedes the general missing-feed policy below.
