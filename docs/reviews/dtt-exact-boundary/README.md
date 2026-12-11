@@ -39,7 +39,7 @@ The eight existing exact matches are:
 
 ### RunningStatus timer
 
-`test/workspace-conversation.test.mjs` limits the fake clock to time reads and interval functions while retaining the timer cleanup assertion. Its reviewed candidate blob is `100644:cc0661e42e403201e6c962b90dccb826b2889b0f`. On `22b1f5e9`, the focused workspace and boundary-contract suites passed 36 tests across two files.
+`test/workspace-conversation.test.mjs` limits the fake clock to time reads and interval functions while retaining the timer cleanup assertion. Its reviewed candidate blob is `100644:cc0661e42e403201e6c962b90dccb826b2889b0f`. On `22b1f5e9`, the focused workspace and boundary-contract suites passed 36 tests across two files. The comparison of `574a71e9d59ecf1b7984ecd63c7d3574b23c30f5` and `22b1f5e9f413d783802e1b9e765ba334b500c60d` found 852 rejected paths in each candidate. The RunningStatus test was the only changed object among those paths, leaving 851 unchanged. This comparison predates the Repair Agent and Workbench corrections.
 
 The current exact-blob mechanism cannot cover either `.github/scripts/github_release_notes.py` (mode `100755`) or the deletion of `test/feishu-release-notes.test.ts`. Please record a separate disposition for each.
 
