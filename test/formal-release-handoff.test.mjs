@@ -108,7 +108,7 @@ it('verifies draft handoff before exporting formal artifacts and publishing othe
   expect(step('validate-dispatch', 'Prepare draft release for verified publication').if).toContain("github.event_name == 'workflow_dispatch'")
   for (const [job, name] of [
     ['macos', 'Stage ${{ matrix.label }} assets in draft release'],
-    ['windows-x64', 'Stage unsigned Windows assets in draft release']
+    ['windows-x64', 'Stage Windows assets in draft release']
   ]) {
     expect(step(job, name).if).toContain(formal)
     expect(step(job, name).if).toContain(staged)
@@ -123,7 +123,7 @@ it('verifies draft handoff before exporting formal artifacts and publishing othe
     expect(jobs[job].needs).toEqual(['macos', 'macos-x64', 'windows-x64'])
   }
   for (const asset of ['$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe', '$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe.blockmap', 'latest.yml']) {
-    expect(step('windows-x64', 'Stage unsigned Windows assets in draft release').run)
+    expect(step('windows-x64', 'Stage Windows assets in draft release').run)
       .toContain(`dist/${asset}`)
   }
   for (const [job, name] of [

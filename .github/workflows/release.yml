@@ -456,12 +456,59 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           gh release upload "$env:DEV_RELEASE_TAG" "$archive" --clobber --repo "$env:GITHUB_REPOSITORY"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install ssign for Windows signing
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $version = '0.1.12'
+          $zip = Join-Path $env:RUNNER_TEMP 'ssign.zip'
+          $url = "https://github.com/Le-Syl21/ssign/releases/download/v$version/ssign-windows-x86_64.zip"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          $expected = '3f0b435fc705d3ab9009633abb7ea08f8975decafcf36d704c0f0a12efc461e7'
+          $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "ssign checksum mismatch: $actual" }
+          $directory = Join-Path $env:RUNNER_TEMP 'ssign'
+          Expand-Archive -LiteralPath $zip -DestinationPath $directory -Force
+          $executable = Get-ChildItem -LiteralPath $directory -Filter ssign.exe -Recurse | Select-Object -First 1
+          if (-not $executable) { throw 'ssign.exe was not found in the release archive.' }
+          Unblock-File -LiteralPath $executable.FullName -ErrorAction SilentlyContinue
+          "SSIGN_PATH=$($executable.FullName)" >> $env:GITHUB_ENV
       - name: Build Windows release package
         if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))
+        env:
+          DESKTOP_WINDOWS_SIGNING: certum
+          CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+          CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
+          WINDOWS_PUBLISHER_NAME: ${{ vars.WINDOWS_PUBLISHER_NAME }}
         run: node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.release.cjs
       - name: Build Windows branch package
         if: ${{ github.ref_type != 'tag' && (github.event_name != 'workflow_dispatch' || inputs.mode == 'development') }}
+        env:
+          DESKTOP_WINDOWS_SIGNING: certum
+          CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+          CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
+          WINDOWS_PUBLISHER_NAME: ${{ vars.WINDOWS_PUBLISHER_NAME }}
         run: node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs
+      - name: Verify Windows Authenticode signatures
+        shell: pwsh
+        env:
+          WINDOWS_PUBLISHER_NAME: ${{ vars.WINDOWS_PUBLISHER_NAME }}
+        run: |
+          $root = if (Test-Path -LiteralPath 'dist\win-unpacked\TanTan-AI.exe') { 'dist' } else { 'dist-dev' }
+          $installer = Join-Path $root "$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe"
+          $files = @((Join-Path $root 'win-unpacked\TanTan-AI.exe'), $installer)
+          foreach ($file in $files) {
+            if (-not (Test-Path -LiteralPath $file)) { throw "Missing signed Windows artifact: $file" }
+            $signature = Get-AuthenticodeSignature -LiteralPath $file
+            if ($signature.Status -ne 'Valid') {
+              throw "$file is not validly signed: $($signature.Status) $($signature.StatusMessage)"
+            }
+            if ($null -eq $signature.TimeStamperCertificate) { throw "$file is not timestamped." }
+            if ($env:WINDOWS_PUBLISHER_NAME -and $signature.SignerCertificate.Subject -notlike "*$env:WINDOWS_PUBLISHER_NAME*") {
+              throw "$file signer subject does not match WINDOWS_PUBLISHER_NAME: $($signature.SignerCertificate.Subject)"
+            }
+            Write-Host "$file signed by $($signature.SignerCertificate.Subject)"
+          }
       - name: Smoke test packaged Windows Harness
         if: github.event_name == 'workflow_dispatch'
         shell: pwsh
@@ -612,7 +659,7 @@ jobs:
               throw "Failed to remove packaged Windows smoke copy: $isolatedApp"
             }
           }
-      - name: Stage unsigned Windows assets in draft release
+      - name: Stage Windows assets in draft release
         if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))
         shell: pwsh
         env:

@@ -12,6 +12,8 @@ const { WinPackager } = require('app-builder-lib/out/winPackager.js')
 const { NsisTarget } = require('app-builder-lib/out/targets/nsis/NsisTarget.js')
 const { getAppUpdatePublishConfiguration } = require('app-builder-lib/out/publish/PublishManager.js')
 const configureUpdateFeed = require('../scripts/configure-update-feed.cjs')
+const { getWindowsSigningConfig } = require('../scripts/windows-signing.cjs')
+const { buildSsignArgs, signWindowsFile } = await import('../scripts/ssign-windows-hook.mjs')
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -78,4 +80,100 @@ it('generates updater configuration without a certificate publisher requirement'
   const config = await getAppUpdatePublishConfiguration(packager, null, 1, true)
   expect(config).toMatchObject({ ...configBuild.publish[0], updaterCacheDirName: 'desktop-updater' })
   expect(config.publisherName).toBeUndefined()
+})
+
+it('enables Certum ssign signing only for an explicitly configured build', () => {
+  expect(getWindowsSigningConfig({})).toEqual({})
+  expect(() => getWindowsSigningConfig({ DESKTOP_WINDOWS_SIGNING: 'certum' }))
+    .toThrow(/Missing Windows signing environment/)
+
+  expect(getWindowsSigningConfig({
+    DESKTOP_WINDOWS_SIGNING: 'certum',
+    CERTUM_EMAIL: 'signer@example.com',
+    CERTUM_OTP: 'BASE32SEED',
+    WINDOWS_PUBLISHER_NAME: 'CN=Example, O=Example Corp, C=US'
+  })).toEqual({
+    signExecutable: true,
+    verifyUpdateCodeSignature: true,
+    forceCodeSigning: true,
+    signtoolOptions: {
+      sign: './scripts/ssign-windows-hook.mjs',
+      signingHashAlgorithms: ['sha256'],
+      publisherName: 'CN=Example, O=Example Corp, C=US'
+    }
+  })
+})
+
+it('applies the Certum signing configuration to development builds', () => {
+  const devPath = require.resolve('../electron-builder.dev.cjs')
+  const releasePath = require.resolve('../electron-builder.release.cjs')
+  const cached = [require.cache[devPath], require.cache[releasePath]]
+  delete require.cache[devPath]
+  delete require.cache[releasePath]
+  vi.stubEnv('DESKTOP_WINDOWS_SIGNING', 'certum')
+  vi.stubEnv('CERTUM_EMAIL', 'signer@example.com')
+  vi.stubEnv('CERTUM_OTP', 'BASE32SEED')
+  vi.stubEnv('WINDOWS_PUBLISHER_NAME', 'CN=Example, O=Example Corp, C=US')
+  try {
+    const config = require('../electron-builder.dev.cjs')
+    expect(config.win).toMatchObject({
+      signExecutable: true,
+      verifyUpdateCodeSignature: true,
+      forceCodeSigning: true,
+      signtoolOptions: { sign: './scripts/ssign-windows-hook.mjs' }
+    })
+    expect(config.directories.output).toBe('dist-dev')
+  } finally {
+    delete require.cache[devPath]
+    delete require.cache[releasePath]
+    if (cached[0]) require.cache[devPath] = cached[0]
+    if (cached[1]) require.cache[releasePath] = cached[1]
+  }
+})
+
+it('builds ssign arguments without putting the TOTP seed on the command line', () => {
+  expect(buildSsignArgs({
+    target: 'C:\\dist\\TanTan-AI.exe',
+    name: 'TanTan-AI',
+    url: 'https://www.dshdesktop.com',
+    timestampUrl: 'http://time.certum.pl/'
+  })).toEqual([
+    '--name', 'TanTan-AI',
+    '--url', 'https://www.dshdesktop.com',
+    '--timestamp-url', 'http://time.certum.pl/',
+    'C:\\dist\\TanTan-AI.exe'
+  ])
+})
+
+it('requires the TOTP seed before invoking ssign', async () => {
+  vi.stubEnv('CERTUM_EMAIL', 'signer@example.com')
+  vi.stubEnv('CERTUM_OTP', '')
+  await expect(signWindowsFile('TanTan-AI.exe'))
+    .rejects.toThrow(/Missing CERTUM_EMAIL or CERTUM_OTP/)
+})
+
+it('signs and verifies every Windows build in both workflows', async () => {
+  const release = parse(await readFile(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8'))
+  const windows = release.jobs['windows-x64'].steps
+  const install = windows.find(step => step.name === 'Install ssign for Windows signing')
+  expect(install.if).toBeUndefined()
+  expect(install.run).toContain('ssign-windows-x86_64.zip')
+  for (const name of ['Build Windows release package', 'Build Windows branch package']) {
+    expect(windows.find(step => step.name === name).env).toEqual({
+      DESKTOP_WINDOWS_SIGNING: 'certum',
+      CERTUM_EMAIL: '${{ secrets.CERTUM_EMAIL }}',
+      CERTUM_OTP: '${{ secrets.CERTUM_OTP }}',
+      WINDOWS_PUBLISHER_NAME: '${{ vars.WINDOWS_PUBLISHER_NAME }}'
+    })
+  }
+  const verify = windows.find(step => step.name === 'Verify Windows Authenticode signatures')
+  expect(verify.if).toBeUndefined()
+  expect(verify.run).toContain('Get-AuthenticodeSignature')
+  expect(verify.run).toContain('dist-dev')
+
+  const development = parse(await readFile(new URL('../.github/workflows/desktop-build.yml', import.meta.url), 'utf8'))
+  const steps = development.jobs.build.steps
+  expect(steps.find(step => step.name === 'Install ssign for Windows signing').if).toBe("runner.os == 'Windows' && github.event_name != 'pull_request'")
+  expect(steps.find(step => step.name === 'Verify Windows Authenticode signatures').if).toBe("runner.os == 'Windows' && github.event_name != 'pull_request'")
+  expect(steps.find(step => step.name === 'Verify Windows Authenticode signatures').run).toContain('dist-dev')
 })

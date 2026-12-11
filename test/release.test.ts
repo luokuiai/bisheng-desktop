@@ -556,9 +556,15 @@ describe('GitHub release contract', () => {
     }
   })
 
-  it('stages unsigned Windows installers directly before publication', async () => {
+  it('signs and stages Windows installers directly before publication', async () => {
     const workflow = await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')
-    expect(workflow).toContain('Stage unsigned Windows assets in draft release')
+    expect(workflow).toContain('Stage Windows assets in draft release')
+    expect(workflow).toContain('Install ssign for Windows signing')
+    expect(workflow).toContain('ssign-windows-x86_64.zip')
+    expect(workflow).toContain('DESKTOP_WINDOWS_SIGNING: certum')
+    expect(workflow).toContain('CERTUM_OTP: ${{ secrets.CERTUM_OTP }}')
+    expect(workflow).toContain('Verify Windows Authenticode signatures')
+    expect(workflow).toContain('Get-AuthenticodeSignature')
     expect(workflow).toContain('dist/$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe')
     expect(workflow).toContain('dist/$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe.blockmap')
     expect(workflow).toContain('dist/latest.yml')
