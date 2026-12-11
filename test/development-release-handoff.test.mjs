@@ -140,7 +140,7 @@ it('packages PRs and pushes on the standard and DTT branches', async () => {
   const packageStep = build.steps.findIndex(step => step.run === 'npm run ${{ matrix.script }}')
   const artifactStep = build.steps.findIndex(step => step.uses?.startsWith('actions/upload-artifact@'))
   expect(packageStep).toBeGreaterThanOrEqual(0)
-  expect(build.steps[packageStep].if).toBeUndefined()
+  expect(build.steps[packageStep].if).toBe("steps.macos-signing-build.outcome == 'skipped'")
   expect(build.steps[packageStep].env).toEqual({
     CSC_FOR_PULL_REQUEST: "${{ runner.os == 'macOS' && github.event_name == 'pull_request' && 'true' || 'false' }}"
   })
@@ -189,13 +189,32 @@ it('only adds update YAML artifacts with the installer retention rules', async (
   ])
 })
 
-it('does not expose commercial signing secrets to PR or develop packaging', async () => {
+it('only gives macOS signing credentials to pushes to the DTT integration branches', async () => {
   const source = await readFile(path.resolve(import.meta.dirname, '../.github/workflows/desktop-build.yml'), 'utf8')
   const { steps } = YAML.parse(source).jobs.build
-  const env = steps.find(step => step.run === 'npm run ${{ matrix.script }}').env
-  expect(env.CSC_LINK).toBeUndefined()
-  expect(env.CSC_KEY_PASSWORD).toBeUndefined()
-  expect(source).not.toMatch(/secrets\.DESKTOP_(CSC|APPLE|WINDOWS_SIGNING)/)
+  const build = steps.find(step => step.id === 'macos-signing-build')
+  const signedPackage = steps.find(step => step.name === 'Build signed macOS branch package')
+  const shouldSign = new Function('runner', 'github', `return (${build.if})`)
+  for (const ref of ['dtt-develop', 'dtt']) {
+    expect(shouldSign({ os: 'macOS' }, { event_name: 'push', ref: `refs/heads/${ref}` })).toBe(true)
+    expect(shouldSign({ os: 'Windows' }, { event_name: 'push', ref: `refs/heads/${ref}` })).toBe(false)
+    expect(shouldSign({ os: 'macOS' }, { event_name: 'pull_request', ref: `refs/heads/${ref}` })).toBe(false)
+  }
+  expect(shouldSign({ os: 'macOS' }, { event_name: 'push', ref: 'refs/heads/develop' })).toBe(false)
+  expect(shouldSign({ os: 'macOS' }, { event_name: 'push', ref: 'refs/heads/dtt/feature' })).toBe(false)
+  expect(build.run).toBe('npm run build -- --mode development')
+  expect(signedPackage.if).toBe("steps.macos-signing-build.outcome == 'success'")
+  expect(signedPackage.run).toContain('electron-builder.dev.cjs dist-dev')
+  expect(signedPackage.env).toEqual({
+    CSC_LINK: '${{ secrets.DTT_MAC_CSC_LINK }}',
+    CSC_KEY_PASSWORD: '${{ secrets.DTT_MAC_CSC_KEY_PASSWORD }}',
+    APPLE_ID: '${{ secrets.DTT_APPLE_ID }}',
+    APPLE_APP_SPECIFIC_PASSWORD: '${{ secrets.DTT_APPLE_APP_SPECIFIC_PASSWORD }}',
+    APPLE_TEAM_ID: '${{ secrets.DTT_APPLE_TEAM_ID }}'
+  })
+  expect(steps.filter(step => Object.values(step.env ?? {}).some(value => value.includes('secrets.')))).toEqual([signedPackage])
+  expect(steps.indexOf(signedPackage)).toBeGreaterThan(steps.indexOf(build))
+  expect(steps.indexOf(signedPackage)).toBeLessThan(steps.findIndex(step => step.id === 'updates'))
 })
 
 it.skipIf(process.platform === 'win32').each([
@@ -246,7 +265,7 @@ if (args[1] === 'view') {
     .toThrow()
 })
 
-it('stages every signed and prerelease target before Windows signing', async () => {
+it('stages every signed and prerelease target for the requested platforms', async () => {
   const workflow = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/release.yml'), 'utf8'))
   const jobs = workflow.jobs
   const evaluate = (expression, mode, target) => new Function('github', 'inputs', 'startsWith', `return (${expression})`)(
@@ -258,7 +277,7 @@ it('stages every signed and prerelease target before Windows signing', async () 
       expect(evaluate(prepare.if, mode, target)).toBe(true)
       for (const [job, name] of [
         ['windows-x64', 'Stage unsigned Windows assets in draft release'],
-        ['macos', 'Stage ad-hoc ${{ matrix.label }} assets in draft release']
+        ['macos', 'Stage ${{ matrix.label }} assets in draft release']
       ]) {
         expect(evaluate(jobs[job].steps.find(step => step.name === name).if, mode, target)).toBe(mode !== 'development')
       }

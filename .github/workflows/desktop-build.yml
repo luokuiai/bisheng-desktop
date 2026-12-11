@@ -47,7 +47,23 @@ jobs:
           cache: npm
       - run: npm ci --prefer-offline
       - run: npm run typecheck
+      - name: Build macOS application for branch signing
+        id: macos-signing-build
+        if: >-
+          runner.os == 'macOS' && github.event_name == 'push' &&
+          (github.ref == 'refs/heads/dtt-develop' || github.ref == 'refs/heads/dtt')
+        run: npm run build -- --mode development
+      - name: Build signed macOS branch package
+        if: steps.macos-signing-build.outcome == 'success'
+        env:
+          CSC_LINK: ${{ secrets.DTT_MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.DTT_MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.DTT_APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.DTT_APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.DTT_APPLE_TEAM_ID }}
+        run: bash scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.dev.cjs dist-dev
       - run: npm run ${{ matrix.script }}
+        if: steps.macos-signing-build.outcome == 'skipped'
         env:
           CSC_FOR_PULL_REQUEST: ${{ runner.os == 'macOS' && github.event_name == 'pull_request' && 'true' || 'false' }}
       - name: Prepare development update metadata
