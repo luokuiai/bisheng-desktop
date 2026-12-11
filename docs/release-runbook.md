@@ -34,6 +34,10 @@ On a native Windows test machine, install a production-identity build configured
 
 ## DTT builds
 
+Local `npm run package:mac`, `package:mac:arm64`, `package:mac:x64`, and `package:win` default to `tantan-ai` and explicitly load `electron-builder.release.cjs`, with the same update-source selection on both platforms. Without `DTT_UPDATE_URL` or an `--ENTERPRISE_PLATFORM_ORIGIN` argument, production packages use the enterprise address saved in the application. macOS requests `/gateway/desktop-updates/latest-mac.yml`; Windows requests `/gateway/desktop-updates/latest.yml`. Until an address is configured, checks report a configuration error. An explicit `DTT_UPDATE_URL` takes precedence over the enterprise address. Existing development and delivery-test update policies are preserved. An explicit `DESKTOP_ARTIFACT_PREFIX` or builder configuration still overrides the packaging default; artifact naming does not change this branch's `DTT_UPDATE_URL` policy.
+
+Version 1.2.0 temporarily hides the download progress track. Downloading, failure, and install-and-restart presentations remain enabled.
+
 Pull requests targeting branches starting with `dtt` and pushes to those branches run macOS ARM64 and Windows x64 CI; Intel macOS is opt-in. Merging `dtt-develop` into `dtt` triggers CI via the push to `dtt`. Push runs upload development installers named `tantan-ai-mac-arm64.dmg` and `tantan-ai-windows-x64-setup.exe`, plus `tantan-ai-mac-x64.dmg` when Intel is enabled, and the corresponding update metadata.
 
 Push a `dtt-vX.Y.Z` tag pointing to a commit reachable from a branch starting with `dtt` to publish a DTT release. The installed version is `X.Y.Z`. The workflow stages and verifies the `tantan-ai` installers and update assets, then publishes under the DTT tag with GitHub's Latest setting disabled. Manual DTT builds store their packages in GitHub drafts. The `signed` and `prerelease` modes prefix the draft's tag with `dtt-` to keep the usual version numbers available to both products.

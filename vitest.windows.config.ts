@@ -30,6 +30,7 @@ export default defineConfig({
       'test/update*.test.ts',
       'test/preload-update-presentation.test.ts',
       'test/update-feed-config.test.mjs',
+      'test/desktop-package-updates.test.mjs',
       'test/enterprise-update-feed.test.ts',
       'test/docx-template-fidelity.test.mjs',
       'test/browser-updater.test.mjs',

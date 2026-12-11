@@ -128,18 +128,17 @@ try {
             await writeFile(join(evidence, 'shots', locale+'-'+theme+'-'+width+'x'+height+'.png'), (await win.webContents.capturePage()).toPNG())
             const transfer = manager.openUpdateDownload()
             await settle()
-            assert.equal(await shadow('return this.querySelector("[role=progressbar]").hasAttribute("aria-valuenow")'), false, 'Unknown transfer size does not claim a percentage')
+            assert.equal(await shadow('return Boolean(this.querySelector("[role=progressbar]"))'), false, 'Download progress is temporarily hidden')
             audit.progress = []
             for (const percent of [0, 42.5, 100]) {
               globalThis.updateFixtureTransport.emit('download-progress', { percent })
               await settle()
-              const progress = await shadow('const p=this.querySelector("[role=progressbar]"),r=p.getBoundingClientRect(),f=p.firstElementChild.getBoundingClientRect(),c=this.querySelector(".card").getBoundingClientRect();return {value:Number(p.getAttribute("aria-valuenow")),label:p.getAttribute("aria-label"),width:r.width,fillWidth:f.width,height:r.height,bottomGap:c.bottom-r.bottom,leftGap:r.left-c.left,rightGap:c.right-r.right}')
-              assert.equal(progress.value, percent)
-              assert.equal(progress.label, locale === 'zh' ? '更新下载进度' : 'Update download progress')
-              assert.ok(Math.abs(progress.height-4) < .1, 'Four pixel progress track')
-              assert.ok(Math.abs(progress.fillWidth-progress.width*percent/100) < 1, 'Actual percentage matches rendered width')
-              assert.ok(progress.bottomGap >= 0 && progress.bottomGap <= 1.1, 'Progress is attached to the card bottom edge')
-              assert.ok(progress.leftGap >= 0 && progress.leftGap <= 1.1 && progress.rightGap >= 0 && progress.rightGap <= 1.1, 'Progress spans the card interior')
+              const progress = await shadow('const c=this.querySelector(".card"),r=c.getBoundingClientRect();return {visible:Boolean(c),text:c.textContent,track:Boolean(this.querySelector("[role=progressbar],.download-progress")),overflow:r.left<0||r.right>innerWidth||r.bottom>innerHeight}')
+              assert.equal(progress.visible, true, 'Downloading status remains visible')
+              assert.equal(progress.track, false, 'No progress track during download')
+              assert.equal(progress.overflow, false, 'Downloading card stays in the viewport')
+              assert.ok(progress.text.includes(locale === 'zh' ? '正在下载更新' : 'Downloading update'))
+              assert.ok(!progress.text.includes(percent + '%'), 'No percentage is shown')
               await writeFile(join(evidence,'shots','progress-'+locale+'-'+theme+'-'+width+'x'+height+'-'+percent+'.png'),(await win.webContents.capturePage()).toPNG())
               audit.progress.push(progress)
             }
@@ -147,6 +146,8 @@ try {
             await transfer
             await settle()
             assert.equal(await shadow('return Boolean(this.querySelector("[role=progressbar]"))'),false,'Completion removes the progress track')
+            assert.equal(manager.getUpdateStatus().phase, 'downloaded')
+            assert.equal(await shadow('return this.querySelector(".primary").textContent'), locale === 'zh' ? '安装并重启' : 'Install and restart', 'Completion still offers installation')
             globalThis.updateFixtureTransport.emit('update-available',{version:'1.2.0'})
             await settle()
             await close()
@@ -170,7 +171,7 @@ try {
       assert.equal(await shadow('return Boolean(this.querySelector("[role=progressbar]"))'),false,'Failure removes the progress track')
       assert.notEqual(results[0].background, results[3].background, 'Both actual card themes were applied')
       await writeFile(join(evidence, 'report.json'), JSON.stringify({ status:'PASS', platform:process.platform, results },null,2))
-      await writeFile(join(evidence, 'report.md'), '# Update presentation: PASS\\n\\nProduction preload and update manager with the real settings IPC bridge. Controlled account notifications and remote updater transport; settings backdrop is a fixture.\\n\\nChinese/English × light/dark × 1280×800, 1024×700, 800×600: 12 cases. Login automatically offers 1.2.0; closing and manually checking reopens it; repeated same-request events remain dismissed; reconnecting reoffers it. No horizontal overflow, clipped/covered buttons, card overflow or targets below 24px. Actual card colors and bounds are recorded in report.json.\\n\\nDownload progress: unknown size is indeterminate; 0%, 42.5%, 100% match measured fill widths in all 12 cases (36 progress screenshots). The four-pixel track spans the bottom edge within the card border. Completion and failure remove the track.\\n\\nScreenshots: shots/{zh,en}-{light,dark}-{1280x800,1024x700,800x600}.png and shots/progress-*.png.\\n\\nLimitations: full browser authorization and installed application upgrade were not automated; no actual installer download or installation performed.\\n')
+      await writeFile(join(evidence, 'report.md'), '# Update presentation: PASS\\n\\nProduction preload and update manager with the real settings IPC bridge. Controlled account notifications and remote updater transport; settings backdrop is a fixture.\\n\\nChinese/English × light/dark × 1280×800, 1024×700, 800×600: 12 cases. Login automatically offers 1.2.0; closing and manually checking reopens it; repeated same-request events remain dismissed; reconnecting reoffers it. No horizontal overflow, clipped/covered buttons, card overflow or targets below 24px. Actual card colors and bounds are recorded in report.json.\\n\\nDownload progress is temporarily hidden: unknown size and 0%, 42.5%, 100% events show no track or percentage in all 12 cases (36 downloading screenshots). Downloading status stays visible and within the viewport. Completion still offers installation; failures remain visible.\\n\\nScreenshots: shots/{zh,en}-{light,dark}-{1280x800,1024x700,800x600}.png and shots/progress-*.png.\\n\\nLimitations: full browser authorization and installed application upgrade were not automated; no actual installer download or installation performed.\\n')
       console.log('PASS: 12 production preload update cases; evidence: ' + evidence)
       manager.stopUpdateManager(); win.destroy(); app.exit(0)
     }).catch(async error => {

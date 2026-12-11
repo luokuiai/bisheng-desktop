@@ -30,9 +30,13 @@ try {
   } else if (command === 'package' || command === 'package-win') {
     const [mode, ...builderArgs] = args
     const { login, forwarded } = parseEnterpriseBuildOptions(builderArgs)
+    // Local production packages select the DTT feed on both platforms. CI's
+    // explicit product selection still wins; channel policies come from the builder.
+    process.env.DESKTOP_ARTIFACT_PREFIX ??= 'tantan-ai'
     build(login, ['--mode', mode])
     const builder = command === 'package-win' ? require.resolve('./electron-builder-windows.mjs') : require.resolve('electron-builder/cli.js')
-    run(builder, forwarded)
+    const hasConfig = forwarded.some(arg => arg === '--config' || arg === '-c' || arg.startsWith('--config=') || arg.startsWith('-c='))
+    run(builder, hasConfig ? forwarded : ['--config', 'electron-builder.release.cjs', ...forwarded])
   } else {
     throw new Error('Use an npm build or package script to build the desktop app.')
   }
