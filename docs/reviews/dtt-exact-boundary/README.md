@@ -4,8 +4,8 @@ Maintainer review requested for the mechanism and the exact scope of the Desktop
 
 | Input | Pinned object |
 | --- | --- |
-| Desktop candidate (local) | `a0ac370ac05a1355a0fdfd0473a35840e25593f3` |
-| Candidate tree | `1f08f2a9dc686a871432b955c7c55d9ab1dd81c0` |
+| Desktop candidate (local) | `a509375f7bf982abc68edcd22374bfdcaf422c8f` |
+| Candidate tree | `97c468af224f12f88e4c397b7916c017c4f0286b` |
 | DTT first parent | `2bf937fb28399f741a6d1e5d6b185c51fb7e48f0` |
 | Desktop second parent | `71871496f42b53578e9143ac592a1a48b960fa08` |
 | Reviewed `upstream/V0.14.1` | `9c43780d32cfe6ee49597a8a03b5a8714b5260ed` |
@@ -13,13 +13,13 @@ Maintainer review requested for the mechanism and the exact scope of the Desktop
 
 ## Verifier output
 
-`npm run verify:boundary` exited 1 on this clean candidate. Of 1,279 checked paths, 862 were outside the static path rules. Eight passed the existing exact-blob overrides and 854 were rejected. Two newly changed storage bridge paths joined the rejection list.
+`npm run verify:boundary` exited 1 on this clean candidate. Of 1,280 checked paths, 863 were outside the static path rules. Eight passed the existing exact-blob overrides and 855 were rejected. The latest addition to the rejection list is the optional Workbench color test.
 
 | Rejected disposition | Paths |
 | --- | ---: |
 | DTT first-parent bytes; confirm required product baseline behavior | 659 |
 | requires mode or type review; current override supports regular 100644 only | 1 |
-| integration bytes; inspect functional diff and applicable acceptance evidence | 192 |
+| integration bytes; inspect functional diff and applicable acceptance evidence | 193 |
 | requires deletion review; current override cannot represent absent files | 1 |
 
 The eight existing exact matches are:
@@ -50,6 +50,12 @@ After `22b1f5e9f413d783802e1b9e765ba334b500c60d`, an Electron trace showed the o
 | `test/shell/desktop-storage-bridge.test.ts` | `100644:d114dd5a29e6588e56c7eb6b141c7ffeb6539d0c` | Added to the rejection list |
 
 The other 851 ledger rows and the eight existing exact matches retain their prior object identities. The unchanged verifier still rejects this candidate. Comprehensive qualification and deployed acceptance remain pending.
+
+### Workbench color fixture
+
+`test/workbench-button-colors.test.mjs` exercised a minified identifier absent from the installed alpha.3 theme bundle. It now reads the theme package's exported `src/styles/design-platform.css`. The real Chromium assertions still exercise both themes, two viewport widths, three Workbench surfaces, and interaction states. The fixture now also checks that the theme supplies its foreground token. The five opt-in macOS fixture files passed 21 tests in total.
+
+The only candidate tree change after `a0ac370ac05a1355a0fdfd0473a35840e25593f3` is `test/workbench-button-colors.test.mjs` (`100644:1b88849c92f794d89acf68912428478f48cee3ce`). It adds one exact object to the rejection list. The preceding 854 ledger rows and the eight existing exact matches retain their identities.
 
 ## Review decisions
 
