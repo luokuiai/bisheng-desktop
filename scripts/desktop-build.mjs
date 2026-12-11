@@ -32,7 +32,8 @@ try {
     const { login, forwarded } = parseEnterpriseBuildOptions(builderArgs)
     build(login, ['--mode', mode])
     const builder = command === 'package-win' ? require.resolve('./electron-builder-windows.mjs') : require.resolve('electron-builder/cli.js')
-    run(builder, forwarded)
+    const hasConfig = forwarded.some(arg => arg === '--config' || arg === '-c' || arg.startsWith('--config=') || arg.startsWith('-c='))
+    run(builder, hasConfig ? forwarded : ['--config', 'electron-builder.release.cjs', ...forwarded])
   } else {
     throw new Error('Use an npm build or package script to build the desktop app.')
   }
