@@ -6,7 +6,6 @@ import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
-import { signWindowsFile } from './ssign-windows-hook.mjs'
 
 const require = createRequire(import.meta.url)
 const templates = join(dirname(require.resolve('app-builder-lib/package.json')), 'templates', 'nsis')
@@ -114,10 +113,6 @@ export async function signWindowsPeWithJsign(path) {
   await rm(signature)
 }
 
-export async function signWindowsPeWithSsign(path) {
-  await signWindowsFile(path)
-}
-
 export function installWindowsDirectoryInstaller() {
   require('app-builder-lib')
   const { NsisTarget } = require('app-builder-lib/out/targets/nsis/NsisTarget.js')
@@ -131,12 +126,7 @@ export function installWindowsDirectoryInstaller() {
     const section = join(directory, 'installSection.nsh')
     await writeFile(section, directoryInstallSection(await readFile(join(templates, 'installSection.nsh'), 'utf8')))
     const { executable, licenseDirectory } = await windows7zipTool()
-    const tool = join(directory, '7za.exe')
-    await copyFile(executable, tool)
-    if (this.packager.platformSpecificBuildOptions.signExecutable !== false) {
-      if (process.env.CERTUM_OTP) await signWindowsPeWithSsign(tool)
-      else await signWindowsPeWithJsign(tool)
-    }
+    await copyFile(executable, join(directory, '7za.exe'))
     let adapted = replaceOnce(source, '!include "installSection.nsh"', `!include "${section}"`)
     for (const helper of ['allowOnlyOneInstallerInstance.nsh', 'installUtil.nsh']) {
       const path = join(directory, helper)
