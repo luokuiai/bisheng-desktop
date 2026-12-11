@@ -111,19 +111,19 @@ it('offers the same version after a fresh login while periodic checks respect th
   expect(ui.host.style.display).toBe('block')
 })
 
-it('keeps download status visible without a progress track until completion or failure', async () => {
+it('renders actual download progress at the tip edge and removes it after success or failure', async () => {
   const ui = await mount()
   ui.emit('available', { availableVersion: '1.2.0' })
   expect(ui.shadow.querySelector('[role="progressbar"]')).toBeNull()
   ui.emit('downloading', { availableVersion: '1.2.0' })
   expect(ui.host.style.display).toBe('block')
-  expect(ui.shadow.querySelector('[role="progressbar"]')).toBeNull()
+  expect(ui.shadow.querySelector('[role="progressbar"]')?.hasAttribute('aria-valuenow')).toBe(false)
+  expect(ui.shadow.querySelector('.download-progress')?.classList.contains('indeterminate')).toBe(true)
   for (const percent of [0, 42.5, 100]) {
     ui.emit('downloading', { availableVersion: '1.2.0', downloadPercent: percent })
     expect(ui.host.style.display).toBe('block')
-    expect(ui.shadow.querySelector('[role="progressbar"]')).toBeNull()
-    expect(ui.shadow.querySelector('.download-progress')).toBeNull()
-    expect(ui.shadow.querySelector('.card')?.textContent).not.toContain(`${percent}%`)
+    expect(ui.shadow.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe(String(percent))
+    expect(ui.shadow.querySelector<HTMLElement>('.download-progress-fill')?.style.width).toBe(`${percent}%`)
   }
   ui.emit('downloaded', { availableVersion: '1.2.0', downloadPercent: 100 })
   expect(ui.shadow.querySelector('[role="progressbar"]')).toBeNull()
