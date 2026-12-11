@@ -7,6 +7,7 @@ import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import type { UpdateStatus } from '../shared/contracts'
 import { setupDesktopStoragePersistence } from './desktop-storage'
 import { setupDesktopNotificationBridge } from './desktop-notification'
+import { createUpdateDownloadProgress, UPDATE_DOWNLOAD_PROGRESS_STYLES } from './update-download-progress'
 import {
   isUpdateDismissed,
   isNewManualPresentation,
@@ -874,7 +875,8 @@ function render(): void {
   row.appendChild(close)
 
   card.appendChild(row)
-  // Temporarily omit the progress track; download and install states remain visible.
+  const progress = createUpdateDownloadProgress(document, status, locale)
+  if (progress) card.appendChild(progress)
   content.replaceChildren(card)
 }
 
@@ -1017,6 +1019,7 @@ function button(label: string, className: string): HTMLButtonElement {
 
 const styles = `
   ${APP_ICON_STYLES}
+  ${UPDATE_DOWNLOAD_PROGRESS_STYLES}
   :host { color-scheme: light dark; }
   * { box-sizing: border-box; }
   .card {

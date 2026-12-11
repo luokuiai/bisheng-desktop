@@ -12,6 +12,7 @@ type RequestListener = (details: { url: string }, callback: (result: { cancel: b
 const mocks = vi.hoisted(() => ({
   rosetta: false,
   onBeforeRequest: vi.fn<(listener: RequestListener) => void>(),
+  closeAllConnections: vi.fn(async () => {}),
   download: vi.fn(async (_task: DownloadExecutorTask) => ['update.dmg']),
   quit: vi.fn(),
   prepare: vi.fn(),
@@ -29,7 +30,7 @@ vi.mock('electron', () => ({
 vi.mock('electron-updater', () => ({
   default: {
     AppUpdater: class {
-      netSession = { webRequest: { onBeforeRequest: mocks.onBeforeRequest } }
+      netSession = { webRequest: { onBeforeRequest: mocks.onBeforeRequest }, closeAllConnections: mocks.closeAllConnections }
       executeDownload(task: DownloadExecutorTask) {
         return mocks.download(task)
       }
@@ -99,6 +100,15 @@ it('requires HTTPS for manifest and package requests on the updater session', ()
   listener?.({ url: 'https://updates.example.test/latest-mac.yml' }, decide)
   listener?.({ url: 'http://updates.example.test/luokui-ai-mac-x64.dmg' }, decide)
   expect(decide.mock.calls).toEqual([[{ cancel: false }], [{ cancel: true }]])
+})
+
+it('reconnects the updater session and retries the verified DMG after an HTTP/2 stream error', async () => {
+  const { updater, options } = fixture()
+  mocks.download.mockRejectedValueOnce(new Error('net::ERR_HTTP2_PROTOCOL_ERROR'))
+  await expect(updater.download(options)).resolves.toEqual(['/cache/update.dmg'])
+  expect(mocks.download).toHaveBeenCalledTimes(2)
+  expect(mocks.closeAllConnections).toHaveBeenCalledOnce()
+  expect(mocks.download.mock.lastCall?.[0].downloadUpdateOptions).toBe(options)
 })
 
 it.each([

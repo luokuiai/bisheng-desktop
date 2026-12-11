@@ -4,7 +4,7 @@
 
 Local production commands `package:mac`, `package:mac:arm64`, `package:mac:x64`, and `package:win` explicitly load `electron-builder.release.cjs`. They share the same update-source policy: an explicit `BISHENG_UPDATE_URL` takes precedence; otherwise use the locked enterprise origin or the enterprise address saved in the application. macOS reads `/gateway/desktop-updates/latest-mac.yml`, and Windows reads `/gateway/desktop-updates/latest.yml`. Development and delivery-test package policies remain unchanged, and explicit builder configurations still override the default.
 
-Version 1.2.0 temporarily hides the download progress track and percentage while preserving downloading, failure, and install-and-restart states.
+Version 1.2.0 shows actual update download progress along the bottom edge of the download notification. Interrupted Chromium transfers fall back to bounded HTTP/1.1 ranges; the complete installer must pass SHA-512 verification before installation is offered.
 
 Enterprise-feed builds check immediately when the saved account is already connected on startup, and again when a later login connects. Repeated connected-state notifications do not trigger duplicate checks. Background periodic and resume checks wait while logged out. Manual checks use the configured gateway address. Available updates retain the existing confirmation, download, verification and installation flow.
 
