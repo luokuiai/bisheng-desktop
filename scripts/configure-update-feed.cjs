@@ -6,8 +6,9 @@ module.exports = function configureUpdateFeed(context) {
   config.extraMetadata = {
     ...config.extraMetadata,
     dshDesktopUpdatesEnabled: Boolean(value) || enterpriseFeed,
-    dshDesktopUpdateSource: enterpriseFeed ? 'enterprise' : 'packaged'
+    dshDesktopUpdateSource: value ? 'packaged' : enterpriseFeed ? 'enterprise' : 'disabled'
   }
+  delete config.extraMetadata.dshDesktopUpdates
   if (config.publish === null) return
 
   if (!value) {
@@ -27,5 +28,6 @@ module.exports = function configureUpdateFeed(context) {
   if (url.protocol !== 'https:') {
     throw new Error('DTT_UPDATE_URL must use HTTPS for in-app updates.')
   }
+  config.extraMetadata.dshDesktopUpdates = { updatesBaseUrl: url.href, strategy: 'feed' }
   config.publish = [{ provider: 'generic', url: url.href }]
 }

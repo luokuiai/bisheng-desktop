@@ -10,7 +10,6 @@ const require = createRequire(import.meta.url)
 const { Platform } = require('app-builder-lib')
 const { PublishManager, getAppUpdatePublishConfiguration } = require('app-builder-lib/out/publish/PublishManager.js')
 const { getConfig } = require('app-builder-lib/out/util/config/config.js')
-const { resolveFunction } = require('app-builder-lib/out/util/resolve.js')
 const { expandMacro } = require('app-builder-lib/out/util/macroExpander.js')
 const { createTransformer } = require('app-builder-lib/out/fileTransformer.js')
 const { createUpdateInfoTasks, writeUpdateInfoFiles } = require('app-builder-lib/out/publish/updateInfoBuilder.js')
@@ -45,12 +44,15 @@ it.each(feedCases)('embeds the build-time feed and enablement for $platform with
     getResource: async () => null,
     getResourcesDir: () => directory
   }
-  const beforePack = await resolveFunction('module', config.beforePack, 'beforePack', projectRoot)
-  await beforePack({ packager, electronPlatformName: platform })
+  // Test the packager hook's policy without compiling native DMG artwork.
+  configureUpdateFeed({ packager, electronPlatformName: platform })
   const transform = createTransformer(projectRoot, config, config.extraMetadata)
   const metadata = JSON.parse(await transform(path.join(projectRoot, 'package.json')))
   expect(metadata.dshDesktopUpdatesEnabled).toBe(true)
   expect(metadata.dshDesktopUpdateSource).toBe(value?.trim() ? 'packaged' : 'enterprise')
+  expect(metadata.dshDesktopUpdates).toEqual(
+    value?.trim() ? { updatesBaseUrl: 'https://updates.example.com/desktop/', strategy: 'feed' } : undefined
+  )
   // A user's launch environment cannot change the URL already embedded by packaging.
   vi.stubEnv('DTT_UPDATE_URL', undefined)
   const handlers = []

@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const { createPortal } = require('react-dom')
     const { createElement: h, useEffect, useRef, useState } = React
-    const { Tooltip, Menu, MenuItemButton, Modal, StateDot, IconSettingsOutlineRegular, IconChecklistOutlineRegular, IconChecklistOutlineMedium, IconPaperPlaneOutlineMedium, IconAlarmClockOutlineMedium, IconGaugeOutlineMedium, IconApiOutlineMedium, IconInfoOutlineMedium, IconUserOutlineMedium, IconChevronDownOutlineRegular, IconCloseOutlineRegular } = require('@deepseek-ai/dsh-client-ui-primitives')
+    const { Tooltip, Menu, MenuItemButton, Modal, StateDot, IconSettingsOutlineRegular, IconChecklistOutlineRegular, IconChecklistOutlineMedium, IconPaperPlaneOutlineMedium, IconAlarmClockOutlineMedium, IconGaugeOutlineMedium, IconApiOutlineMedium, IconInfoOutlineMedium, IconUserOutlineMedium, IconChevronDownOutlineRegular, IconCloseOutlineRegular } = require('@deepseek-ai/dsh-client-ui-primitives/client')
     const NS = 'desktop.settings'
     const COPY = {
       zh: {

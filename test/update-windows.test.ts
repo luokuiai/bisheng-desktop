@@ -91,6 +91,7 @@ it('hands only a full HTTPS x64 installer with a SHA-512 digest to NSIS download
     [],
     [file, file],
     [{ ...file, info: { ...file.info, sha512: '' } }],
+    [{ ...file, info: { ...file.info, size: 0 } }],
     [{ ...file, url: new URL('http://updates.example.com/tantan-ai-windows-x64-setup.exe') }],
     [{ ...file, url: new URL('https://user@updates.example.com/tantan-ai-windows-x64-setup.exe') }]
   ]) {
@@ -115,20 +116,40 @@ it.each([0, 1])('arms a silent restart only after verification and only runs on 
   const installer = join(cache, 'installer.exe')
   const updater = new TestUpdater()
   try {
-    await expect(updater.installDownloadedUpdate()).rejects.toThrow('No downloaded')
+    await expect(updater.installDownloadedUpdate(() => true)).rejects.toThrow('No downloaded')
     await updater.acceptInstaller(cache, installer, createHash('sha512').update('verified installer').digest('base64'))
     await writeFile(installer, 'changed installer')
-    await expect(updater.installDownloadedUpdate()).rejects.toThrow('SHA-512 verification')
+    await expect(updater.installDownloadedUpdate(() => true)).rejects.toThrow('SHA-512 verification')
     expect(mocks.once).not.toHaveBeenCalled()
     expect(mocks.quit).not.toHaveBeenCalled()
     await writeFile(installer, 'verified installer')
-    await updater.installDownloadedUpdate()
+    await updater.installDownloadedUpdate(() => true)
     expect(mocks.once).toHaveBeenCalledExactlyOnceWith('quit', expect.any(Function))
     expect(mocks.quit).toHaveBeenCalledOnce()
     expect(mocks.install).not.toHaveBeenCalled()
     mocks.once.mock.calls[0]?.[1]({}, exitCode)
     if (exitCode === 0) expect(mocks.install).toHaveBeenCalledExactlyOnceWith(true, true)
     else expect(mocks.install).not.toHaveBeenCalled()
+  } finally {
+    await rm(cache, { recursive: true, force: true })
+  }
+})
+
+it('does not install on clean quit after the enterprise offer is revoked', async () => {
+  vi.clearAllMocks()
+  const cache = await mkdtemp(join(tmpdir(), 'windows-update-revoked-'))
+  const installer = join(cache, 'installer.exe')
+  const updater = new TestUpdater()
+  try {
+    await writeFile(installer, 'verified installer')
+    const digest = createHash('sha512').update('verified installer').digest('base64')
+    await updater.acceptInstaller(cache, installer, digest)
+    let authorized = true
+    await updater.installDownloadedUpdate(() => authorized)
+    authorized = false
+    mocks.once.mock.calls[0]?.[1]({}, 0)
+    expect(mocks.quit).toHaveBeenCalledOnce()
+    expect(mocks.install).not.toHaveBeenCalled()
   } finally {
     await rm(cache, { recursive: true, force: true })
   }

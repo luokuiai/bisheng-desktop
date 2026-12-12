@@ -70,7 +70,7 @@ it('reuses checkout history and installs formal release note tooling once', () =
 
 it('builds, signs and stages Windows installers directly and preserves development installers', () => {
   const build = step('windows-x64', 'Build Windows application once').run
-  expect(build).toBe('node scripts/verify-target.mjs win32 x64 && npm run build -- --mode "$env:DESKTOP_BUILD_MODE" --ENTERPRISE_PLATFORM_ORIGIN="$env:ENTERPRISE_PLATFORM_ORIGIN"')
+  expect(build).toBe('node scripts/verify/verify-target.mjs win32 x64 && npm run build -- --mode "$env:DESKTOP_BUILD_MODE" --ENTERPRISE_PLATFORM_ORIGIN="$env:ENTERPRISE_PLATFORM_ORIGIN"')
   const signingEnv = {
     DESKTOP_WINDOWS_SIGNING: 'certum',
     CERTUM_EMAIL: '${{ secrets.CERTUM_EMAIL }}',
@@ -79,10 +79,10 @@ it('builds, signs and stages Windows installers directly and preserves developme
   }
   const release = step('windows-x64', 'Build Windows release package')
   expect(release.run)
-    .toBe('node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.release.cjs')
+    .toBe('node scripts/release/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.release.cjs')
   expect(release.env).toEqual(signingEnv)
   const development = step('windows-x64', 'Build Windows branch package')
-  expect(development.run).toBe('node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs')
+  expect(development.run).toBe('node scripts/release/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs')
   expect(development.env).toEqual(signingEnv)
   const install = step('windows-x64', 'Install ssign for Windows signing')
   expect(install.if).toBeUndefined()
@@ -90,7 +90,8 @@ it('builds, signs and stages Windows installers directly and preserves developme
   const verify = step('windows-x64', 'Verify Windows Authenticode signatures')
   expect(verify.if).toBeUndefined()
   expect(verify.run).toContain('Get-AuthenticodeSignature')
-  expect(verify.run).toContain("dist-dev")
+  expect(verify.env.SIGNED_APP).toContain('dist-dev\\win-unpacked\\TanTan-AI.exe')
+  expect(verify.env.SIGNED_APP).toContain('dist\\win-unpacked\\TanTan-AI.exe')
   const upload = step('windows-x64', 'Stage Windows assets in draft release').run
   for (const asset of ['$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe', '$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe.blockmap', 'latest.yml']) {
     expect(upload).toContain(`dist/${asset}`)

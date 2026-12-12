@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { parseUsageStorage, parseUsageSummary } from '../src/shared/enterprise-usage'
-import { parseEnterpriseProfile } from '../src/shared/enterprise-profile'
+import { parseUsageStorage, parseUsageSummary } from '../packages/dsh-desktop-enterprise/desktop/shared/enterprise-usage'
+import { parseEnterpriseProfile } from '../packages/dsh-desktop-enterprise/desktop/shared/enterprise-profile'
 
 const totals = { message_count: 12, input_tokens: 100, output_tokens: 20, total_tokens: 120, missing_usage_count: 0 }
 const point = { ...totals, start_at: '2026-10-22T00:00:00+08:00', end_at: '2026-10-23T00:00:00+08:00' }

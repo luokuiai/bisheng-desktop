@@ -10,14 +10,14 @@ export function createAppIcon(doc: Document): HTMLSpanElement {
   const icon = doc.createElement('span')
   icon.className = 'app-icon'
   icon.setAttribute('aria-hidden', 'true')
-  icon.innerHTML = doc.documentElement.style.colorScheme === 'dark' ? darkArtwork : lightArtwork
+  icon.innerHTML = doc.documentElement?.style.colorScheme === 'dark' ? darkArtwork : lightArtwork
   return icon
 }
 
 export function mountAppIconTheme(doc: Document, roots: () => ReadonlyArray<ParentNode | null | undefined>): () => void {
-  let colorScheme = doc.documentElement.style.colorScheme
-  const observer = new MutationObserver(() => {
-    const nextScheme = doc.documentElement.style.colorScheme
+  let colorScheme = doc.documentElement?.style.colorScheme ?? ''
+  const update = () => {
+    const nextScheme = doc.documentElement?.style.colorScheme ?? ''
     if (nextScheme === colorScheme) return
     colorScheme = nextScheme
     for (const root of roots()) {
@@ -26,7 +26,26 @@ export function mountAppIconTheme(doc: Document, roots: () => ReadonlyArray<Pare
         if (replacement) icon.querySelector('svg')?.replaceWith(replacement)
       }
     }
-  })
-  observer.observe(doc.documentElement, { attributes: true, attributeFilter: ['style'] })
-  return () => observer.disconnect()
+  }
+  const styleObserver = new MutationObserver(update)
+  let rootObserver: MutationObserver | undefined
+  const attach = (root: HTMLElement) => {
+    styleObserver.observe(root, { attributes: true, attributeFilter: ['style'] })
+    update()
+  }
+  if (doc.documentElement) {
+    attach(doc.documentElement)
+  } else {
+    rootObserver = new MutationObserver(() => {
+      if (!doc.documentElement) return
+      rootObserver?.disconnect()
+      rootObserver = undefined
+      attach(doc.documentElement)
+    })
+    rootObserver.observe(doc, { childList: true })
+  }
+  return () => {
+    rootObserver?.disconnect()
+    styleObserver.disconnect()
+  }
 }

@@ -116,7 +116,7 @@ it('verifies draft handoff before exporting formal artifacts and publishing othe
   }
   for (const [name, job] of Object.entries(jobs)) {
     expect(job.steps.some(item => /actions\/download-artifact@/.test(item.uses ?? ''))).toBe(false)
-    if (name !== 'publish') expect(job.steps.some(item => /actions\/upload-artifact@/.test(item.uses ?? ''))).toBe(false)
+    if (name !== 'publish') expect(job.steps.some(item => /actions\/upload-artifact@/.test(item.uses ?? '') && item.with?.name !== 'windows-workbench-installation')).toBe(false)
   }
   expect(jobs).not.toHaveProperty('sign-windows')
   for (const job of ['publish', 'publish-prerelease', 'publish-signed']) {

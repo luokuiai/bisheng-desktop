@@ -27,8 +27,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+      (github.event_name != 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/dtt')) &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     strategy:
       fail-fast: false
       matrix:
@@ -47,10 +47,12 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '24.15.0'
           architecture: ${{ matrix.arch }}
           cache: npm
-      - run: npm ci --prefer-offline
+      - name: Verify bundled npm 11.12.1
+        run: npm --version | node -e "let s='';process.stdin.on('data',x=>s+=x).on('end',()=>{if(s.trim()!=='11.12.1')process.exit(1)})"
+      - run: node ops/ci/npm-ci.mjs --prefer-offline --no-audit --no-fund
       - run: npm run typecheck
       - name: Install ssign for Windows signing
         if: runner.os == 'Windows' && github.event_name != 'pull_request'
@@ -86,7 +88,7 @@ jobs:
       - name: Build Windows application
         if: runner.os == 'Windows'
         run: >-
-          node scripts/verify-target.mjs win32 x64 &&
+          node scripts/verify/verify-target.mjs win32 x64 &&
           npm run build -- --mode development
           --ENTERPRISE_PLATFORM_ORIGIN="$env:ENTERPRISE_PLATFORM_ORIGIN"
       - name: Build Windows package
@@ -96,7 +98,7 @@ jobs:
           CERTUM_EMAIL: ${{ github.event_name != 'pull_request' && secrets.CERTUM_EMAIL || '' }}
           CERTUM_OTP: ${{ github.event_name != 'pull_request' && secrets.CERTUM_OTP || '' }}
           WINDOWS_PUBLISHER_NAME: ${{ github.event_name != 'pull_request' && vars.WINDOWS_PUBLISHER_NAME || '' }}
-        run: node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs
+        run: node scripts/release/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs
       - name: Verify Windows Authenticode signatures
         if: runner.os == 'Windows' && github.event_name != 'pull_request'
         shell: pwsh
@@ -124,7 +126,7 @@ jobs:
         if: github.event_name == 'push'
         run: node scripts/prepare-development-update-assets.mjs ${{ matrix.target }}
       - name: Upload development installer
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ env.DESKTOP_ARTIFACT_PREFIX }}-${{ matrix.installer }}
@@ -149,6 +151,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     if: >-
+      (github.event_name != 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/dtt')) &&
       (github.event_name != 'pull_request' ||
         github.event.pull_request.head.repo.full_name == github.repository) &&
       ((github.event_name == 'workflow_dispatch' && inputs.build_mac_x64 == true) ||

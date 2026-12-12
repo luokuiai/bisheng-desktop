@@ -112,12 +112,18 @@ describe('disabled Profile packages in Desktop host patch', () => {
   it('boots the real Harness with a stale market disable and keeps image settings available', async () => {
     const home = await mkdtemp(join(tmpdir(), 'dsh-host-disable-'))
     homes.push(home)
+    const desktopPatchPath = join(home, 'desktop-host.patch.yml')
+    await writeFile(desktopPatchPath, `${await readFile(join(projectRoot, 'build', 'dsh-desktop.patch.yml'), 'utf8')}\n    - id: dsh-image-generation\n      name: dsh-image-generation\n`)
+    await mkdir(join(home, 'profiles', 'web', 'node_modules'), { recursive: true })
+    await symlink(join(projectRoot, 'packages', 'dsh-image-generation'),
+      join(home, 'profiles', 'web', 'node_modules', 'dsh-image-generation'), 'junction')
     const runtime = new HarnessRuntime({
       dshEntryPath: join(projectRoot, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'),
       nodeEntryPath: join(projectRoot, 'build', 'harness-node-entry.mjs'),
       nodeExecutablePath: process.execPath,
-      dshPatchPath: join(projectRoot, 'build', 'dsh-desktop.patch.yml'),
+      dshPatchPath: desktopPatchPath,
       dshSafePatchPath: join(projectRoot, 'build', 'dsh-desktop-safe.patch.yml'),
+      hostPackageRoot: projectRoot,
       dshHome: home,
       logPath: join(home, 'harness.log'),
       preferredPort: 0,
@@ -152,12 +158,15 @@ describe('disabled Profile packages in Desktop host patch', () => {
     const home = await mkdtemp(join(tmpdir(), 'dsh-host-disable-'))
     homes.push(home)
     const profile = join(home, 'profiles', 'web')
+    const desktopPatchPath = join(home, 'desktop-host.patch.yml')
+    await writeFile(desktopPatchPath, `${await readFile(join(projectRoot, 'build', 'dsh-desktop.patch.yml'), 'utf8')}\n    - id: dsh-image-generation\n      name: dsh-image-generation\n`)
     const runtime = new HarnessRuntime({
       dshEntryPath: join(projectRoot, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'),
       nodeEntryPath: join(projectRoot, 'build', 'harness-node-entry.mjs'),
       nodeExecutablePath: process.execPath,
-      dshPatchPath: join(projectRoot, 'build', 'dsh-desktop.patch.yml'),
+      dshPatchPath: desktopPatchPath,
       dshSafePatchPath: join(projectRoot, 'build', 'dsh-desktop-safe.patch.yml'),
+      hostPackageRoot: projectRoot,
       dshHome: home,
       logPath: join(home, 'harness.log'),
       preferredPort: 0,
@@ -179,7 +188,7 @@ describe('disabled Profile packages in Desktop host patch', () => {
       manifest.dsh.profile.bundles.push('dsh-image-generation')
       await writeFile(manifestPath, JSON.stringify(manifest))
       await mkdir(join(profile, 'node_modules'), { recursive: true })
-      await symlink(join(projectRoot, 'node_modules', 'dsh-image-generation'),
+      await symlink(join(projectRoot, 'packages', 'dsh-image-generation'),
         join(profile, 'node_modules', 'dsh-image-generation'), 'junction')
       await mkdir(join(profile, '.dsh-market'), { recursive: true })
       await writeFile(join(profile, '.dsh-market', 'state.json'), JSON.stringify({ disabled: [] }))
@@ -205,7 +214,8 @@ describe('disabled Profile packages in Desktop host patch', () => {
     const home = await mkdtemp(join(tmpdir(), 'dsh-host-disable-'))
     homes.push(home)
     const profile = join(home, 'profiles', 'web')
-    const desktopPatchPath = join(projectRoot, 'build', 'dsh-desktop.patch.yml')
+    const desktopPatchPath = join(home, 'desktop-host.patch.yml')
+    await writeFile(desktopPatchPath, `${await readFile(join(projectRoot, 'build', 'dsh-desktop.patch.yml'), 'utf8')}\n    - id: dsh-image-generation\n      name: dsh-image-generation\n`)
     const entryPath = join(projectRoot, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js')
     const runtime = new HarnessRuntime({
       dshEntryPath: entryPath,
@@ -213,6 +223,7 @@ describe('disabled Profile packages in Desktop host patch', () => {
       nodeExecutablePath: process.execPath,
       dshPatchPath: desktopPatchPath,
       dshSafePatchPath: join(projectRoot, 'build', 'dsh-desktop-safe.patch.yml'),
+      hostPackageRoot: projectRoot,
       dshHome: home,
       logPath: join(home, 'harness.log'),
       preferredPort: 0,
@@ -234,7 +245,7 @@ describe('disabled Profile packages in Desktop host patch', () => {
       manifest.dsh.profile.bundles.push('dsh-image-generation')
       await writeFile(manifestPath, JSON.stringify(manifest))
       await mkdir(join(profile, 'node_modules'), { recursive: true })
-      await symlink(join(projectRoot, 'node_modules', 'dsh-image-generation'),
+      await symlink(join(projectRoot, 'packages', 'dsh-image-generation'),
         join(profile, 'node_modules', 'dsh-image-generation'), 'junction')
       expect(await inspectProfileBootInputs(home, entryPath, desktopPatchPath)).toBeUndefined()
       await runtime.start(home)

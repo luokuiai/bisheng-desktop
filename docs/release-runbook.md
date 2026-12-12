@@ -1,90 +1,108 @@
 # Desktop release runbook
 
+## Runtime and update qualification gates
+
+After-pack writes and verifies an `assembled` inventory from the actual ASAR/unpacked resources before signing. After the last signature/notarization/staple operation, CI creates an external `.runtime.json` sidecar from final resource bytes and verifies it without changing the signed application. The sidecar travels with its matching installers. Missing production dependencies, unlocked versions, wrong dependency resolution, absent native payloads or required execution bits fail qualification. See [the source/build contract](source-build-contract.md).
+
+Windows installers retain package signing, final artifact hash checks and runtime Authenticode verification. Native update transport and signed-payload rejection checks are available as optional manual diagnostics; publication and recovery do not require a separate qualification job, artifact or proof record. See [manual update verification commands and materials](../scripts/verify/update-qualification.md).
+
+These repository gates do not themselves publish anything. Local macOS transport/integrity results do not substitute for native Windows Authenticode verification.
+
 ## Manual workflow dispatch
 
-DTT enterprise-feed builds check immediately when the saved account is already connected on startup, and again when a later login connects. Repeated connected-state notifications do not trigger duplicate checks. Background periodic/resume checks wait while logged out. Manual checks use the configured gateway address. Available updates retain the existing confirmation, download, verification and installation flow.
+The BiSheng release workflow (`bisheng-release.yml`) has five manual inputs:
 
-DTT packages without `DTT_UPDATE_URL` use the locked HTTPS login origin or the active enterprise account's HTTPS origin with the gateway's `/gateway/desktop-updates/` directory. Windows reads `latest.yml` and macOS reads `latest-mac.yml` under that directory. Upload only the installer and version through `/idm-admin/desktop-updates/`. The gateway calculates SHA-512 and generates the manifest automatically. Login credentials are omitted from update requests. An explicit `DTT_UPDATE_URL` selects the build-time feed. Packaged branch and delivery-test builds use the same enterprise update source.
+| Input | Use |
+| --- | --- |
+| `mode` | `development` (default), `signed`, `prerelease`, `publish`, or `resign` |
+| `target` | `all` (default), `macos`, or `windows`; recovery publication requires `all`, resign requires `windows` |
+| `version` | Leave empty for development. Use non-`v` semver for signed/prerelease/resign; use the existing `vX.Y.Z` tag for publish |
+| `source_run_id` | Original workflow run ID, required only for publish/resign |
+| `checks` | `standard` (default) or `extended` (adds Windows full tests, three-scale recovery UI, packaged desktop smoke and development archive verification) |
 
-The stock workflow builds before packaging and leaves the enterprise address editable unless the repository Actions variable `ENTERPRISE_PLATFORM_ORIGIN` is set. Both packaging workflows pass that value to the application build, where it embeds a locked address after the normal HTTPS/private-IP validation. Leave the variable unset to keep the editable address. Keep the package and publish steps on their existing channels. Migrate old `BISHENG_ENTERPRISE_LOGIN_CONFIG` secrets or `enterprise-login.config.json` files by moving the `platformOrigin` into `ENTERPRISE_PLATFORM_ORIGIN`. See [enterprise login configuration](development.md#enterprise-login-configuration).
+- `development`: unsigned Dev packages, no signing or publication; uses the checked-out package version. Leave version and source empty.
+- `signed`: production-identity signed test packages, e.g. `version=0.13.0-test.4`. After the selected platforms pass signing/notarization, CI uploads installers and `test-changes.md` to ModelScope `test/<version>/<run_id>/` and sends a Feishu test-build notification. The note groups changes since the nearest reachable version tag, with baseline, build SHA and a comparison link; long lists link to the complete Markdown file. Both `v` and `V` tags are recognized, and a build exactly on a tag compares against the preceding tag. `MODELSCOPE_TOKEN` and `FEISHU_RELEASE_WEBHOOK` are required; generation, upload, verification or notification failure fails the job. GitHub Release and rollout do not run. These builds use the production app id/update feed, so installed copies may later see the live `latest` channel.
+- `prerelease`: production-identity signed packages, e.g. `version=2.1.0-rc.1`. Publish to GitHub `--prerelease` and ModelScope `releases/prerelease/` only with `target=all`. Single-platform runs sign that platform without publication.
+- `resign`: reuse an existing `windows-x64-unsigned` artifact. Set `target=windows`, `source_run_id` to its original run and `version` to its exact version. Only signing/repackaging runs.
+- `publish`: recover official publication after all native builds and signing succeed. For example, from reviewed tooling on `main`:
 
-The `Release desktop installers` workflow accepts a `mode` on `workflow_dispatch`. `target` defaults to `macos` and is always honored: `macos` does not start Windows jobs, and `windows` does not start macOS jobs.
+  ```bash
+  gh workflow run bisheng-release.yml --ref main -f mode=publish -f target=all \
+    -f version=v0.13.0 -f source_run_id=40618960397
+  ```
 
-- `development` (default): isolated development packages with Developer ID signing and notarization on macOS and Certum SimplySign signing on Windows. Packages are stored in a per-run draft GitHub Release (`dev-<run_id>-<run_attempt>`). Its location is recorded in the validation job summary.
-- `signed`: production-identity test packages with Developer ID signing and notarization for every macOS architecture and Certum SimplySign signing for every Windows build. Fill `signed_version` with a non-`v` semver such as `0.9.2-test.1`. Every target uses a draft GitHub Release for handoff, then publishes to ModelScope `releases/test/<version>/`. `target=all` also updates `releases/test/latest/`. The GitHub Release stays a draft and is not marked pre-release. After public metadata and installer downloads are verified, the GitHub Actions run summary lists the selected platforms' ModelScope links and testing notes. These builds check the public stable update feed; draft and ModelScope test-channel builds are not offered as online updates.
-- `prerelease`: production-identity packages using the same signing policy. Fill `prerelease_tag` with a non-`v` semver such as `2.1.0-rc.1`. When `target=all`, publish to GitHub `--prerelease` and ModelScope `releases/prerelease/<tag>/` plus `releases/prerelease/latest/`. A single-platform prerelease builds that platform and skips publish.
+  The workflow validates repository, unchanged tag SHA, original workflow, successful native/signing jobs and unexpired artifacts; reuses the three signed artifacts; repeats asset checks and Feishu human confirmation. Approval binds the original release SHA to the new run/attempt, and source identity is rechecked before publication. It never moves tags or changes installers. Do not use it to bypass failed packaging/signing or recover expired artifacts.
 
-Official releases are still created by pushing a `v*` tag, not by filling the dispatch form. Do not put `v0.9.1` in `prerelease_tag` or `signed_version`.
+Official releases still start by pushing a `v*` tag. The form is not an alternative to creating the official tag. `target` is honored: macOS-only runs do not build Windows and Windows-only runs do not build macOS.
 
-Installed macOS and Windows packages check the configured enterprise feed on startup, every six hours, after a sufficiently long sleep, and on manual request. Unpackaged development runs do not check this feed. Prereleases and downgrades are not offered. Packaging accepts optional `DTT_UPDATE_URL` for an anonymously accessible HTTPS update directory. Missing, empty, or whitespace-only values use the enterprise login origin instead. Nonempty invalid values fail packaging. The builder validates the URL, adds a trailing slash, and writes it into the installed app's `resources/app-update.yml`. The build also embeds `dshDesktopUpdatesEnabled` in the application package metadata. The update manager checks this policy before initializing an updater or scheduling checks. Launch-time environment variables do not override the embedded URL or enablement. `ops/nginx/work-updates.conf` remains an upstream deployment example. Exporting Actions artifacts does not deploy an update feed.
+The former `signed_version`, `prerelease_tag` and `release_tag` fields are now `version`; `unsigned_run_id` is now `source_run_id`. Update saved CLI/API dispatch commands accordingly. The four `windows_*` diagnostic booleans are replaced by `checks=extended`; individual diagnostic toggles are no longer exposed.
 
-All packages, including branch CI and tagged releases, use app ID `com.tantanai.eai`, login scheme `tantanai`, and the `tantanai` directory in OS application data. On Windows, this ID is used for shell notifications and determines the NSIS installer GUID. Packages use `TanTan-AI.exe` on Windows and mount macOS DMGs as `TanTan-AI v<version>`. Branch packages replace the release app and share its Profile. The first launch under `tantanai` creates a fresh Profile and leaves data from the previous paths in place. Only unpackaged source development uses `tantanai-dev` and `tantanai-dev://login`. Verify fresh installs and upgrades between branch and tag builds on native Windows.
+Popup generation and Chinese-to-English translation use Copilot `--available-tools=` (empty tool list) and `--disable-builtin-mcps`. A bare `--deny-tool '*'` is rejected by Copilot CLI 1.0.105 before model execution.
 
-Old installed Windows builds that require the previous publisher certificate may reject unsigned online updates. Verify fresh installation and upgrades on each native OS.
+## Release history
 
-Formal release builds export `luokui-ai-mac-arm64.zip`, `luokui-ai-mac-arm64.dmg`, `latest-mac.yml`, and `latest.yml` as separate Actions artifacts, in their original formats, with one-day retention. When Intel macOS is enabled, `luokui-ai-mac-x64.zip` and `luokui-ai-mac-x64.dmg` are included in the same export and the merged macOS YAML. These uploads run after draft asset verification and final package/update-hash checks. Formal tags do not require a ModelScope token, upload to ModelScope, or verify an upstream public feed. The GitHub Release continues to provide the DMGs and Windows installer. Copy all exported Actions artifact files and the Windows EXE from the Release to the same anonymously accessible HTTPS directory on the enterprise update server (for example, Silo). Upload the packages first and the YAML files last, and verify every URL referenced by the YAML. Release verification checks the hashes of every exported package. Actions artifacts are build outputs, not a public client update endpoint.
+Formal publication and archive backfill share the `desktop-modelscope-release-history` concurrency group. After uploading the versioned archive, both read `releases/versions.json` directly from ModelScope with cache bypass and append the new version to its existing entries. Existing tags, archive URLs and extra metadata are retained; rerunning the same version does not duplicate it. The JSON object is uploaded as a complete document, but the operation preserves history rather than replacing it with the current version alone.
 
-On macOS, clicking Update downloads the matching DMG in the background (ARM64 under Rosetta). Save your work and click **Install and restart** once the download completes. The updater rechecks the SHA-512 against the HTTPS feed, mounts the image read-only, and verifies the staged app's bundle ID, version, and code signature. After the old app exits, a bundled helper replaces it and opens the new app without a completion dialog. If replacement fails, it attempts to restore the old app and records the recovery path in `mac-update.log` in the application logs directory.
-
-The DMG updater relies on the trusted update server and the SHA-512 in its manifest, and it verifies the staged app's Developer ID signature in addition to its bundle ID and version. All CI macOS packages use the same Developer ID team, which keeps signing continuous across releases and updates. Keep publishing the ZIP assets for clients that still use the older updater. On native macOS, test a higher version in a test HTTPS feed on Intel and Apple Silicon, including Rosetta. Verify the app relaunches with the new version and retains its Profile. Test a wrong digest, a wrong bundle ID or version, and a non-writable install directory. Gatekeeper and application-management policy remain enabled.
-
-On Windows, clicking Update downloads the x64 NSIS installer in the background and verifies its SHA-512 against `latest.yml`. The manifest and all package requests, including redirects, use HTTPS. The unsigned release relies on a trusted update server and its manifest for package integrity. After the download completes, save your work and click **Install and restart**. The updater rechecks the digest, then launches NSIS with `/S --force-run` on clean exit. The installer retains or restores the previous installation on replacement failure. Windows can still request elevation or block execution through its security policy.
-
-On a native Windows test machine, install a production-identity build configured with a test HTTPS feed, then publish a higher version to that feed. Verify the downloaded state, click **Install and restart**, and confirm the new version opens automatically and retains its Profile. Exercise a custom installation path, a bad package digest and an occupied destination before releasing. On both platforms, quitting without explicitly confirming installation does not install the update.
-
-## DTT builds
-
-Local `npm run package:mac`, `package:mac:arm64`, `package:mac:x64`, and `package:win` default to `tantan-ai` and explicitly load `electron-builder.release.cjs`, with the same update-source selection on both platforms. Without `DTT_UPDATE_URL` or an `--ENTERPRISE_PLATFORM_ORIGIN` argument, production packages use the enterprise address saved in the application. macOS requests `/gateway/desktop-updates/latest-mac.yml`; Windows requests `/gateway/desktop-updates/latest.yml`. Until an address is configured, checks report a configuration error. An explicit `DTT_UPDATE_URL` takes precedence over the enterprise address. Existing development and delivery-test update policies are preserved. An explicit `DESKTOP_ARTIFACT_PREFIX` or builder configuration still overrides the packaging default; artifact naming does not change this branch's `DTT_UPDATE_URL` policy.
-
-Version 1.2.0 shows actual update download progress along the bottom edge of the download notification. Interrupted Chromium transfers fall back to bounded HTTP/1.1 ranges; the complete installer must pass SHA-512 verification before installation is offered.
-
-Pull requests targeting branches starting with `dtt` and pushes to those branches run macOS ARM64 and Windows x64 CI; Intel macOS is opt-in. Merging `dtt-develop` into `dtt` triggers CI via the push to `dtt`. Push runs upload development installers named `tantan-ai-mac-arm64.dmg` and `tantan-ai-windows-x64-setup.exe`, plus `tantan-ai-mac-x64.dmg` when Intel is enabled, and the corresponding update metadata.
-
-Push a `dtt-vX.Y.Z` tag pointing to a commit reachable from a branch starting with `dtt` to publish a DTT release. The installed version is `X.Y.Z`. The workflow stages and verifies the `tantan-ai` installers and update assets, then publishes under the DTT tag with GitHub's Latest setting disabled. Manual DTT builds store their packages in GitHub drafts. The `signed` and `prerelease` modes prefix the draft's tag with `dtt-` to keep the usual version numbers available to both products.
-
-Set the optional `DTT_UPDATE_URL` repository variable to an explicit DTT HTTPS update directory. For that directory, publish the `tantan-ai` installers and macOS ZIPs before uploading their update YAML files. An empty value selects the enterprise gateway feed for DTT release builds. The `tantan-ai` prefix applies to deliverable filenames and release titles. All packages use the same TanTan-AI install identity.
+An unavailable or malformed existing index, including a 404, fails the publication job before any index write. Retry after resolving the read failure. For a new ModelScope repository, explicitly initialize `releases/versions.json` with `{"versions": []}` before its first release; CI never assumes a failed read means empty history. This protects existing history from transient errors and stale website redirects. Publication does not reconstruct versions already lost by older runs; use archive backfill for those versions.
 
 ## Build layout and timing
 
-`windows-preflight` runs type checking and portable release/handoff/update-metadata tests on GitHub-hosted Ubuntu. Native dependency installation, Office/PPT preparation, application packaging, recovery UI checks, and packaged runtime checks remain on GitHub-hosted Windows. macOS ARM64 uses `macos-15`; Intel uses `macos-15-intel`. Shared runtime inputs are prepared on `macos-15`. No self-hosted runner or UKey signing job is required.
+Windows signing depends only on dispatch validation and the Windows build, not on macOS packaging or notarization. Once the unsigned Windows artifact is ready, the UKey signer can run while macOS jobs continue. Native builds start after dispatch validation; there is no separate preparation or validation job. The existing `npm run build` prepares Office/PPT assets and compiles the application. Cache-backed generation avoids paying another runner's checkout/install/transfer overhead for a PPT build measured at about eleven seconds.
 
-Windows builds the final unsigned NSIS installer once, then stages the installer, blockmap, and `latest.yml` in the draft Release. Every macOS release and development package signs and notarizes the app before generating the DMG/ZIP and update metadata. The app's signature, signing team, and stapled ticket are checked before the upload. Draft download digest checks and final package/header/update-hash checks must pass before publication.
+Common tests and typecheck run once on a platform already being built: Apple Silicon for `target=all`, release tags and macOS-only dispatch; Windows for Windows-only dispatch and PRs. Intel does not repeat common tests. When macOS owns the common suite, Windows uses `vitest.windows.config.ts` for platform regressions. `checks=extended` explicitly permits a second full suite on Windows during all-platform diagnosis. The existing full-suite exclusions for expensive document/PPT fidelity tests and the separate PPT font workflow are unchanged.
 
-CI builds each native application once, preparing Office/PPT inputs in that build, then invokes `npx --no-install vitest run` directly so npm pretest hooks do not assemble the inputs again. Windows uses `--config vitest.windows.config.ts` by default: serial platform regressions for Windows UI/process behavior, paths (including workbench junction containment and Office engine resolution), Profile and generation loading, packaging, and updates. The ARM64 macOS job runs the full suite; Intel retains its native build and packaged-runtime checks without a second full suite. Enable `windows_full_tests` on manual dispatch when changing shared runtime dependencies or investigating a Windows-specific regression that falls outside this subset. New Windows regressions must be included in `vitest.windows.config.ts` if their filename does not match an existing pattern.
+DTT macOS release jobs sign and notarize the app before generating the DMG/ZIP and update metadata. The wrapper verifies the app signature, signing team and stapled ticket before the workflow can upload the package.
 
-After the single application build and tests, CI calls the Windows builder adapter directly to package the existing output. This retains the custom directory installer and resource editing without calling a `package:*` script that would build again. The three-scale recovery UI check is opt-in with `windows_recovery_ui`; enable it when changing recovery pages, Safe Mode, titlebars, or display scaling. It captures screenshots and verifies recovery actions and layout at 100%, 125%, and 150% on native Windows. Diagnostics are archived as `windows-recovery-ui.tar.gz` in the development draft Release when requested, including after a failed UI check if files were produced.
+Both macOS architectures and Windows retain native packaging, `verify-target` and afterPack gates. Generated Office templates/PPT assets use a cross-OS cache keyed by source/lockfile inputs; only generated portable assets are shared, never node_modules or a target Python/Office runtime. A cold or stale generated cache is rebuilt by the native build; the existing fingerprints remain authoritative. Parallel cold jobs may each generate assets before the first cache is saved. This is preferable to a permanently serialized extra preparation stage for every build.
 
-The packaged Harness smoke remains enabled for manual Windows dispatches. It runs the unpacked application outside the repository, checks the bundled Node and Koffi native binding, reaches authenticated Harness HTTP/RPC, creates a workspace and session, and checks for crashes or runtime errors. It does not establish visual UI activation or final-installer installation/upgrade acceptance. Formal tag runs retain their existing behavior and do not run this smoke.
+The redundant source Harness startup probe is removed. Each package still runs the mandatory afterPack gates for Harness/bootstrap, dependency closure, terminal/speech natives, PPT and Office. The additional Windows desktop launch/workspace/session smoke and three-scale recovery UI checks are distinct from those gates; both are enabled by `checks=extended`. Standard validation is the default; extended checks apply only to manual dispatch. These extra checks are not scheduled for PRs or release tags; choose extended validation when qualifying startup/recovery/runtime changes. These gates do not establish model-request or real user UI acceptance.
 
-Local `npm test` and `package:*` commands still prepare their own inputs. Local `npm run test:windows` prepares only PPT, without the Python/Office payload. Installers are uploaded directly as GitHub Release assets without an additional archive. Formal publication reuses the full history fetched by checkout to generate GitHub release notes, with validation and a deterministic fallback. The obsolete DSH archive-backfill workflow and orphaned version-index declaration have been removed: LUOKUI-AI does not expose that rollback index, and the old workflow targeted the DSH repository. Existing remote archives are unaffected.
+Office runtime downloads remain cached per native target, separately from generated template/PPT content. Windows checkout disables automatic CRLF conversion before checkout: the Office/PPT fingerprint hashes input bytes, so line-ending conversion would otherwise invalidate shared assets and regenerate previews. Native build jobs restore Electron downloads before `npm ci`; Electron's `electron_config_cache` and the builder's `ELECTRON_CACHE` point to the same restored directory. Windows additionally caches electron-builder downloads. Dependency installs keep postinstall enabled, use `--prefer-offline --no-audit --no-fund --timing`, and upload only structured npm timing JSON. The install-time advisory report was informational, not a failing security gate; audit findings should be handled separately from repeated build installs. npm's download cache avoids refetching packages but does not preserve `node_modules` or skip extraction, integrity verification or patch replay. Cache visibility remains scoped by GitHub to the current/default/base branch and platform; an identically named cache on an unrelated feature branch is not reusable. Local `npm test` and `package:*` commands still prepare their own inputs. Already compressed installer artifacts use `compression-level: 0` during upload.
 
-The [Build desktop installers workflow](../.github/workflows/desktop-build.yml) packages development installers for macOS ARM64 and Windows x64 by default; the Intel macOS package is opt-in. Select `build_mac_x64` on a manual dispatch, or set the repository variable `DESKTOP_BUILD_MAC_X64=true`, to include it. Every enabled macOS architecture uses Developer ID signing and notarization for pushes, same-repository pull requests, and manual dispatches. Fork pull requests skip the job because they cannot receive signing secrets. Windows packages built from a branch push or tag install the pinned `ssign` client, sign with the Certum SimplySign certificate, and verify the result with `Get-AuthenticodeSignature`, while pull-request builds stay unsigned and never receive the signing secrets. The `Release desktop installers` workflow defaults to macOS ARM64; set `build_mac_x64` or `DESKTOP_BUILD_MAC_X64=true` to publish Intel as well.
+GitHub Actions keeps new development installers for 3 days and other new workflow artifacts and logs for 7 days. The unsigned Windows signing handoff stays at 1 day. Run `resign` while the source artifact is available, and complete publication before handoff artifacts expire. `windows_smoke` checks the current build; there is no separate `smoke` dispatch mode. GitHub Release assets remain the durable distribution copy. Repository retention changes do not shorten existing artifacts.
 
-Pushes to CI-enabled branches, including PR merges, upload each `.dmg` and `.exe` as a directly downloadable Actions artifact under its original filename with one-day retention. The default `develop` installers are `luokui-ai-mac-arm64.dmg` and `luokui-ai-windows-x64-setup.exe`; `luokui-ai-mac-x64.dmg` is added when Intel macOS is enabled. DTT runs use the filenames listed under DTT builds. Branch installers use the same app ID, login protocol, and user-data directory as tagged releases. Builds also export and upload the corresponding `latest-mac-arm64.yml`, `latest-mac-x64.yml`, or `latest.yml`, recording the update package's version, SHA-512, size, and modification time. Only the installers and YAML files are uploaded; ZIPs and blockmaps are not added to Actions artifacts. All uploaded files retain their original format, expire after one day, and are replaced on reruns. PR runs do not export or upload these update assets. The macOS manifests reference the ZIPs, which remain available from formal tag builds. Packaged branch builds use the enterprise update source.
+Concurrency is grouped by ref and target: a Windows-only retry can run while an all-platform run finishes macOS notarization. Runs for the same ref and target remain serialized; publication still requires `target=all` (or a release tag), and the single local UKey runner serializes Windows signing.
 
-The release workflow uses per-run draft Releases for development packages and recovery diagnostics. Test-channel, prerelease (including single-platform), and formal builds use versioned draft Releases for cross-job handoff. Draft assets do not expire automatically. Delete obsolete drafts manually after downloads and diagnosis are complete.
+The [Build desktop installers workflow](../.github/workflows/desktop-build.yml) packages development installers for macOS ARM64 and Windows x64 by default; the Intel macOS package is opt-in. Select `build_mac_x64` on a manual dispatch, or set the repository variable `DESKTOP_BUILD_MAC_X64=true`, to include it. Every enabled macOS architecture uses Developer ID signing and notarization for pushes, same-repository pull requests, and manual dispatches. Fork pull requests skip the job because they cannot receive signing secrets. Windows packages built from a branch push, a DTT release tag or a manual run install the pinned `ssign` client, sign with the Certum SimplySign certificate, and verify the result with `Get-AuthenticodeSignature`, while pull-request builds stay unsigned and never receive the signing secrets. The `Release desktop installers` workflow defaults to macOS ARM64; set `build_mac_x64` or `DESKTOP_BUILD_MAC_X64=true` to publish Intel as well.
 
-The macOS and Windows jobs stage their final installers and update assets directly. Publish jobs check draft asset sizes and SHA-256 digests, then verify the complete release set when all platforms are present. Formal runs export the update ZIPs, DMGs, and YAML files to Actions artifacts before pruning the draft Release to the two DMGs and Windows EXE. Complete pre-release runs retain their existing public metadata checks and pruning. Test-channel and single-platform prerelease runs leave their GitHub Release as a draft. The inherited test and prerelease modes still mirror their update assets to ModelScope; the formal release path does not. GitHub generates source-code archives from the tag separately. A failed run leaves the draft for inspection and retry; it must not be presented as a published release.
+The self-hosted signer downloads artifacts in six concurrent 32 MiB ranges through `gh`, retries bounded requests, and checks the complete archive against GitHub's SHA-256 digest before extraction. A real 668,014,109-byte signing artifact downloaded and verified in 149 seconds on the signing host; the previous single stream was still incomplete after ten minutes. Throughput depends on the network. A short response, failed transfer or digest mismatch leaves an existing verified output untouched and removes temporary parts.
 
-The NSIS directory installer stages files before shutting down the previous application, promotes the staged directory, and restores the old directory if promotion fails. A user-selected different installation directory remains a separate installation. Native installation and rollback acceptance must still be run on Windows; workflow-level staging checks do not cover that behavior.
+PPT packages are generated under `.build/ppt-runtime/packages/` and overlaid into the Electron package. The `afterPack` gate (`scripts/release/after-pack.cjs`) loads `dsh-ppt` and `dsh-ppt-composer` through `app.asar` on the packaged Electron runtime, including native imports and template previews, and fails when any Mach-O, ELF or PE file is packed inside `app.asar` instead of being matched by `asarUnpack`. A successful source build alone does not verify the packaged paths. The Office afterPack gate also executes the packaged Python and skills, generates/reopens DOCX/PPTX/XLSX, checks OPC slash paths, and converts all three with the packaged LibreOffice CLI. Signed Windows installation smokes repeat this check from both installation directories. Python is carried in `resources/office-runtime`, outside ASAR; the fixed runtime and wheel provenance is documented in [Office runtime](office-runtime.md).
 
-PPT packages are generated under `.build/ppt-runtime/packages/` and overlaid into the Electron package. The `afterPack` gate checks ASAR unpacking, the generated `dsh-ppt` and `dsh-ppt-composer` payloads, and the offline Office runtime. A successful source build alone does not verify the packaged paths.
+The build rejects external main/preload imports absent from the packaged dependency contract. Before signing, afterPack verifies unpacked resource sizes/hashes, production dependency manifests and required Harness peers, then runs a temporary Safe Mode Harness, authenticated HTML/bootstrap registration, node-pty and speech native loading with the packaged Electron runtime. The signed Windows smoke repeats the runtime probe using installed paths and does not require checkout dependencies. This probe does not establish browser UI activation or a successful model request; perform native UI acceptance separately. The unpacked hashes belong to the pre-sign payload and must not be compared against binaries changed by signing. `node scripts/verify/verify-desktop-navigation.mjs` is an additional interactive-desktop check of splash rendering and window navigation cancellation.
 
-## Rebuilding a macOS installer from an existing app
+## Windows signing archive
 
-Pass the `.app` bundle itself to `--prepackaged`, for example `--prepackaged "dist-dev/mac-arm64/LUOKUI-AI.app"`. Electron Builder treats this argument as the application bundle and copies it into the image under the product name. Passing the containing `mac-arm64` directory creates a nested `.app` directory that Finder cannot launch.
+Signed, prerelease and tag builds always archive and validate the unpacked Windows payload. Development builds opt in with `windows_archive_check=true`, using `dist-dev` without signing or publication. `scripts/release/archive-windows-release.mjs` uses the pinned Node tar implementation with gzip, avoiding the native Windows tar crash reproduced with Unicode paths (0xC0000005). It checks gzip integrity and the nonempty `win-unpacked/` root before replacing the final archive. Packing and validation have bounded timeouts; failures preserve an earlier output and remove the invocation's temporary file.
 
-Before delivering a rebuilt DMG, mount it read-only and check the top-level application has `Contents/Info.plist`, its executable in `Contents/MacOS/`, and `Contents/Resources/app.asar`. Compare the mounted ASAR and enterprise plugin files against the selected build. Store artifacts in a distinct delivery folder with their commit and SHA-256 checksums.
+The packaged smoke runs a separate temporary copy and waits for its process tree to exit. This cleanup is independent of archive input and does not prove the original failure was a file lock. Inspect the reported packing/validation stage and original cause on failure. A successful archive does not establish signing or installer verification success.
 
-## Native packaging runners
+## Microphone permissions and voice-input qualification
 
-The release and daily workflows use GitHub-hosted native runners: `macos-15` for ARM64, `macos-15-intel` for Intel, and `windows-2022` for Windows x64. `verify-target` checks the executing OS and architecture before packaging. Local packaging must also run on the corresponding native OS. Linux cannot build the locked Office runtime for these targets.
+The permission baseline follows the official Desktop at [f3803c9](https://github.com/deepseek-ai/deepseek-harness/tree/f3803c96974ad4a94195fb97e5c637e9c2a3afe3/apps/desktop): its [microphone handlers](https://github.com/deepseek-ai/deepseek-harness/blob/f3803c96974ad4a94195fb97e5c637e9c2a3afe3/apps/desktop/src/microphone-permissions.ts), [entitlements](https://github.com/deepseek-ai/deepseek-harness/blob/f3803c96974ad4a94195fb97e5c637e9c2a3afe3/apps/desktop/scripts/macos-entitlements.plist), and [builder configuration](https://github.com/deepseek-ai/deepseek-harness/blob/f3803c96974ad4a94195fb97e5c637e9c2a3afe3/apps/desktop/scripts/electron-builder-config.mjs). Desktop grants only audio-only media requests from the secured window's trusted main frame. The legacy loopback renderer must match that window's current origin, including its runtime port. macOS permission checks also require system authorization; requests call `systemPreferences.askForMediaAccess('microphone')` and return false on denial or failure. Other permissions retain our explicit clipboard-write/notifications whitelist rather than upstream's permissive non-media fallback. Camera, screen capture, external pages, subframes, and other session contents are not authorized. The custom shell protocol already has secure-context support and needs no extra privileges.
 
-Shared runtime preparation caches Office downloads, templates, and generated PPT inputs. Windows caches Electron, electron-builder, and verified Office downloads before `npm ci --prefer-offline`; the cache never substitutes for native verification. Portable release checks and publication run on Ubuntu.
+macOS requires all three layers: Electron permission handlers, a nonempty `NSMicrophoneUsageDescription`, and `com.apple.security.device.audio-input` in the Hardened Runtime signature. Both main-app and helper signing use `build/entitlements.mac.plist`, preserving the pre-existing JIT/native-module flags without adding other device entitlements. The signed notarization path checks the final main and Electron helper signatures plus the generated usage description before submission; missing permissions fail the build. This check does not record audio or prove speech recognition works.
 
-## Signing and publishing configuration
+Qualify a newly signed build using an isolated development profile or test machine, without resetting the production profile or system privacy database:
 
-The checked-in `package.json` keeps electron-builder's local-only signing default so source builds work without a certificate. Every macOS package produced by either GitHub workflow uses `scripts/package-signed-macos.sh`, which overrides that default with Developer ID distribution signing and notarization. There is no unsigned or ad-hoc CI fallback. Local Windows packaging without `DESKTOP_WINDOWS_SIGNING` set keeps icon/version resource editing and produces an unsigned installer so source builds work without a certificate; every Windows build in either workflow sets `DESKTOP_WINDOWS_SIGNING=certum` and signs. Update metadata includes SHA-512 digests.
+1. On macOS, start with microphone permission not yet decided, click voice input and confirm the OS prompt appears. Allow access, speak, stop, and verify text appears in the draft. Separately deny access and verify the UI reports permission failure; re-enable access in System Settings and retry after restarting if required by macOS.
+2. On Windows, verify audio capture with the OS microphone privacy setting allowed and denied. No macOS authorization API is called there. Native Windows validation cannot be replaced by the policy unit tests.
+3. Confirm camera/mixed requests, external origins, subframes and another window sharing the session remain denied. Changing the loopback port must not grant the previous origin access.
+4. If recording works but no text appears, check input-device selection and speech-provider/model preparation separately. A native permission grant, a successful recording, and a successful transcript are distinct acceptance stages.
+
+## DTT CI enterprise login address
+
+The DTT packaging workflows (`desktop-build.yml` and `release.yml`) pass the repository Actions variable `ENTERPRISE_PLATFORM_ORIGIN` to their application build. A nonempty value embeds a locked address after the normal HTTPS/private-IP validation. Leave the variable unset to keep the editable address. Keep the package and publish steps on their existing channels. Migrate old `BISHENG_ENTERPRISE_LOGIN_CONFIG` secrets or `enterprise-login.config.json` files by moving the `platformOrigin` into `ENTERPRISE_PLATFORM_ORIGIN`. See [enterprise login configuration](development.md#enterprise-login-configuration).
+
+## DTT update feed and local packaging
+
+DTT release, branch CI, development, and delivery-test packages default to the enterprise update feed (`/gateway/desktop-updates/`) unless `DTT_UPDATE_URL` specifies an explicit public HTTPS update directory. Local `npm run package:mac`, `package:mac:arm64`, `package:mac:x64`, and `package:win` default `DESKTOP_ARTIFACT_PREFIX` to `tantan-ai` and pass `electron-builder.release.cjs` when no `--config` is supplied. Version 1.2.0 displays actual download progress along the notification bottom edge and recovers interrupted Chromium transfers through bounded HTTP/1.1 byte ranges with whole-file SHA-512 verification before staging or installation.
+
+## DTT macOS Developer ID signing
+
+Local macOS packaging uses the checked-in ad-hoc signing default. The DTT GitHub workflows (`desktop-build.yml` and `release.yml`) use `scripts/package-signed-macos.sh` for every macOS package. The wrapper requires Developer ID signing, notarization and a valid stapled ticket. Windows uses the DTT Authenticode policy below and retains metadata and icon resource editing. The separate `bisheng-release.yml` workflow retains its own signing and publication policy.
+
+Apple Silicon and Windows x64 are the default DTT targets. Set `build_mac_x64` on an eligible manual run or set the repository variable `DESKTOP_BUILD_MAC_X64=true` for releases that also require Intel. The merged macOS feed and published asset set reflect the architectures that built successfully. A failed or cancelled Intel build blocks publication when requested. The ARM64-only verifier still requires matching ZIP and DMG metadata and verifies the Windows installer for an all-platform release.
 
 Set these repository Actions secrets before running any macOS workflow job. Every macOS job consumes them.
 
@@ -98,9 +116,11 @@ Set these repository Actions secrets before running any macOS workflow job. Ever
 
 Missing credentials, a signature from the wrong team, or a missing stapled app ticket fail the macOS job without uploading its package or falling back to another signing mode. Use a manual `signed` dispatch for `macos` to validate the signing setup, then install and launch the resulting DMGs on both native architectures when Intel is enabled. Review and protect the release refs that can use these repository secrets.
 
-### Windows Authenticode signing
+## DTT Windows Authenticode signing
 
-Every Windows job in both workflows downloads the pinned `ssign` 0.1.12 release, verifies its SHA-256, and signs the application executable, installer and uninstaller while electron-builder packages them. `signExts` narrows signing to the artifacts we ship, so Microsoft- and third-party-signed helpers under `resources/` (such as node-pty's `OpenConsole.exe` or the bundled Python runtime) keep their own signatures instead of failing on ssign's existing-signature check. `scripts/ssign-windows-hook.mjs` reads the certificate from the environment, keeps the TOTP seed off the command line, and requests a Certum RFC 3161 timestamp. `forceCodeSigning` fails the build instead of producing an unsigned installer, and the workflow then rejects any artifact whose signature is not `Valid`, timestamped, or issued to the configured publisher. Update metadata records the publisher so installed builds reject updates signed by a different certificate.
+The DTT `release.yml` dispatch retains `development`, `signed` and `prerelease`. `development` stores packages in a per-run draft. `signed` uses `signed_version` for the test channel, and `prerelease` uses `prerelease_tag`. DTT refs keep their draft handoff. The legacy test and prerelease publication jobs keep their existing ModelScope and GitHub conditions.
+
+DTT Windows tag and manual release builds, and development CI pushes and manual runs, verify the pinned `ssign` archive SHA-256 before packaging. The app executable, generated NSIS uninstaller and final installer use Certum SimplySign with timestamping. Existing Microsoft and third-party signatures are preserved. The build requires signing and verifies the app and installer signatures before upload. The production app updater is configured with the expected publisher. Unsigned local builds and pull requests use the repository defaults. The independent BiSheng workflow retains its SafeNet signing stage and runtime sidecars.
 
 | Name | Kind | Value |
 | --- | --- | --- |
@@ -110,29 +130,118 @@ Every Windows job in both workflows downloads the pinned `ssign` 0.1.12 release,
 
 Certum's resetseed URI uses SHA-256 with 6 digits and a 30-second period. `ssign` reads `algorithm`, `digits`, and `period` from a full `otpauth://` URI and defaults to SHA-256 for a bare Base32 seed, so a local `oathtool --totp -b` check needs `--totp=SHA256 --digits=6 --time-step-size=30s` to match SimplySign and Google Authenticator. A `resetseed` link is single-use and expires; if it expired before the seed was saved, request a new one and store the new value in `CERTUM_OTP`. Missing signing values fail the Windows job instead of falling back to an unsigned package.
 
-Only the inherited test and prerelease publication paths require `MODELSCOPE_TOKEN`. Optional generated release and testing notes use `MODELS_TOKEN` for Copilot. Tag pushes and complete prereleases continue to verify draft asset digests, package structure, and update hashes before publishing. Creating or building a package is separate from publishing it.
+## macOS signing intermediate certificate
 
-Set the GitHub repository variable **Settings → Secrets and variables → Actions → Variables → DTT_UPDATE_URL** only when a build must use a public update directory, for example `https://updates.example.com/desktop/`. Both the release and branch packaging workflows pass it into the build. Leave it unset to use the enterprise login origin. A nonempty invalid URL fails packaging. Development and delivery-test packages use the enterprise update source by default. The URL must point to a directory, not `latest-mac.yml` or `latest.yml`, and cannot contain embedded credentials, a query, or a fragment. Use HTTPS for distribution.
+The signing keychain preparation downloads the Apple Developer ID G2 intermediate with a 15-second deadline per attempt, including response-body consumption. Network failures/timeouts and HTTP 408, 429 or 5xx responses get at most three attempts with 1-second and 2-second backoff. Permanent HTTP errors such as 403/404 and checksum mismatches immediately try the checked-in [public certificate](../scripts/release/certificates/developer-id-g2.pem). The fallback is resolved relative to the helper module, independently of the runner working directory.
 
-Local production commands (set the environment variable in the same shell first to enable online updates; omit it to disable them):
+Both remote DER bytes and the local PEM converted to DER must match the existing fixed SHA-256 `f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a`. No intermediate import file is written until verification succeeds. If neither source verifies, signing fails and the existing temporary-keychain cleanup runs. Certificate provenance and rotation instructions are in the [certificate notes](../scripts/release/certificates/README.md). This fallback contains only a public intermediate; the signing identity and private key still come from the existing secrets.
 
-```bash
-# macOS / POSIX shell
-export DTT_UPDATE_URL="https://updates.example.com/desktop/"
-```
+## macOS app notarization retries
 
-```powershell
-# Windows PowerShell
-$env:DTT_UPDATE_URL = "https://updates.example.com/desktop/"
-```
+App notarization runs in `scripts/release/notarize-macos.mjs`, an `afterSign` hook that finishes before DMG/ZIP creation. The built-in electron-builder notarization is disabled to avoid duplicate submissions. The hook uses the existing `@electron/notarize` API for submission and acceptance, then recovers stapling failures and validation failures 65/68/69 with up to 6 fresh calls, waiting 10/20/30/40/50/60 seconds and limiting each call to 60 seconds. Retry subprocess timeouts are also retried. Rejected notarization and permanent errors fail immediately; successful stapling must pass `stapler validate`. The later DMG stapling and validation in the release workflow use progressive backoff (up to 6 attempts with 15s/10s increments) across both Apple Silicon and Intel to accommodate Apple CloudKit global replication delays. A network error talking to Apple CloudKit during stapling therefore no longer fails the release job prematurely.
 
-```bash
-# On an ARM64 Mac
-npm run package:mac:arm64
-# On an Intel Mac
-npm run package:mac:x64
-# On Windows x64
-npm run package:win
-```
+## Local Windows UKey signing runner
 
-Production outputs go to `dist`; `package:dev:*` outputs go to `dist-dev`. Both use the display name `LUOKUI-AI`. Packaging commands use `--publish never`. Native installed-app checks are still required; passing portable tests or generating update YAML does not prove successful installation or update.
+Windows packaging and signing run as separate jobs. The GitHub-hosted Windows runner builds an unsigned NSIS installer and uploads a short-lived workflow artifact. A local macOS ARM64 runner downloads it, scans every PE by content (excluding Python runtime dependencies), preserves existing vendor signatures, and signs unsigned PEs with Jsign and the SafeNet UKey. It signs the NSIS extraction helper and generated uninstaller during repackaging, then signs the final installer, regenerates the blockmap and `latest.yml`, and uploads the signed release set. Any missing archive, invalid PE, signing failure or repackaging failure stops the run. GitHub publication requires both signing and macOS builds to pass.
+
+The pinned Windows NSIS template stages the application in a sibling directory before closing the old app, then renames the old directory to a backup and promotes the staged directory. A failed extraction or rename restores the previous installation. The signed installer smoke also locks the old executable to verify that a failed upgrade leaves it runnable. A user-selected different directory is an independent installation: the installer does not automatically uninstall the previous directory, which remains available until the user removes it. Keep the user-selected installation directory when changing this template; the build adapter rejects unexpected upstream template changes.
+
+JavaScript dependencies load from `app.asar`: Harness, pnpm and package commands all run on the Electron runtime, which reads the archive. `asarUnpack` keeps only what the OS loads or executes beside it (native addons and libraries, node-pty's `spawn-helper`, ripgrep, the LibreOffice engine and sherpa-onnx platform packages, and the PPT runtime). node-pty and ripgrep map their binaries to `app.asar.unpacked` themselves; `build/office-engine-resolution.mjs` resolves the LibreOffice engine package there. The macOS ARM64 test package unpacks about 1.6k files (235 MB) instead of about 21k (549 MB). Neither platform ships an independent Node: Windows uses the packaged Electron executable in Node mode, and macOS runs package commands through the app's Helper in Node mode. Electron is now pinned to 44.7.0 and must pass the native-loader and real Harness boot probes on each target platform. An earlier Electron 43.4.0 attempt failed during Harness boot even though the Koffi probe passed ([Windows CI evidence](https://github.com/dataelement/dsh-desktop/actions/runs/35972303467)). Qualify any Electron or native-loader change with packaged Windows Harness and final signed-installer gates.
+
+Prepare the local runner once:
+
+1. Register it with the `self-hosted`, `macOS`, and `ARM64` labels.
+2. Install SafeNet Authentication Client and confirm `/usr/local/lib/libeTPkcs11.dylib` is readable.
+3. Connect the UKey before pushing a release tag.
+4. In the GitHub repository, open **Settings → Secrets and variables → Actions** and create a repository secret named `DESKTOP_WINDOWS_SIGNING_PIN` containing the UKey PIN. For stronger release controls, use an environment secret and add the matching `environment` to the `sign-windows` job.
+5. Restrict release tag creation and workflow changes to trusted maintainers. A self-hosted runner can access any secret injected into its job.
+
+The persistent UKey signing worker uses its local npm download cache. Its `setup-node` step does not restore or upload the Actions npm cache, and Node setup is bounded to five minutes. GitHub-hosted build and publish jobs continue using the Actions cache. Clearing the local npm cache is safe, but the next `npm ci` must download packages again.
+
+The workflow pins Jsign 7.5 by SHA-256 and uses the SafeNet `ETOKEN` store, SHA-256 signing, and a DigiCert RFC 3161 timestamp with 6 progressive backoff retries (`attempt * 10s`) for the final installer and PE binaries, aligning retry resilience across Apple Silicon, Intel and Windows. GitHub injects the PIN only into the signing step. The step copies it to a mode-`600` temporary file, removes it from the shell environment, and deletes the file when the step exits. The workflow never prints the PIN or passes it as a command-line argument.
+
+The configured update publisher is `Beijing Shuju Xiangsu Intelligence Technology Co., Ltd.`, taken from the signed v0.9.2 installer. If the signing certificate changes, update `build.win.signtoolOptions.publisherName` only after checking the new certificate subject and the updater's signature verification on an installed Windows build. After a tag release succeeds, verify that the Windows installer shows the expected publisher and a valid RFC 3161 timestamp in its Digital Signatures properties. Never reuse a published tag; fix the issue and release a new version.
+
+### App notarization network recovery
+
+If Apple accepts the upload but the SDK fails with a transient network timeout while querying `/submissions/<id>`, the app hook resumes `notarytool wait` for that exact submission. It retries up to six times with 10–60 second backoff and a bounded wait per command, then staples and validates the ticket before packaging continues. It never resubmits an upload with an unknown outcome. Missing submission IDs, authentication errors, malformed responses and rejected notarization fail immediately. The separate DMG submit command is unchanged.
+
+### Signed test notifications
+
+Signed test builds use the same `MODELS_TOKEN` secret and `RELEASE_NOTES_MODEL` as release summaries. Copilot summarizes bounded commit and code-diff evidence into Chinese “功能” and “问题修复” sections, following bisheng-work. Item counts follow actual changes, with empty categories explicitly marked; each item is limited to 100 characters. Generation has a 180-second timeout and structural/length validation. Missing credentials, CLI failures or invalid output produce an explicitly unavailable summary with short Chinese test guidance; raw commits are never substituted into the chat. Full commit evidence remains in the uploaded `test-changes.md`. Notification still waits for successful uploads and public download verification.
+
+## Formal release popup notes and Feishu confirmation
+
+Formal `v*` tag releases now require a Feishu confirmation **before** GitHub Release
+creation/update, ModelScope latest/archive uploads, and rollout configuration.
+Detailed bilingual GitHub Release notes and the post-publication Feishu summary keep
+their existing format. A separate short bilingual summary feeds the existing desktop
+update popup (not the About dialog). Pre-release and signed-test workflows are unchanged.
+
+Configure these on the GitHub repository before releasing:
+
+- Secrets `FEISHU_APP_ID`, `FEISHU_APP_SECRET`: a Feishu self-built application bot.
+- Variable `FEISHU_RELEASE_CHAT_ID`: the existing release notification group's chat ID;
+  add the application bot to this group. The webhook URL cannot supply this ID.
+- Optional variable `FEISHU_RELEASE_REVIEWER_ID`: an open ID under that same application
+  to restrict approval. Leave unset to accept any human member of the release group.
+  No individual is mentioned by default.
+- `MODELS_TOKEN` remains required for generating the concise summary.
+
+The bot needs permission to send and update its own messages (`im:message:send_as_bot`
+and `im:message:update`). In the Feishu Developer Console, enable **Events & Callbacks →
+Callback Configuration → long connection** and subscribe to **card.action.trigger**.
+The runner uses pinned `lark-oapi` and `websockets` Python packages in an isolated CI venv;
+these are not Desktop dependencies and have no installed-app size/platform impact. The
+SDK handles the authenticated long connection without exposing a public callback server.
+Do not share this application connection with another consumer: Feishu may distribute
+callbacks across connections. Formal publishes remain serialized by the existing workflow
+concurrency group. Missing credentials, a failed connection, or a 60-minute approval timeout
+blocks publication. A successful WebSocket connection does not prove the callback subscription
+is enabled; verify that setting in the console before production use. If card buttons report that callbacks are not configured, open **Callback Configuration** (not Event Configuration), save persistent-connection mode, add **Card callback communication (`card.action.trigger`)**, and publish a new bot app version so the setting takes effect. A local SDK test or a ready WebSocket alone cannot validate this console setting.
+
+After packaging, CI generates `zh` and `en` bullet lists (1–12 lines, at most 1000 characters
+each, matching the card input limit). Invalid generation blocks release; there is no invented
+fallback. The review card initially shows only the bilingual preview and two actions:
+
+- **确认并发布** approves the generated bilingual text and continues CI.
+- **重写** replaces the preview with a Chinese input prefilled with the current text. No
+  English input is shown. Only the user who opened the editor may submit or cancel it.
+- In editing mode, **提交并发布** authorizes publication using that Chinese text. The
+  runner disables card actions, translates via Copilot CLI using `MODELS_TOKEN` and the
+  configured `RELEASE_NOTES_MODEL`, validates the output, and continues automatically.
+  There is **no second confirmation**. Chinese is retained exactly as submitted (outer
+  whitespace trimmed); translation cannot overwrite it. Tools are denied to the translation
+  subprocess, and Feishu credentials are omitted from its environment.
+- **取消** discards edits and restores the original preview; it does not approve release.
+- Empty, malformed or unchanged submissions stay in the editor. Translation failure or
+  timeout retains Chinese and offers resubmission; it never silently publishes the old text.
+
+If submit/cancel leaves the card unchanged, check who originally opened the editor: another
+member's actions are ignored. The original editor must cancel before a different member can
+open a new edit. Each Chinese bullet must start with a hyphen followed by a space (`- `).
+The editor fills the available card width. Format errors return an immediate error toast
+and remain visible above the input with the draft preserved; receipt of a callback is not
+reported as successful submission. Translation and publication still run outside the callback.
+
+Callbacks must match the actual chat/message, current revision and optional configured
+reviewer. Event IDs are deduplicated, and revisions change on every transition so old buttons
+cannot release new text. The listener ACKs quickly; translation and API updates happen outside
+the callback. Connection/API failures stop the job. Retrying creates a fresh card and requires
+a new action; previous approvals cannot authorize the new run. If a run stops while someone
+is editing, use a fresh run instead of the stale card. "CI will continue" is not publication
+success: later GitHub/ModelScope operations may fail or require recovery after partial publication.
+
+CI stores the approved text, reviewer/message/event IDs, revision, commit, run and attempt in
+`approved-popup.json`, retained with generation evidence as the `release-review-*` workflow
+artifact for 30 days. Injection verifies run/version and the text digest before modifying
+`latest.yml` and `latest-mac.yml`; installer files and checksums are unchanged. Both metadata
+files carry `dshPopupNotes` translations plus readable bilingual `releaseNotes` for older
+clients. Updated clients select the current UI language; older clients display both languages.
+The release heading date is the publication date in Asia/Shanghai. The same metadata is
+uploaded to latest and per-version archives, so rollback uses the corresponding notes.
+
+Acceptance before enabling production: use a test bot/group to exercise sending, button callbacks,
+Chinese edits and automatic translation/publication, cancellation, timeout and stale actions; confirm the
+approved YAML reaches the authenticated updater and both languages render in a packaged
+application. Unit tests do not establish Feishu permissions or installed-app acceptance.

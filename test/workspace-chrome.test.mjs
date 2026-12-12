@@ -8,6 +8,7 @@ import { buildDestinations, createWorkspaceChrome, sidebarShortcut, workspaceSce
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 let root, container
+const disposers = []
 const theme = { subscribe: () => () => {}, snapshot: () => 'light', set: vi.fn() }
 const pluginEntry = { id: 'panel:plugins', kind: 'panel', route: '/plugins', panelId: 'plugins', icon: 'plugins', label: 'Plugins' }
 const plugins = [
@@ -32,6 +33,7 @@ beforeEach(() => {
 afterEach(async () => {
   if (root) await act(async () => root.unmount())
   container.remove()
+  disposers.splice(0).reverse().forEach(dispose => dispose())
   delete document.documentElement.dataset.platform
   vi.unstubAllGlobals()
 })
@@ -151,7 +153,8 @@ it('shows the brand without a home action and keeps native and enterprise destin
 })
 
 it('keeps compact routes as icon-only controls', async () => {
-  const Tooltip = await installedWorkspaceTooltip()
+  vi.stubGlobal('matchMedia', query => ({ matches: query === '(any-hover: hover)' }))
+  const Tooltip = await installedWorkspaceTooltip(disposers)
   const css = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
   const Chrome = createWorkspaceChrome(React, { Tooltip })
   const plugin = { ...pluginEntry, label: '代码审查与团队协作工作台' }
@@ -168,8 +171,8 @@ it('keeps compact routes as icon-only controls', async () => {
     const button = rail.querySelector(`[data-workspace-route="${path}"]`)
     expect(button.getAttribute('aria-label')).toBe(label)
     expect(button.hasAttribute('title')).toBe(false)
-    await act(async () => button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
-    await act(async () => button.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })))
+    await act(async () => button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })))
+    await act(async () => button.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse' })))
   }
   const button = rail.querySelector('[data-workspace-route="/apps"]')
   await act(async () => {
@@ -177,7 +180,7 @@ it('keeps compact routes as icon-only controls', async () => {
     button.focus()
   })
   await act(async () => button.blur())
-  await act(async () => button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
+  await act(async () => button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })))
   expect(document.body.querySelector('[data-workspace-rail-hint]')).not.toBeNull()
   await act(async () => container.querySelector('[data-workspace-sidebar-toggle]').click())
   expect(container.querySelector('.dshWorkspaceDirectory [data-workspace-route="/plugins"]').title).toBe(plugin.label)

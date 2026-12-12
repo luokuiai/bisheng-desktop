@@ -4,7 +4,7 @@ import {
   ENTERPRISE_CALLBACK_PATH,
   escapeCallbackHtml,
   startLoginCallbackServer
-} from '../src/main/enterprise/login-callback-server'
+} from '../packages/dsh-desktop-enterprise/desktop/login-callback-server'
 
 const servers: Array<{ close(): Promise<void> }> = []
 
@@ -19,6 +19,7 @@ describe('enterprise login callback server', () => {
     )
     let accepted = 0
     const server = await startLoginCallbackServer({
+      productName: 'TanTan-AI',
       expectedState: 'state-good',
       expectedAuthId: () => 'auth-good',
       timeoutMs: 5_000,

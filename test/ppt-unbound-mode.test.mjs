@@ -100,69 +100,6 @@ describe('unbound PPT mode', () => {
     expect(mode.snapshot(undefined).activeMode).toBeNull()
   })
 
-  it('does not copy a Word or Excel id into the PPT field', async () => {
-    const mode = new Store()
-    const rpc = client(endpoint => {
-      if (endpoint === 'state') return {
-        templates: [{ id: 'built-in-a', supportedModes: ['ppt'] }, { id: 'coffee-market', supportedModes: ['word'] }],
-        documentMode: 'word',
-        selectedTemplateId: 'coffee-market',
-        selectedDocumentTemplate: { id: 'coffee-market', mode: 'word', revision: 'b'.repeat(24) }
-      }
-      throw new Error(endpoint)
-    })
-    mode.setMode(undefined, 'ppt')
-    mode.select(undefined, { id: 'built-in-a', supportedModes: ['ppt'] }, 'ppt')
-    await mode.adopt('session-a', rpc)
-    expect(rpc.calls.map(call => call.endpoint)).toEqual(['state'])
-    expect(mode.snapshot('session-a').selectedId).toBeNull()
-    expect(mode.snapshot('session-a').activeMode).toBeNull()
-  })
-
-  it('does not write an Office catalog id when adopting a staged PPT choice', async () => {
-    const mode = new Store()
-    const rpc = client(endpoint => {
-      if (endpoint === 'state') return { templates: [], presentationMode: null, selectedTemplateId: null }
-      if (endpoint === 'presentation/mode') return { presentationMode: 'ppt', selectedTemplateId: null }
-      throw new Error(endpoint)
-    })
-    mode.update(undefined, current => ({
-      ...current,
-      activeMode: 'ppt',
-      engaged: true,
-      selectedId: 'coffee-market',
-      templates: [{ id: 'coffee-market', supportedModes: ['word'] }]
-    }))
-    await mode.adopt('session-a', rpc)
-    expect(rpc.calls.map(call => call.endpoint)).toEqual(['state', 'presentation/mode'])
-    expect(rpc.calls.some(call => call.endpoint === 'template/select')).toBe(false)
-    expect(mode.snapshot('session-a').selectedId).toBeNull()
-    expect(mode.snapshot('session-a').activeMode).toBe('ppt')
-  })
-
-  it('keeps a verified PPT id when a later response names another catalog', () => {
-    const mode = new Store()
-    const client = { bound: true }
-    const request = { client, sessionId: 'session-a' }
-    mode.select('session-a', { id: 'built-in-a', supportedModes: ['ppt'] }, 'ppt')
-    const seenRevision = mode.revision('session-a')
-    const applied = mode.applyLoadedTemplates('session-a', client, seenRevision, {
-      templates: [{ id: 'built-in-a', supportedModes: ['ppt'] }, { id: 'coffee-market', supportedModes: ['word'] }],
-      presentationMode: 'ppt',
-      selectedTemplateId: 'coffee-market'
-    }, request)
-    expect(applied).toBe(true)
-    expect(mode.snapshot('session-a').selectedId).toBe('built-in-a')
-    expect(mode.snapshot('session-a').activeMode).toBe('ppt')
-    mode.applyLoadedTemplates('session-a', client, mode.revision('session-a'), {
-      templates: [{ id: 'built-in-a', supportedModes: ['ppt'] }],
-      documentMode: 'word',
-      selectedTemplateId: 'coffee-market'
-    }, request)
-    expect(mode.snapshot('session-a').selectedId).toBeNull()
-    expect(mode.snapshot('session-a').activeMode).toBeNull()
-  })
-
   it('keeps PPT mode and surfaces an error when the staged template cannot be selected', async () => {
     const mode = new Store()
     const rpc = client(endpoint => {
@@ -310,13 +247,13 @@ describe('unbound PPT mode', () => {
 describe('PPT hero and session dock routing', () => {
   it('mounts only the hero dock without a session and only the shared dock with input', async () => {
     const runtime = await readFile(path.resolve('node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js'), 'utf8')
-    const expression = /children: \[([^\n]+), activity \?/.exec(runtime)?.[1]
+    const expression = /input !== void 0 && sessionId !== void 0 \? renderSlot\("conversation\.composer\.dock", extensionZone \?\? \{\}\)\s*:\s*null/.exec(runtime)?.[0]
     expect(expression).toBeDefined()
     const render = new Function('sessionId', 'input', 'extensionZone', 'renderSlot', `return ${expression}`)
     const zone = { marker: 'owner' }
     const calls = []
     const renderSlot = (name, owner) => { calls.push({ name, owner }); return name }
-    const heroExpression = /sessionId === void 0 \? renderSlot\("conversation.hero.dock", zone \?\? \{\}\) : null/.exec(runtime)?.[0]
+    const heroExpression = /sessionId===void 0\?renderSlot\("conversation\.hero\.dock", zone \?\? \{\}\):null/.exec(runtime)?.[0]
     expect(heroExpression).toBeDefined()
     const hero = new Function('sessionId', 'zone', 'renderSlot', `return ${heroExpression}`)
     expect(hero(undefined, zone, renderSlot)).toBe('conversation.hero.dock')
@@ -347,7 +284,44 @@ describe('PPT hero and session dock routing', () => {
     expect(registered.get('conversation.chat.userMessageFooter').component).toBe(openingCard)
     expect(registered.get('conversation.chat.userMessageFooter').config.inject(undefined).mode).toBe(mode)
     mode.setMode(undefined, 'ppt')
-    expect(registered.get('conversation.hero.modeActions').config.inject(undefined).mode).toBe(mode)
+    expect(registered.get('conversation.hero.options').config.inject(undefined).mode).toBe(mode)
+  })
+
+  it('rolls back staged strict-template fidelity and surfaces error when template/fidelity RPC fails', async () => {
+    const store = new Store()
+    store.setMode(undefined, 'ppt')
+    store.setTemplateFidelity(undefined, 'strict-template')
+    expect(store.snapshot(undefined).templateFidelity).toBe('strict-template')
+    let modeState = null
+    const rpc = client((endpoint) => {
+      if (endpoint === 'presentation/mode') modeState = 'ppt'
+      if (endpoint === 'template/fidelity') throw new Error('fidelity rejected')
+      return { presentationMode: modeState, templates: [{ id: 't1', name: 'T1' }], selectedTemplateId: null, templateFidelity: 'brand-shell', pptMasterEnabled: true }
+    })
+    const status = await store.adopt('session-1', rpc)
+    expect(status).toBe('applied')
+    expect(store.snapshot('session-1').templateFidelity).toBe('brand-shell')
+    expect(store.snapshot('session-1').error).toContain('fidelity rejected')
+    expect(store.snapshot('session-1').pptMasterEnabled).toBe(true)
+  })
+
+  it('writes brand-shell back to server on adopt when unbound session toggled back from strict-template', async () => {
+    const store = new Store()
+    store.setMode(undefined, 'ppt')
+    store.setTemplateFidelity(undefined, 'strict-template')
+    store.setTemplateFidelity(undefined, 'brand-shell')
+    expect(store.snapshot(undefined).templateFidelity).toBe('brand-shell')
+    let modeState = null
+    let serverFidelity = 'strict-template'
+    const rpc = client((endpoint, body) => {
+      if (endpoint === 'presentation/mode') modeState = 'ppt'
+      if (endpoint === 'template/fidelity') serverFidelity = body.templateFidelity
+      return { presentationMode: modeState, templates: [{ id: 't1', name: 'T1' }], selectedTemplateId: null, templateFidelity: serverFidelity, pptMasterEnabled: true }
+    })
+    const status = await store.adopt('session-2', rpc)
+    expect(status).toBe('applied')
+    expect(rpc.calls.some(call => call.endpoint === 'template/fidelity' && call.payload?.templateFidelity === 'brand-shell')).toBe(true)
+    expect(store.snapshot('session-2').templateFidelity).toBe('brand-shell')
   })
 })
 

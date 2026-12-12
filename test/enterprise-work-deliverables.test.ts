@@ -3,14 +3,14 @@ import { createServer, type IncomingHttpHeaders } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { EnterpriseService, type EnterpriseServiceNote } from '../src/main/enterprise/enterprise-service'
-import { createEnterpriseFetch, type EnterpriseFetch } from '../src/main/enterprise/platform-fetch'
-import type { EnterpriseUpload } from '../src/main/enterprise/platform-upload'
+import { EnterpriseService, type EnterpriseServiceNote } from '../packages/dsh-desktop-enterprise/desktop/enterprise-service'
+import { createEnterpriseFetch, type EnterpriseFetch } from '../packages/dsh-desktop-enterprise/desktop/platform-fetch'
+import type { EnterpriseUpload } from '../packages/dsh-desktop-enterprise/desktop/platform-upload'
 import {
   ENTERPRISE_VAULT_FILENAME,
   type SafeStorageCryptoAdapter,
   SecureEnterpriseCredentialVault
-} from '../src/main/enterprise/secure-credential-vault'
+} from '../packages/dsh-desktop-enterprise/desktop/secure-credential-vault'
 import {
   createWorkDeliverableMultipart,
   parseWorkDeliverableProbeRequest,
@@ -19,11 +19,11 @@ import {
   parseWorkDeliverableUploadRequest,
   WORK_DELIVERABLE_MAX_UPLOAD_BYTES,
   type WorkDeliverableMultipart
-} from '../src/main/enterprise/work-deliverables'
+} from '../packages/dsh-desktop-enterprise/desktop/work-deliverables'
 import {
   WorkDeliverableError,
   isWorkDeliverableError
-} from '../src/shared/work-deliverables'
+} from '../packages/dsh-desktop-enterprise/desktop/shared/work-deliverables'
 
 const cleanups: Array<() => Promise<void>> = []
 const cookie = 'signed-browser-cookie-host-only-123456'
@@ -70,6 +70,7 @@ async function createService(
     fetchImpl: createEnterpriseFetch(async (input, init) => {
       const path = new URL(String(input)).pathname
       if (path === '/api/v1/dsh/models') return Response.json({ status_code: 200, data: [] })
+      if (path === '/api/v1/dsh/profile') return Response.json({ status_code: 200, data: {} })
       if (path === '/api/v1/dsh/usage') {
         return Response.json({ status_code: 200, data: { used: 0, limit: 100 } })
       }

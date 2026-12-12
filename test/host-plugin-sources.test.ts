@@ -7,8 +7,8 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
-import { hostInsertedPluginNames, prepareHostPluginSourcesPatch } from '../src/main/state/host-plugin-sources'
-import { setHostPluginEnabled } from '../src/main/state/host-plugin-state'
+import { hostInsertedPluginNames, prepareHostPluginSourcesPatch } from '../src/main/profile/host-plugin-sources'
+import { setHostPluginEnabled } from '../src/main/profile/host-plugin-state'
 
 const directories: string[] = []
 afterEach(async () => { await Promise.all(directories.splice(0).map(path => rm(path, { recursive: true, force: true }))) })
@@ -138,10 +138,11 @@ describe('Desktop host plugin sources', () => {
     expect(hostInsertedPluginNames(await readFile(patchPath, 'utf8'), ['dsh-image-generation'])).toEqual(['host-other'])
   })
 
-  it('writes a derived patch when the only host insertion is disabled by default', async () => {
+  it('writes a derived patch when the only host insertion is explicitly disabled', async () => {
     const root = await mkdtemp(join(tmpdir(), 'dsh-host-sources-'))
     directories.push(root)
     const patchPath = join(root, 'desktop.patch.yml')
+    await setHostPluginEnabled(root, 'dsh-image-generation', false)
     await writeFile(patchPath, '- insert:\n    - id: image\n      name: dsh-image-generation\n')
     const outputPath = await prepareHostPluginSourcesPatch(root, patchPath, join(root, 'package.json'))
     expect(outputPath).not.toBe(patchPath)

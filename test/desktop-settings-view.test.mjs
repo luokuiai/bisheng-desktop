@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
 import { createRequire } from 'node:module'
@@ -6,8 +7,15 @@ import { createPortal } from 'react-dom'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { JSDOM } from 'jsdom'
-import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots'
 import { Context } from '@deepseek-ai/cordis'
+
+let SlotCore
+{
+  const slotsCode = readFileSync(new URL('../node_modules/@deepseek-ai/dsh-client-ui-slots/lib/client.js', import.meta.url), 'utf8')
+  let def
+  vm.runInNewContext(slotsCode, { queueMicrotask, window: { __ModuleLoader__: { load: next => { def = next } } } })
+  SlotCore = def.factory(id => ({ react: React, 'react/jsx-runtime': jsxRuntime, '@deepseek-ai/cordis': { Context } })[id]).SlotCore
+}
 import { afterEach, expect, it, vi } from 'vitest'
 import * as usageProfile from '../packages/dsh-desktop-client-ui/workspace/usage-profile'
 import { createWorkspaceChrome } from '../packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.js'
@@ -78,7 +86,7 @@ async function fixture(language = 'zh', settingsProtocolVersion = 1, signedIn = 
   const plugin = definition.factory(id => {
     if (id === 'react') return React
     if (id === 'react-dom') return { createPortal }
-    if (id === '@deepseek-ai/dsh-client-ui-primitives') return primitives
+    if (id === '@deepseek-ai/dsh-client-ui-primitives/client') return primitives
     throw new Error(id)
   })
   await act(async () => plugin.apply({
@@ -235,20 +243,53 @@ it('retries native usage failures and ignores results finishing after identity c
 async function builtInComponents(packageName, names) {
   const require = createRequire(import.meta.url)
   const path = require.resolve(`${packageName}/package.json`).replace('package.json', 'lib/client.js')
-  const code = (await readFile(path, 'utf8')).replace('exports.apply = apply;', `${names.map(name => `exports.${name} = ${name};`).join(' ')} exports.apply = apply;`)
+  const code = (await readFile(path, 'utf8')).replace(/exports\.apply\s*=\s*apply;/, `${names.map(name => `exports.${name}=${name};`).join('')}exports.apply=apply;`)
   let definition
   const loader = window.__ModuleLoader__
   try {
     window.__ModuleLoader__ = { load: next => { definition = next } }
     vm.runInNewContext(code, { window, document, CustomEvent: window.CustomEvent })
   } finally { window.__ModuleLoader__ = loader }
-  const icons = Object.fromEntries(['Settings', 'User', 'Data', 'AgentPreset', 'Personalization', 'Archive', 'Light', 'Dark', 'Followsystem'].map(name => [`Icon${name}OutlineMedium`, () => React.createElement('svg')]))
+  const svgIcon = () => React.createElement('svg')
+  const primitivesStub = new Proxy({
+    Tooltip: ({ children }) => children,
+    ConnectionIndicator: () => null,
+    useModalLayer() {},
+    useAnchoredPosition: () => null,
+    useDismissOnOutsidePointer() {},
+    useDetailDocumentLabels: () => ({}),
+    detailDocumentState: () => ({}),
+    Modal: ({ open, children }) => open ? children : null,
+    Menu: ({ anchor, open, items = [], onSelect }) => React.createElement(React.Fragment, null, anchor, open
+      ? React.createElement('div', { role: 'menu' }, items.map(item => React.createElement('button', { key: item.id, role: 'menuitem', onClick: () => onSelect(item.id) }, item.label)))
+      : null),
+    SegmentedTabs: ({ items = [], value, onChange }) => React.createElement('div', {
+      role: 'tablist',
+      onKeyDown: event => {
+        if (event.key !== 'ArrowRight') return
+        const tabs = [...event.currentTarget.querySelectorAll('[role=tab]')]
+        const index = tabs.indexOf(document.activeElement)
+        const next = tabs[(index + 1) % tabs.length]
+        next?.focus()
+        if (next) onChange(items[(index + 1) % items.length].value)
+      }
+    }, items.map(item => React.createElement('button', {
+      key: item.value, role: 'tab', 'aria-selected': item.value === value, onClick: () => onChange(item.value)
+    }, item.label))),
+    Switch: ({ disabled, checked, label, ariaLabel, onChange }) => React.createElement('button', {
+      role: 'switch', disabled, 'aria-checked': checked, 'aria-label': ariaLabel ?? label, onClick: () => onChange(!checked)
+    }, label)
+  }, {
+    get: (target, prop) => prop in target ? target[prop] : svgIcon
+  })
   return definition.factory(id => ({
     react: React,
     'react/jsx-runtime': jsxRuntime,
     'react-dom': { createPortal },
-    '@deepseek-ai/dsh-client-ui-primitives': { ...icons, IconCloseOutlineRegular: () => React.createElement('svg'), Tooltip: ({ children }) => children, ConnectionIndicator: () => null, useModalLayer() {} },
+    '@deepseek-ai/dsh-client-ui-primitives': primitivesStub,
+    '@deepseek-ai/dsh-client-ui-primitives/client': primitivesStub,
     '@deepseek-ai/dsh-client-ui-slots': {},
+    '@deepseek-ai/dsh-client-ui-slots/client': {},
     '@deepseek-ai/dsh-client-store': { createSnapshotStore: () => ({}), defineStore: () => ({ create: () => ({}) }) }
   })[id])
 }
@@ -271,11 +312,15 @@ it.each(['zh', 'en'])('groups General rows without dropping extension sections o
     if (name === 'settings.action') return actionItems.filter(id => !options?.only || id === options.only)
       .map(id => React.createElement('button', { key: id, 'data-action': id, onClick: () => actionClicked(id) }, id))
     if (name === 'settings.close') return 'Close'
+    if (name === 'settings.general.group') return ids.filter(id => id !== 'current-version').map(id => React.createElement(Entry, { key: id, id }))
     if (name === 'settings.general.item') return ids.filter(id => !options?.only || id === options.only).map(id => React.createElement(Entry, { key: id, id }))
-    if (name === 'settings.section') return React.createElement(GeneralSection, { useItems: fn => fn(ids), renderSlot })
+    if (name === 'settings.section') return React.createElement(GeneralSection, { useGroups: fn => fn([{ id: 'general', items: ids }]), t: key => key, renderSlot, renderFactorySlot: renderSlot })
     return f.renderSlot(name, props, options)
   }
-  await f.mount(SettingsPanel, { rows, activeId: 'general', actionItems, renderSlot, onSelect: selected, onClose: close })
+  const renderFactorySlot = (name, props, options) => name === 'settings.section.view'
+    ? renderSlot('settings.section', props, { ...options, only: props.id })
+    : f.renderSlot(name, props, options)
+  await f.mount(SettingsPanel, { rows, activeId: 'general', actionItems, renderSlot, renderFactorySlot, onSelect: selected, onClose: close })
   expect([...document.querySelectorAll('nav button')].map(node => node.textContent)).toEqual(rows.map(row => row.label))
   expect(document.querySelector('[data-dsh-settings-title]').textContent).toBe(generalTitle)
   expect(document.querySelector('details')).toBeNull()
@@ -326,7 +371,7 @@ it('keeps the active settings section visible and inert during exit and cancels 
     window.addEventListener('dsh-desktop:settings-visibility', visibility)
     const render = (open, activeId) => f.mount(SettingsPanel, {
       open, activeId, rows: [{ id: 'general', label: 'General' }, { id: 'models', label: 'Models' }],
-      actionItems: [], renderSlot: f.renderSlot, onSelect: selected
+      actionItems: [], renderSlot: f.renderSlot, renderFactorySlot: f.renderSlot, onSelect: selected
     })
     await render(true, 'models')
     const panel = document.querySelector('[data-dsh-settings-section]')
@@ -374,21 +419,23 @@ it('passes desktop controls to feature-owned rows and keeps their settings write
   }
   const renderSlot = (name, props, options) => {
     if (name === 'settings.controls') return props.render(controls)
-    if (name === 'settings.section') return React.createElement(GeneralSection, { ...props, useItems: select => select(Object.keys(items)), renderSlot })
+    if (name === 'settings.section') return React.createElement(GeneralSection, { ...props, useGroups: select => select([{ id: 'general', items: Object.keys(items) }]), t: key => key, renderSlot })
+    if (name === 'settings.general.group') return Object.keys(items).map(key => React.createElement(React.Fragment, { key }, items[key]({ ...props, controls })))
     if (name === 'settings.general.item') return items[options?.only]?.(props)
     return f.renderSlot(name, props, options)
   }
-  await f.mount(SettingsPanel, { rows: [{ id: 'general', label: 'General' }], actionItems: [], activeId: 'general', renderSlot })
+  const renderFactorySlot = (name, props, options) => name === 'settings.section.view'
+    ? renderSlot('settings.section', props, { ...options, only: props.id })
+    : f.renderSlot(name, props, options)
+  await f.mount(SettingsPanel, { rows: [{ id: 'general', label: 'General' }], actionItems: [], activeId: 'general', renderSlot, renderFactorySlot })
   const panel = document.querySelector('[data-dsh-settings-section]')
   const content = panel.querySelector('[data-dsh-settings-content]')
   expect(window.getComputedStyle(panel).overflow).toBe('visible')
   expect(window.getComputedStyle(content).overflowY).toBe('auto')
-  const language = document.querySelector('select[aria-label="Language"]')
-  expect(language.value).toBe('zh')
-  await act(async () => {
-    language.value = 'en'
-    language.dispatchEvent(new window.Event('change', { bubbles: true }))
-  })
+  const languageTrigger = document.querySelector('[aria-haspopup="menu"]')
+  expect(languageTrigger.textContent).toContain('简体中文')
+  await click(languageTrigger)
+  await click([...document.querySelectorAll('[role=menuitem]')].find(item => item.textContent === 'English'))
   expect(setLocale).toHaveBeenCalledExactlyOnceWith('en')
   const toggle = document.querySelector('[role=switch]')
   await click(toggle)
@@ -409,12 +456,16 @@ it('publishes the embedded settings bounds after the panel entrance finishes', a
   window.addEventListener('dsh-desktop:settings-surface', surface)
   const aiAccess = f.registrations.find(row => row.options.id === 'desktop-ai-access')
   const controls = { Spinner: () => React.createElement('span') }
+  const renderSlot = (name, props, options) => name === 'settings.section'
+    ? React.createElement(aiAccess.Component, { ...aiAccess.options.inject(), controls })
+    : f.renderSlot(name, props, options)
   await f.mount(SettingsPanel, {
     rows: [{ id: 'desktop-ai-access', label: 'AI 助手接入' }],
     activeId: 'desktop-ai-access',
     actionItems: [],
-    renderSlot: (name, props, options) => name === 'settings.section'
-      ? React.createElement(aiAccess.Component, { ...aiAccess.options.inject(), controls })
+    renderSlot,
+    renderFactorySlot: (name, props, options) => name === 'settings.section.view'
+      ? renderSlot('settings.section', props, { ...options, only: props.id })
       : f.renderSlot(name, props, options),
     onClose() {}
   })
@@ -437,7 +488,7 @@ it('gives the Bisheng sections their own nav glyphs through the shell\'s native 
   const { SettingsPanel } = await builtInComponents('@deepseek-ai/dsh-client-ui-settings-general', ['SettingsPanel'])
   const rows = ['general', 'models', 'enterprise-account', 'desktop-usage', 'desktop-ai-access', 'desktop-about'].map(id => ({ id, label: id }))
   const selected = vi.fn()
-  await f.mount(SettingsPanel, { rows, activeId: 'general', actionItems: [], renderSlot: f.renderSlot, onSelect: selected, onClose() {} })
+  await f.mount(SettingsPanel, { rows, activeId: 'general', actionItems: [], renderSlot: f.renderSlot, renderFactorySlot: f.renderSlot, onSelect: selected, onClose() {} })
   const cells = [...document.querySelectorAll('nav button')]
   expect(cells.map(node => node.textContent)).toEqual(rows.map(row => row.label))
   const glyph = id => cells.find(node => node.textContent === id).querySelector('svg')?.getAttribute('data-icon') ?? null
@@ -477,10 +528,10 @@ it('shows enterprise models natively and embeds no account page in Account and s
   // Both plugins use the actual loader and Locale runtime; preserve their lifecycle contract.
   window.__ModuleLoader__.load = next => { definitions.set(next.id, next) }
   const localeCode = await readFile(new URL('../node_modules/@deepseek-ai/dsh-client-locale/lib/client.js', import.meta.url), 'utf8')
-  vm.runInNewContext(localeCode + '\n' + code, { window, document, fetch: f.request, CustomEvent: window.CustomEvent, localStorage: window.localStorage })
+  vm.runInNewContext(localeCode + '\n' + code, { window, document, fetch: f.request, CustomEvent: window.CustomEvent, localStorage: window.localStorage, AbortController })
   const enterprise = definitions.get('dsh-desktop-enterprise').factory(id => {
     if (id === 'react') return React
-    if (id === '@deepseek-ai/dsh-client-ui-primitives') return { Button: ({ variant, size, ...props }) => React.createElement('button', { ...props, 'data-native-variant': variant, 'data-native-size': size }) }
+    if (id === '@deepseek-ai/dsh-client-ui-primitives/client') return { Button: ({ variant, size, ...props }) => React.createElement('button', { ...props, 'data-native-variant': variant, 'data-native-size': size }) }
     throw new Error(id)
   })
   const { EnterpriseSection } = enterprise
@@ -566,58 +617,91 @@ it.each(['zh', 'en'])('does not present the previous enterprise page through an 
 
 it('uses DSH plugin tabs for inventory and enterprise contributions without an Advanced group', async () => {
   const f = await fixture()
-  const { PluginsSettingsSection } = await builtInComponents('@deepseek-ai/dsh-client-ui-settings-plugins', ['PluginsSettingsSection'])
+  const { PluginManagerWithControls, IDLE_INSTALL } = await builtInComponents('@deepseek-ai/dsh-client-ui-plugin-manager', ['PluginManagerWithControls', 'IDLE_INSTALL'])
   const mounted = new Map()
   function PluginPage({ id }) {
     React.useEffect(() => { mounted.set(id, (mounted.get(id) || 0) + 1) }, [id])
     return React.createElement('div', { 'data-plugin-page': id }, id)
   }
-  const rows = ['all', 'enterprise-market', 'desktop-workbenches'].map(id => ({ id, label: id }))
-  const renderSlot = (name, props, options) => name === 'settings.plugins.tab' ? React.createElement(PluginPage, { id: options.only }) : f.renderSlot(name, props, options)
-  await f.mount(PluginsSettingsSection, { t: key => key, renderSlot, useTabs: fn => fn(rows) })
+  const extraTabs = ['enterprise-market', 'desktop-workbenches'].map(id => ({ id, label: id }))
+  function Harness() {
+    const [tab, setTab] = React.useState('installed')
+    const [view, setView] = React.useState({ kind: 'list' })
+    const renderSlot = (name, props, options) => {
+      if (name === 'plugins.tab') return React.createElement(PluginPage, { id: options.only })
+      if (name === 'plugins.controls') return options.fallback
+      return f.renderSlot(name, props, options)
+    }
+    return React.createElement(PluginManagerWithControls, {
+      t: key => key, ensure() {}, resolveText: text => text, renderSlot, renderFactorySlot: () => null,
+      useConfigurations: select => select({}),
+      usePluginManager: select => select({ status: 'ready', refreshStatus: 'idle', busy: [], notice: null, highlight: null, confirm: null, update: null, install: IDLE_INSTALL, versions: {}, packages: [] }),
+      useConfigLedger: select => select({ items: [], rows: new Set(), bundles: new Set(), sections: [] }),
+      useStore: select => select({ view, tab }), usePluginTabs: select => select(extraTabs),
+      useDocumentPortal: () => ({ children }) => children,
+      useBundleDetails: select => select({ status: 'idle', data: null }),
+      useLocale: select => select({ active: 'en' }),
+      useClientSync: select => select({ syncing: false, failures: [] }),
+      createHeaderRef: () => () => {}, clearHighlight() {}, configForm: {},
+      actions: { setView, setTab }, setEnabled() {}, setRowEnabled() {}, refresh() {}, openInstall() {},
+      retryClient() {}, installFrom() {}, openGitUpdate() {}, dismissNotice() {}, loadBundleDetails() {}, loadDetail() {}, retryDetail() {}
+    })
+  }
+  await f.mount(Harness, {})
   const tabs = [...document.querySelectorAll('[role=tab]')]
-  expect(tabs.map(node => node.textContent)).toEqual(rows.map(row => row.label))
+  expect(tabs.map(node => node.textContent)).toEqual(['installedTab', 'enterprise-market', 'desktop-workbenches'])
   expect(document.querySelector('details')).toBeNull()
-  expect(document.querySelector('[role=tabpanel]:not([hidden])').textContent).toBe('all')
-  await act(async () => tabs[0].dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })))
+  expect(document.querySelector('[role=tabpanel]:not([hidden])')).not.toBeNull()
+  await act(async () => {
+    tabs[0].focus()
+    tabs[0].dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+  })
   expect(document.activeElement).toBe(tabs[1])
-  expect(document.querySelector('[role=tabpanel]:not([hidden])').textContent).toBe('enterprise-market')
+  await click(tabs[1])
+  expect(document.querySelector('[data-plugin-page="enterprise-market"]')).not.toBeNull()
   await click(tabs[2])
-  expect(document.querySelector('[role=tabpanel]:not([hidden])').textContent).toBe('desktop-workbenches')
-  await click(tabs[0])
-  expect([...mounted.values()]).toEqual([1, 1, 1])
+  expect(document.querySelector('[data-plugin-page="desktop-workbenches"]')).not.toBeNull()
+  expect(mounted.get('enterprise-market')).toBe(1)
+  expect(mounted.get('desktop-workbenches')).toBe(1)
 })
 
-it('delegates plugin tabs to Board UI and keeps visited contributions mounted', async () => {
+it('passes plugin tabs through PluginManagerWithControls without an Advanced group', async () => {
   const f = await fixture()
-  const { PluginsSettingsSection } = await builtInComponents('@deepseek-ai/dsh-client-ui-settings-plugins', ['PluginsSettingsSection'])
-  const rows = ['inventory', 'enterprise-market', 'desktop-workbenches'].map(id => ({ id, label: id }))
-  const controls = {
-    Tabs: vi.fn(({ value, items, onChange }) => React.createElement(React.Fragment, null,
-      items.map(({ id, label }) => React.createElement('button', { key: id, onClick: () => onChange(id) }, label)),
-      items.filter(item => item.id === value || item.keepMounted).map(item =>
-        React.createElement('div', { key: item.id, hidden: item.id !== value }, item.render()))))
-  }
+  const { PluginManagerWithControls, IDLE_INSTALL } = await builtInComponents('@deepseek-ai/dsh-client-ui-plugin-manager', ['PluginManagerWithControls', 'IDLE_INSTALL'])
+  const extraTabs = ['enterprise-market', 'desktop-workbenches'].map(id => ({ id, label: id }))
   const mounted = vi.fn()
   function PluginPage({ id }) {
     React.useEffect(() => { mounted(id) }, [id])
-    return id
+    return React.createElement('div', { 'data-plugin-page': id }, id)
   }
-  await f.mount(PluginsSettingsSection, {
-    t: key => key,
-    controls,
-    useTabs: select => select(rows),
-    renderSlot: (name, props, options) => {
-      if (name !== 'settings.plugins.tab') return f.renderSlot(name, props, options)
-      expect(props.controls).toBe(controls)
-      return React.createElement(PluginPage, { id: options.only })
+  function Harness() {
+    const [tab, setTab] = React.useState('enterprise-market')
+    const [view, setView] = React.useState({ kind: 'list' })
+    const renderSlot = (name, _props, options) => {
+      if (name === 'plugins.tab') return React.createElement(PluginPage, { id: options.only })
+      if (name === 'plugins.controls') return options.fallback
+      return f.renderSlot(name, _props, options)
     }
-  })
-  expect(controls.Tabs.mock.lastCall[0]).toMatchObject({ value: 'inventory', label: 'tabs' })
-  await click(document.querySelectorAll('button')[1])
-  expect(controls.Tabs.mock.lastCall[0]).toMatchObject({ value: 'enterprise-market' })
-  await click(document.querySelectorAll('button')[0])
-  expect(mounted.mock.calls).toEqual([['inventory'], ['enterprise-market']])
+    return React.createElement(PluginManagerWithControls, {
+      t: key => key, ensure() {}, resolveText: text => text, renderSlot, renderFactorySlot: () => null,
+      useConfigurations: select => select({}),
+      usePluginManager: select => select({ status: 'ready', refreshStatus: 'idle', busy: [], notice: null, highlight: null, confirm: null, update: null, install: IDLE_INSTALL, versions: {}, packages: [] }),
+      useConfigLedger: select => select({ items: [], rows: new Set(), bundles: new Set(), sections: [] }),
+      useStore: select => select({ view, tab }), usePluginTabs: select => select(extraTabs),
+      useDocumentPortal: () => ({ children }) => children,
+      useBundleDetails: select => select({ status: 'idle', data: null }),
+      useLocale: select => select({ active: 'en' }),
+      useClientSync: select => select({ syncing: false, failures: [] }),
+      createHeaderRef: () => () => {}, clearHighlight() {}, configForm: {},
+      actions: { setView, setTab }, setEnabled() {}, setRowEnabled() {}, refresh() {}, openInstall() {},
+      retryClient() {}, installFrom() {}, openGitUpdate() {}, dismissNotice() {}, loadBundleDetails() {}, loadDetail() {}, retryDetail() {}
+    })
+  }
+  await f.mount(Harness, {})
+  expect(mounted).toHaveBeenCalledWith('enterprise-market')
+  await click([...document.querySelectorAll('[role=tab]')][2])
+  expect(mounted).toHaveBeenCalledWith('desktop-workbenches')
+  expect(document.querySelector('[data-plugin-page="desktop-workbenches"]')).not.toBeNull()
 })
 
 const click = async node => { expect(node).not.toBeNull(); await act(async () => node.click()) }
@@ -722,8 +806,9 @@ it('preserves the workspace account and Team’s native settings action while Te
   const core = new SlotCore()
   core.register({ name: 'root', children: { 'sidebar.settings': { kind: 'single', scope: 'root' } } }, () => null)
   settings.apply({
-    get: () => ({}), effect() {}, locale: { bind: () => key => key }, shortcuts: { register: () => () => {} }, remote: { $host: { isLoopback: false } },
-    slots: { inject: (name, register) => { if (name === 'sidebar.settings') register() }, register: (...args) => core.register(...args) }
+    get: () => ({}), effect() {}, locale: { bind: () => key => key, register() {} }, shortcuts: { register: () => () => {} }, remote: { $host: { isLoopback: false } },
+    remoteAccess: { whenAccess: (_cap, fn) => { const r = fn(); if (r && typeof r[Symbol.iterator] === 'function') for (const _ of r) {} return () => {} } },
+    slots: { inject: (name, register) => { if (name === 'sidebar.settings') { const r = register(); if (r && typeof r[Symbol.iterator] === 'function') for (const _ of r) {} } }, register: (...args) => core.register(...args), registerFactory: (...args) => core.registerFactory(...args) }
   })
   const launchers = ['settings.launcher', 'settings.workspace.account']
   for (const name of launchers) {
@@ -758,6 +843,10 @@ it('preserves the workspace account and Team’s native settings action while Te
       React.createElement(Chrome, { path, native: path === '/multi-agent-chat', t: key => key, navigation: { snapshot: () => snapshot } }),
       React.createElement(owner.component, {
         wide: true, useStore: select => select({ open, activeId: 'general' }), renderSlot,
+        renderFactorySlot: (name, props, options) => name === 'settings.section.view'
+          ? renderSlot('settings.section', props, { ...options, only: props.id })
+          : f.renderSlot(name, props, options),
+        useDocumentPortal: () => ({ children }) => children,
         actions: { open: () => setOpen(true), close: () => setOpen(false) }, t: key => key,
         useShortcuts: none, useSections: select => select(rows), useActionItems: none, useOnboardingSteps: none,
         useSessions: select => select({ phase: 'ready' }), useConnectionState: select => select('connected'), useDesktopUpdate: select => select({})

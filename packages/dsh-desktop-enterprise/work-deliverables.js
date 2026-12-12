@@ -7,7 +7,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 
 // The host plugin is loaded as JavaScript from the installed package, so it
 // cannot import the TypeScript contract used by the Electron build. Keep this
-// validation surface in lockstep with src/shared/work-deliverables.ts.
+// validation surface in lockstep with desktop/shared/work-deliverables.ts.
 export const WORK_DELIVERABLE_ROUTE = '/api/enterprise.work-deliverables'
 export const WORK_DELIVERABLE_BODY_LIMIT = 32 * 1024
 export const WORK_DELIVERABLE_PROPOSAL_TTL_MS = 10 * 60 * 1000

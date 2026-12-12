@@ -44,7 +44,7 @@ it('restores Windows download caches before installing dependencies', async () =
   const source = await readFile(path.resolve(import.meta.dirname, '../.github/workflows/release.yml'), 'utf8')
   const job = YAML.parse(source).jobs['windows-x64']
   const cacheIndex = job.steps.findIndex(step => step.uses === 'actions/cache@v4')
-  const installIndex = job.steps.findIndex(step => step.run?.startsWith('npm ci'))
+  const installIndex = job.steps.findIndex(step => step.run?.startsWith('npm ci') || step.run?.includes('ops/ci/npm-ci.mjs'))
   expect(cacheIndex).toBeGreaterThan(-1)
   expect(cacheIndex).toBeLessThan(installIndex)
   const cache = job.steps[cacheIndex].with
@@ -60,5 +60,5 @@ it('restores Windows download caches before installing dependencies', async () =
   expect(job.steps[configureIndex].run).toContain('"ELECTRON_CACHE=$env:RUNNER_TEMP/electron-cache" >> $env:GITHUB_ENV')
   expect(job.steps[configureIndex].run).toContain('"ELECTRON_BUILDER_CACHE=$env:RUNNER_TEMP/electron-builder-cache" >> $env:GITHUB_ENV')
   expect(cache.key).toBe("windows-x64-packaging-v1-${{ hashFiles('package-lock.json', 'scripts/office-runtime/lock.json') }}")
-  expect(job.steps[installIndex].run).toBe('npm ci --prefer-offline')
+  expect(job.steps[installIndex].run).toBe('node ops/ci/npm-ci.mjs --prefer-offline --no-audit --no-fund')
 })

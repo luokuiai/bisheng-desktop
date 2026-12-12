@@ -18,14 +18,15 @@ async function fixtureHome() {
   return home
 }
 
-function workspaceRoute(resolveByPath) {
+async function workspaceRoute(resolveByPath) {
   const warn = vi.fn()
   let route
-  apply({
-    sessionProjections: { register() {} },
+  await apply({
+    agentPresets: { async register() { return () => {} } },
+    effect: vi.fn(),
     on: vi.fn(),
     inject(services, callback) {
-      if (services.length === 1 && services[0] === 'systemPrompt') return
+      if (services.length === 1 && ['webServer', 'systemPrompt'].includes(services[0])) return
       expect(services).toEqual(['connection', 'workspaceRegistry'])
       callback({ workspaceRegistry: { resolveByPath }, logger: { warn },
         connection: { fetch: { register(value) { route = value } } } })
@@ -41,7 +42,7 @@ it('resolves only the native default team directory and exposes only its workspa
   const home = await fixtureHome()
   await mkdir(join(home, 'bot', 'workspace'), { recursive: true })
   const resolveByPath = vi.fn(async () => ({ id: 'local-id', path: 'private directory', title: 'Any name' }))
-  const { route } = workspaceRoute(resolveByPath)
+  const { route } = await workspaceRoute(resolveByPath)
   const reply = await route.fetch()
   expect(resolveByPath).toHaveBeenCalledExactlyOnceWith(join(home, 'bot', 'workspace'))
   expect(reply.headers.get('cache-control')).toBe('no-store')
@@ -51,7 +52,7 @@ it('resolves only the native default team directory and exposes only its workspa
 it('keeps the workspace visible if its directory is absent or lookup fails', async () => {
   const home = await fixtureHome()
   const resolveByPath = vi.fn().mockRejectedValue(Object.assign(new Error('unavailable'), { code: 'EACCES' }))
-  const { route, warn } = workspaceRoute(resolveByPath)
+  const { route, warn } = await workspaceRoute(resolveByPath)
   const missing = await route.fetch()
   expect(missing.status).toBe(200)
   expect(await missing.json()).toEqual({ workspaceId: null })
@@ -70,7 +71,7 @@ it('keeps a user workspace visible when the team directory links to it', async (
   await mkdir(join(home, 'bot'))
   await symlink(ordinary, join(home, 'bot', 'workspace'), process.platform === 'win32' ? 'junction' : 'dir')
   const resolveByPath = vi.fn(async () => ({ id: 'ordinary-project' }))
-  const { route } = workspaceRoute(resolveByPath)
+  const { route } = await workspaceRoute(resolveByPath)
   expect(await (await route.fetch()).json()).toEqual({ workspaceId: null })
   expect(resolveByPath).not.toHaveBeenCalled()
 })

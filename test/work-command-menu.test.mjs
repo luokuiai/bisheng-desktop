@@ -7,41 +7,42 @@ import * as jsx from 'react/jsx-runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const source = readFileSync('node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js', 'utf8')
-const regions = ['locales', 'resolution', 'option-groups', 'popup', 'presentation', 'service', 'PopupSelectView'].map(name => {
-  const prefix = `//#region lib/types/client/${name}.js`
-  const start = source.indexOf(prefix)
-  const end = source.indexOf('//#endregion', start)
-  if (start < 0 || end < 0) throw new Error(`Missing commands runtime region: ${name}`)
-  return source.slice(start, end)
-})
-
-const { CommandUiRuntime, PopupSelectController, PopupSelectView } = runInNewContext(
-  `${regions.join('\n')}\n({ CommandUiRuntime, PopupSelectController, PopupSelectView })`, {
+const primitivesStub = {
+  MenuSurface: React.forwardRef((props, ref) => React.createElement('div', { ...props, ref })),
+  observeStickyMenuGroups() {},
+  useAnchoredMaxHeight: (_, cap) => cap,
+  isMobileDevice: () => false,
+  rankByName: (rows, query) => rows.filter(row => row.name.includes(query))
+}
+const storeStub = {
+  createSnapshotStore(initial) {
+    let snapshot = initial
+    const listeners = new Set()
+    return {
+      getSnapshot: () => snapshot,
+      subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
+      set(value) { snapshot = value; listeners.forEach(fn => fn()) }
+    }
+  }
+}
+const modules = {
+  react: React,
+  'react/jsx-runtime': jsx,
+  '@deepseek-ai/cordis': { Service: class {} },
+  '@deepseek-ai/dsh-client-store': storeStub,
+  '@deepseek-ai/dsh-client-ui-primitives': primitivesStub,
+  '@deepseek-ai/dsh-client-ui-primitives/client': primitivesStub,
+  '@deepseek-ai/dsh-client-ui-slots/client': {}
+}
+let loaded
+runInNewContext(
+  source.replace('exports.apply=apply;', 'exports.CommandUiRuntime=CommandUiRuntime;exports.PopupSelectController=PopupSelectController;exports.PopupSelectView=PopupSelectView;exports.apply=apply;'),
+  {
     document, Node, AbortController,
-    react: React,
-    react_jsx_runtime: jsx,
-    _deepseek_ai_cordis: { Service: class {} },
-    _deepseek_ai_dsh_client_store: {
-      createSnapshotStore(initial) {
-        let snapshot = initial
-        const listeners = new Set()
-        return {
-          getSnapshot: () => snapshot,
-          subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
-          set(value) { snapshot = value; listeners.forEach(fn => fn()) }
-        }
-      }
-    },
-    _deepseek_ai_dsh_client_ui_primitives: {
-      MenuSurface: React.forwardRef((props, ref) => React.createElement('div', { ...props, ref })),
-      observeStickyMenuGroups() {},
-      useAnchoredMaxHeight: (_, cap) => cap,
-      rankByName: (rows, query) => rows.filter(row => row.name.includes(query))
-    },
-    PopupSelectView_module_css_default: new Proxy({}, { get: (_, key) => String(key) }),
-    clsx: (...values) => values.filter(Boolean).join(' ')
+    window: { __ModuleLoader__: { load({ factory }) { loaded = factory(id => modules[id] ?? {}) } } }
   }
 )
+const { CommandUiRuntime, PopupSelectController, PopupSelectView } = loaded
 
 describe('Work command menus', () => {
   beforeEach(() => {

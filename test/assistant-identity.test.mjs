@@ -7,6 +7,7 @@ import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { LlmAdapter, LlmRuntime, createUserMessage } from '@deepseek-ai/dsh-llm'
 import * as persona from '@deepseek-ai/dsh-persona'
 import { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
+import * as nativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { ToolRuntime } from '@deepseek-ai/dsh-tools'
 import * as desktop from '../packages/dsh-desktop-client-ui/index.js'
 
@@ -33,7 +34,8 @@ it('sends the product identity as context and preserves the model answer through
 
   try {
     await ctx.plugin(SystemPrompt, { personaPrefix: customPersona })
-    for (const plugin of [SessionStore, SessionProjectionRegistry, AgentRegistry, ToolRuntime, LlmRuntime, AgentLoop, desktop]) {
+    ctx.provide('agentPresets', { register: async () => () => {} })
+    for (const plugin of [SessionStore, SessionProjectionRegistry, AgentRegistry, ToolRuntime, nativeToolRegistry, LlmRuntime, AgentLoop, desktop]) {
       await ctx.plugin(plugin)
     }
     ctx.llm.registerAdapter(['fixture'], new Model())

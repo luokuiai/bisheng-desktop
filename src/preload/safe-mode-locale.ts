@@ -1,4 +1,4 @@
-import type { HarnessLocale } from '../shared/native-locale'
+import type { DesktopLocale } from '../shared/desktop-locale'
 
 export interface SafeModeBannerElements {
   label: HTMLElement
@@ -10,7 +10,7 @@ export interface SafeModeBannerElements {
 }
 
 /** Update text in place so focus, pending actions and compact layout survive. */
-export function renderSafeModeBannerLocale(elements: SafeModeBannerElements, locale: HarnessLocale): void {
+export function renderSafeModeBannerLocale(elements: SafeModeBannerElements, locale: DesktopLocale): void {
   const zh = locale === 'zh'
   elements.label.textContent = zh ? '安全模式' : 'Safe Mode'
   elements.description.textContent = zh

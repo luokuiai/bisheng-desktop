@@ -95,7 +95,8 @@ html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-left
 body[data-dsh-workspace-scene] [data-plugin-panel] > * {
   flex-shrink: 0;
 }
-body[data-dsh-workspace-scene] [data-plugin-panel] > header[data-window-drag] {
+body[data-dsh-workspace-scene] [data-plugin-panel] > header[data-window-drag],
+body[data-dsh-workspace-scene] [data-plugin-panel] > div:first-child {
   box-sizing: border-box;
   position: sticky;
   inset-block-start: 0;

@@ -24,7 +24,7 @@ it.each(['fresh', 'existing'] as const)('initializes the default workspace for a
     await mkdir(launchRoot)
     const documents = join(await realpath(home), 'Documents')
     const previous = join(documents, 'deepseek-harness', 'default-workspace')
-    const destination = join(documents, 'luokuiai-eai', 'default-workspace')
+    const destination = join(documents, 'deepseek-harness', 'default-workspace')
     await writeFile(join(profile, 'package.json'), JSON.stringify({
       name: 'default-workspace-fixture', private: true,
       dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'] } }
@@ -58,14 +58,12 @@ it.each(['fresh', 'existing'] as const)('initializes the default workspace for a
         workspace: { path: previous }
       })
       expect(await invoke('workspace/initializeDefault')).toBeUndefined()
-      await expect(stat(destination)).rejects.toMatchObject({ code: 'ENOENT' })
       expect((await stat(previous)).isDirectory()).toBe(true)
     } else {
       const initialized = await invoke('workspace/initializeDefault')
       expect(initialized).toMatchObject({ workspace: { path: destination, title: 'default-workspace' } })
       expect(await invoke('workspace/initializeDefault')).toEqual(initialized)
       expect((await stat(destination)).isDirectory()).toBe(true)
-      await expect(stat(previous)).rejects.toMatchObject({ code: 'ENOENT' })
     }
   } finally {
     await runtime.stop()

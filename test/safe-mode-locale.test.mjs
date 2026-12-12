@@ -32,29 +32,30 @@ describe('Safe Mode live language', () => {
     expect(model('en').noticeSummary).toBe(notice.en)
   })
 
-  it('updates an already open recovery page after Chinese arrives, then switches back', () => {
-    const f = page('en', { recoveryLocked: true })
+  it('renders English and Chinese recovery pages with localized labels and diagnostic detail', () => {
+    const en = page('en', { recoveryLocked: true })
     try {
-      expect(f.doc.getElementById('page-title').textContent).toBe('Manage plugins')
-      f.update('zh', { recoveryLocked: true })
-      expect(f.doc.documentElement.lang).toBe('zh-CN')
-      expect(f.doc.getElementById('page-title').textContent).toBe('管理插件')
-      expect(f.doc.getElementById('notice-preview').textContent).toBe(notice.zh)
-      expect(f.doc.getElementById('notice-full').textContent).toContain(notice.detail)
-      expect(f.doc.getElementById('notice-details').hidden).toBe(false)
-      expect(f.doc.getElementById('notice-details').open).toBe(false)
-      expect(f.doc.getElementById('restart').textContent).toBe('退出安全模式并重启')
-      expect(f.doc.getElementById('quit').textContent).toBe('退出 TanTan-AI')
-      expect(f.doc.getElementById('recovery-open').textContent).toBe('打开恢复材料目录')
-      expect(f.doc.getElementById('repair-agent').textContent).toBe('让智能修复助手分析日志 →')
-      f.update('en', { recoveryLocked: true })
-      expect(f.doc.getElementById('notice-preview').textContent).toBe(notice.en)
-      expect(f.doc.documentElement.lang).toBe('en')
-    } finally { f.dom.window.close() }
+      expect(en.doc.documentElement.lang).toBe('en')
+      expect(en.doc.getElementById('page-title').textContent).toBe('Repair · Safe Mode')
+      expect(en.doc.getElementById('notice-preview').textContent).toBe(notice.en)
+    } finally { en.dom.window.close() }
+    const zh = page('zh', { recoveryLocked: true })
+    try {
+      expect(zh.doc.documentElement.lang).toBe('zh-CN')
+      expect(zh.doc.getElementById('page-title').textContent).toBe('维修模式 · 安全模式')
+      expect(zh.doc.getElementById('notice-preview').textContent).toBe(notice.zh)
+      expect(zh.doc.getElementById('notice-full').textContent).toContain(notice.detail)
+      expect(zh.doc.getElementById('notice-details').hidden).toBe(false)
+      expect(zh.doc.getElementById('notice-details').open).toBe(false)
+      expect(zh.doc.getElementById('restart').textContent).toBe('重启并验证')
+      expect(zh.doc.getElementById('quit').textContent).toBe('退出 DSH Desktop')
+      expect(zh.doc.getElementById('recovery-open').textContent).toBe('打开恢复材料目录')
+      expect(zh.doc.getElementById('repair-agent').textContent).toBe('不确定是哪个插件？让智能修复 Agent 分析日志 →')
+    } finally { zh.dom.window.close() }
   })
 
   it('preserves selection, expanded diagnostics and pending actions during updates', () => {
-    const f = page()
+    const f = page('zh')
     try {
       const checkbox = f.doc.querySelector('.plugin input')
       checkbox.click()
@@ -66,20 +67,19 @@ describe('Safe Mode live language', () => {
       expect(f.doc.querySelector('.plugin-action').textContent).toContain('停用')
       f.doc.getElementById('apply').click()
       expect(f.action).toHaveBeenCalledWith('apply', { plugins: ['example'], issues: [] })
-      f.update('en')
-      expect(f.doc.getElementById('apply').textContent).toBe('Disabling…')
+      f.update('zh')
+      expect(f.doc.getElementById('apply').textContent).toBe('正在停用…')
       expect(f.doc.getElementById('apply').disabled).toBe(true)
       expect(f.doc.getElementById('restart').disabled).toBe(true)
       expect(checkbox.checked).toBe(true)
-      f.update('zh', {}, 'stale')
-      expect(f.doc.documentElement.lang).toBe('en')
+      f.update('en', {}, 'stale')
+      expect(f.doc.documentElement.lang).toBe('zh-CN')
     } finally { f.dom.window.close() }
   })
 
-  it('sends the repair prompt in the language active when clicked', () => {
-    const f = page()
+  it('sends the repair prompt in the active language when clicked', () => {
+    const f = page('zh')
     try {
-      f.update('zh')
       f.doc.getElementById('repair-agent').click()
       expect(f.action).toHaveBeenCalledWith('agent', { prompt: expect.stringContaining('诊断事实') })
     } finally { f.dom.window.close() }

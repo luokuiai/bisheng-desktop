@@ -5,7 +5,7 @@ window.__ModuleLoader__.load({
 		var exports = module.exports;
 		Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 		let react = require("react");
-		let _deepseek_ai_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
+		let _deepseek_ai_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives/client");
 		let react_jsx_runtime = require("react/jsx-runtime");
 		//#region ../office-ppt/src/protocol.ts
 		/**
@@ -31,15 +31,17 @@ window.__ModuleLoader__.load({
 			tag.dataset.plugin = "dsh-ppt-composer";
 			tag.dataset.pluginCss = tagId;
 			tag.textContent = css + `
-button[data-desktop-ppt]{color:var(--dsw-alias-label-primary);transition:background-color .18s ease,color .18s ease,transform .18s ease}
+button[data-desktop-ppt]{box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:13px;font-weight:500;line-height:20px;color:var(--dsw-alias-label-primary);transition:background-color .18s ease,color .18s ease,transform .18s ease}
+button[data-desktop-ppt]:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
 button[data-desktop-ppt] .desktop-ppt-icon{width:18px;height:18px;flex:none;transition:transform .18s ease}
-button[data-desktop-ppt][data-selected=true],
-._8JRpoa_heroModeCluster button[data-desktop-ppt][data-selected=true]:not(:disabled){background:#262626!important;color:#fafafa!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-label-primary) 30%,#262626)}
+button[data-desktop-ppt][data-selected=true]{background:var(--dsw-alias-label-primary)!important;color:var(--dsw-alias-label-primary-foreground)!important}
 button[data-desktop-ppt][data-selected=true] .desktop-ppt-icon{transform:translateY(-.5px)}
 button[data-desktop-ppt]:active:not(:disabled){transform:translateY(1px)}
-._8JRpoa_heroModeCluster button[data-desktop-ppt]:active:not(:disabled){transform:translateY(1px)}
 button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-primary)!important;outline-offset:2px}
-@media(prefers-reduced-motion:reduce){button[data-desktop-ppt],._8JRpoa_heroModeCluster button[data-desktop-ppt],button[data-desktop-ppt] .desktop-ppt-icon{transition:none}}
+[data-template-fidelity-toggle]{display:inline-flex;flex:none;gap:2px;padding:2px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2-darkmode-thin)}
+[data-template-fidelity-toggle] button{border:0;background:0 0;color:var(--dsw-alias-label-caption);font:inherit;font-size:11px;padding:3px 9px;border-radius:999px;cursor:pointer}
+[data-template-fidelity-toggle] button[data-selected=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+@media(prefers-reduced-motion:reduce){button[data-desktop-ppt],button[data-desktop-ppt] .desktop-ppt-icon{transition:none}}
 `;
 			document.head.appendChild(tag);
 		}
@@ -97,10 +99,6 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 		const TEMPLATE_DOCK_BOTTOM_PX = 12;
 		const TEMPLATE_PANEL_MIN_HEIGHT_PX = 200;
 		const STAGED_MODE_KEY = "\0dsh-ppt-unbound";
-		function pptTemplateId(templates, templateId) {
-			const template = (Array.isArray(templates) ? templates : []).find((item) => item.id === templateId && (item.supportedModes?.includes("ppt") ?? true));
-			return template?.id ?? null;
-		}
 		function modeKey(sessionId) {
 			return typeof sessionId === "string" && sessionId.trim().length > 0 ? sessionId : STAGED_MODE_KEY;
 		}
@@ -109,6 +107,8 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 			loading: false,
 			templates: [],
 			selectedId: null,
+			templateFidelity: "brand-shell",
+			pptMasterEnabled: false,
 			engaged: false,
             notice: false,
 			error: ""
@@ -166,6 +166,10 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 					error
 				}));
 			}
+			setTemplateFidelity(sessionId, f) {
+				this.bump(sessionId);
+				this.update(sessionId, c => ({ ...c, templateFidelity: f === "strict-template" ? f : "brand-shell", fidelityTouched: true, engaged: true, error: "" }));
+			}
 			canonicalTemplates(templates) {
 				if (!Array.isArray(templates) || templates.length === 0) return templates;
 				const key = templates.map((item) => `${item?.id ?? ""}:${item?.name ?? ""}:${item?.description ?? ""}:${item?.updatedAt ?? item?.revision ?? ""}:${item?.conversionVersion ?? ""}:${item?.previewVersion ?? ""}:${item?.sha256 ?? ""}:${item?.previewImages?.[0] ?? item?.previewUrl ?? item?.thumbnail ?? ""}`).join("|");
@@ -178,13 +182,14 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 				this.update(sessionId, (current) => {
 					const templates = Array.isArray(next.templates) ? this.canonicalTemplates(next.templates) : current.templates;
 					const away = next.documentMode === "word" || next.documentMode === "excel";
-					const remoteId = pptTemplateId(templates, next.selectedTemplateId);
-					const keptId = pptTemplateId(templates, current.selectedId);
-					const selectedId = away ? null : remoteId !== null ? remoteId : typeof next.selectedTemplateId === "string" ? keptId : next.presentationMode === "ppt" ? null : keptId;
+					const selectedId = away ? null : (templates.some(template => template.id === next.selectedTemplateId) ? next.selectedTemplateId : null);
 					return {
 						...current,
 						templates,
 						selectedId,
+						templateFidelity: next.templateFidelity ?? "brand-shell",
+						fidelityTouched: false,
+						pptMasterEnabled: next.pptMasterEnabled === true,
 						activeMode: away ? null : next.presentationMode ?? current.activeMode,
 						notice: next.templateMigration?.reason ?? null,
 						loading: false,
@@ -198,12 +203,11 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 					...current,
 					loading: false,
 					templates: shared,
-					selectedId: pptTemplateId(shared, current.selectedId),
+					selectedId: shared.some((template) => template.id === current.selectedId) ? current.selectedId : null,
 					error: ""
 				}));
 			}
 			select(sessionId, template, activeMode) {
-				if (activeMode !== "ppt" || pptTemplateId([template], template?.id) === null) return;
 				this.bump(sessionId);
 				this.update(sessionId, (current) => ({
 					...current,
@@ -267,17 +271,14 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 				this.update(sessionId, () => ({ ...staged, loading: true, error: "" }));
 				try {
 					const remote = await client.call("state");
-					const templates = Array.isArray(remote?.templates) ? remote.templates : [];
-					const away = remote?.documentMode === "word" || remote?.documentMode === "excel";
-					const matchId = pptTemplateId(templates, remote?.selectedTemplateId);
-					const occupied = away || remote?.presentationMode === "ppt" || matchId !== null;
+					const occupied = remote?.presentationMode === "ppt" || remote?.documentMode === "word" || remote?.documentMode === "excel" || typeof remote?.selectedTemplateId === "string";
 					if (occupied) {
 						this.clearStaged();
 						this.update(sessionId, (current) => ({
 							...current,
-							templates: templates.length > 0 ? templates : current.templates,
-							selectedId: away ? null : matchId,
-							activeMode: away ? null : remote?.presentationMode === "ppt" ? "ppt" : null,
+							templates: Array.isArray(remote?.templates) ? remote.templates : current.templates,
+							selectedId: typeof remote?.selectedTemplateId === "string" ? remote.selectedTemplateId : null,
+							activeMode: remote?.presentationMode === "ppt" ? "ppt" : null,
 							loading: false,
 							engaged: false,
 							error: ""
@@ -286,22 +287,6 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 						return "kept";
 					}
 					if (staged.selectedId) {
-						const catalog = Array.isArray(staged.templates) ? staged.templates : [];
-						const stagedMatch = pptTemplateId(catalog, staged.selectedId);
-						if (catalog.length > 0 && stagedMatch === null) {
-							await client.call("presentation/mode", { mode: "ppt" });
-							this.update(sessionId, (current) => ({
-								...current,
-								activeMode: "ppt",
-								selectedId: null,
-								loading: false,
-								engaged: true,
-								error: ""
-							}));
-							this.clearStaged();
-							this.adopted.add(sessionId);
-							return "partial";
-						}
 						try {
 							await client.call("template/select", { templateId: staged.selectedId, mode: "ppt" });
 						} catch (reason) {
@@ -321,8 +306,17 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 					} else if (staged.activeMode === "ppt") {
 						await client.call("presentation/mode", { mode: "ppt" });
 					}
+					let fidelityError = "";
+					if (staged.fidelityTouched || staged.templateFidelity === "strict-template") {
+						try {
+							await client.call("template/fidelity", { templateFidelity: staged.templateFidelity === "strict-template" ? "strict-template" : "brand-shell" });
+						} catch (err) {
+							fidelityError = err instanceof Error ? err.message : String(err);
+						}
+					}
 					const next = await client.call("state");
 					this.setTemplateState(sessionId, next);
+					if (fidelityError) this.setError(sessionId, fidelityError);
 					this.clearStaged();
 					this.adopted.add(sessionId);
 					return "applied";
@@ -341,28 +335,17 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 			applyLoadedTemplates(sessionId, client, seenRevision, next, request) {
 				if (request != null && (request.client !== client || modeKey(request.sessionId) !== modeKey(sessionId))) return false;
 				if (this.revision(sessionId) !== seenRevision) return false;
-				const away = next?.documentMode === "word" || next?.documentMode === "excel";
-				const activeMode = away ? null : this.snapshot(sessionId).activeMode ?? (next?.presentationMode === "ppt" ? "ppt" : null);
+				const activeMode = this.snapshot(sessionId).activeMode ?? (next?.presentationMode === "ppt" ? "ppt" : null);
 				this.setTemplates(sessionId, next?.templates ?? []);
-				if (away) {
-					this.update(sessionId, (current) => ({ ...current, activeMode: null, selectedId: null, loading: false, error: "" }));
-					return true;
-				}
 				if (!client?.bound || activeMode === null) return true;
 				this.setMode(sessionId, activeMode);
 				this.setNotice(sessionId, next?.templateMigration?.reason ?? null);
-				const templates = next?.templates ?? [];
-				const selectedId = pptTemplateId(templates, next.selectedTemplateId);
-				if (selectedId !== null) {
-					this.select(sessionId, templates.find((template) => template.id === selectedId), activeMode);
+				const selected = (next?.templates ?? []).find((template) => template.id === next.selectedTemplateId && (template.supportedModes?.includes("ppt") ?? true));
+				if (selected === void 0) {
+					this.deselect(sessionId, activeMode);
 					return true;
 				}
-				const keptId = pptTemplateId(templates, this.snapshot(sessionId).selectedId);
-				if (typeof next?.selectedTemplateId === "string" && keptId !== null) {
-					this.select(sessionId, templates.find((template) => template.id === keptId), activeMode);
-					return true;
-				}
-				this.deselect(sessionId, activeMode);
+				this.select(sessionId, selected, activeMode);
 				return true;
 			}
 		};
@@ -716,45 +699,43 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 			const state = useMode(mode, sessionId);
 			const bindingRef = (0, react.useRef)({ client, sessionId });
 			bindingRef.current = { client, sessionId };
+			const catalogRevision = mode.revision(sessionId);
 			const [open, setOpen] = (0, react.useState)(false);
 			const [page, setPage] = (0, react.useState)(0);
 			const buttonRef = (0, react.useRef)(null);
 			const dialogRef = (0, react.useRef)(null);
 			const openedRef = (0, react.useRef)(false);
 			(0, react.useEffect)(() => {
-				if (leading !== true || !client?.bound) return;
+				if (leading !== true || !client?.bound || state.templates.length > 0 || state.error !== "") return;
 				const request = { client, sessionId };
+				const seenRevision = catalogRevision;
+				mode.setLoading(sessionId, true);
 				let active = true;
-				void mode.adopt(sessionId, client).then((result) => {
+				loadTemplateState(client, t("templates.loadTimeout")).then((next) => {
 					if (!active) return;
-					if ((result === "applied" || result === "partial") && mode.snapshot(sessionId).activeMode === "ppt") announcePptMode(sessionId);
-					const current = mode.snapshot(sessionId);
-					if (current.templates.length > 0 || current.error !== "") return;
-					const seenRevision = mode.revision(sessionId);
-					mode.setLoading(sessionId, true);
-					loadTemplateState(client, t("templates.loadTimeout")).then((next) => {
-						if (!active) return;
-						const latest = bindingRef.current;
-						mode.applyLoadedTemplates(latest.sessionId, latest.client, seenRevision, next, request);
-					}).catch((reason) => {
-						if (!active) return;
-						const latest = bindingRef.current;
-						if (latest.client !== request.client || modeKey(latest.sessionId) !== modeKey(request.sessionId)) return;
-						if (mode.revision(request.sessionId) !== seenRevision) return;
-						mode.setError(request.sessionId, reason instanceof Error ? reason.message : String(reason));
-					});
+					const current = bindingRef.current;
+					mode.applyLoadedTemplates(current.sessionId, current.client, seenRevision, next, request);
+				}).catch((reason) => {
+					if (!active) return;
+					const current = bindingRef.current;
+					if (current.client !== request.client || modeKey(current.sessionId) !== modeKey(request.sessionId)) return;
+					if (mode.revision(request.sessionId) !== seenRevision) return;
+					mode.setError(request.sessionId, reason instanceof Error ? reason.message : String(reason));
 				});
 				return () => {
 					active = false;
 				};
 			}, [
+				catalogRevision,
 				client,
 				leading,
 				mode,
 				sessionId,
+				state.error,
+				state.templates.length,
 				t
 			]);
-			const selected = state.activeMode === "ppt" ? state.templates.find((template) => template.id === state.selectedId && templateSupportsMode(template, "ppt")) : void 0;
+			const selected = state.activeMode === "ppt" ? state.templates.find((template) => template.id === state.selectedId) : void 0;
 			const pageCount = selected === void 0 ? 0 : templatePreviewPages(selected);
 			(0, react.useEffect)(() => {
 				const node = dialogRef.current;
@@ -793,6 +774,7 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 			}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("dialog", {
 				ref: dialogRef,
 				className: "dsh-ppt-opening-dialog",
+				"data-window-drag-exclude": true,
 				"aria-modal": true,
 				"aria-labelledby": "dsh-ppt-opening-title",
 				onCancel: (event) => {
@@ -1033,9 +1015,9 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 					ref: templatePanelRef,
 					className: OfficePptHero_module_css_default.templatePanel,
 					"data-office-ppt-template-panel": "",
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					children: [(0, react_jsx_runtime.jsxs)("div", {
 						className: OfficePptHero_module_css_default.templateToolbar,
-						children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						children: [(0, react_jsx_runtime.jsx)("div", {
 							className: OfficePptHero_module_css_default.categoryTabs,
 							role: "tablist",
 							"aria-label": t("templates.categories"),
@@ -1049,7 +1031,14 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 								},
 								children: t(`templates.category.${item}`)
 							}, item))
-						})
+						}), state.pptMasterEnabled ? (0, react_jsx_runtime.jsx)("div", {
+							"data-template-fidelity-toggle": "", role: "radiogroup", "aria-label": t("templates.fidelity.label"),
+							children: [["brand-shell", "templates.fidelity.brandShell"], ["strict-template", "templates.fidelity.strictTemplate"]].map(([v, k]) => (0, react_jsx_runtime.jsx)("button", {
+								type: "button", role: "radio", "aria-checked": (state.templateFidelity ?? "brand-shell") === v, "data-selected": (state.templateFidelity ?? "brand-shell") === v || void 0,
+								onClick: () => { const p = state.templateFidelity ?? "brand-shell"; if (p !== v) { mode.setTemplateFidelity(sessionId, v); if (client.bound) client.call("template/fidelity", { templateFidelity: v }).catch(e => { mode.setTemplateFidelity(sessionId, p); mode.setError(sessionId, e instanceof Error ? e.message : String(e)); }); } },
+								children: t(k)
+							}, v))
+						}) : null]
 					}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 						ref: templateViewportRef,
 						className: OfficePptHero_module_css_default.templateViewport,
@@ -1098,7 +1087,7 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 				loadTemplates: false
 			});
 		}
-		/** PPT mode control beside the blank-session agent preset. */
+		/** PPT mode control in the native session-scoped hero options. */
 		function OfficePptStandardModeAction(props) {
             const state = useMode(props.mode, props.sessionId);
             (0, react.useEffect)(() => {
@@ -1144,6 +1133,9 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 			"templates.loadTimeout": "模板加载超时，请重试",
 			"templates.retry": "重新加载模板",
 			"templates.category.all": "全部",
+			"templates.fidelity.label": "套版模式",
+			"templates.fidelity.brandShell": "智能品牌排版",
+			"templates.fidelity.strictTemplate": "严格原版套用",
 "templates.category.personal": "自定义",
 "personal.deletedSelection": "已选个人模板已被删除，请重新选择。",
 "personal.upload": "上传 PPT 模板",
@@ -1251,6 +1243,9 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 			"templates.loadTimeout": "Template loading timed out. Try again.",
 			"templates.retry": "Reload templates",
 			"templates.category.all": "All",
+			"templates.fidelity.label": "Template mode",
+			"templates.fidelity.brandShell": "Brand layout",
+			"templates.fidelity.strictTemplate": "Strict template",
 "templates.category.personal": "Custom",
 "personal.deletedSelection": "The selected personal template was deleted. Choose another template.",
 "personal.upload": "Upload PPT template",
@@ -1382,11 +1377,45 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 			}), "dsh-ppt: dictionaries");
 			const connection = ctx.get("connection");
 			const mode = new OfficePptHeroStore();
+            // Product extensions use this same store, so the picker and RPC state
+            // cannot diverge after an external mode/template selection.
+            let alive = true;
+            ctx.effect(() => () => { alive = false; }, 'PPT presentation controls');
+            ctx.provide?.('desktopPresentation', {
+                snapshot: sessionId => mode.snapshot(sessionId),
+                subscribe: (sessionId, listener) => mode.subscribe(sessionId, listener),
+                async change(sessionId, selection, signal) {
+                    if (!alive || typeof sessionId !== 'string' || !sessionId) throw new Error('An active presentation session is required.');
+                    if (!selection || !['ppt', null].includes(selection.mode) || (selection.templateId !== undefined && typeof selection.templateId !== 'string')) throw new Error('Invalid presentation selection.');
+                    if (selection.clearTemplate !== undefined && typeof selection.clearTemplate !== 'boolean') throw new Error('Invalid presentation selection.');
+                    signal?.throwIfAborted();
+                    mode.bump(sessionId);
+                    const revision = mode.revision(sessionId);
+                    const client = createOfficePptClient(connection.rpc, sessionId);
+                    mode.setLoading(sessionId, true);
+                    try {
+                        if (selection.clearTemplate) await client.call('template/deselect', {}, signal);
+                        signal?.throwIfAborted();
+                        if (!alive || mode.revision(sessionId) !== revision) return false;
+                        await client.call(selection.templateId ? 'template/select' : 'presentation/mode', selection.templateId ? { mode: selection.mode, templateId: selection.templateId } : { mode: selection.mode }, signal);
+                        signal?.throwIfAborted();
+                        const state = await client.call('state', {}, signal);
+                        signal?.throwIfAborted();
+                        if (!alive || mode.revision(sessionId) !== revision) return false;
+                        mode.update(sessionId, current => ({ ...current, activeMode: selection.mode }));
+                        mode.setTemplateState(sessionId, state);
+                        announcePptMode(sessionId);
+                        return true;
+                    } catch (error) {
+                        if (alive && mode.revision(sessionId) === revision) { mode.setLoading(sessionId, false); mode.setError(sessionId, error instanceof Error ? error.message : String(error)); }
+                        throw error;
+                    }
+                }
+            });
             ctx.effect(() => {
                 const listener = event => {
                     const detail = event.detail;
                     if (detail?.origin !== 'office') return;
-                    if (detail.mode !== 'word' && detail.mode !== 'excel') return;
                     mode.bump(detail.sessionId);
                     mode.update(detail.sessionId, current => ({ ...current, activeMode: null, selectedId: null, engaged: false, loading: false, error: '' }));
                 };
@@ -1404,8 +1433,8 @@ button[data-desktop-ppt]:focus-visible{outline:2px solid var(--dsw-alias-label-p
 		*/
 		function applyStandard(ctx) {
 			const injectHero = officePptHeroInjection(ctx);
-			ctx.slots.inject("conversation.hero.modeActions", () => ctx.slots.register({
-				name: "conversation.hero.modeActions",
+			ctx.slots.inject("conversation.hero.options", () => ctx.slots.register({
+				name: "conversation.hero.options",
 				id: "dsh-ppt",
 				order: 20,
 				locale: NS,

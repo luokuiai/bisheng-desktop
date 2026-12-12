@@ -10,15 +10,15 @@ import { requestImageDimensions } from '@deepseek-ai/dsh-attachment'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFile } from 'node:fs/promises'
 import { apply as applyEnterprise, enterpriseGatewayFailure } from '../packages/dsh-desktop-enterprise/index.js'
-import { startEnterpriseCredentialBroker } from '../src/main/enterprise/credential-broker'
-import { createEnterpriseFetch } from '../src/main/enterprise/platform-fetch'
-import { EnterpriseService } from '../src/main/enterprise/enterprise-service'
+import { startEnterpriseCredentialBroker } from '../packages/dsh-desktop-enterprise/desktop/credential-broker'
+import { createEnterpriseFetch } from '../packages/dsh-desktop-enterprise/desktop/platform-fetch'
+import { EnterpriseService } from '../packages/dsh-desktop-enterprise/desktop/enterprise-service'
 import { createMockEnterpriseServer } from '../scripts/mock-bisheng-enterprise.mjs'
 import {
   ENTERPRISE_VAULT_FILENAME,
   type SafeStorageCryptoAdapter,
   SecureEnterpriseCredentialVault
-} from '../src/main/enterprise/secure-credential-vault'
+} from '../packages/dsh-desktop-enterprise/desktop/secure-credential-vault'
 
 type RegisteredRoute = {
   path: string
@@ -305,7 +305,7 @@ describe('enterprise adapter with a Broker', () => {
     const loaded = await provider.get(skill, { signal: controller.signal })
     expect(loaded.content).toContain('Enterprise instructions')
     expect(await readFile(join(loaded.resourceBase.path, 'templates/file.bin'))).toEqual(files['templates/file.bin'])
-    expect(calls.map(call => call.operation)).toEqual(['list', 'list', 'list', 'bundle', 'dependencies'])
+    expect(calls.map(call => call.operation)).toEqual(['list', 'list', 'bundle', 'dependencies'])
     expect(calls.every(call => call.authorization === `Bearer ${capability}`)).toBe(true)
   })
 
@@ -482,11 +482,12 @@ describe('enterprise image request target', () => {
     await read(small)
     await read(large)
 
-    const maxBytes = 5 * 1024 * 1024
-    const smallTarget = { ...requestImageDimensions(small.width, small.height, 4_194_304), maxBytes }
-    const largeTarget = { ...requestImageDimensions(large.width, large.height, 4_194_304), maxBytes }
+    const maxImageBytes = 5 * 1024 * 1024
+    const imageTargetBytes = 5 * 1024 * 1024
+    const smallTarget = { ...requestImageDimensions(small.width, small.height, 4_194_304), maxImageBytes, imageTargetBytes }
+    const largeTarget = { ...requestImageDimensions(large.width, large.height, 4_194_304), maxImageBytes, imageTargetBytes }
     expect(calls.map((call) => call[1])).toEqual([smallTarget, largeTarget])
-    expect(smallTarget).toEqual({ width: 100, height: 50, maxBytes })
+    expect(smallTarget).toEqual({ width: 100, height: 50, maxImageBytes, imageTargetBytes })
     expect(largeTarget.width).toBeLessThan(large.width)
     expect(largeTarget.height).toBeLessThan(large.height)
     expect(largeTarget.width * largeTarget.height).toBeLessThanOrEqual(4_194_304)

@@ -111,8 +111,8 @@ try {
   await build({ stdin: { contents: `
     import assert from 'node:assert/strict'
     import { app, BrowserWindow, WebContentsView } from 'electron'
-    import { chatLayoutCss } from './src/main/enterprise/chat-layout'
-    import { animateEnterpriseContent } from './src/main/enterprise/workspace-content-arrival'
+    import { chatLayoutCss } from './packages/dsh-desktop-enterprise/desktop/chat-layout'
+    import { animateEnterpriseContent } from './packages/dsh-desktop-enterprise/desktop/workspace-content-arrival'
     app.setPath('userData', ${JSON.stringify(join(temporary, 'profile'))})
     app.whenReady().then(async () => {
       const win = new BrowserWindow({ width:1080,height:700,show:false,frame:false,

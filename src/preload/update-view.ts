@@ -1,6 +1,12 @@
 import type { AvailableRelease, UpdateStatus } from '../shared/contracts'
 
-export type UpdateLocale = 'en' | 'zh'
+import type { DesktopLocale } from '../shared/desktop-locale'
+import { updateText } from '../shared/desktop-update-messages'
+
+export type UpdateLocale = DesktopLocale
+
+/** Internal presentation marker: keep generic failures translatable after a locale change. */
+export const UPDATE_ACTION_FAILED = 'dsh-desktop:update-action-failed'
 
 export function updateDownloadLabel(status: UpdateStatus, locale: UpdateLocale, busy = false): string {
   if (busy) {
@@ -52,91 +58,44 @@ export interface UpdateHeadline {
  * require parsing a version string out of a sentence.
  */
 export function updateHeadline(status: UpdateStatus, locale: UpdateLocale): UpdateHeadline {
-  const zh = locale === 'zh'
+  const t = (key: Parameters<typeof updateText>[1], values = {}) => updateText(locale, key, values)
   const version = status.availableVersion ? `v${status.availableVersion}` : ''
-
+  if (status.downgrade && status.availableVersion) return { title: t('downgrading', { version }), description: t('rollingBack', { current: status.currentVersion, version }) }
   switch (status.phase) {
-    case 'checking':
-      return {
-        title: zh ? '正在检查更新' : 'Checking for updates',
-        description: zh ? `当前 v${status.currentVersion}` : `Currently on v${status.currentVersion}`
-      }
-    case 'available':
-      return {
-        title: zh ? `检测到新版本 ${version}` : `New version ${version} available`,
-        description: status.downloadMode === 'in-app'
-          ? (zh ? '点击“更新”后开始后台下载，下载完成后可安装并重启。' : 'Click “Update” to download in the background. Once it is ready, you can install and restart.')
-          : zh
-          ? `${version} 已发布。点击“更新”将在浏览器中下载安装包。`
-          : `${version} is available. Click “Update” to download the installer in your browser.`
-      }
-    case 'downloading':
-      return {
-        title: zh ? '正在下载更新' : 'Downloading update',
-        description: zh ? `正在后台下载 ${version}，你可以继续使用应用。` : `Downloading ${version} in the background. You can keep using the app.`
-      }
-    case 'downloaded':
-      return {
-        title: zh ? '更新已下载' : 'Update downloaded',
-        description: zh ? '请先保存工作。确认安装后，应用会退出、安装更新并重新打开。' : 'Save your work. When you confirm, the app will quit, install the update, and reopen.'
-      }
-    case 'external-download':
-      return {
-        title: zh ? '已打开浏览器下载' : 'Download opened in browser',
-        description: zh
-          ? '请在浏览器中查看下载进度。下载完成后保存工作并退出 TanTan-AI，再打开安装包安装新版。'
-          : 'Check the download in your browser. When it finishes, save your work and quit TanTan-AI, then run the installer to update.'
-      }
-    case 'up-to-date':
-      return {
-        title: zh ? '已是最新版本' : 'Up to date',
-        description: zh ? `当前 v${status.currentVersion}` : `Currently on v${status.currentVersion}`
-      }
-    case 'unsupported':
-      return {
-        title: zh ? '当前构建不支持在线更新' : 'Online updates are not available',
-        description: zh
-          ? '当前构建不支持在线更新。'
-          : 'Online updates are unavailable in this build.'
-      }
-    case 'error':
-      return {
-        title: zh ? '更新失败' : 'Update failed',
-        description: status.downloadMode === 'in-app'
-          ? (zh ? '无法检查或下载更新。' : 'Unable to check for or download the update.')
-          : (zh ? '无法检查更新或打开下载链接。' : 'Unable to check for updates or open the download link.')
-      }
-    case 'idle':
-      return { title: '', description: '' }
+    case 'checking': return { title: t('checking'), description: t('currently', { version: status.currentVersion }) }
+    case 'available': return { title: t('available', { version }), description: t('readyDownload', { version }) }
+    case 'external-download': return {
+      title: locale === 'zh' ? '已打开浏览器下载' : 'Download opened in browser',
+      description: locale === 'zh'
+        ? `${version ? version + ' ' : ''}正在浏览器中下载。下载完成后保存工作并退出当前应用再安装。`
+        : `${version ? version + ' ' : ''}is downloading in your browser. When it finishes, save your work and quit before installing.`
+    }
+    case 'downloading': return { title: t('downloading'), description: `${version} · ${Math.round(status.percent ?? status.downloadPercent ?? 0)}%` }
+    case 'downloaded': return { title: t('ready'), description: t('nextLaunch', { version }) }
+    case 'up-to-date': return { title: t('upToDate'), description: t('currently', { version: status.currentVersion }) }
+    case 'unsupported': return { title: t('unsupported'), description: t('website') }
+    case 'error': return { title: t('failed'), description: t('unable') }
+    case 'idle': return { title: '', description: '' }
   }
 }
 
-export function updateMessage(status: UpdateStatus, locale: UpdateLocale): string {
-  const zh = locale === 'zh'
+export function updateMessage(status: UpdateStatus, locale: UpdateLocale, productName = 'DSH Desktop'): string {
   const version = status.availableVersion ? ` ${status.availableVersion}` : ''
-
+  const percent = Math.round(status.percent ?? status.downloadPercent ?? 0)
+  if (status.downgrade && status.availableVersion) {
+    const key = status.phase === 'downloaded' ? 'downgradeReady' : status.phase === 'downloading' ? 'downgrading' : 'preparingDowngrade'
+    return updateText(locale, key, { version: status.availableVersion }) + (status.phase === 'downloading' ? ` (${percent}%)` : '')
+  }
   switch (status.phase) {
-    case 'checking':
-      return zh ? '正在检查更新…' : 'Checking for updates…'
-    case 'available':
-      return zh
-        ? `发现新版本${version}，是否更新？`
-        : `TanTan-AI${version} is available. Update now?`
-    case 'external-download':
-      return zh ? '已在浏览器中打开下载' : 'Download opened in your browser'
-    case 'downloading':
-    case 'downloaded':
-      return updateHeadline(status, locale).title
-    case 'up-to-date':
-      return zh ? 'TanTan-AI 已是最新版本' : 'TanTan-AI is up to date'
-    case 'unsupported':
-      return zh ? '当前构建不支持在线更新。' : 'Online updates are unavailable in this build.'
-    case 'error':
-      return status.downloadMode === 'in-app'
-        ? (zh ? '无法检查或下载更新' : 'Unable to check for or download the update')
-        : (zh ? '无法检查更新或打开下载链接' : 'Unable to check for updates or open the download link')
-    case 'idle':
-      return ''
+    case 'checking': return updateText(locale, 'checking') + '…'
+    case 'external-download': return locale === 'zh' ? '已在浏览器中打开下载' : 'Download opened in your browser'
+    case 'available': return updateText(locale, 'askUpdate', { version, app: productName })
+    case 'downloading': return updateText(locale, 'downloading') + ` ${percent}%`
+    case 'downloaded': return updateText(locale, 'downloaded', { version, app: productName })
+    case 'up-to-date': return updateText(locale, 'appLatest', { app: productName })
+    case 'unsupported': return updateText(locale, 'buildUnsupported')
+    case 'error': return updateText(locale, 'unable').replace(/[。.]$/, '')
+    case 'idle': return ''
   }
 }
 
@@ -197,5 +156,15 @@ export function rollbackReleases(releases: AvailableRelease[], currentVersion: s
 }
 
 export function rollbackEmptyMessage(locale: UpdateLocale): string {
-  return locale === 'zh' ? '暂无可回退的历史版本' : 'No older versions available to roll back to'
+  return updateText(locale, 'noOlder')
+}
+
+/** Known updater failures stay in the Desktop language instead of the English exception text. */
+export function presentedUpdateMessage(message: string | undefined, locale: UpdateLocale): string | undefined {
+  if (message === UPDATE_ACTION_FAILED) return updateText(locale, 'actionFailed')
+  if (message === 'Desktop update service is unavailable') return updateText(locale, 'serviceUnavailable')
+  if (message === 'Updates are available in installed macOS and Windows builds.' || message === 'Update checks are only available in installed macOS and Windows builds.') return updateText(locale, 'buildUnsupported')
+  if (message === 'Selected version is not in the release history' || message === '在更新源未找到该版本') return updateText(locale, 'versionsError')
+  if (message === 'Update archive does not match the selected version' || message === 'downloaded-version-mismatch' || message === 'downloaded-update-changed-during-install' || message === 'updater-not-initialized') return updateText(locale, 'actionFailed')
+  return message
 }

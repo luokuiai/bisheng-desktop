@@ -1,7 +1,17 @@
 import { randomUUID } from 'node:crypto'
+import { enterpriseProductName } from './product-name.js'
 
 const PREFIX = 'enterprise:'
 const TARGET = /^enterprise:([a-f0-9]{64}):([a-f0-9]{32})$/u
+
+/**
+ * Catalog rows and restored install records are not field-validated. The host
+ * inventory schema rejects a non-string title, and one bad row fails the whole
+ * plugin page, so only a non-empty string is safe to project.
+ */
+function displayText(value) {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined
+}
 
 /**
  * An account-scoped source for the host Plugin Manager. Ordinary Profile
@@ -20,12 +30,12 @@ export function createManagedMarketSource(market) {
     listBundles() {
       const state = market.state()
       return state.installed.map(record => {
-        const title = record.display_name || record.name
-        const description = typeof record.description === 'string' ? record.description.trim() : ''
+        const title = displayText(record.display_name) ?? displayText(record.name)
+        const description = displayText(record.description)
         return {
           name: `${PREFIX}${state.accountKey}:${record.plugin_id}`,
-          meta: { title, ...(description ? { description } : {}) },
-          description: `${title} (${record.name})`,
+          ...(description ? { description } : {}),
+          ...(title || description ? { meta: { ...(title ? { title } : {}), ...(description ? { description } : {}) } } : {}),
           version: record.version, official: false, availability: 'profile',
           installed: true, enabled: record.status === 'enabled', optional: false,
           removable: true, rows: [], overrides: [],
@@ -79,6 +89,16 @@ export async function performMarketAction(manager, source, market, input) {
   // Configuration belongs to the enterprise instance, not the shared Profile.
   if (input.action === 'configure') return market.act(input)
   if (!['install', 'enable', 'disable', 'uninstall'].includes(input.action)) throw new Error('Unknown plugin operation.')
+  // An unpatched Manager would pass the ticket to its generic package backend.
+  if (manager.managedBundleSourceContract !== 1) {
+    // Local recovery must remain available without handing targets to pnpm.
+    if (input.action === 'disable' || input.action === 'uninstall') {
+      const expectedAccountKey = market.state().accountKey
+      if (!expectedAccountKey) throw new Error('Sign in and select an enterprise plugin.')
+      return market.act({ ...input, expectedAccountKey })
+    }
+    throw new Error(`Plugin Manager does not support enterprise managed sources. Update ${enterpriseProductName()}.`)
+  }
   const prepared = source.prepare(input)
   try {
     const result = input.action === 'install'

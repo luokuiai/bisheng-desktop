@@ -1,0 +1,42 @@
+diff --git a/node_modules/@deepseek-ai/dsh-llm/lib/index.js b/node_modules/@deepseek-ai/dsh-llm/lib/index.js
+index 33dc280..aebdc6f 100644
+--- a/node_modules/@deepseek-ai/dsh-llm/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-llm/lib/index.js
+@@ -1854,8 +1854,14 @@ let LlmRuntime = (() => {
+ 		adapters = (__runInitializers(this, _instanceExtraInitializers), /* @__PURE__ */ new Map());
+ 		directory = /* @__PURE__ */ new Map();
+ 		discoveries = /* @__PURE__ */ new Map();
+-		constructor(ctx) {
++		static Config = z.object({ blockedProviderPrefixes: z.array(z.string().min(1)).default([]) });
++		blockedProviderPrefixes;
++		constructor(ctx, config = {}) {
+ 			super(ctx, "llm");
++			this.blockedProviderPrefixes = config.blockedProviderPrefixes ?? [];
++		}
++		isProviderAllowed(provider) {
++			return !this.blockedProviderPrefixes.some((prefix) => provider.startsWith(prefix));
+ 		}
+ 		/** Notify topology observers without letting one broken listener veto the commit. */
+ 		emitAdaptersUpdated() {
+@@ -1911,6 +1917,7 @@ let LlmRuntime = (() => {
+ 			const registrations = [];
+ 			for (const provider of providers) {
+ 				if (provider.length === 0) throw new LlmError("adapter provider names must be non-empty", "INVALID_ADAPTER");
++				if (!this.isProviderAllowed(provider)) continue;
+ 				if (unique.has(provider) || this.adapters.has(provider) && !owned.has(provider)) throw new LlmError(`an adapter for provider "${provider}" is already registered`, "DUPLICATE_ADAPTER");
+ 				const info = adapter.providerInfo(provider);
+ 				if (typeof info.id !== "string" || info.id !== provider || typeof info.name !== "string" || info.name.length === 0) throw new LlmError(`adapter metadata for provider "${provider}" must preserve its id and have a non-empty name`, "INVALID_ADAPTER");
+diff --git a/node_modules/@deepseek-ai/dsh-llm/lib/types/index.d.ts b/node_modules/@deepseek-ai/dsh-llm/lib/types/index.d.ts
+index dc905b2..a25a71b 100644
+--- a/node_modules/@deepseek-ai/dsh-llm/lib/types/index.d.ts
++++ b/node_modules/@deepseek-ai/dsh-llm/lib/types/index.d.ts
+@@ -238,7 +238,8 @@ export declare class LlmRuntime extends TypertRemoteService {
+     private adapters;
+     private directory;
+     private discoveries;
+-    constructor(ctx: Context);
++    constructor(ctx: Context, config?: { blockedProviderPrefixes?: string[] });
++    isProviderAllowed(provider: string): boolean;
+     /** Notify topology observers without letting one broken listener veto the commit. */
+     private emitAdaptersUpdated;
+     /** Contained-listener diagnostic shared by the sync and async failure paths. */

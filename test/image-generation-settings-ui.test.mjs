@@ -11,8 +11,8 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 it.each([false, true])('saves image settings with Board UI enabled=%s', async board => {
   const source = await readFile(resolve('packages/dsh-image-generation/client.js'), 'utf8')
-  const primitives = await readFile(createRequire(resolve('package.json')).resolve('@deepseek-ai/dsh-client-ui-primitives'), 'utf8')
-  const exports = primitives.match(/export \{([^}]+)\}/)[1].split(',').map(value => value.trim())
+  const primitives = await readFile(createRequire(resolve('package.json')).resolve('@deepseek-ai/dsh-client-ui-primitives/client'), 'utf8')
+  const exports = [...primitives.matchAll(/exports\.(\w+)\s*=/g)].map(match => match[1])
   let plugin
   const require = name => {
     if (name === 'react') return React

@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest'
 import { createAppIcon, mountAppIconTheme } from '../src/preload/app-icon'
+import lightArtwork from '../build/app-icon.svg?raw'
+import darkArtwork from '../build/app-icon-dark.svg?raw'
+
+const svgFor = (artwork: string) => new DOMParser().parseFromString(artwork, 'image/svg+xml').documentElement
 
 const disposers: Array<() => void> = []
 
@@ -11,13 +15,14 @@ afterEach(() => {
 })
 
 it.each([
-  ['light', '#product-blue'],
-  ['dark', '#metal-mark']
-])('creates the %s artwork from the resolved application theme', (colorScheme, selector) => {
+  ['light', lightArtwork],
+  ['dark', darkArtwork]
+])('creates the %s artwork from the resolved application theme', (colorScheme, artwork) => {
   document.documentElement.style.colorScheme = colorScheme
   const icon = createAppIcon(document)
   expect(icon.getAttribute('aria-hidden')).toBe('true')
-  expect(icon.querySelector(selector)).not.toBeNull()
+  expect(icon.querySelector('title')?.textContent).toContain('TanTan-AI')
+  expect(icon.querySelector('svg')?.isEqualNode(svgFor(artwork))).toBe(true)
 })
 
 it('updates only owned icons on theme changes and preserves progress and cleanup', async () => {
@@ -42,15 +47,16 @@ it('updates only owned icons on theme changes and preserves progress and cleanup
   expect(icon.querySelector('svg')).toBe(originalSvg)
   document.documentElement.style.colorScheme = 'dark'
   await Promise.resolve()
-  expect(icon.querySelector('#metal-mark')).not.toBeNull()
-  expect(aboutRoot.querySelector('#metal-mark')).not.toBeNull()
-  expect(outside.querySelector('#product-blue')).not.toBeNull()
+  expect(icon.querySelector('svg')?.isEqualNode(svgFor(darkArtwork))).toBe(true)
+  expect(aboutRoot.querySelector('svg')?.isEqualNode(svgFor(darkArtwork))).toBe(true)
+  expect(icon.querySelector('svg')).not.toBe(originalSvg)
+  expect(outside.querySelector('svg')?.isEqualNode(svgFor(lightArtwork))).toBe(true)
   expect(icon.querySelector('.spinner')).toBe(spinner)
   document.documentElement.style.colorScheme = 'light'
   await Promise.resolve()
-  expect(icon.querySelector('#product-blue')).not.toBeNull()
+  expect(icon.querySelector('svg')?.isEqualNode(svgFor(lightArtwork))).toBe(true)
   dispose()
   document.documentElement.style.colorScheme = 'dark'
   await Promise.resolve()
-  expect(icon.querySelector('#product-blue')).not.toBeNull()
+  expect(icon.querySelector('svg')?.isEqualNode(svgFor(lightArtwork))).toBe(true)
 })

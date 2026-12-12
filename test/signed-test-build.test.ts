@@ -1,23 +1,36 @@
 import { execFileSync } from 'node:child_process'
+import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
 
-describe('test channel packaging and summary', () => {
-  it('builds prefixed upload destinations and summary links for each test target', () => {
-    execFileSync('python3', ['-c', String.raw`
-import contextlib, os, sys, tempfile, types
-from pathlib import Path
-from unittest.mock import patch
+const require = createRequire(import.meta.url)
 
-sys.path.insert(0, str(Path('.github/scripts').resolve()))
+describe('signed test builds', () => {
+  it('uploads only selected installers and never notifies after upload or download failures', () => {
+    const output = execFileSync('python3', ['-c', String.raw`
+import sys, tempfile, types, os, json
+from pathlib import Path
+from unittest.mock import patch, MagicMock
+sys.path.insert(0, '.github/scripts')
 import signed_test_build as build
 
 with tempfile.TemporaryDirectory() as work:
     directory = Path(work)
-    for name in ['luokui-ai-mac-arm64.dmg', 'luokui-ai-mac-x64.dmg', 'luokui-ai-windows-x64-setup.exe']:
-        (directory / name).write_text('content', encoding='utf-8')
+    for entries in build.INSTALLER_SUFFIXES.values():
+        for _, suffix in entries:
+            (directory / f'bisheng{suffix}').write_bytes(b'installer')
+    for suffix, platform, arch in [('mac-arm64', 'darwin', 'arm64'), ('mac-x64', 'darwin', 'x64'), ('windows-x64', 'win32', 'x64')]:
+        (directory / f'bisheng-{suffix}.runtime.json').write_text(json.dumps(dict(schemaVersion=1, stage='signed', release='1.0.0-test.1', platform=platform, arch=arch, files=[], packages=[])))
+    (directory / 'latest.yml').write_text('not an installer')
+    (directory / 'qualification-diagnostic.json').write_text('must not upload')
     for target, count in [('all', 3), ('macos', 2), ('windows', 1)]:
-        files = build.installer_paths(directory, target)
+        sidecars = build.runtime_paths(directory, target, '1.0.0-test.1')
+        assert len(sidecars) == count
+        if target == 'macos': assert all('windows' not in file.name for _, file in sidecars)
+        if target == 'windows': assert all('-mac-' not in file.name for _, file in sidecars)
+    for target, count in [('all', 3), ('macos', 2), ('windows', 1)]:
+        files = build.installer_paths(directory, target, 'bisheng')
         assert len(files) == count
         notes = build.build_summary('1.0.0-test.1', files, 'example/desktop', 'test/1.0.0-test.1/42', 'https://github.com/example/desktop/actions/runs/42')
         assert notes.count('/resolve/master/test/') == count
@@ -32,46 +45,59 @@ with tempfile.TemporaryDirectory() as work:
         except ValueError:
             pass
         else:
-            raise AssertionError(f'invalid version accepted: {version}')
-    for run_id in ['0', '-1', 'abc']:
-        try:
-            build.test_prefix('1.0.0-test.1', run_id)
-        except ValueError:
-            pass
-        else:
-            raise AssertionError(f'invalid run_id accepted: {run_id}')
-`], { env: { ...process.env, PYTHONIOENCODING: 'utf-8' } })
-  })
+            raise AssertionError('invalid path accepted')
+    (directory / 'bisheng-mac-arm64.dmg').unlink()
+    try:
+        build.installer_paths(directory, 'all', 'bisheng')
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('missing installer accepted')
+    # A Windows-only run does not need the omitted macOS installer.
+    assert len(build.installer_paths(directory, 'windows', 'bisheng')) == 1
 
-  it('uploads all target installers and writes a summary after public download verification', () => {
-    execFileSync('python3', ['-c', String.raw`
-import contextlib, os, sys, tempfile, types
-from pathlib import Path
-from unittest.mock import MagicMock, patch
-
-sys.path.insert(0, str(Path('.github/scripts').resolve()))
-import signed_test_build as build
-
-with tempfile.TemporaryDirectory() as work:
-    directory = Path(work)
-    (directory / 'luokui-ai-windows-x64-setup.exe').write_text('content', encoding='utf-8')
     events = []
     api = MagicMock()
-    api.upload_file.side_effect = lambda **kwargs: events.append(('upload', kwargs['path_in_repo']))
+    api.upload_file.side_effect = lambda **kw: events.append(('upload', kw['path_in_repo']))
     sdk = types.ModuleType('modelscope.hub.api')
     sdk.HubApi = lambda: api
     summary = directory / 'summary'
-    env = dict(MODELSCOPE_REPO_ID='example/desktop', MODELSCOPE_TOKEN='fixture', GITHUB_SERVER_URL='https://github.com', GITHUB_REPOSITORY='example/desktop', GITHUB_STEP_SUMMARY=str(summary))
+    env = dict(MODELSCOPE_REPO_ID='example/desktop', MODELSCOPE_TOKEN='fixture', GITHUB_SERVER_URL='https://github.com', GITHUB_REPOSITORY='example/desktop', GITHUB_STEP_SUMMARY=str(summary), FEISHU_RELEASE_WEBHOOK='https://example.invalid/fixture')
     argv = ['signed_test_build.py', '--directory', work, '--target', 'windows', '--version', '1.0.0-test.1', '--run-id', '42']
-    with patch.dict(sys.modules, {'modelscope': types.ModuleType('modelscope'), 'modelscope.hub': types.ModuleType('modelscope.hub'), 'modelscope.hub.api': sdk}), patch.dict(os.environ, env), patch.object(sys, 'argv', argv), patch.object(build, 'build_test_changes', return_value='feat: New Office preview\nDescription of preview') as changes, patch.object(build, 'verify_download', side_effect=lambda *args: events.append(('verify', args[0]))) as verify:
+    with patch.dict(sys.modules, {'modelscope': types.ModuleType('modelscope'), 'modelscope.hub': types.ModuleType('modelscope.hub'), 'modelscope.hub.api': sdk}), patch.dict(os.environ, env), patch.object(sys, 'argv', argv), patch.object(build, 'summarize_test_changes', return_value='**功能**\n- 改善办公文档的预览体验。\n**问题修复**\n- 改善应用启动后的显示异常。'), patch.object(build, 'build_test_changes', return_value='feat: New Office preview\nDescription of preview') as changes, patch.object(build, 'verify_download', side_effect=lambda *args: events.append(('verify', args[0]))) as verify, patch.object(build, 'send_feishu_notification', side_effect=lambda *args, **kw: events.append(('notify', kw))) as notify:
         build.main()
-        assert [event[0] for event in events] == ['upload', 'verify', 'upload', 'verify']
-        assert events[0][1] == 'test/1.0.0-test.1/42/luokui-ai-windows-x64-setup.exe'
-        assert events[2][1] == 'test/1.0.0-test.1/42/test-changes.md'
-        notes = summary.read_text(encoding='utf-8')
-        assert 'Description of preview' in notes
-        assert 'Windows x64' in notes
+        assert [e[0] for e in events] == ['upload', 'verify', 'upload', 'verify', 'upload', 'verify', 'notify']
+        assert events[0][1] == 'test/1.0.0-test.1/42/bisheng-windows-x64-setup.exe'
+        assert events[2][1] == 'test/1.0.0-test.1/42/bisheng-windows-x64.runtime.json'
+        assert events[4][1] == 'test/1.0.0-test.1/42/test-changes.md'
+        assert events[6][1] == {'test_build': True}
+        assert not any('diagnostic' in str(event) or '-mac-' in str(event) for event in events)
+        assert '改善办公文档' in notify.call_args.args[2]
+        assert 'Description of preview' not in notify.call_args.args[2]
+        assert 'Description of preview' in (directory / 'test-changes.md').read_text(encoding='utf-8')
+        assert 'Windows x64' in summary.read_text(encoding='utf-8')
         summary.unlink()
+        notify.reset_mock()
+        for suffix in ['mac-arm64', 'mac-x64']:
+            (directory / f'bisheng-{suffix}.runtime.json').unlink()
+        assert len(build.runtime_paths(directory, 'windows', '1.0.0-test.1')) == 1
+        sidecar = directory / 'bisheng-windows-x64.runtime.json'
+        original = json.loads(sidecar.read_text())
+        for mutation in [dict(stage='assembled'), dict(platform='darwin'), dict(arch='arm64'), dict(release='1.0.0-test.2'), dict(files=None)]:
+            sidecar.write_text(json.dumps({**original, **mutation}))
+            api.upload_file.reset_mock()
+            try: build.main()
+            except ValueError: pass
+            else: raise AssertionError('invalid final runtime accepted')
+            api.upload_file.assert_not_called()
+            notify.assert_not_called()
+        sidecar.unlink()
+        try: build.main()
+        except ValueError: pass
+        else: raise AssertionError('missing runtime accepted')
+        api.upload_file.assert_not_called()
+        notify.assert_not_called()
+        sidecar.write_text(json.dumps(original))
         api.upload_file.side_effect = RuntimeError('upload failed')
         try:
             build.main()
@@ -99,10 +125,81 @@ with tempfile.TemporaryDirectory() as work:
         except RuntimeError:
             pass
         else:
-            raise AssertionError('unverified installer published')
-        assert not summary.exists()
+            raise AssertionError('download failure swallowed')
+        notify.assert_not_called()
+
+response = MagicMock()
+response.status = 206
+response.headers = {'Content-Range': 'bytes 0-0/9'}
+response.read.return_value = b'i'
+response.__enter__.return_value = response
+with patch.object(build.urllib.request, 'urlopen', return_value=response), patch.object(build.time, 'sleep'):
+    build.verify_download('https://example.com/installer', 9)
+    response.status = 200
+    build.verify_download('https://example.com/installer', 9)
+    response.headers = {'Content-Range': 'bytes 0-0/8'}
+    try:
+        build.verify_download('https://example.com/installer', 9)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError('wrong public size accepted')
+
+import feishu_release_notes as feishu
+response.read.return_value = b'{"code": 0}'
+with patch.object(feishu.urllib.request, 'urlopen', return_value=response) as send:
+    feishu.send_feishu_notification('https://example.com/webhook', '1.0.0-test.1', 'download links', test_build=True)
+    import json
+    card = json.loads(send.call_args.args[0].data)['card']
+    assert card['header']['title']['content'] == '🧪 BISHENG 1.0.0-test.1 测试打包完成'
+    assert card['header']['template'] == 'orange'
+    assert card['elements'][0]['text']['content'] == 'download links'
+    for prerelease, expected in [(True, '🧪 BISHENG 1.0.0-test.1（预发布）已发布'), (False, '✅ BISHENG 1.0.0-test.1 发布成功')]:
+        feishu.send_feishu_notification('https://example.com/webhook', '1.0.0-test.1', 'download links', prerelease=prerelease)
+        assert json.loads(send.call_args.args[0].data)['card']['header']['title']['content'] == expected
 print('signed test build behavior passed')
-`], { env: { ...process.env, PYTHONIOENCODING: 'utf-8' } })
+`], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } })
+    expect(output).toContain('signed test build behavior passed')
+  })
+
+  it('uses the configured model and keeps every failure fallback concise and Chinese', () => {
+    const output = execFileSync('python3', ['-c', String.raw`
+import os, sys, subprocess, json
+from unittest.mock import patch
+sys.path.insert(0, '.github/scripts')
+import signed_test_build as build
+import test_change_summary as summary
+payload = {"功能": ["改善工作台列表过长时的滚动体验。"], "问题修复": []}
+notes = summary.render_summary(json.dumps(payload))
+for count in [0, 1, 8]:
+    data = {"功能": [f"改善第{index}个工作台的滚动体验。" for index in range(count)], "问题修复": []}
+    assert summary.render_summary(json.dumps(data)).startswith('**功能**')
+
+evidence = '上一个 tag：' + chr(96) + 'v0.12.1' + chr(96) + '\nfeat: raw English commit\nCo-authored-by: fixture'
+env = {'COPILOT_GITHUB_TOKEN': 'fixture', 'RELEASE_NOTES_MODEL': 'configured-model'}
+with patch.dict(os.environ, env), patch.object(build, 'git', return_value='fixture diff'), patch.object(summary.subprocess, 'run') as run:
+    run.return_value.stdout = json.dumps(payload)
+    assert build.summarize_test_changes(evidence) == notes
+    args = run.call_args.args[0]
+    assert args[args.index('--model') + 1] == 'configured-model'
+    assert 'fixture diff' in args[args.index('-p') + 1]
+    assert run.call_args.kwargs['timeout'] == 180
+    for invalid in ['raw English commits', json.dumps({'功能': ['Co-authored-by: fixture'], '问题修复': []}), json.dumps({'功能': ['中文' * 60], '问题修复': []}), json.dumps({'功能': ['相同的中文条目', '相同的中文条目'], '问题修复': []})]:
+        run.return_value.stdout = invalid
+        assert build.summarize_test_changes(evidence) == build.SUMMARY_FALLBACK
+    for failure in [FileNotFoundError(), subprocess.TimeoutExpired('copilot', 180), subprocess.CalledProcessError(1, 'copilot')]:
+        run.side_effect = failure
+        assert build.summarize_test_changes(evidence) == build.SUMMARY_FALLBACK
+with patch.dict(os.environ, {'COPILOT_GITHUB_TOKEN': ''}), patch.object(build, 'git', return_value='fixture diff'), patch.object(summary.subprocess, 'run') as run:
+    assert build.summarize_test_changes(evidence) == build.SUMMARY_FALLBACK
+    run.assert_not_called()
+assert 'raw English' not in build.SUMMARY_FALLBACK
+notification = build.build_notification('1.0.0-test.1', [], 'example/desktop', 'test/42', 'https://example.com/run', notes)
+assert '**功能**' in notification and '**问题修复**' in notification
+assert '测试建议' in notification and '完整提测说明' in notification
+print('model summary behavior passed')
+`], { encoding: 'utf8' })
+    expect(output).toContain('model summary behavior passed')
   })
 
   it('waits for the selected platform verification gates in legacy signed mode', () => {
@@ -110,17 +207,115 @@ print('signed test build behavior passed')
     const workflow = yaml.load(readFileSync('.github/workflows/release.yml', 'utf8'))
     const job = workflow.jobs['publish-signed']
     expect(job?.needs).toEqual(['macos', 'macos-x64', 'windows-x64'])
-    expect(job?.if).toContain("inputs.mode == 'signed'")
-    expect(job?.if).toContain("inputs.signed_version != ''")
-    expect(job?.if).toContain("inputs.target == 'all' && needs.macos.result == 'success' && needs.windows-x64.result == 'success'")
-    expect(job?.if).toContain("inputs.target == 'windows' && needs.windows-x64.result == 'success'")
-    expect(job?.if).toContain("inputs.target == 'macos' && needs.macos.result == 'success'")
-    expect(job?.if).toContain("needs.macos-x64.result == 'skipped'")
+    if (!job) throw new Error('Missing signed test publication job')
+    const expression = job.if.replace(/needs[.]([a-z]+(?:-[a-z0-9]+)+)/g, (_, name: string) => `needs['${name}']`)
+    const enabled = (target: string, results: Record<string, string>, inputs = {}, github = {}) => runInNewContext(expression, {
+      github: { event_name: 'workflow_dispatch', ref: 'refs/heads/develop', ...github },
+      inputs: { mode: 'signed', signed_version: '1.0.2-test.1', target, ...inputs },
+      needs: Object.fromEntries(job.needs.map(name => [name, { result: results[name] ?? 'success' }])),
+      always: () => true,
+      startsWith: (value: string, prefix: string) => value.startsWith(prefix)
+    })
+    expect(enabled('all', {})).toBe(true)
+    expect(enabled('windows', { macos: 'skipped' })).toBe(true)
+    expect(enabled('macos', { 'windows-x64': 'skipped' })).toBe(true)
+    expect(enabled('all', { 'macos-x64': 'skipped' })).toBe(true)
+    expect(enabled('macos', { 'macos-x64': 'skipped', 'windows-x64': 'skipped' })).toBe(true)
+    for (const result of ['failure', 'cancelled']) {
+      expect(enabled('all', { 'macos-x64': result })).toBe(false)
+      expect(enabled('macos', { 'macos-x64': result, 'windows-x64': 'skipped' })).toBe(false)
+    }
+    for (const result of ['failure', 'cancelled', 'skipped']) {
+      expect(enabled('all', { macos: result })).toBe(false)
+      expect(enabled('macos', { macos: result })).toBe(false)
+      for (const target of ['all', 'windows']) {
+        expect(enabled(target, { 'windows-x64': result })).toBe(false)
+      }
+    }
+    for (const mode of ['development', 'publish', 'prerelease', 'resign']) {
+      expect(enabled('all', {}, { mode })).toBe(false)
+    }
+    expect(enabled('all', {}, { signed_version: '' })).toBe(false)
+    expect(enabled('all', {}, {}, { event_name: 'push' })).toBe(false)
+    expect(enabled('all', {}, {}, { ref: 'refs/heads/dtt-develop' })).toBe(false)
   })
 
-  it('summarizes Chinese test changes with validated output and real git ranges', () => {
-    execFileSync('python3', ['test/test-change-summary.test.py'], {
-      env: { ...process.env, PYTHONIOENCODING: 'utf-8' }
-    })
+  it('imports the retained Feishu dependency while recording branded downloads without sending notices', () => {
+    const output = execFileSync('python3', ['-c', String.raw`
+import os, sys, tempfile
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0, '.github/scripts')
+import feishu_release_notes as feishu
+import signed_test_build as build
+import signed_test_downloads as downloads
+import update_popup_notes as popup
+
+assert build.send_feishu_notification is feishu.send_feishu_notification
+assert popup.collect_release_evidence is feishu.collect_release_evidence
+with tempfile.TemporaryDirectory() as work, patch.object(feishu.urllib.request, 'urlopen', side_effect=AssertionError('Unexpected network request')):
+    directory = Path(work)
+    for prefix, product in [('luokui-ai', 'LUOKUI-AI'), ('tantan-ai', 'TanTan-AI')]:
+        name = f'{prefix}-windows-x64-setup.exe'
+        (directory / name).write_bytes(b'installer')
+        summary = directory / prefix
+        with patch.dict(os.environ, {'DESKTOP_ARTIFACT_PREFIX': prefix, 'GITHUB_STEP_SUMMARY': str(summary)}), patch.object(downloads, 'verify_download') as verify, patch.object(downloads, 'build_test_changes', return_value='提测说明'):
+            downloads.verify_and_summarize(directory, 'windows', '1.0.2-test.1', 'example/desktop')
+            url = 'https://modelscope.cn/models/example/desktop/resolve/master/releases/test/1.0.2-test.1/' + name
+            verify.assert_called_once_with(url, 9)
+        content = summary.read_text(encoding='utf-8')
+        assert f'**{product} 1.0.2-test.1' in content and url in content
+
+print('release helper dependency and download contracts passed')
+`], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } })
+    expect(output).toContain('release helper dependency and download contracts passed')
+  })
+
+  it('lists features and descriptions since the nearest reachable tag using real git history', () => {
+    const output = execFileSync('python3', ['-c', String.raw`
+import contextlib, os, sys, tempfile, subprocess
+from pathlib import Path
+sys.path.insert(0, str(Path('.github/scripts').resolve()))
+import signed_test_build as build
+original_directory = Path.cwd()
+# Restore cwd before TemporaryDirectory cleanup: Windows locks the current directory.
+with tempfile.TemporaryDirectory() as work, contextlib.chdir(work):
+    os.environ.update(GIT_AUTHOR_NAME='Test', GIT_COMMITTER_NAME='Test', GIT_AUTHOR_EMAIL='test@example.com', GIT_COMMITTER_EMAIL='test@example.com')
+    def git(*args):
+        return subprocess.check_output(['git', *args], text=True).strip()
+    git('init', '-q')
+    def commit(title, body=''):
+        git('commit', '--allow-empty', '-qm', title, '-m', body)
+    commit('feat: Historical feature')
+    git('tag', 'v1.0.0')
+    commit('feat(office): Per-page preview', 'Shows each completed page before the batch ends.')
+    commit('fix: Keep old versions', 'Retains archive history after release.')
+    # An unrelated newer tag must not become the baseline.
+    git('checkout', '-qb', 'unrelated', 'v1.0.0')
+    commit('feat: Unrelated branch')
+    git('tag', 'v9.0.0')
+    git('checkout', '-q', '-')
+    notes = build.build_test_changes('https://github.com/example/desktop')
+    assert '上一个 tag：'+chr(96)+'v1.0.0' in notes
+    assert '**功能**' in notes and '**修复**' in notes
+    assert 'Per-page preview' in notes and 'Shows each completed page' in notes
+    assert 'Retains archive history' in notes
+    assert 'Historical feature' not in notes and 'Unrelated branch' not in notes
+    assert '/compare/' not in notes
+    assert '完整代码比较' not in notes
+    git('tag', 'V1.1.0')
+    assert 'Per-page preview' in build.build_test_changes('https://github.com/example/desktop')
+    commit('perf: Faster conversion')
+    notes = build.build_test_changes('https://github.com/example/desktop')
+    assert 'V1.1.0' in notes and 'Faster conversion' in notes
+    assert 'Per-page preview' not in notes
+    git('tag', '-d', 'v1.0.0', 'V1.1.0', 'v9.0.0')
+    notes = build.build_test_changes('https://github.com/example/desktop')
+    assert '无历史版本 tag' in notes and 'Historical feature' in notes
+assert Path.cwd() == original_directory
+assert not Path(work).exists()
+print('tag range behavior passed')
+`], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } })
+    expect(output).toContain('tag range behavior passed')
   })
 })

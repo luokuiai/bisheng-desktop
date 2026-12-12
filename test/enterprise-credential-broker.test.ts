@@ -9,19 +9,19 @@ import {
   ENTERPRISE_BROKER_URL_ENV,
   ENTERPRISE_BROKER_WORK_DELIVERABLE_LIMIT,
   startEnterpriseCredentialBroker
-} from '../src/main/enterprise/credential-broker'
-import { createEnterpriseFetch } from '../src/main/enterprise/platform-fetch'
-import { EnterpriseService } from '../src/main/enterprise/enterprise-service'
+} from '../packages/dsh-desktop-enterprise/desktop/credential-broker'
+import { createEnterpriseFetch } from '../packages/dsh-desktop-enterprise/desktop/platform-fetch'
+import { EnterpriseService } from '../packages/dsh-desktop-enterprise/desktop/enterprise-service'
 import {
   ENTERPRISE_VAULT_FILENAME,
   type SafeStorageCryptoAdapter,
   SecureEnterpriseCredentialVault
-} from '../src/main/enterprise/secure-credential-vault'
+} from '../packages/dsh-desktop-enterprise/desktop/secure-credential-vault'
 import { createMockEnterpriseServer } from '../scripts/mock-bisheng-enterprise.mjs'
 import {
   WorkDeliverableError,
   type SurfaceLeaseView
-} from '../src/shared/work-deliverables'
+} from '../packages/dsh-desktop-enterprise/desktop/shared/work-deliverables'
 
 const cleanups: Array<() => Promise<void>> = []
 

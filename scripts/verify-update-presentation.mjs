@@ -11,7 +11,7 @@ import { build } from 'esbuild'
 const root = resolve(import.meta.dirname, '..')
 const temporary = await mkdtemp(join(tmpdir(), 'dsh-update-presentation-'))
 const evidence = resolve(process.env.DSH_UPDATE_EVIDENCE ?? join(root, '.ui-verify', 'updates'))
-const preload = resolve(process.env.DSH_UPDATE_PRELOAD ?? join(root, 'out/preload/index.cjs'))
+const preload = resolve(process.env.DSH_UPDATE_PRELOAD ?? join(root, 'out/preload/app.cjs'))
 await mkdir(join(evidence, 'shots'), { recursive: true })
 try {
   await writeFile(join(temporary, 'updater.cjs'), `
@@ -26,9 +26,15 @@ try {
       }
       async downloadUpdate() {
         await new Promise((resolve, reject) => {
-          globalThis.completeFixtureDownload = resolve
+          globalThis.completeFixtureDownload = () => {
+            this.emit('update-downloaded', { version: '1.2.0' })
+            resolve(['installer.exe'])
+          }
           globalThis.failFixtureDownload = reject
         })
+      }
+      async installDownloadedUpdate() {
+        throw new Error('Fixture install stop')
       }
     }
   `)
@@ -39,36 +45,40 @@ try {
   const themeSource = await readFile(join(root, 'node_modules/@deepseek-ai/dsh-client-ui-theme/lib/client.js'), 'utf8')
   const themeDeclaration = themeSource.match(/var design_platform_css_default = ("[^\n]+");/)
   assert.ok(themeDeclaration, 'Installed Harness theme tokens')
-  await writeFile(join(temporary, 'index.html'), `<!doctype html><html lang="zh"><head><meta charset="UTF-8"><style>
+  const html = `<!doctype html><html lang="zh"><head><meta charset="UTF-8"><style>
     ${JSON.parse(themeDeclaration[1])}
     body{margin:0;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:system-ui}
     [role=dialog]{position:fixed;inset:10% 12%;padding:32px;border-radius:24px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2)}
     button{font:inherit;padding:8px 12px}h2{margin-top:0}
   </style></head><body><div data-dsh-sidebar-root></div>
   <section role="dialog" aria-modal="true" aria-label="设置"><h2>关于与帮助</h2><p>TanTan-AI 版本 1.1.9</p><button id="check">检查更新</button></section>
-  <script>document.getElementById('check').onclick=()=>window.dshDesktop.settingsAction('check-for-updates')</script></body></html>`)
+  <script>document.getElementById('check').onclick=()=>window.dshDesktopEnterprise.settingsAction('check-for-updates')</script></body></html>`
   await writeFile(join(temporary, 'main.cjs'), `
     const assert = require('node:assert/strict')
-    const { app, BrowserWindow, ipcMain, nativeTheme } = require('electron')
+    const { app, BrowserWindow, ipcMain, nativeTheme, protocol } = require('electron')
     const { writeFile } = require('node:fs/promises')
     const { join } = require('node:path')
     app.setPath('userData', ${JSON.stringify(join(temporary, 'profile'))})
     Object.defineProperty(app, 'isPackaged', { value: true })
     app.getAppPath = () => ${JSON.stringify(temporary)}
     app.getVersion = () => '1.1.9'
+    protocol.registerSchemesAsPrivileged([{ scheme: 'dsh-app', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
     const manager = require('./manager.cjs'), results = [], evidence = ${JSON.stringify(evidence)}
+    let currentLocale = 'zh'
+    let releaseInstall
     app.whenReady().then(async () => {
+      protocol.handle('dsh-app', () => new Response(${JSON.stringify(html)}, { headers: { 'content-type': 'text/html; charset=utf-8' } }))
       ipcMain.on('dsh:storage-load-sync', event => { event.returnValue = {} })
-      for (const channel of ['desktop-titlebar:set-theme', 'harness:renderer-healthy', 'desktop-locale:read', 'desktop:locale-change', 'mobile:status', 'safe-mode:status']) ipcMain.handle(channel, () => ({}))
-      manager.registerUpdateHandlers()
-      ipcMain.handle('desktop:settings-action', (_event, action) => {
+      for (const channel of ['desktop-titlebar:set-theme', 'harness:renderer-healthy', 'dsh-desktop:locale-bootstrap', 'dsh-desktop:mobile-status', 'dsh-desktop:safe-mode-frame']) ipcMain.handle(channel, () => ({}))
+      manager.registerUpdateHandlers({ locale: () => currentLocale, assertTrusted: () => {} })
+      ipcMain.handle('enterprise:settings-action', (_event, action) => {
         assert.equal(action, 'check-for-updates')
         return manager.checkForUpdates(true)
       })
       const win = new BrowserWindow({ show: false, width: 1280, height: 800, webPreferences: {
         preload: ${JSON.stringify(preload)}, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false
       } })
-      await win.loadFile(${JSON.stringify(join(temporary, 'index.html'))})
+      await win.loadURL('dsh-app://app/index.html')
       const js = code => win.webContents.executeJavaScript(code)
       const settle = () => js('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
       win.webContents.debugger.attach('1.3')
@@ -88,16 +98,26 @@ try {
         const values = rgb.match(/[\\d.]+/g).slice(0,3).map(Number).map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
         return values[0] * .2126 + values[1] * .7152 + values[2] * .0722
       }
-      const close = async () => { await shadow('this.querySelector(".close").click()'); await settle(); assert.equal(await visible(), false) }
+      const close = async () => {
+        const closedButton = await shadow('const btn = this.querySelector(".dialog-close"); if (btn) { btn.click(); return true } return false')
+        if (!closedButton) await js('window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))')
+        await settle()
+        assert.equal(await visible(), false)
+      }
       let connected = false, listener
-      const snapshot = () => ({ connected, base: 'https://updates.example.com/' })
-      manager.startUpdateManager({ enterpriseAccount: { snapshot, subscribe(fn) { listener = fn; return () => {} } } })
+      const snapshot = () => ({ connected, base: 'https://updates.example.com/', connectionKey: 'k1' })
+      manager.startUpdateManager({
+        prepareToInstall: () => new Promise(resolve => { releaseInstall = resolve })
+      })
+      manager.bindEnterpriseUpdateAccount({ snapshot, subscribe(fn) { listener = fn; return () => {} } })
       connected = true; listener(snapshot())
       await manager.checkForUpdates()
       console.log('Initial update status:', JSON.stringify(manager.getUpdateStatus()))
       assert.equal(await visible(), true, 'Login offers an update automatically')
       for (const locale of ['zh', 'en']) {
+        currentLocale = locale
         await js('document.documentElement.lang=' + JSON.stringify(locale))
+        win.webContents.send('desktop:ui-locale', locale)
         for (const theme of ['light', 'dark']) {
           nativeTheme.themeSource = theme
           await js('document.body.toggleAttribute("data-ds-dark-theme",' + (theme === 'dark') + ');document.documentElement.style.colorScheme=' + JSON.stringify(theme))
@@ -126,7 +146,7 @@ try {
             audit.contrast = (levels[1]+.05)/(levels[0]+.05)
             assert.ok(audit.contrast >= 4.5, 'Update headline contrast: ' + audit.contrast)
             await writeFile(join(evidence, 'shots', locale+'-'+theme+'-'+width+'x'+height+'.png'), (await win.webContents.capturePage()).toPNG())
-            const transfer = manager.openUpdateDownload()
+            const transfer = manager.downloadAvailableUpdate()
             await settle()
             assert.equal(await shadow('return this.querySelector("[role=progressbar]").hasAttribute("aria-valuenow")'), false, 'Unknown transfer size does not claim a percentage')
             audit.progress = []
@@ -144,11 +164,13 @@ try {
               audit.progress.push(progress)
             }
             globalThis.completeFixtureDownload()
-            await transfer
             await settle()
             assert.equal(await shadow('return Boolean(this.querySelector("[role=progressbar]"))'),false,'Completion removes the progress track')
             assert.equal(manager.getUpdateStatus().phase, 'downloaded')
-            assert.equal(await shadow('return this.querySelector(".primary").textContent'), locale === 'zh' ? '安装并重启' : 'Install and restart', 'Completion still offers installation')
+            assert.equal(await shadow('return this.querySelector(".primary").textContent'), locale === 'zh' ? '重新启动并安装' : 'Restart and install', 'Completion still offers installation')
+            releaseInstall()
+            await transfer
+            await settle()
             globalThis.updateFixtureTransport.emit('update-available',{version:'1.2.0'})
             await settle()
             await close()
@@ -164,7 +186,9 @@ try {
           }
         }
       }
-      const failedTransfer = manager.openUpdateDownload()
+      await js('document.getElementById("check").click()')
+      await settle()
+      const failedTransfer = manager.downloadAvailableUpdate()
       globalThis.failFixtureDownload(new Error('Fixture connection lost'))
       await failedTransfer
       await settle()

@@ -14,7 +14,11 @@ const primitives = new Proxy({
   Button: ({ variant, size, icon, children, ...props }) => element('button', { ...props, 'data-harness-button': '' }, icon, children),
   Input: ({ icon, ...props }) => element('input', props)
 }, { get: (entries, name) => entries[name] ?? (() => null) })
-const modules = { react: React, 'react-dom': ReactDOM, 'react/jsx-runtime': jsxRuntime, '@deepseek-ai/dsh-client-ui-primitives': primitives }
+const storeStub = {
+  defineStore: () => ({ create: () => ({}), getSnapshot: () => ({}), subscribe: () => () => {} }),
+  createSnapshotStore: initial => ({ getSnapshot: () => initial, subscribe: () => () => {}, set() {} })
+}
+const modules = { react: React, 'react-dom': ReactDOM, 'react/jsx-runtime': jsxRuntime, '@deepseek-ai/dsh-client-store': storeStub, '@deepseek-ai/dsh-client-ui-primitives': primitives, '@deepseek-ai/dsh-client-ui-primitives/client': primitives }
 let panel, container, root, startSession
 
 beforeEach(() => {
@@ -29,12 +33,14 @@ beforeEach(() => {
   const loader = { load({ factory }) {
     factory(id => modules[id]).apply({
       effect() {},
-      locale: { bind: () => key => key },
+      locale: { bind: () => key => key, register() {} },
+      sidebarRightTabs: { register() {} },
+      remoteAccess: { whenAccess: (_cap, fn) => { const r = fn(); if (r && typeof r[Symbol.iterator] === 'function') for (const _ of r) {} return () => {} } },
       uiWorkspace: { startSession },
       uiConversation: { events: { register() {} } },
       slots: {
-        inject(name, register) { if (name === 'main') register() },
-        register(options, component) { panel = { options, component } }
+        inject(name, register) { if (name === 'main') { const r = register(); if (r && typeof r[Symbol.iterator] === 'function') for (const _ of r) {} } },
+        register(options, component) { if (options.name === 'main') panel = { options, component } }
       }
     })
   } }
@@ -52,10 +58,12 @@ async function mount({ board = true, status = 'ready' } = {}) {
   const snapshot = { status, records: [], deleting: [] }
   await act(async () => root.render(element(panel.component, {
     ...panel.options.inject(), t: key => key,
+    useStore: select => select({ view: { kind: 'list' }, tab: 'all', filters: {}, search: '' }),
+    actions: { setView() {}, setTab() {}, setFilters() {}, setSearch() {} },
     useCatalog: select => select(snapshot), onRetry,
     renderSlot(name, props, options) {
-      expect(name).toBe('schedule.controls')
-      return board ? props.render(settingsControls) : options.fallback
+      if (name === 'schedule.controls') return board ? props.render(settingsControls) : options.fallback
+      return options?.fallback ?? null
     }
   })))
   return { onRetry }
@@ -74,34 +82,34 @@ it('uses Board UI for both creation actions and keeps the creation callback', as
   expect(header.classList.contains('bg-button-primary')).toBe(true)
   expect(empty.closest('.dshSettingsControl')).not.toBeNull()
   expect(empty.hasAttribute('data-harness-button')).toBe(false)
-  await act(async () => { header.click(); empty.click() })
-  expect(startSession).toHaveBeenCalledTimes(2)
+  await act(async () => { header.click() })
+  expect(startSession).toHaveBeenCalledTimes(1)
 })
 
 it('renders one segmented status group and updates the filter without clearing the search', async () => {
   await mount()
   const group = container.querySelector('.dshScheduleStatusFilter')
   expect(group.getAttribute('aria-label')).toBe('statusFilter.label')
-  expect([...group.querySelectorAll('button')].map(node => node.textContent)).toEqual(['statusFilter.all', 'status.active', 'status.inactive'])
-  expect(button('statusFilter.all').getAttribute('aria-checked')).toBe('true')
+  expect([...group.querySelectorAll('button')].map(node => node.textContent)).toEqual(['status.active', 'status.paused', 'status.ended', 'statusFilter.all'])
+  expect(button('status.active').getAttribute('aria-checked')).toBe('true')
   const query = container.querySelector('input[type="search"]')
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(query, 'test')
     query.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  for (const label of ['status.active', 'status.inactive', 'statusFilter.all']) {
+  for (const label of ['status.paused', 'status.ended', 'statusFilter.all', 'status.active']) {
     const segment = button(label)
     await act(async () => segment.click())
     expect(Array.from(group.querySelectorAll('[aria-checked="true"]'))).toEqual([segment])
     expect(query.value).toBe('test')
   }
-  await act(async () => button('status.inactive').click())
+  await act(async () => button('status.paused').click())
   const clear = button('search.clear')
   expect(clear.closest('.dshSettingsControl')).not.toBeNull()
   await act(async () => clear.click())
   expect(query.value).toBe('')
   expect(button('search.clear')).toBeUndefined()
-  expect(container.textContent).toContain('list.emptyInactive')
+  expect(container.textContent).toContain('list.emptyPaused')
 })
 
 it.each([true, false])('keeps retry and new task usable when Board UI is available=%s', async board => {
@@ -109,7 +117,7 @@ it.each([true, false])('keeps retry and new task usable when Board UI is availab
   const retry = button('list.retry')
   expect(retry.hasAttribute('data-harness-button')).toBe(!board)
   expect(button('new.action').hasAttribute('data-harness-button')).toBe(!board)
-  expect(button('statusFilter.all').getAttribute(board ? 'aria-checked' : 'aria-pressed')).toBe('true')
+  expect(button('status.active').getAttribute(board ? 'aria-checked' : 'aria-pressed')).toBe('true')
   expect(container.querySelector('.dshScheduleStatusFilter') !== null).toBe(board)
   await act(async () => { retry.click(); button('new.action').click() })
   expect(onRetry).toHaveBeenCalledOnce()

@@ -36,6 +36,8 @@ describe('BISHENG client slot occupants', () => {
     const windowEvents = new EventTarget()
     vm.runInNewContext(source, {
       document,
+      setTimeout,
+      clearTimeout,
       navigator: { language: 'en-US' },
       window: {
         addEventListener: windowEvents.addEventListener.bind(windowEvents),
@@ -79,8 +81,8 @@ describe('BISHENG client slot occupants', () => {
           useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot()
         }
       }
-      if (id === '@deepseek-ai/dsh-client-ui-primitives') {
-        return { MenuItemButton }
+      if (id === '@deepseek-ai/dsh-client-ui-primitives' || id === '@deepseek-ai/dsh-client-ui-primitives/client') {
+        return { MenuItemButton, IconChatOutlineRegular: 'svg', IconSearchOutlineRegular: 'svg', IconSettingsOutlineRegular: 'svg', IconSparkOutlineRegular: 'svg', IconUsersOutlineRegular: 'svg' }
       }
       throw new Error(`Unexpected client dependency: ${id}`)
     })
@@ -116,20 +118,20 @@ describe('BISHENG client slot occupants', () => {
         bind: () => (key: string) => key
       },
       remote: { session: { openWorkspacePath: () => Promise.resolve({ ok: true, value: { opened: true } }) } },
-      effect: (setup: () => (() => void) | undefined) => { disposeStyle = setup() }
+      effect: (setup: () => (() => void) | undefined) => { const prev = disposeStyle; const d = setup(); disposeStyle = () => { prev?.(); d?.() } }
     })
 
     expect(plugin.inject).toEqual(['slots', 'locale', 'remote', 'remote.session', 'sessions', 'uiWorkspace', 'layout', 'theme'])
     expect(registrations.map(({ config }) => config.name)).toEqual([
+      'settings.sidebar.footer',
       'shell.overlay',
       'shell.overlay',
       'sidebar.primaryNavigation',
-      'sidebar.content',
-      'sidebar.workspaces.search',
-      'conversation.chat.runningStatus',
-      'conversation.input.decoration',
-      'conversation.input.model.picker',
-      'conversation.session.header.toolbar',
+      'sidebar.session.action',
+      'sidebar.quickSwitcher',
+      'conversation.chat.turnTail',
+      'conversation.input.activity',
+      'conversation.input.model',
       'sidebar.workspaces.title',
       'desktop.mode.content',
       'sidebar.workspaces.collection',
@@ -141,7 +143,6 @@ describe('BISHENG client slot occupants', () => {
       'conversation.hero.brand.mark',
       'conversation.chat.assistant-actions',
       'conversation.hero.brand.title',
-      'sidebar.right.tab.document.unpreviewable',
       'sidebar.workspaces.session.menu.item',
       'sidebar.workspaces.session.menu.item',
       'sidebar.workspaces.session.menu.item'
@@ -191,7 +192,7 @@ describe('BISHENG client slot occupants', () => {
     expect(setMenuOpen).not.toHaveBeenCalled()
     expect(appended.find(node => node.textContent?.includes('[data-dsh-preset-search]'))).toBeDefined()
     disposeStyle?.()
-    expect(removeStyle).toHaveBeenCalledOnce()
+    expect(removeStyle).toHaveBeenCalledTimes(appended.length)
 
     const sidebarName = registrations.find(
       ({ config }) => config.name === 'sidebar.brand.name'
@@ -253,9 +254,9 @@ describe('BISHENG client slot occupants', () => {
       'utf8'
     )
 
-    expect(source).toContain('children: renderSlot("conversation.hero.brand.title", {}, { fallback: [(0, react_jsx_runtime.jsx)("span", { children: t("hero.headline") })')
-    expect(source).toContain('className: HeroShell_module_css_default.previewBadge')
-    expect(source).toContain('children: t("hero.preview")')
+    expect(source).toContain('children:headline??renderSlot("conversation.hero.brand.title", {}, { fallback: t("hero.headline") })')
+    expect(source).toContain('className:HeroShell_module_css_default.previewBadge')
+    expect(source).toContain('children:t(`hero.preview`)')
     expect(source).toContain('background:var(--dsw-alias-state-business-tertiary)')
     expect(source).toContain('color:var(--dsw-alias-label-primary-bluish)')
     expect(source).toContain('align-self:flex-start;margin-top:2px')
@@ -277,22 +278,20 @@ describe('BISHENG client slot occupants', () => {
       path.join(
         projectRoot,
         'patches',
-        '@deepseek-ai+dsh-client-ui-conversation+0.2.1-rc.2.patch'
+        '@deepseek-ai+dsh-client-ui-conversation+0.2.3-alpha.3.patch'
       ),
       'utf8'
     )
 
-    expect(source).toContain('"hero.headline": "来一起创造"')
-    expect(source).toContain('"hero.preview": "企业版"')
-    expect(source).not.toContain('"hero.headline": "探索未至之境"')
-    expect(source).toContain('"hero.headline": "Let\'s Create Together"')
-    expect(source).toContain('"hero.preview": "Enterprise"')
-    expect(patch).toContain('+\t\t\t"hero.headline": "来一起创造",')
-    expect(patch).toContain('+\t\t\t"hero.preview": "企业版",')
-    expect(patch).toContain('-\t\t\t"hero.headline": "探索未至之境",')
-    expect(patch).toContain('+\t\t\t"hero.headline": "Let\'s Create Together",')
-    expect(patch).toContain('+\t\t\t"hero.preview": "Enterprise",')
-    expect(patch).toContain('-\t\t\t"hero.headline": "Into the Unknown",')
+    expect(source).toContain('"hero.headline":`来一起创造`')
+    expect(source).toContain('"hero.preview":`企业版`')
+    expect(source).not.toContain('"hero.headline":`探索未至之境`')
+    expect(source).toContain('"hero.headline":`Let\'s Create Together`')
+    expect(source).toContain('"hero.preview":`Enterprise`')
+    expect(patch).toContain('"hero.headline":`来一起创造`')
+    expect(patch).toContain('"hero.preview":`企业版`')
+    expect(patch).toContain('"hero.headline":`Let\'s Create Together`')
+    expect(patch).toContain('"hero.preview":`Enterprise`')
   })
 
   it('shows the brand mark only in the collapsed rail, not beside the wide brand name', async () => {
@@ -308,40 +307,39 @@ describe('BISHENG client slot occupants', () => {
       'utf8'
     )
 
-    const logoRowStart = source.indexOf('className: SidebarRoot_module_css_default.logoRow')
+    const logoRowStart = source.indexOf('className:SidebarRoot_module_css_default.logoRow')
     expect(logoRowStart).toBeGreaterThan(-1)
-    expect(source.slice(Math.max(0, logoRowStart - 220), logoRowStart)).toContain('!darwinDesktop && !windowsTitlebar &&')
-    expect(source).toContain('className: SidebarRoot_module_css_default.topStrip')
+    expect(source.slice(Math.max(0, logoRowStart - 220), logoRowStart)).toContain('!darwinDesktop&&!windowsTitlebar&&')
+    expect(source).toContain('className:SidebarRoot_module_css_default.topStrip')
     // Windows pins the toggle into the caption. Rendering it outside the logo
     // row lets that empty 40px band go away without losing the button.
-    const windowsToggle = source.indexOf('windowsTitlebar && toggle')
+    const windowsToggle = source.indexOf('windowsTitlebar&&toggle')
     expect(windowsToggle).toBeGreaterThan(-1)
     expect(windowsToggle).toBeLessThan(logoRowStart)
     expect(source.slice(windowsToggle, logoRowStart)).not.toContain('logoRow')
 
-    const wideBrandStart = source.indexOf('children: [wide &&')
-    const wideBrandEnd = source.indexOf('})(), toggle]', wideBrandStart)
+    const wideBrandStart = source.indexOf('children:[wide&&')
+    const wideBrandEnd = source.indexOf('})(),toggle]', wideBrandStart)
     const wideBrand = source.slice(wideBrandStart, wideBrandEnd)
     expect(wideBrandStart).toBeGreaterThan(-1)
     expect(wideBrandEnd).toBeGreaterThan(wideBrandStart)
-    expect(wideBrand).toContain('renderSlot("sidebar.brand.name"')
-    expect(wideBrand).not.toContain('renderSlot("sidebar.brand.mark"')
-    expect(wideBrand).not.toContain('darwinDesktop ?')
-    expect(wideBrand).toContain('"data-dsh-sidebar-brand-identity": true')
+    expect(wideBrand).toContain('renderSlot(`sidebar.brand.name`')
+    expect(wideBrand).not.toContain('darwinDesktop?')
+    expect(wideBrand).toContain('"data-dsh-sidebar-brand-identity":true')
     const desktopClient = await readFile(path.join(projectRoot, 'packages/dsh-desktop-client-ui/client.js'), 'utf8')
     expect(desktopClient).toContain('[data-dsh-sidebar-brand-identity] { display:none !important; }')
     expect(desktopClient).not.toContain('div[data-window-drag]:has([data-dsh-sidebar-brand-identity])')
 
     const railMarkStart = source.indexOf(
-      'className: SidebarRoot_module_css_default.railMark'
+      'className:SidebarRoot_module_css_default.railMark'
     )
     const railMarkEnd = source.indexOf(
-      'className: SidebarRoot_module_css_default.panelIcon',
+      'className:SidebarRoot_module_css_default.panelIcon',
       railMarkStart
     )
     const railMark = source.slice(railMarkStart, railMarkEnd)
     expect(railMarkStart).toBeGreaterThan(-1)
     expect(railMarkEnd).toBeGreaterThan(railMarkStart)
-    expect(railMark).toContain('renderSlot("sidebar.brand.mark", { size: 24 }')
+    expect(railMark).toContain('renderSlot(`sidebar.brand.mark`,{size:24}')
   })
 })

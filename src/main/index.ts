@@ -733,7 +733,7 @@ let activeHarnessLocale: HarnessLocale | undefined
 function harnessLocale(): 'en' | 'zh' {
   // The Client publishes the resolved Profile language, including automatic mode.
   // settings.yaml is retired and must not keep native chrome in a stale language.
-  return resolveShellLocale(activeHarnessLocale, app.getPreferredSystemLanguages())
+  return resolveShellLocale(activeHarnessLocale, app.getPreferredSystemLanguages()) === 'zh' ? 'zh' : 'en'
 }
 
 function gpuFallbackStatePath(): string {
@@ -1705,7 +1705,7 @@ async function uninstallMarketAndRestart(): Promise<{ ok: boolean }> {
 }
 
 function registerHarnessHandlers(): void {
-  const disposeNotifications = registerDesktopNotificationBridge(() => mainWindow, desktopIconPath, harnessLocale)
+  const disposeNotifications = registerDesktopNotificationBridge(() => mainWindow, desktopIconPath)
   app.once('will-quit', disposeNotifications)
   if (workDeliverableSurface) {
     const disposeWorkDeliverableSurface = registerWorkDeliverableSurfaceHandlers({
@@ -1841,7 +1841,7 @@ function registerHarnessHandlers(): void {
     const template = windowsMenuTemplate(request.name, harnessLocale(), zoomFactor, {
       run: (command) => void executeDesktopMenuCommand(command).catch(showUnexpectedError),
       sendEditingKey: (key) => sendEditingKey(window, key)
-    })
+    }, app.getName())
     // The page reports CSS pixels; the popup is placed in window DIPs.
     return new Promise<void>((resolve) => {
       Menu.buildFromTemplate(template).popup({
@@ -2295,7 +2295,7 @@ async function showPluginRecovery(options?: {
         continue
       }
       if (target?.type === 'upgrade') {
-        upgradeCandidate = effectivePluginChecks.find((check) => check.packageName === target.plugin)?.upgradeCandidate
+        upgradeCandidate = effectivePluginChecks.find((check: PluginRecoveryCheck) => check.packageName === target.plugin)?.upgradeCandidate
         if (!upgradeCandidate) continue
       }
       const removalTargets = target?.type === 'uninstall' ? [target.plugin] : detection.plugins
@@ -3877,10 +3877,7 @@ async function bootstrap(): Promise<void> {
   } else {
     await launchHarness()
   }
-  if (!developmentBuild) startUpdateManager({
-    enterpriseAccount: enterpriseDesktop,
-    enterpriseBase: () => builtInEnterprisePlatformOrigin() ?? enterpriseDesktop?.snapshot().base
-  })
+  if (!developmentBuild) startUpdateManager({ prepareToInstall: async () => { await runtime.stop() } })
 }
 
 if (isDaemonLaunch(process.env, process.platform)) {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { requestJson } from '../packages/dsh-desktop-enterprise/contract.js'
-import { requestEnterpriseJson, requestEnterpriseStream } from '../src/main/enterprise/enterprise-request'
+import { requestEnterpriseJson, requestEnterpriseStream } from '../packages/dsh-desktop-enterprise/desktop/enterprise-request'
 
 it('keeps the network error code and uses neutral copy for streaming and JSON transport failures', async () => {
   const fetchImpl = vi.fn(async () => { throw new TypeError('Failed to fetch') })

@@ -75,7 +75,7 @@ describe('TanTan-AI brand assets', () => {
     expect(desktopBrand).toContain("'/dsh-desktop-logo-light.png'")
     expect(desktopBrand).toContain("'/dsh-desktop-logo-dark.png'")
     expect(desktopBrand).not.toContain('BISHENG_MARK_PATHS')
-    expect(mobilePages).toContain('--brand:#034FE5')
+    expect(mobilePages).toContain('--brand:#4d6bfe')
   })
 
   it('ships correctly sized raster derivatives', async () => {
@@ -83,8 +83,7 @@ describe('TanTan-AI brand assets', () => {
       [build('app-icon.png'), 1024, 1024],
       [build('icon.png'), 1024, 1024],
       [build('logo-light.png'), 240, 240],
-      [build('logo-dark.png'), 240, 240],
-      [path.join(projectRoot, 'docs', 'images', 'readme-logo-black-v020.png'), 1644, 480]
+      [build('logo-dark.png'), 240, 240]
     ] as const
     for (const [file, width, height] of cases) {
       await expect(sharp(file).metadata()).resolves.toMatchObject({ width, height })
@@ -161,24 +160,18 @@ describe('TanTan-AI brand assets', () => {
     expect(offset).toBe(ico.length)
   })
 
-  it('uses the bundled prototype mark and bilingual startup status', async () => {
+  it('uses the bundled startup animation and dynamic product name', async () => {
     const splash = await readFile(build('splash.html'), 'utf8')
 
-    expect(splash).toContain('Starting TanTan-AI')
-    expect(splash).toContain('First launch may take a moment.')
-    expect(splash).toContain('正在启动 TanTan-AI')
-    expect(splash).toContain('首次启动可能需要一点时间。')
-    expect(splash).toContain('data-platform="windows"')
-    expect(splash).toContain("data-theme='dark'")
-    expect(splash).toContain('<img class="mark" src="icon.png" alt=""')
-    expect(splash).toContain('aria-live="polite"')
+    expect(splash).toContain('startup-whale.gif')
+    expect(splash).toContain('DSH Desktop')
+    expect(splash).toContain("new URLSearchParams(location.search).get('productName')")
     await expect(sharp(build('icon.png')).metadata()).resolves.toMatchObject({ format: 'png' })
-    expect(splash).not.toMatch(/\.gif\b/u)
   })
 
   it('records actual manifest dimensions', async () => {
     const installer = await readFile(
-      path.join(projectRoot, 'scripts', 'install-brand-assets.mjs'),
+      path.join(projectRoot, 'scripts', 'release', 'install-brand-assets.mjs'),
       'utf8'
     )
 

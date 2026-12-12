@@ -8,6 +8,7 @@ import darkArtwork from '../build/app-icon-dark.svg?raw'
 type TestDom = { window: Window & typeof globalThis }
 const { JSDOM } = createRequire(import.meta.url)('jsdom') as { JSDOM: new (html: string) => TestDom }
 import type { UpdateStatus } from '../src/shared/contracts'
+import { updateText } from '../src/shared/desktop-update-messages'
 
 const ipc = vi.hoisted(() => ({
   handlers: new Map<string, (event: unknown, payload: unknown) => void>(),
@@ -65,79 +66,116 @@ afterEach(() => {
 const status = (phase: UpdateStatus['phase'], extra: Partial<UpdateStatus> = {}): UpdateStatus => ({ phase, currentVersion: '1.0.0', manual: true, presentationId: 7, ...extra })
 
 describe('desktop update presentation at the IPC boundary', () => {
-  it.each(['zh', 'en'] as const)('offers quit-and-install after the Windows download in %s', async locale => {
-    const ui = await mount(Promise.resolve(status('idle', { manual: false, locale })))
-    const offer = { manual: false, availableVersion: '1.1.0', downloadMode: 'in-app' as const, locale }
-    ui.emit(status('available', offer))
-    expect(ui.shadow.textContent).not.toMatch(/browser|浏览器/u)
-    const accept = required(ui.shadow.querySelector<HTMLButtonElement>('.primary'))
-    ipc.invoke.mockImplementation(async () => ui.emit(status('downloading', offer)))
-    accept.click()
-    expect(ipc.invoke).toHaveBeenLastCalledWith('updates:open-download')
-    expect(ui.shadow.textContent).toContain(locale === 'zh' ? '正在下载更新' : 'Downloading update')
-    expect(ui.shadow.querySelector('.primary')).toBeNull()
-    ui.emit(status('downloaded', offer))
-    const install = () => required(ui.shadow.querySelector<HTMLButtonElement>('.primary'))
-    const label = locale === 'zh' ? '安装并重启' : 'Install and restart'
-    await vi.waitFor(() => expect(install().textContent).toBe(label))
-    expect(ipc.invoke).not.toHaveBeenCalledWith('updates:quit-and-install')
-    ipc.invoke.mockRejectedValueOnce(new Error('Could not quit'))
-    install().click()
-    expect(install().disabled).toBe(true)
-    await vi.waitFor(() => expect(ui.shadow.textContent).toContain('Could not quit'))
-    expect(install().disabled).toBe(false)
-    ipc.invoke.mockResolvedValueOnce(undefined)
-    install().click()
-    expect(ipc.invoke).toHaveBeenLastCalledWith('updates:quit-and-install')
-    expect(install().disabled).toBe(true)
-    install().click()
-    expect(ipc.invoke.mock.calls.filter(([channel]) => channel === 'updates:quit-and-install')).toHaveLength(2)
+  it('renders the window identity in update and About dialogs', async () => {
+    const arg = '--dsh-product-name=' + encodeURIComponent('Product $& <Dev>')
+    process.argv.push(arg)
+    try {
+      const ui = await mount(Promise.resolve(status('idle', { manual: false })))
+      ui.emit(status('up-to-date', { locale: 'en', presentationId: 8 }))
+      expect(ui.shadow.querySelector('.title')?.textContent).toBe('Product $& <Dev> v1.0.0')
+      expect(ui.shadow.querySelector('[role=dialog]')?.getAttribute('aria-label')).toContain('Product $& <Dev>')
+      ui.showAbout()
+      expect(ui.aboutShadow.querySelector('.about-card')?.textContent).toContain('Product $& <Dev>')
+      expect(ui.aboutShadow.querySelector('.about-card')?.textContent).toContain('Harness')
+    } finally {
+      process.argv.splice(process.argv.indexOf(arg), 1)
+    }
+  })
+  it('defers an automatic update offer until all workbench notices close without dismissing the release', async () => {
+    const ui = await mount(Promise.resolve(status('available', { manual: false, availableVersion: '1.1.0' })))
+    const notice = document.createElement('aside')
+    notice.setAttribute('data-dsh-workbench-notice', '')
+    document.body.appendChild(notice)
+    await Promise.resolve()
+    expect(ui.host.style.display).toBe('none')
+    const details = notice.cloneNode() as HTMLElement
+    document.body.appendChild(details)
+    notice.remove()
+    await Promise.resolve()
+    expect(ui.host.style.display).toBe('none')
+    details.remove()
+    await Promise.resolve()
+    expect(ui.host.style.display).toBe('block')
+    expect(ui.shadow.querySelector('.title')?.textContent).toContain('1.1.0')
+    expect(ipc.invoke).not.toHaveBeenCalledWith('updates:skip', expect.anything())
   })
 
-  it.each(['zh', 'en'] as const)('opens the browser from an explicit %s action and permits reopening', async locale => {
-    const ui = await mount(Promise.resolve(status('idle', { manual: false, locale })))
-    const offer = { manual: false, availableVersion: '1.1.0', locale }
-    ui.emit(status('available', offer))
-    const label = locale === 'zh' ? '更新' : 'Update'
-    const update = required(Array.from(ui.shadow.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent === label))
-    let finish: (() => void) | undefined
-    ipc.invoke.mockImplementation(() => new Promise<void>(resolve => { finish = resolve }))
-    update.click()
-    expect(ipc.invoke).toHaveBeenLastCalledWith('updates:open-download')
-    const busy = required(ui.shadow.querySelector<HTMLButtonElement>('.primary'))
-    expect(busy.textContent).toBe(locale === 'zh' ? '正在打开浏览器…' : 'Opening browser…')
-    expect(busy.disabled).toBe(true)
-    busy.click()
-    expect(ipc.invoke.mock.calls.filter(([channel]) => channel === 'updates:open-download')).toHaveLength(1)
-    finish?.()
+  it('keeps manual checks and active update progress available during workbench failure', async () => {
+    const ui = await mount(Promise.resolve(status('idle', { manual: false })))
+    const notice = document.createElement('aside')
+    notice.setAttribute('data-dsh-workbench-notice', '')
+    document.body.appendChild(notice)
     await Promise.resolve()
-    await Promise.resolve()
-    ui.emit(status('external-download', offer))
-    expect(ui.shadow.textContent).toContain(locale === 'zh' ? '请在浏览器中查看下载进度' : 'Check the download in your browser')
-    expect(ui.shadow.querySelector('[role="progressbar"]')).toBeNull()
-    expect(ui.shadow.textContent).not.toContain('Restart and install')
-    const again = required(Array.from(ui.shadow.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent === (locale === 'zh' ? '重新下载' : 'Download again')))
-    expect(again.disabled).toBe(false)
-    again.click()
-    expect(ipc.invoke.mock.calls.filter(([channel]) => channel === 'updates:open-download')).toHaveLength(2)
-    expect(ipc.invoke.mock.calls.some(([channel]) => channel === 'updates:install' || channel === 'updates:download')).toBe(false)
-    finish?.()
-    await Promise.resolve()
+    ui.emit(status('available', { manual: true, availableVersion: '1.1.0', presentationId: 8 }))
+    expect(ui.host.style.display).toBe('block')
+    expect(ui.shadow.querySelector('[role="dialog"]')).not.toBeNull()
+    ui.emit(status('checking', { manual: false }))
+    ui.emit(status('downloading', { manual: false, availableVersion: '1.1.0', percent: 20 }))
+    expect(ui.host.style.display).toBe('block')
+    ui.emit(status('error', { manual: false, message: 'Download failed' }))
+    expect(ui.host.style.display).toBe('block')
   })
 
-  it.each(['zh', 'en'] as const)('reports a browser launch failure in %s and permits retry', async locale => {
-    const ui = await mount(Promise.resolve(status('idle', { manual: false, locale })))
-    const offer = { manual: false, availableVersion: '1.1.0', locale }
-    ui.emit(status('available', offer))
-    const label = locale === 'zh' ? '更新' : 'Update'
-    const update = () => required(Array.from(ui.shadow.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent === label))
-    ipc.invoke.mockRejectedValueOnce(new Error('Browser could not be opened'))
-    update().click()
+  it('redraws an open update and About panel when the live language changes to a non-legacy locale', async () => {
+    const ui = await mount(Promise.resolve(status('idle', { manual: false })))
+    ui.emit(status('available', { locale: 'en', availableVersion: '1.1.0', presentationId: 8 }))
+    ipc.handlers.get('desktop:ui-locale')?.({}, 'ja')
+    expect(ui.shadow.querySelector('.title')?.textContent).toContain('新しいバージョン')
+    expect(ui.shadow.querySelector('.primary')?.textContent).toBe('更新')
+    ui.showAbout()
+    ipc.handlers.get('desktop:ui-locale')?.({}, 'fr')
+    expect(ui.aboutShadow.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('À propos de DSH Desktop')
+    expect(ui.aboutShadow.querySelector('.version-switch')?.textContent).toBe('Changer de version')
+    expect(ui.aboutShadow.querySelector('.tooltip')?.textContent).toBe('Harness est mis à jour avec DSH Desktop.')
+  })
+  it('translates a missing Harness version at render time when About changes language', async () => {
+    const ui = await mount(Promise.resolve(status('idle', { manual: false })))
+    ipc.handlers.get('desktop:show-about')?.({}, { desktopVersion: '1.0.0', locale: 'en' })
+    expect(ui.aboutShadow.querySelector('.about-line')?.textContent).toContain(`Harness ${updateText('en', 'unknown')}`)
+    for (const locale of ['ja', 'zh', 'fr'] as const) {
+      ipc.handlers.get('desktop:ui-locale')?.({}, locale)
+      expect(ui.aboutShadow.querySelector('.about-line')?.textContent).toContain(`Harness ${updateText(locale, 'unknown')}`)
+      expect(ui.aboutShadow.querySelector('.about-line')?.textContent).not.toContain('Harness Unknown')
+      expect(ui.aboutShadow.querySelector('.about-line')?.textContent).not.toContain('undefined')
+    }
+  })
+
+  it('retranslates a generic non-Error action failure without retaining the original language', async () => {
+    const ui = await mount(Promise.resolve(status('idle', { manual: false })))
+    ipc.invoke.mockImplementation(async channel => {
+      if (channel === 'updates:download') throw { reason: 'non-Error rejection' }
+      return undefined
+    })
+    ui.emit(status('available', { locale: 'zh', availableVersion: '1.1.0', presentationId: 8 }))
+    ui.shadow.querySelector<HTMLButtonElement>('.primary')?.click()
     await Promise.resolve()
     await Promise.resolve()
-    expect(ui.shadow.textContent).toContain('Browser could not be opened')
-    ui.emit(status('available', offer))
-    expect(update().disabled).toBe(false)
+    expect(ui.shadow.querySelector('.description')?.textContent).toBe(updateText('zh', 'actionFailed'))
+    for (const locale of ['ja', 'en', 'fr'] as const) {
+      ipc.handlers.get('desktop:ui-locale')?.({}, locale)
+      expect(ui.shadow.querySelector('.description')?.textContent).toBe(updateText(locale, 'actionFailed'))
+      expect(ui.shadow.textContent).not.toContain('dsh-desktop:update-action-failed')
+    }
+  })
+
+  it.each(['zh', 'en'] as const)('renders safe Markdown notes in %s with a keyboard-scrollable region', async locale => {
+    const ui = await mount(Promise.resolve(status('idle', { manual: false })))
+    ui.emit(status('checking', { locale, presentationId: 8 }))
+    ui.emit(status('available', { locale, presentationId: 8, availableVersion: '1.1.0', releaseNotes: '# Changes\n- **Fixed** scrolling\n- Use `code`\n\n3. Third\n4. Fourth\n\n<script>alert(1)</script>\n<img src=x onerror=alert(1)>\n[unsafe](javascript:alert(1))' }))
+    const notes = required(ui.shadow.querySelector<HTMLElement>('.release-notes'))
+    expect(notes.querySelector('h3')?.textContent).toBe('Changes')
+    expect(notes.querySelectorAll('ul > li')).toHaveLength(2)
+    expect(notes.querySelector('strong')?.textContent).toBe('Fixed')
+    expect(notes.querySelector('code')?.textContent).toBe('code')
+    expect(notes.querySelector('ol')?.getAttribute('start')).toBe('3')
+    expect(notes.querySelectorAll('ol > li')).toHaveLength(2)
+    expect(notes.querySelector('script,img,a')).toBeNull()
+    expect(notes.textContent).toContain('<script>alert(1)</script>')
+    expect(notes.tabIndex).toBe(0)
+    expect(notes.getAttribute('aria-label')).toBe(locale === 'zh' ? '更新日志' : 'What’s new')
+    ui.emit(status('available', { locale, presentationId: 8, availableVersion: '1.1.0', releaseNotes: '- Refreshed' }))
+    expect(ui.shadow.querySelectorAll('.release-notes')).toHaveLength(1)
+    expect(ui.shadow.querySelectorAll('.release-notes li')).toHaveLength(1)
   })
 
   it.each(['up-to-date', 'error', 'unsupported', 'checking'] as const)('does not replay historical manual %s snapshots or same-request events', async phase => {
@@ -161,22 +199,71 @@ describe('desktop update presentation at the IPC boundary', () => {
     ui.emit(status('available', { manual: false, source, availableVersion: '1.1.0' }))
     expect(ui.shadow.querySelector('[role="status"]')).not.toBeNull()
     expect(ui.shadow.querySelector('[role="dialog"]')).toBeNull()
+    expect(ui.host.hasAttribute('data-dsh-update-corner-visible')).toBe(true)
     expect(ui.host.style.right).toBe('20px')
     expect(ui.host.style.bottom).toBe('20px')
     ui.shadow.querySelector<HTMLButtonElement>('.details')?.click()
     expect(ui.shadow.querySelector('[role="dialog"]')).not.toBeNull()
-    ui.emit(status('external-download', { manual: false, source, availableVersion: '1.1.0' }))
+    expect(ui.host.hasAttribute('data-dsh-update-corner-visible')).toBe(false)
+    ui.emit(status('downloading', { manual: false, source, availableVersion: '1.1.0', percent: 25 }))
     expect(ui.shadow.querySelector('[role="dialog"]')).not.toBeNull()
   })
 
-  it.each(['available', 'external-download'] as const)('retains a historical manual %s update as a corner notification after the browser handoff', async phase => {
-    const ui = await mount(Promise.resolve(status(phase, { availableVersion: '1.1.0' })))
-    expect(ui.shadow.querySelector('[role="status"]')).not.toBeNull()
-    ui.emit(status('external-download', { availableVersion: '1.1.0' }))
+  it('closes the manual check dialog on update and continues in the corner card', async () => {
+    const ui = await mount(Promise.resolve(status('idle', { manual: false })))
+    document.getElementById('origin')?.focus()
+    ipc.invoke.mockImplementation(async channel => {
+      if (channel !== 'updates:download') return undefined
+      await Promise.resolve()
+      ui.emit(status('downloading', { locale: 'zh', presentationId: 8, availableVersion: '1.1.0', percent: 12 }))
+      return undefined
+    })
+    ui.emit(status('checking', { locale: 'zh', presentationId: 8 }))
+    ui.emit(status('available', { locale: 'zh', presentationId: 8, availableVersion: '1.1.0' }))
+    expect(ui.shadow.querySelector('[role="dialog"]')).not.toBeNull()
+    expect(ui.host.hasAttribute('data-dsh-update-corner-visible')).toBe(false)
+    ui.shadow.querySelector<HTMLButtonElement>('.primary')?.click()
     expect(ui.shadow.querySelector('[role="dialog"]')).toBeNull()
-    expect(ui.shadow.textContent).toContain('Check the download in your browser')
-    ui.emit(status('error', { message: 'Old browser action failed' }))
-    expect(ui.shadow.querySelector('[role="dialog"]')?.textContent).toContain('Old browser action failed')
+    expect(ui.shadow.querySelector('[role="status"]')?.textContent).toContain('0%')
+    expect(ui.host.hasAttribute('data-dsh-update-corner-visible')).toBe(true)
+    expect(ui.host.style.right).toBe('20px')
+    expect(ui.host.style.bottom).toBe('20px')
+    expect(document.activeElement?.id).toBe('origin')
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(ui.shadow.querySelector('[role="dialog"]')).toBeNull()
+    expect(ui.shadow.querySelector('[role="status"]')?.textContent).toContain('12%')
+    expect(ui.host.hasAttribute('data-dsh-update-corner-visible')).toBe(true)
+    ui.emit(status('downloaded', { locale: 'zh', presentationId: 8, availableVersion: '1.1.0' }))
+    expect(ui.shadow.querySelector('[role="dialog"]')?.textContent).toContain('重新启动并安装')
+    expect(ui.host.hasAttribute('data-dsh-update-corner-visible')).toBe(false)
+  })
+
+  it('returns a failed manual download to the centered error dialog', async () => {
+    const ui = await mount(Promise.resolve(status('idle', { manual: false })))
+    ipc.invoke.mockImplementation(async channel => {
+      if (channel === 'updates:download') throw new Error('Download connection interrupted')
+      return undefined
+    })
+    ui.emit(status('available', { presentationId: 8, availableVersion: '1.1.0' }))
+    ui.shadow.querySelector<HTMLButtonElement>('.primary')?.click()
+    await Promise.resolve()
+    await Promise.resolve()
+    const dialog = ui.shadow.querySelector('[role="dialog"]')
+    expect(dialog?.textContent).toContain('Download connection interrupted')
+    expect(ui.host.hasAttribute('data-dsh-update-corner-visible')).toBe(false)
+    expect(ui.shadow.querySelector('[role="status"]')).toBeNull()
+  })
+
+  it.each(['available', 'downloading', 'downloaded'] as const)('retains a historical manual %s update as a corner notification across same-ID progress', async phase => {
+    const ui = await mount(Promise.resolve(status(phase, { availableVersion: '1.1.0', percent: 25 })))
+    expect(ui.shadow.querySelector('[role="status"]')).not.toBeNull()
+    ui.emit(status('downloading', { availableVersion: '1.1.0', percent: 75 }))
+    expect(ui.shadow.querySelector('[role="dialog"]')).toBeNull()
+    expect(ui.shadow.textContent).toContain('75%')
+    ui.emit(status('error', { message: 'Old download failed' }))
+    expect(ui.host.hasAttribute('data-dsh-update-corner-visible')).toBe(false)
+    expect(ui.shadow.querySelector('[role="dialog"]')?.textContent).toContain('Old download failed')
     expect(Array.from(ui.shadow.querySelectorAll('button')).some(button => button.textContent === 'Retry')).toBe(true)
   })
 
@@ -210,7 +297,7 @@ describe('desktop update presentation at the IPC boundary', () => {
     const ui = await mount(Promise.resolve(status('idle', { manual: false })))
     const failure = status('error', { manual: false, source: 'startup', message: 'Browser launch interrupted' })
     ipc.invoke.mockImplementation(async channel => {
-      if (channel === 'updates:open-download') {
+      if (channel === 'updates:download') {
         ui.emit(status('external-download', { manual: false, source: 'startup', availableVersion: '1.1.0' }))
         ui.emit(failure)
         return failure
@@ -234,7 +321,7 @@ describe('desktop update presentation at the IPC boundary', () => {
     expect(ui.shadow.querySelector('[role="dialog"]')?.textContent).toContain('New version')
     Array.from(ui.shadow.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent === 'Update')?.click()
     await Promise.resolve()
-    expect(ipc.invoke.mock.calls.filter(([channel]) => channel === 'updates:open-download')).toHaveLength(2)
+    expect(ipc.invoke.mock.calls.filter(([channel]) => channel === 'updates:download')).toHaveLength(2)
     expect(ui.shadow.querySelector('[role="dialog"]')?.textContent).toContain('Browser launch interrupted')
   })
 
@@ -262,7 +349,7 @@ describe('desktop update presentation at the IPC boundary', () => {
 
   it('surfaces a fresh failure after a historical browser handoff was dismissed', async () => {
     const ui = await mount(Promise.resolve(status('external-download', { availableVersion: '1.1.0' })))
-    Array.from(ui.shadow.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent === 'Ignore')?.click()
+    ui.shadow.querySelector<HTMLButtonElement>('.secondary')?.click()
     expect(ui.host.style.display).toBe('none')
     ui.emit(status('error', { message: 'Restored browser action failed' }))
     expect(ui.shadow.querySelector('[role="dialog"]')?.textContent).toContain('Restored browser action failed')
@@ -277,6 +364,38 @@ describe('desktop update presentation at the IPC boundary', () => {
     expect(ipc.invoke).toHaveBeenCalledWith('updates:check')
     ui.emit(status('checking', { presentationId: 11 }))
     expect(ui.shadow.querySelector('[role="dialog"]')?.textContent).toContain('Checking for updates')
+  })
+
+  it('follows the desktop theme and recopies theme tokens when it changes', async () => {
+    const ui = await mount(Promise.resolve(status('idle', { manual: false })))
+    const about = required(document.getElementById('dsh-desktop-about-root'))
+    const stylesheet = required(ui.shadow.querySelector('style')).textContent ?? ''
+    const darkRules = stylesheet.slice(stylesheet.indexOf(':host([data-dsh-theme="dark"])'))
+    expect(ui.host.dataset.dshTheme).toBe('light')
+    expect(about.dataset.dshTheme).toBe('light')
+    expect(ui.host.style.getPropertyValue('color-scheme')).toBe('light')
+    expect(stylesheet).not.toContain('prefers-color-scheme')
+    expect(darkRules).toContain('rgba(255, 255, 255, .12)')
+    expect(darkRules).toContain('#34363b')
+    expect(darkRules).not.toContain('#f0f2f5')
+
+    document.body.style.setProperty('--dsw-alias-bg-layer-1', '#112233')
+    document.body.setAttribute('data-ds-dark-theme', '')
+    await Promise.resolve()
+    expect(ui.host.dataset.dshTheme).toBe('dark')
+    expect(about.dataset.dshTheme).toBe('dark')
+    expect(ui.host.style.getPropertyValue('color-scheme')).toBe('dark')
+    expect(about.style.getPropertyValue('color-scheme')).toBe('dark')
+    expect(ui.host.style.getPropertyValue('--dsw-alias-bg-layer-1')).toBe('#112233')
+    expect(about.style.getPropertyValue('--dsw-alias-bg-layer-1')).toBe('#112233')
+
+    document.body.style.removeProperty('--dsw-alias-bg-layer-1')
+    document.body.removeAttribute('data-ds-dark-theme')
+    await Promise.resolve()
+    expect(ui.host.dataset.dshTheme).toBe('light')
+    expect(about.dataset.dshTheme).toBe('light')
+    expect(ui.host.style.getPropertyValue('--dsw-alias-bg-layer-1')).toBe('')
+    expect(about.style.getPropertyValue('--dsw-alias-bg-layer-1')).toBe('')
   })
 
   it('focuses the About container initially and preserves visible keyboard controls', async () => {
@@ -297,38 +416,49 @@ describe('desktop update presentation at the IPC boundary', () => {
     expect(document.activeElement?.id).toBe('origin')
   })
 
-  it('shows the supplied application artwork in About and update notifications', async () => {
+  it('closes either dialog from the corner and keeps only one open', async () => {
     const ui = await mount(Promise.resolve(status('idle', { manual: false })))
     ui.showAbout()
-    ui.emit(status('available', { manual: false, availableVersion: '1.1.0' }))
-    const artwork = (source: string) => {
-      const template = document.createElement('template')
-      template.innerHTML = source
-      return required(template.content.querySelector('svg'))
-    }
-    const light = artwork(lightArtwork)
-    const dark = artwork(darkArtwork)
-    const roots = [ui.aboutShadow, ui.shadow]
-    const icon = (root: ShadowRoot) => required(root.querySelector('.app-icon svg'))
-    const initialIcons = roots.map(root => icon(root))
-    expect(initialIcons.every(node => node.isEqualNode(light))).toBe(true)
-    document.documentElement.style.colorScheme = 'dark'
-    await Promise.resolve()
-    const darkIcons = roots.map(root => icon(root))
-    expect(darkIcons.every((node, index) => node !== initialIcons[index] && node.isEqualNode(dark))).toBe(true)
-    document.documentElement.style.colorScheme = 'light'
-    await Promise.resolve()
-    expect(roots.every((root, index) => icon(root) !== darkIcons[index] && icon(root).isEqualNode(light))).toBe(true)
-    ui.emit(status('checking', { presentationId: 8 }))
-    const spinner = required(ui.shadow.querySelector('.spinner'))
-    document.documentElement.style.colorScheme = 'dark'
-    await Promise.resolve()
-    expect(ui.shadow.querySelector('.spinner')).toBe(spinner)
-    const finalIcon = icon(ui.shadow)
-    expect(finalIcon.isEqualNode(dark)).toBe(true)
-    window.dispatchEvent(new window.Event('unload'))
-    document.documentElement.style.colorScheme = 'light'
-    await Promise.resolve()
-    expect(icon(ui.shadow)).toBe(finalIcon)
+    const aboutClose = required(ui.aboutShadow.querySelector<HTMLButtonElement>('.dialog-close'))
+    expect(aboutClose.getAttribute('aria-label')).toBe('关闭')
+    expect(ui.aboutShadow.querySelector('.version-switch')?.textContent).toContain('版本切换')
+    aboutClose.click()
+    expect(ui.aboutShadow.querySelector('.about-card')).toBeNull()
+
+    ui.showAbout()
+    ui.emit(status('checking', { locale: 'zh', presentationId: 12 }))
+    expect(ui.aboutShadow.querySelector('.about-card')).toBeNull()
+    expect(ui.shadow.querySelector('[role="dialog"]')?.textContent).toContain('正在检查更新')
+    expect(ui.shadow.activeElement?.classList.contains('dialog-close')).toBe(false)
+    expect(ui.shadow.querySelector('style')?.textContent).toContain('.dialog-close:focus, .dialog-close:focus-visible { outline:none; }')
+    ui.emit(status('error', {
+      locale: 'zh',
+      presentationId: 12,
+      message: 'Desktop update service is unavailable'
+    }))
+    const updateDialog = required(ui.shadow.querySelector<HTMLElement>('[role="dialog"]'))
+    expect(updateDialog.textContent).toContain('更新失败')
+    expect(updateDialog.textContent).toContain('桌面更新服务不可用。')
+    expect(updateDialog.textContent).not.toContain('Desktop update service is unavailable')
+    expect(updateDialog.tabIndex).toBe(-1)
+    expect(ui.shadow.activeElement).toBe(updateDialog)
+    required(updateDialog.querySelector<HTMLButtonElement>('.dialog-close')).click()
+    expect(ui.host.style.display).toBe('none')
+
+    ui.emit(status('error', { locale: 'en', presentationId: 13, message: 'Manual check failed' }))
+    expect(ui.shadow.querySelector('[role="dialog"]')).not.toBeNull()
+    ui.showAbout()
+    expect(ui.host.style.display).toBe('none')
+    expect(ui.aboutShadow.querySelector('.about-card')).not.toBeNull()
+  })
+
+  it('switches an open dialog when the desktop language changes', async () => {
+    const ui = await mount(Promise.resolve(status('idle', { manual: false })))
+    ui.showAbout()
+    ipc.handlers.get('desktop:ui-locale')?.({}, 'en')
+    expect(ui.aboutShadow.querySelector('.version-switch')?.textContent).toContain('Switch version')
+    expect(ui.aboutShadow.querySelector('.dialog-close')?.getAttribute('aria-label')).toBe('Close')
+    ipc.handlers.get('desktop:ui-locale')?.({}, 'zh')
+    expect(ui.aboutShadow.querySelector('.version-switch')?.textContent).toContain('版本切换')
   })
 })

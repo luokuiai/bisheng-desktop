@@ -12,14 +12,16 @@ import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate';
 import { validateJsonSchemaValue } from '@deepseek-ai/dsh-tools';
 
 let apply, packageRoot, MAX_PERSONAL_TEMPLATE_HTTP_BODY_BYTES, PERSONAL_TEMPLATE_CONVERSION_VERSION, PERSONAL_TEMPLATE_PREVIEW_VERSION;
+// Each scenario can import, render and export through several native processes.
+const NATIVE_TEMPLATE_TEST_TIMEOUT_MS = 120_000;
 const cleanups = [];
 beforeAll(async () => {
   packageRoot = await mkdtemp(path.resolve('node_modules/.ppt-personal-'));
   await cp(path.resolve('.build/ppt-runtime/packages/dsh-ppt'), packageRoot, { recursive: true });
   ({ apply } = await import(pathToFileURL(path.join(packageRoot, 'lib/index.js'))));
   ({ MAX_PERSONAL_TEMPLATE_HTTP_BODY_BYTES, PERSONAL_TEMPLATE_CONVERSION_VERSION, PERSONAL_TEMPLATE_PREVIEW_VERSION } = await import(pathToFileURL(path.join(packageRoot, 'lib/personal-templates.js'))));
-});
-afterAll(async () => { if (packageRoot) await rm(packageRoot, { recursive: true, force: true }); });
+}, 30_000);
+afterAll(async () => { if (packageRoot) await rm(packageRoot, { recursive: true, force: true }); }, 30_000);
 afterEach(async () => { for (const root of cleanups.splice(0)) await rm(root, { recursive: true, force: true }); });
 
 async function fixture(existingRoot) {
@@ -30,8 +32,7 @@ async function fixture(existingRoot) {
   await mkdir(workspace, { recursive: true });
   const tools = new Map(); const routes = new Map(); let rpc; let attachmentCount = 0;
   const connection = {
-    rpc: { handle: (_route, handler) => { rpc = handler; } },
-    requestRejection: req => req.headers.authorization === 'Bearer test-session' ? undefined : 401
+    rpc: { handle: (_route, handler) => { rpc = handler; } }
   };
   const host = {
     provide() {},
@@ -67,10 +68,14 @@ async function fixture(existingRoot) {
     const req = Readable.from([Buffer.from(JSON.stringify({ rpcId: 'template-request', payload: { ...payload, sessionId: 'session-a' } }))]);
     Object.assign(req, { method: 'POST', url: `${channel}/${endpoint}`, headers: authorized ? { authorization: 'Bearer test-session' } : {} });
     const response = { status: undefined, body: undefined };
-    await routes.get(channel).handler(req, {
+    const route = routes.get(channel);
+    expect(route.auth).toBe('required');
+    // Mirror WebServer admission; real TCP authentication is covered in ppt-rpc-http-auth.
+    if (!authorized) return { status: 401, body: 'unauthorized' };
+    await route.handler(req, {
       writeHead(status) { response.status = status; },
       end(body) { response.body = body; }
-    });
+    }, { principal: { kind: 'owner' } });
     return response;
   }
   async function httpRequestOversize(bytes) {
@@ -86,10 +91,12 @@ async function fixture(existingRoot) {
     const req = Readable.from(body());
     Object.assign(req, { method: 'POST', url: '/dsh-ppt/template/prepare', headers: { authorization: 'Bearer test-session' } });
     const response = { status: undefined, body: undefined };
-    await routes.get('/dsh-ppt').handler(req, {
+    const route = routes.get('/dsh-ppt');
+    expect(route.auth).toBe('required');
+    await route.handler(req, {
       writeHead(status) { response.status = status; },
       end(body) { response.body = body; }
-    });
+    }, { principal: { kind: 'owner' } });
     return response;
   }
   const render = (name, args, value) => tools.get(name).output.render(args, value);
@@ -195,7 +202,7 @@ describe('personal PPT templates in the shipped runtime', () => {
     const saved = await f.httpRequest('template/save', { draftId: message.result.value.data.draftId, name: 'HTTP template' }, { channel: '/kimi-ppt' });
     expect(saved.status).toBe(200);
     expect(JSON.parse(saved.body).result.value.data).toMatchObject({ name: 'HTTP template' });
-  }, 30_000);
+  }, NATIVE_TEMPLATE_TEST_TIMEOUT_MS);
 
   it('uploads, imports and reuses a PPTX above 64 MB with its real image assets intact', async () => {
     const f = await fixture();
@@ -265,7 +272,7 @@ describe('personal PPT templates in the shipped runtime', () => {
     expect(xml).not.toContain('world');
     expect(xml).toContain('项目方案');
     expect(xml).toMatch(/<a:rPr sz="1000"[^>]*b="1"[^>]*>[\s\S]*?<\/a:rPr><a:t>ine<\/a:t>/u);
-  }, 30000);
+  }, NATIVE_TEMPLATE_TEST_TIMEOUT_MS);
 
   it('imports missing pictures as visible placeholders and persists source identity and page diagnostics', async () => {
     const f = await fixture();
@@ -298,7 +305,7 @@ describe('personal PPT templates in the shipped runtime', () => {
     expect(imported.status).toBe('warning'); expect(imported.placeholderCount).toBe(3); expect(imported.unsupportedCount).toBe(0);
     expect(imported.diagnostics.filter(item => item.level === 'placeholder')).toHaveLength(3);
     await expect(f.tool('pptd_import', { pptx_path: 'missing.pptx', output_directory: 'strict', strict: true })).rejects.toThrow('3 placeholder');
-  }, 30000);
+  }, NATIVE_TEMPLATE_TEST_TIMEOUT_MS);
 
   it('reports structural conversion issues with their pages and objects and accepts a retry', async () => {
     const f = await fixture();
@@ -333,7 +340,7 @@ describe('personal PPT templates in the shipped runtime', () => {
     const saved=await f.request('template/save',{draftId:draft.draftId,name:'Unknown shape'});
     expect((await f.request('template/preview-saved-page',{templateId:saved.id,page:1})).preview).toContain('data:image/png;base64,');
     expect(await readFile(path.join(f.storage,'personal-templates','saved',saved.id,'source.pptx'))).toEqual(bytes);
-  },30000);
+  },NATIVE_TEMPLATE_TEST_TIMEOUT_MS);
 
   it('previews before registration and persists across sessions/restarts with profile isolation', async () => {
     const f = await fixture(); const bytes = await source(2);
@@ -363,7 +370,7 @@ describe('personal PPT templates in the shipped runtime', () => {
     const duplicate = await restored.request('template/prepare', { input: { fileName: 'Renamed.pptx', base64: bytes.toString('base64') } });
     expect(duplicate.duplicate).toBe(true);
     expect(duplicate.template.id).toBe(template.id);
-  }, 30000);
+  }, NATIVE_TEMPLATE_TEST_TIMEOUT_MS);
 
   it('copies the selected source into independent projects, exports editable PPTX, and preserves saved source', async () => {
     const f = await fixture(); const { bytes, template } = await save(f);
@@ -405,9 +412,9 @@ describe('personal PPT templates in the shipped runtime', () => {
     expect(repeated.projectPath).toBe('new-year-2');
     expect(await readFile(path.join(f.workspace, 'new-year', template.pageIndex[0].file), 'utf8')).toContain('Project overview');
     await expect(f.tool('ppt_template_create_project', { template_id: template.id, output_directory: '../escape' })).rejects.toThrow();
-  }, 30000);
+  }, NATIVE_TEMPLATE_TEST_TIMEOUT_MS);
 
-  it('copies the selected built-in group template into an editable project', async () => {
+  it.runIf(process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1')('copies the selected built-in group template into an editable project', async () => {
     const f = await fixture();
     const templateId = 'dsh-group-ppt-template';
     await f.request('template/select', { templateId, mode: 'ppt' }, 'session-b');
@@ -483,7 +490,7 @@ describe('personal PPT templates in the shipped runtime', () => {
     const cached=path.join(savedDirectory,'preview/pages/page-1.png');
     await rm(cached);await symlink(path.join(f.root,'private.png'),cached);
     await expect(f.request('template/preview-saved-page',{templateId:saved.id,page:1})).rejects.toThrow('模板文件应为普通本地文件');
-  },30000);
+  },NATIVE_TEMPLATE_TEST_TIMEOUT_MS);
 
   it('enriches a current cached conversion from its editable model while reusing every rendered page',async()=>{
     const f=await fixture(),{bytes,template}=await save(f);
@@ -501,7 +508,7 @@ describe('personal PPT templates in the shipped runtime', () => {
     expect(await readFile(path.join(directory,'preview/pages/page-1.png'))).toEqual(imageBefore);
     expect((await f.request('state')).templates.find(t=>t.id===template.id).templateProfile).toEqual(enriched.template.templateProfile);
     expect(await readFile(path.join(directory,'source.pptx'))).toEqual(bytes);
-  },30000);
+  },NATIVE_TEMPLATE_TEST_TIMEOUT_MS);
 
   it('renames globally, deletes from selection, and retains existing task copies', async () => {
     const f = await fixture(); const { template } = await save(f, 1);
@@ -515,7 +522,7 @@ describe('personal PPT templates in the shipped runtime', () => {
     expect(next.templateMigration.reason).toBe('personal-template-deleted');
     expect(next.templates.some(t => t.id === template.id)).toBe(false);
     expect(await readFile(path.join(f.workspace, 'kept/deck.pptd'), 'utf8')).toContain('version: v2');
-  }, 30000);
+  }, NATIVE_TEMPLATE_TEST_TIMEOUT_MS);
 
   it('persists edited name and description atomically while preserving selection and source', async () => {
     const f = await fixture(); const { bytes, template } = await save(f, 1);
@@ -536,7 +543,7 @@ describe('personal PPT templates in the shipped runtime', () => {
     expect((await f.request('state')).templates.find(t => t.id === template.id).description).toBe('');
     expect((await readFile(path.join(f.storage, 'personal-templates', 'saved', template.id, 'source.pptx'))).equals(bytes)).toBe(true);
     expect(await readFile(path.join(f.storage, 'audit.ndjson'), 'utf8')).toContain('update-personal-template');
-  }, 30000);
+  }, NATIVE_TEMPLATE_TEST_TIMEOUT_MS);
 
   it('validates chunk ordering, total integrity and upload session ownership',async()=>{
     const f=await fixture(),bytes=await source(1);
@@ -594,7 +601,7 @@ describe('personal PPT templates in the shipped runtime', () => {
     await mkdir(path.join(f.storage, 'personal-templates/saved'), { recursive: true });
     await symlink(f.workspace, path.join(f.storage, 'personal-templates/saved', `personal-${'a'.repeat(64)}`));
     await expect(f.request('state')).rejects.toThrow();
-  }, 30000);
+  }, NATIVE_TEMPLATE_TEST_TIMEOUT_MS);
   it.each(['legacy', 'previous'])('reconverts %s uploads after preview acceptance while preserving identity, metadata and backup', async revision => {
     const f = await fixture(); const { bytes, template } = await save(f, 1);
     await f.request('template/select', {templateId:template.id,mode:'ppt'}, 'session-b');

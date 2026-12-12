@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { lstat, readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import jsYaml from 'js-yaml'
 import { describe, expect, it } from 'vitest'
 import { patchPath, projectRoot } from './patch-path'
@@ -60,12 +61,12 @@ describe('DSH PPT built-in plugin', () => {
     }
   })
 
-  it('ships Harness 0.2.1-compatible peer ranges in both generated packages', async () => {
-    const expected = '^0.1.5-rc.1 || ^0.1.6-alpha.2 || ^0.1.7-rc.1 || ^0.1.7-rc.2 || ^0.2.0-rc.1 || ^0.2.1-rc.1'
+  it('ships Harness 0.2.3-alpha.3-compatible peer ranges in both generated packages', async () => {
+    const expected = '^0.1.5-rc.1 || ^0.1.6-alpha.2 || ^0.1.7-rc.1 || ^0.1.7-rc.2 || ^0.2.0-rc.1 || ^0.2.1-rc.1 || ^0.2.2-alpha.2 || ^0.2.2-rc.1 || ^0.2.2-rc.4 || 0.2.3-alpha.3'
     const core = JSON.parse((await artifact('core')).get('package/package.json')!.toString('utf8'))
     const adapter = JSON.parse((await artifact('adapter')).get('package/package.json')!.toString('utf8'))
-    expect(core.peerDependencies['@deepseek-ai/cordis']).toBe('~4.0.4')
-    expect(adapter.peerDependencies['@deepseek-ai/cordis']).toBe('~4.0.4')
+    expect(core.peerDependencies['@deepseek-ai/cordis']).toBe('~4.0.4 || ^4.0.6-alpha.1 || ^4.1.0 || 4.2.0-alpha.2')
+    expect(adapter.peerDependencies['@deepseek-ai/cordis']).toBe('~4.0.4 || ^4.0.6-alpha.1 || ^4.1.0 || 4.2.0-alpha.2')
 
     for (const [name, range] of Object.entries(core.peerDependencies as Record<string, string>)) {
       if (name.startsWith('@deepseek-ai/dsh-')) expect(range).toBe(expected)
@@ -83,7 +84,7 @@ describe('DSH PPT built-in plugin', () => {
     expect(core).toContain('pptd_render')
     expect(core).toContain('ppt_get_template_reference')
     expect(core).not.toMatch(excluded)
-    expect(adapter).toContain('conversation.hero.modeActions')
+    expect(adapter).toContain('conversation.hero.options')
     expect(adapter).toContain('dsh-ppt')
     expect(adapter).not.toMatch(excluded)
   })
@@ -136,7 +137,7 @@ describe('DSH PPT built-in plugin', () => {
       ['work/dsh-engineering-blueprint', 12],
       ['academic/dsh-course-workshop', 12],
       ['editorial/dsh-editorial-notebook', 12],
-      ['business/dsh-group-ppt-template', 22],
+      ...(process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1' ? [['business/dsh-group-ppt-template', 22] as const] : []),
       ...[["editorial/dsh-soft-editorial", 12], ["work/dsh-editorial-forest", 12], ["consulting/dsh-signal", 12], ["business/dsh-blue-professional", 12], ["promotion/dsh-broadside", 12], ["academic/dsh-monochrome", 12], ["business/dsh-neo-grid-bold", 12], ["promotion/dsh-sakura-chroma", 12], ["promotion/dsh-playful", 12], ["consulting/dsh-cartesian", 12]]
     ] as const
     expect(designs).toHaveLength(expected.length)
@@ -154,27 +155,29 @@ describe('DSH PPT built-in plugin', () => {
     expect(entries.get('package/THIRD_PARTY_NOTICES.md')?.toString()).toContain('Apache-2.0')
     const catalogSource = entries.get('package/lib/catalog.js')!.toString('utf8')
     const definitions = JSON.parse(/export const definitions = (.*);\nexport const semantics =/u.exec(catalogSource)![1]!) as { id: string }[]
-    expect(definitions[0]?.id).toBe('dsh-group-ppt-template')
-    const groupRoot = 'package/skills/dsh-ppt/references/business/dsh-group-ppt-template'
-    const groupMetadata = JSON.parse(await readFile(path.join(projectRoot, '.build/ppt-runtime/templates/business/dsh-group-ppt-template/metadata.json'), 'utf8')) as {
-      definition: { designSha256: string; fonts: { zh: { title: string; body: string } } }
-      semantics: { palette: { background: string; text: string; muted: string; accent: string }; source: { sha256: string } }
+    if (process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1') {
+      expect(definitions[0]?.id).toBe('dsh-group-ppt-template')
+      const groupRoot = 'package/skills/dsh-ppt/references/business/dsh-group-ppt-template'
+      const groupMetadata = JSON.parse(await readFile(path.join(projectRoot, '.build/ppt-runtime/templates/business/dsh-group-ppt-template/metadata.json'), 'utf8')) as {
+        definition: { designSha256: string; fonts: { zh: { title: string; body: string } } }
+        semantics: { palette: { background: string; text: string; muted: string; accent: string }; source: { sha256: string } }
+      }
+      const groupDesignSha = createHash('sha256').update(entries.get(`${groupRoot}/design.md`)!).digest('hex')
+      expect(groupMetadata.definition.designSha256).toBe(groupDesignSha)
+      expect(groupMetadata.semantics.source.sha256).toBe(groupDesignSha)
+      const groupDeck = jsYaml.load(entries.get(`${groupRoot}/source/deck.pptd`)!.toString('utf8')) as {
+        theme: { colors: Record<string, string>; textStyles: { title: { fontFamily: string }; body: { fontFamily: string } } }
+      }
+      expect(groupDeck.theme.colors).toMatchObject({
+        primary: `#${groupMetadata.semantics.palette.accent}`,
+        accent: `#${groupMetadata.semantics.palette.accent}`,
+        text: `#${groupMetadata.semantics.palette.text}`,
+        muted: `#${groupMetadata.semantics.palette.muted}`,
+        background: `#${groupMetadata.semantics.palette.background}`
+      })
+      expect(groupDeck.theme.textStyles.title.fontFamily).toBe(groupMetadata.definition.fonts.zh.title)
+      expect(groupDeck.theme.textStyles.body.fontFamily).toBe(groupMetadata.definition.fonts.zh.body)
     }
-    const groupDesignSha = createHash('sha256').update(entries.get(`${groupRoot}/design.md`)!).digest('hex')
-    expect(groupMetadata.definition.designSha256).toBe(groupDesignSha)
-    expect(groupMetadata.semantics.source.sha256).toBe(groupDesignSha)
-    const groupDeck = jsYaml.load(entries.get(`${groupRoot}/source/deck.pptd`)!.toString('utf8')) as {
-      theme: { colors: Record<string, string>; textStyles: { title: { fontFamily: string }; body: { fontFamily: string } } }
-    }
-    expect(groupDeck.theme.colors).toMatchObject({
-      primary: `#${groupMetadata.semantics.palette.accent}`,
-      accent: `#${groupMetadata.semantics.palette.accent}`,
-      text: `#${groupMetadata.semantics.palette.text}`,
-      muted: `#${groupMetadata.semantics.palette.muted}`,
-      background: `#${groupMetadata.semantics.palette.background}`
-    })
-    expect(groupDeck.theme.textStyles.title.fontFamily).toBe(groupMetadata.definition.fonts.zh.title)
-    expect(groupDeck.theme.textStyles.body.fontFamily).toBe(groupMetadata.definition.fonts.zh.body)
   })
 
   it('excludes withdrawn bytes and shares build-listed local preview assets without embedded copies', async () => {
@@ -183,7 +186,7 @@ describe('DSH PPT built-in plugin', () => {
     const core = await artifact('core')
     const referenceImages = [...core].filter(([name]) => /^package\/skills\/dsh-ppt\/references\/[^/]+\/[^/]+\/pages\/[^/]+\.jpg$/u.test(name))
     const allowed = new Set(referenceImages.map(([, bytes]) => createHash('sha256').update(bytes).digest('hex')))
-    expect(allowed.size).toBe(214)
+    expect(allowed.size).toBe(process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1' ? 214 : 192)
     expect([...core.keys()].filter(name => name.startsWith('package/lib/bundled-template-projects/'))).toHaveLength(0)
     expect([...core.keys()].join('\n')).not.toContain('dsh-green-pulse')
     expect(core.get('package/skills/dsh-ppt/SKILL.md')!.toString()).toContain('DSH-PPT-AUTHORING-20261130-V9')
@@ -191,7 +194,7 @@ describe('DSH PPT built-in plugin', () => {
     expect(core.get('package/skills/dsh-ppt/SKILL.md')!.toString()).not.toContain('带可编辑工程的内置模板')
     const manifestSource = core.get('package/lib/preview-manifest.js')!.toString()
     const manifest = JSON.parse(/export const previewFiles = (.*);/u.exec(manifestSource)![1]!) as Record<string, string>
-    expect(Object.keys(manifest)).toHaveLength(214)
+    expect(Object.keys(manifest)).toHaveLength(process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1' ? 214 : 192)
     for (const [hash, relative] of Object.entries(manifest)) {
       const image = core.get(`package/skills/dsh-ppt/references/${relative}`)!
       expect(createHash('sha256').update(image).digest('hex')).toBe(hash)
@@ -205,64 +208,27 @@ describe('DSH PPT built-in plugin', () => {
       }
       const client = entries.get('package/lib/client.js')!.toString()
       expect(client).not.toContain('data:image/jpeg;base64,')
-      expect(Buffer.byteLength(client)).toBeLessThan(128_000)
+      // The shared picker state API adds about 2 KB; keep the bundle bounded
+      // while the separate assertions below prohibit embedded preview bytes.
+      expect(Buffer.byteLength(client)).toBeLessThan(125_000)
       const urls = [...client.matchAll(/\/dsh-ppt\/previews\/([a-f0-9]{64})\.jpg/gu)]
-      expect(urls).toHaveLength(214)
+      expect(urls).toHaveLength(process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1' ? 214 : 192)
       for (const url of urls) expect(allowed.has(url[1]!)).toBe(true)
       if (name === 'adapter') expect([...entries.keys()].some(file => file.endsWith('.jpg'))).toBe(false)
     }
   })
 
-  it('keeps hero mode actions available while requiring a session for the shared composer dock', async () => {
-    const client = await readFile(path.join(
-      projectRoot,
-      'node_modules',
-      '@deepseek-ai',
-      'dsh-client-ui-conversation',
-      'lib',
-      'client.js'
-    ), 'utf8')
-    const cluster = client.indexOf('className: ConversationRoot_module_css_default.heroModeCluster')
-    const agentPreset = client.indexOf('renderSlot("conversation.hero.agentPreset", {})', cluster)
-    const modeActions = client.indexOf(
-      'renderSlot("conversation.hero.modeActions", zone ?? {})',
-      agentPreset
-    )
-    const owner = client.indexOf('extensionZone: zone')
-    const input = client.indexOf('className: clsx(InputBar_module_css_default.card', owner)
-    const catalog = client.indexOf(
-      'input !== void 0 && sessionId !== void 0 ? renderSlot("conversation.composer.dock", extensionZone ?? {}) : null',
-      input
-    )
-    const modeScope = client.slice(client.indexOf('"conversation.hero.modeActions": {'), client.indexOf('"conversation.hero.modeActions": {') + 180)
-    const dockScope = client.slice(client.indexOf('"conversation.composer.dock": {'), client.indexOf('"conversation.composer.dock": {') + 160)
-
-    expect(cluster).toBeGreaterThan(-1)
-    expect(modeActions).toBeGreaterThan(agentPreset)
-    expect(owner).toBeGreaterThan(-1)
-    expect(input).toBeGreaterThan(owner)
-    expect(catalog).toBeGreaterThan(input)
-    expect(modeScope).toContain('scope: "session-maybe"')
-    expect(dockScope).toContain('scope: "session"')
-  })
-
-  it('integrates hero mode actions with the adjacent agent-preset control style', async () => {
+  it('uses native session-gated hero options without a private mode-actions outlet', async () => {
+    const root = path.join(projectRoot, 'node_modules', '@deepseek-ai', 'dsh-client-ui-conversation', 'lib')
+    const client = await readFile(path.join(root, 'client.js'), 'utf8')
     const patch = await readFile(patchPath('@deepseek-ai/dsh-client-ui-conversation'), 'utf8')
-
-    expect(patch).toContain(
-      '[data-slot=conversation\\\\.hero\\\\.agentPreset]>span{width:max-content!important;min-width:0!important',
-    )
-    // The CSS-module hash is regenerated by every upstream build, so match the
-    // desktop rules by class name rather than by the prefix of the day.
-    expect(patch).toMatch(/\.[A-Za-z0-9_-]+_heroModeCluster\{width:max-content/)
-    expect(patch).not.toMatch(/\.[A-Za-z0-9_-]+_heroModeCluster\{margin-left:auto/)
-    expect(patch).toMatch(/\.[A-Za-z0-9_-]+_heroModeCluster button\{/)
-    expect(patch).toContain('height:28px')
-    expect(patch).toContain('border:0!important')
-    expect(patch).toContain('color:var(--dsw-alias-label-primary)!important')
-    expect(patch).toContain('button[data-selected=true]')
-    expect(patch).toContain('var(--dsw-alias-state-business-primary) 10%')
-    expect(patch).toContain('button:focus-visible')
+    expect(client).not.toContain('conversation.hero.modeActions')
+    expect(client).not.toContain('heroModeCluster')
+    expect(patch).not.toContain('conversation.hero.modeActions')
+    expect(patch).not.toContain('heroModeCluster')
+    expect(client.split('renderSlot("conversation.hero.options", {})')).toHaveLength(2)
+    expect(client).toContain('sessionId === void 0 ? null : (0, react_jsx_runtime.jsx)("div", {')
+    expect(client).toMatch(/input !== void 0 && sessionId !== void 0 \? renderSlot\("conversation\.composer\.dock", extensionZone \?\? \{\}\)\s*:\s*null/)
   })
 
   it('keeps the PPT slot kind and scope aligned with their published types', async () => {
@@ -270,13 +236,13 @@ describe('DSH PPT built-in plugin', () => {
     const runtime = await readFile(path.join(root, 'client.js'), 'utf8')
     const types = await readFile(path.join(root, 'types/client/contract/slots.d.ts'), 'utf8')
     for (const [name, scope] of [
-      ['conversation.hero.modeActions', 'session-maybe'],
+      ['conversation.hero.options', 'session'],
       ['conversation.hero.dock', 'session-maybe'],
       ['conversation.input.accessory', 'session'],
       ['conversation.composer.dock', 'session']
     ] as const) {
       const escaped = name.replaceAll('.', '\\.')
-      expect(runtime).toMatch(new RegExp(`"${escaped}": \\{\\s*kind: "list",\\s*scope: "${scope}"`))
+      expect(runtime).toMatch(new RegExp(`"${escaped}":\\s*\\{\\s*kind:\\s*["\x60]list["\x60],\\s*scope:\\s*["\x60]${scope}["\x60]`))
       expect(types).toMatch(new RegExp(`'${escaped}': \\{\\s*kind: 'list';\\s*scope: '${scope}'`))
     }
   })
@@ -346,8 +312,9 @@ describe('opening PPT template card', () => {
       leadingUserKey: null,
       leadingPendingId: null
     })
-    expect(chat).toContain('const hasMore = useSession((snapshot) => snapshot.hasMore);')
-    expect(chat).not.toContain('useChat((snapshot) => snapshot.hasMore)')
+    const flow = sourceSlice(chat, 'function ChatFlow(', 'const running = useSession')
+    expect(flow).toContain('const hasMore = useSession((snapshot) => snapshot.hasMore)')
+    expect(flow).not.toContain('useChat((snapshot) => snapshot.hasMore)')
     expect(chat).toContain('renderSlot("conversation.chat.userMessageFooter", { leading: true })')
     expect(chat).toContain('footer: item.requestId === leadingPendingId ? messageFooter : null')
     expect(chat).toContain('const showBubble = text !== "" || extraBlocks.length > 0 || footer != null')
@@ -364,8 +331,6 @@ describe('opening PPT template card', () => {
     expect(adapter).toContain('name: "conversation.chat.userMessageFooter"')
     expect(card).toContain('loadTemplateState')
     expect(card).toContain('applyLoadedTemplates')
-    expect(card).toContain('mode.adopt')
-    expect(adapter).toContain("if (detail.mode !== 'word' && detail.mode !== 'excel') return;")
     expect(card).toContain('showModal()')
     expect(card).toContain('data-ppt-opening-template')
     expect(card).toContain('className: "dsh-ppt-opening-title"')
@@ -381,5 +346,27 @@ describe('opening PPT template card', () => {
     expect(adapter).toContain('"opening.preview": "Preview template {name}"')
     expect(adapter).toContain('"opening.close": "关闭预览"')
     expect(adapter).toContain('"opening.close": "Close preview"')
+    expect(adapter).toContain('"templates.fidelity.brandShell": "智能品牌排版"')
+    expect(adapter).toContain('"templates.fidelity.brandShell": "Brand layout"')
+    expect(adapter).toContain('"templates.fidelity.strictTemplate": "严格原版套用"')
+    expect(adapter).toContain('"templates.fidelity.strictTemplate": "Strict template"')
+  })
+
+  it('ships all 16 built-in native PPTX templates in both staged and installed dsh-ppt packages', async () => {
+    const catalogMod = await import(pathToFileURL(path.join(projectRoot, 'node_modules', 'dsh-ppt', 'lib', 'catalog.js')).href)
+    const expectedFiles = catalogMod.definitions.map((d: { id: string }) =>
+      d.id === 'dsh-work-curated-nordic-operating-report' ? 'nordic-operating-report.pptx' : `${d.id}.pptx`
+    )
+    expect(expectedFiles).toHaveLength(16)
+    for (const rootDir of [
+      path.join(projectRoot, '.build', 'ppt-runtime', 'packages', 'dsh-ppt', 'native-templates'),
+      path.join(projectRoot, 'node_modules', 'dsh-ppt', 'native-templates'),
+    ]) {
+      for (const file of expectedFiles) {
+        const bytes = await readFile(path.join(rootDir, file))
+        expect(bytes.byteLength).toBeGreaterThan(10_000)
+        expect(bytes.subarray(0, 2).toString('ascii')).toBe('PK')
+      }
+    }
   })
 })

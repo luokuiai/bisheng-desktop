@@ -35,6 +35,8 @@ function runClient(source, dom, readPalette) {
     window, document: window.document, MutationObserver: window.MutationObserver,
     ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
     queueMicrotask: window.queueMicrotask.bind(window),
+    setTimeout: window.setTimeout.bind(window),
+    clearTimeout: window.clearTimeout.bind(window),
     getComputedStyle(node) {
       if (node.style.color.startsWith('var(--dsw-')) {
         if (!readPalette) throw new Error('The host palette cannot be measured')
@@ -59,7 +61,7 @@ async function presenter({ computedStyle } = {}) {
   dom.window.__ModuleLoader__ = { load: next => { definition = next } }
   const source = await readFile(new URL('../packages/dsh-desktop-client-ui/client.js', import.meta.url), 'utf8')
   runClient(source, dom, computedStyle)
-  const plugin = definition.factory(id => { if (id === 'react') return React; if (id === '@deepseek-ai/dsh-client-ui-primitives') return {}; throw new Error(id) })
+  const plugin = definition.factory(id => { if (id === 'react') return React; if (id === '@deepseek-ai/dsh-client-ui-primitives/client') return {}; throw new Error(id) })
   const locale = { register() {}, bind: () => key => key, getSnapshot: () => ({ active: 'en' }), subscribe: () => () => {} }
   plugin.apply({
     locale, remote: { session: {} },
@@ -112,7 +114,7 @@ it('presents approvals independently while preserving native Settings presentati
   dom.window.__ModuleLoader__ = { load: next => { definition = next } }
   const source = await readFile(new URL('../packages/dsh-desktop-client-ui/client.js', import.meta.url), 'utf8')
   runClient(source, dom)
-  const plugin = definition.factory(id => { if (id === 'react') return React; if (id === '@deepseek-ai/dsh-client-ui-primitives') return {}; throw new Error(id) })
+  const plugin = definition.factory(id => { if (id === 'react') return React; if (id === '@deepseek-ai/dsh-client-ui-primitives/client') return {}; throw new Error(id) })
   const locale = { register() {}, bind: () => key => key, getSnapshot: () => ({ active: 'en' }), subscribe: () => () => {} }
   plugin.apply({
     locale, remote: { session: {} },

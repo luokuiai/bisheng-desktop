@@ -1,7 +1,9 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { normalizeEnterpriseServerUrl } from './deep-link.js'
+import { normalizeEnterpriseServerUrl, resolveEnterpriseUrl } from './deep-link.js'
 export { normalizeAuditContext } from './audit-context.js'
 export { parseAuditTitleUpdate } from './audit-title.js'
+export { parseAuditFeedbackUpdate } from './audit-feedback.js'
+export { parseUsageEventBatch, parseUsageAccepted } from './usage-telemetry.js'
 
 export const CONTRACT_VERSION = '0.5.0'
 export const CLIENT_ID = 'dsh-desktop'
@@ -24,7 +26,9 @@ export const API_PATHS = Object.freeze({
   chat: '/api/v1/dsh/chat/completions',
   responses: '/api/v1/dsh/responses',
   auditTitle: '/api/v1/dsh/audit/conversations/title',
-  usage: '/api/v1/dsh/usage'
+  auditFeedback: '/api/v1/dsh/audit/message-feedback',
+  usage: '/api/v1/dsh/usage',
+  usageEvents: '/api/v1/dsh/telemetry/events'
 })
 
 const PKCE_PATTERN = /^[A-Za-z0-9._~-]{43,128}$/u
@@ -129,14 +133,19 @@ export function parseConfig(value) {
   return { enabled: true, client_id: CLIENT_ID, contract_version: contractVersion,
     ...(fields.length ? { audit_context: { fields } } : {}),
     ...(isObject(value.audit_conversation_title) && value.audit_conversation_title.version === 1
-      ? { audit_conversation_title: { version: 1 } } : {}) }
+      ? { audit_conversation_title: { version: 1 } } : {}),
+    ...(isObject(value.audit_message_feedback) && value.audit_message_feedback.version === 1
+      ? { audit_message_feedback: { version: 1 } } : {}),
+    ...(isObject(value.usage_telemetry) && value.usage_telemetry.version === 1
+      ? { usage_telemetry: { version: 1 } } : {}) }
 }
 
 export function parseAuthorization(value, base) {
   if (!isObject(value)) throw new Error('BiSheng authorization response is invalid.')
   const authId = requiredString(value.auth_id, 'authorization id', 256)
   const authorizeUrl = new URL(requiredString(value.authorize_url, 'authorization URL', 4096))
-  if (authorizeUrl.origin !== base || authorizeUrl.pathname !== '/desktop-login') {
+  const expected = resolveEnterpriseUrl('/desktop-login', base)
+  if (authorizeUrl.origin !== expected.origin || authorizeUrl.pathname !== expected.pathname || authorizeUrl.username || authorizeUrl.password || authorizeUrl.hash) {
     throw new Error('BiSheng authorization URL left the confirmed platform origin.')
   }
   if (authorizeUrl.searchParams.get('auth_id') !== authId) {
@@ -176,12 +185,22 @@ function parseModelReasoning(value) {
       throw new Error('BiSheng model reasoning effort is invalid.')
     }
     ids.add(effort.id)
-    return { id: effort.id, name: effort.name }
+    return { id: effort.id, name: effort.name, ...(typeof effort.description === 'string' ? { description: effort.description } : {}) }
   })
   if (value.defaultEffort !== undefined && !ids.has(value.defaultEffort)) {
     throw new Error('BiSheng model default reasoning effort is invalid.')
   }
   return { efforts, ...(value.defaultEffort === undefined ? {} : { defaultEffort: value.defaultEffort }) }
+}
+
+// Server-formatted ratio against the tenant base model: two decimals, or "<0.01".
+const PRICING_RATIO_PATTERN = /^(?:<0\.01|(?:0|[1-9]\d{0,11})\.\d{2})$/
+
+/** Credit ratio hint for display only; billing stays on the server. Invalid hints are dropped, never the model. */
+function parsePricingHint(value) {
+  if (!isObject(value) || typeof value.base !== 'boolean' || typeof value.free !== 'boolean') return undefined
+  if (value.ratio !== null && (typeof value.ratio !== 'string' || !PRICING_RATIO_PATTERN.test(value.ratio))) return undefined
+  return { ratio: value.ratio, base: value.base, free: value.free }
 }
 
 function parseModelEntry(entry, seen) {
@@ -198,16 +217,53 @@ function parseModelEntry(entry, seen) {
     return undefined
   }
   let reasoning
-  if (entry.reasoning !== undefined) {
-    try {
-      reasoning = parseModelReasoning(entry.reasoning)
-    } catch {
-      // Invalid capability metadata makes only this model unavailable.
-      return undefined
+  let inputModalities
+  try {
+    if (entry.reasoning !== undefined) reasoning = parseModelReasoning(entry.reasoning)
+    if (entry.supported_reasoning_levels !== undefined || entry.default_reasoning_level !== undefined) {
+      if (!Array.isArray(entry.supported_reasoning_levels)) return undefined
+      const declared = parseModelReasoning({
+        efforts: entry.supported_reasoning_levels.map((level) => isObject(level)
+          ? { id: level.effort, name: level.description, description: level.description }
+          : level),
+        ...(entry.default_reasoning_level === undefined ? {} : { defaultEffort: entry.default_reasoning_level })
+      })
+      // Two authoritative declarations must agree; never silently select one.
+      if (reasoning && (reasoning.defaultEffort !== declared.defaultEffort ||
+          reasoning.efforts.length !== declared.efforts.length ||
+          reasoning.efforts.some((effort) => !declared.efforts.some((item) => item.id === effort.id && item.name === effort.name &&
+            (effort.description === undefined || item.description === undefined || item.description === effort.description))))) return undefined
+      reasoning = reasoning
+        ? { ...declared, efforts: declared.efforts.map((effort) => ({
+          ...effort,
+          ...(reasoning.efforts.find((item) => item.id === effort.id)?.description === undefined
+            ? {}
+            : { description: reasoning.efforts.find((item) => item.id === effort.id)?.description })
+        })) }
+        : declared
     }
+    if (entry.input_modalities !== undefined) {
+      if (!Array.isArray(entry.input_modalities) || entry.input_modalities.length === 0 ||
+          entry.input_modalities.some((item) => item !== 'text' && item !== 'image') ||
+          new Set(entry.input_modalities).size !== entry.input_modalities.length) return undefined
+      inputModalities = [...entry.input_modalities]
+      if (entry.capabilities.vision !== undefined && entry.capabilities.vision !== inputModalities.includes('image')) return undefined
+    }
+  } catch {
+    // Reject invalid capability declarations; parseModels reports the invalid catalog.
+    return undefined
   }
   seen.add(entry.id)
   const usage = isObject(entry.usage) ? parseUsageLenient(entry.usage) : undefined
+  const contextWindow = optionalPositiveInteger(entry.context_window) ??
+    optionalPositiveInteger(entry.contextWindow) ??
+    optionalPositiveInteger(entry.capabilities.context_window) ??
+    optionalPositiveInteger(entry.capabilities.contextWindow)
+  const maxTokens = optionalPositiveInteger(entry.max_tokens) ??
+    optionalPositiveInteger(entry.maxTokens) ??
+    optionalPositiveInteger(entry.capabilities.max_tokens) ??
+    optionalPositiveInteger(entry.capabilities.maxTokens)
+  const pricingHint = parsePricingHint(entry.pricing_hint)
   return {
     id: entry.id,
     object: typeof entry.object === 'string' && entry.object.length > 0 ? entry.object : 'model',
@@ -215,13 +271,24 @@ function parseModelEntry(entry, seen) {
     owned_by: typeof entry.owned_by === 'string' && entry.owned_by.length > 0 ? entry.owned_by : 'bisheng',
     display_name: typeof entry.display_name === 'string' && entry.display_name.length > 0 ? entry.display_name : entry.id,
     ...(reasoning === undefined ? {} : { reasoning }),
+    ...(typeof entry.slug === 'string' && entry.slug.trim() ? { slug: entry.slug.trim() } : {}),
+    ...(contextWindow && contextWindow > 0 ? { context_window: contextWindow } : {}),
+    ...(maxTokens && maxTokens > 0 ? { max_tokens: maxTokens } : {}),
+    ...(inputModalities === undefined ? {} : { input_modalities: inputModalities }),
+    ...(entry.supported_reasoning_levels === undefined ? {} : {
+      supported_reasoning_levels: reasoning.efforts.map((effort) => ({ effort: effort.id, description: effort.name }))
+    }),
+    ...(entry.default_reasoning_level === undefined ? {} : { default_reasoning_level: reasoning.defaultEffort }),
     capabilities: {
       streaming: entry.capabilities.streaming,
       tools: entry.capabilities.tools,
-      vision: entry.capabilities.vision ?? false,
+      vision: inputModalities === undefined ? (entry.capabilities.vision ?? false) : inputModalities.includes('image'),
       reasoning_content: entry.capabilities.reasoning_content,
-      ...(entry.capabilities.responses === undefined ? {} : { responses: entry.capabilities.responses })
+      ...(entry.capabilities.responses === undefined ? {} : { responses: entry.capabilities.responses }),
+      ...(contextWindow && contextWindow > 0 ? { context_window: contextWindow } : {}),
+      ...(maxTokens && maxTokens > 0 ? { max_tokens: maxTokens } : {})
     },
+    ...(pricingHint ? { pricing_hint: pricingHint } : {}),
     ...(usage && usage.source !== 'unavailable' ? { usage } : {})
   }
 }
@@ -247,6 +314,10 @@ export function parseModelsLenient(value) {
     const parsed = parseModelEntry(entry, seen)
     return parsed ? [parsed] : []
   })
+}
+
+function optionalPositiveInteger(value) {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined
 }
 
 function optionalInteger(value) {
@@ -343,8 +414,7 @@ export async function requestJson(baseValue, path, options = {}) {
     allowInsecureLoopback: options.allowInsecureLoopback === true,
     allowInsecurePrivateHttp: options.allowInsecurePrivateHttp === true
   })
-  const endpoint = new URL(path, `${base}/`)
-  if (endpoint.origin !== base) throw new Error('Enterprise request left the confirmed platform origin.')
+  const endpoint = resolveEnterpriseUrl(path, base)
   const timeout = AbortSignal.timeout(options.timeoutMs ?? 15_000)
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
   let response

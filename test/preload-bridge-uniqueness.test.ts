@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 describe('desktop preload bridge', () => {
-  it('uses the shared theme-aware icons from the actual preload entry', () => {
-    const source = readFileSync(new URL('../src/preload/index.ts', import.meta.url), 'utf8')
+  it('uses the shared theme-aware icons from the desktop update UI preload module', () => {
+    const source = readFileSync(new URL('../src/preload/desktop-update-ui.ts', import.meta.url), 'utf8')
     expect(source).toContain("from './app-icon'")
     expect(source).toContain('createAppIcon(document)')
     expect(source).toContain('mountAppIconTheme(document, () => [content, aboutShadow])')
@@ -17,8 +17,8 @@ describe('desktop preload bridge', () => {
   })
 
   it('assembles the Work surface lease bridge exactly once', () => {
-    const index = readFileSync(new URL('../src/preload/index.ts', import.meta.url), 'utf8')
-    const bridge = readFileSync(new URL('../src/preload/work-deliverable-surface.ts', import.meta.url), 'utf8')
+    const index = readFileSync(new URL('../packages/dsh-desktop-enterprise/desktop/preload.ts', import.meta.url), 'utf8')
+    const bridge = readFileSync(new URL('../packages/dsh-desktop-enterprise/desktop/preload/work-deliverable-surface.ts', import.meta.url), 'utf8')
     expect(index.match(/exposeWorkDeliverableSurfaceBridge\(\)/g)).toHaveLength(1)
     expect(bridge).toContain("WORK_DELIVERABLE_SURFACE_BRIDGE = 'dshWorkDeliverableSurface'")
     expect(bridge.match(/ipcRenderer\.invoke\(/g)).toHaveLength(3)

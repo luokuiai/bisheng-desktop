@@ -12,6 +12,23 @@ import signed_test_downloads as downloads
 
 
 class SignedTestDownloads(unittest.TestCase):
+    def test_arm64_only_summary_verifies_only_selected_installers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            summary = directory / "summary"
+            with patch.dict(os.environ, {"DESKTOP_ARTIFACT_PREFIX": "luokui-ai", "GITHUB_STEP_SUMMARY": str(summary)}):
+                for name in ["luokui-ai-mac-arm64.dmg", "luokui-ai-windows-x64-setup.exe"]:
+                    (directory / name).write_bytes(b"installer")
+                with patch.object(downloads, "verify_download") as verify, patch.object(downloads, "build_test_changes", return_value=""):
+                    downloads.verify_and_summarize(directory, "all", "1.0.2", "owner/product", include_mac_x64=False)
+                self.assertEqual(verify.call_args_list, [
+                    call("https://modelscope.cn/models/owner/product/resolve/master/releases/test/1.0.2/luokui-ai-mac-arm64.dmg", 9),
+                    call("https://modelscope.cn/models/owner/product/resolve/master/releases/test/1.0.2/luokui-ai-windows-x64-setup.exe", 9),
+                ])
+                notes = summary.read_text(encoding="utf-8")
+                self.assertIn("Developer ID", notes)
+                self.assertNotIn("mac-x64", notes)
+
     def test_selected_installer_names_match_packager_and_summary(self):
         package = json.loads((Path(__file__).resolve().parents[1] / "package.json").read_text())
         mac_template = package["build"]["artifactName"]

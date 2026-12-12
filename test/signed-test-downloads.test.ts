@@ -24,6 +24,7 @@ it('checks installers after public metadata is available without a notification 
   expect(steps[index]?.if).toBe('success()')
   expect(steps[index]?.run).toContain('signed_test_downloads.py')
   expect(steps[index]?.env?.COPILOT_GITHUB_TOKEN).toBe('${{ secrets.MODELS_TOKEN }}')
+  expect(steps[index]?.env?.MAC_X64_ENABLED).toBe("${{ needs.macos-x64.result == 'success' }}")
   const tooling = steps.findIndex(step => step.name === 'Prepare Chinese test summary tooling')
   expect(tooling).toBeGreaterThan(-1)
   expect(tooling).toBeLessThan(index)

@@ -36,7 +36,8 @@ describe('TanTan-AI installation identity', () => {
       'utf8'
     )
 
-    expect(workflow).toContain('SMOKE_USERDATA: tantanai')
+    expect(workflow).toContain("SMOKE_USERDATA:")
+    expect(workflow).toContain("'tantanai'")
   })
 
   it('uses the new production directory even with old production data or a development override', async () => {

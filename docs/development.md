@@ -4,11 +4,11 @@ This guide covers local development, validation, patch maintenance, and target-n
 
 ## Prerequisites
 
-- Node.js 22 or later
+- Node.js matching Harness `engines.node`: `^24.22.3 || >=26.13.1` (Node 22, Node 25, and earlier 24/26 builds do not satisfy this range)
 - npm
 - macOS on Apple Silicon or Intel, or Windows x64
 
-This baseline pins `@deepseek-ai/dsh@0.2.1-rc.2`. Windows packages run Harness in Electron Node mode, while macOS uses an Electron UtilityProcess. Both are independent of the Node.js version used to run development commands.
+The runtime pins `@deepseek-ai/dsh@0.2.3-alpha.3`. In `upstream-baseline.json`, `dshVersion` tracks that runtime pin for lockfile validation; `commit` and `portedDshVersion` retain the native Desktop/Host source baseline at `9c2670d3bce5275e0d1610272958121af87787bb` (`0.2.2-rc.5`). A runtime dependency upgrade alone does not advance the native port baseline. P1 selectively ports authentication, quit inspection/confirmation, diagnostics, preload guards, update transport and release verification principles from alpha.3 commit `841f76d3c51966375ebed9b25512ebce4ac02079`; module `sourceCommit` and `sourceDshVersion` identify that reference without claiming a full shell sync. Existing module divergences retain the earlier product decisions. Shared source files require each participating module to list the exact file in `splitUpstream` and describe its part in `divergences`; accidental duplicates and module/skipped overlap remain errors. The diff CLI retains the global `--from`/`--to` comparison and separately reports selective port sources; it does not compute per-port changes from those sources. The official shell spawns the Host in Electron Node mode (`ELECTRON_RUN_AS_NODE=1`) on macOS and Windows. macOS uses the application Helper executable; Windows uses the application executable. The packaged Node version comes from Electron, separately from the Node.js used for development commands, and must pass the target-runtime verification before packaging.
 
 ## Local setup
 
@@ -21,7 +21,9 @@ npm run dev
 
 `npm ci` runs the repository's `postinstall` hook. It reapplies the tracked `patch-package` patches, installs DSH brand assets into the pinned Harness frontend, and installs Electron.
 
-The application icon sources are `build/app-icon.svg` (light/default) and `build/app-icon-dark.svg` (dark). After changing either, run `npm run icons:generate` manually and include the updated PNG, macOS ICNS, and Windows ICO files in the change. These icon files remain checked in as packaging inputs; ordinary builds consume them directly. Generation works on all build platforms without `iconutil`. The sidebar and default conversation mark select the installed light/dark icons through the Harness theme service. About and update dialogs follow the resolved `documentElement.style.colorScheme` published by the Harness layout presenter; no image theme token is provided for these preload-owned surfaces. Packaged desktop icons retain the default artwork. The wordmark remains a separate branding input.
+`npm run dev` prepares the Office runtime and templates, prepares PPT, then starts the Electron shell and Host. Unpackaged launches default to `<repository>/.build/office-runtime/primary-runtime`, the output of `office:prepare`; `DSH_DESKTOP_PRIMARY_RUNTIME_DIR` is optional and only needed to test a different runtime. Installed packages always use `Resources/office-runtime/primary-runtime` and ignore that development override.
+
+Development builds use the separate application name `DSH Desktop Dev` and the separate user-data directory `dsh-desktop-dev`, so they do not reuse production DSH Desktop data. Multiple development worktrees still share that development profile by default; avoid running them at the same time when testing profile, plugin, migration, or recovery changes.
 
 All installers, including `package:dev:*`, `package:test:*` and branch CI builds, use the application name `TanTan-AI`, application ID `com.tantanai.eai`, login protocol `tantanai://login`, and `tantanai` in the OS application-data directory. Installers share the release installation identity and Profile. Packaged development and test builds enable online updates through the enterprise address; unpackaged `npm run dev` remains unsupported for online updates and uses `tantanai-dev://login` with the isolated `tantanai-dev` data directory.
 
@@ -51,6 +53,27 @@ The desktop keeps the remote login, identity and cookie exchange; only the page 
 
 The main workspace entries open the corresponding registered plugins. The template directory also provides previews. The AI chat editor, session history, model catalog and task list use the active Profile. Account settings and workspace usage follow enterprise sign-in. For local acceptance, use the isolated development Profile described above.
 
+## Workbench package lifecycle
+
+Workbench Market resolves reviewed catalog targets, but delegates package installation,
+updates, selection switches, removal and runtime reconciliation to Plugin Manager.
+Its install records describe catalog provenance, not whether a plugin is running.
+The inventory endpoint returns Plugin Manager bundle and plugin snapshots; clients
+refresh them on `plugin-manager/changed` rather than treating saved sidebar entries
+or installed package files as proof of activation.
+
+Catalog installation requires the generation backend verified-install capability.
+The backend checks expected package name/version and registry integrity before
+publication; Release downloads retain SHA-256 validation. An unsupported backend
+refuses verified installation instead of falling back to unverified pnpm. Updates
+replace only the expected package and retain manager protections and rollback.
+
+Actual application results determine the next action: `applied`, `restart-required`,
+`failed`, `cancelled` or `overridden`. No static client/server package classifier
+drives these routes. The packaged HMR fallback reports `module-comparison` rather
+than claiming module replacement. This does not add unpublished local workbench
+identity support; registration and a mounted panel are separate acceptance stages.
+
 ## Validation
 
 Run the core checks before submitting a change:
@@ -76,17 +99,20 @@ Automatic fallback still happens only when Cloudflare fails to start. If a Cloud
 ## Project map
 
 ```text
-src/main/                 Electron main process and application orchestration
-src/main/runtime/         Harness process lifecycle and diagnostics
-src/main/state/           Profile consistency, repair, recovery, and Safe Mode
+src/main/shell/           Official Electron main process
+src/host/                 Harness child process, spawned with ELECTRON_RUN_AS_NODE
+src/main/profile/         Profile copy, generation projection, and plugin maintenance
+src/main/recovery/        Fatal reports, Safe Mode profile, and repair state
 src/main/mobile/          Paired phone bridge and optional Cloudflare tunnel
 src/main/update/          Installed-build update state and lifecycle
-src/preload/              Narrow renderer-to-main IPC and desktop UI seams
+src/preload/app.ts        Packaged preload
 src/shared/               Shared contracts and desktop menu definitions
 packages/                 Bundled desktop support packages
 patches/                  Reproducible patches for the pinned Harness packages
-build/                    Packaged HTML, icons, loaders, and Harness entry files
-scripts/                  Build, signing, metadata, and target verification tools
+build/                    Packaged HTML, icons, Office CLI, and pnpm invocation
+scripts/release/          Packaging, signing, notarization, and release assets
+scripts/ppt/              PPT runtime and template generation
+scripts/verify/           Target, package, and smoke checks
 test/                     Unit and source-contract regression coverage
 .github/workflows/        Native CI, signing, release, and publication workflows
 ```
@@ -94,6 +120,8 @@ test/                     Unit and source-contract regression coverage
 ## Maintaining upstream patches
 
 The desktop product intentionally reuses the upstream Harness UI. Desktop-specific provider onboarding, preset transfer, model selection, workspace, branding, and layout changes are captured under `patches/` rather than stored as untracked edits in `node_modules`.
+
+The `@deepseek-ai/dsh-host-open-in-app@0.2.1-rc.3` patch carries forward the V0.12.2 adaptation of [PR #709](https://github.com/dataelement/dsh-desktop/pull/709) for [#686](https://github.com/dataelement/dsh-desktop/issues/686), originally targeting `0.2.0-rc.2`. Detached external app launches remove inherited `ELECTRON_RUN_AS_NODE` names case-insensitively before merging the adapter's explicit environment. GitHub Desktop's Windows CLI adapter keeps its explicit Node mode; the shared subprocess scrub and internal runners remain unchanged. `test/open-in-app-environment.test.ts` exercises the installed bundle, emitted resolver, and host route; set `DSH_TEST_OPEN_IN_ELECTRON=1` to include native Electron checks with disposable data directories and no application window. Run these tests with standalone Node, not Electron in Node mode, because their Node child fixtures use `process.execPath`. Remove the patch when the pinned upstream package provides equivalent behavior in both artifacts. Validate native Windows Open In when replaying or retiring it.
 
 When upgrading Harness:
 
@@ -103,6 +131,8 @@ When upgrading Harness:
 4. Regenerate the relevant `patch-package` patches.
 5. Run the full automated suite.
 6. Start the real app and exercise every affected user flow.
+
+The `node-pty@1.2.0-beta.15` helper-path patch retains the #615/#646 correction alongside the external-helper support: only complete `app.asar` and `node_modules.asar` path segments map to their unpacked siblings, and already-unpacked paths remain unchanged. Keep the resolution order (explicit `DSH_NODE_PTY_SPAWN_HELPER`, executable sibling, default module-relative helper). Remove this part of the patch only when the pinned upstream version preserves these behaviors and passes both `test/node-pty-helper-path.test.ts` (actual module evaluation with a recorded native call) and `test/node-pty-asar-layout.test.ts` (real macOS PTY in archived and already-unpacked layouts, with default and external helpers). The path tests do not replace the native or installed-application checks.
 
 ## Packaging
 
@@ -124,7 +154,7 @@ npm run package:win -- --ENTERPRISE_PLATFORM_ORIGIN=https://platform.example.com
 
 The build accepts HTTPS or HTTP on a supported private IP address, with an optional port and trailing slash. Private HTTP keeps the trusted-source confirmation. Credentials, paths, query strings, fragments and values other than lowercase `true` or `false` for `DESKTOP_TEST` fail the build. Each build uses its own arguments. The packaged app has no launch-time setup step. To migrate from `enterprise-login.config.json` or the JSON formerly stored as `BISHENG_ENTERPRISE_LOGIN_CONFIG`, pass its `platformOrigin` as `--ENTERPRISE_PLATFORM_ORIGIN`. Retire those inputs and the previous `BISHENG_ENTERPRISE_PLATFORM_ORIGIN` environment setting.
 
-The GitHub packaging workflows read the repository Actions variable `ENTERPRISE_PLATFORM_ORIGIN` and pass it to the application build. Leave it unset to keep the editable sign-in address. A nonempty value is validated by the same build-argument rules and fails the build when invalid.
+The DTT GitHub packaging workflows (`desktop-build.yml` and `release.yml`) read the repository Actions variable `ENTERPRISE_PLATFORM_ORIGIN` and pass it to the application build. Leave it unset to keep the editable sign-in address. A nonempty value is validated by the same build-argument rules and fails the build when invalid.
 
 For macOS Apple Silicon and Intel, use `package:mac:arm64` and `package:mac:x64` with the same arguments. The Windows and macOS `package:test:*` commands also accept both arguments. `DESKTOP_TEST` sets address editability only. The original package commands select the artifact name, channel and updater policy. Existing builder arguments still work and follow npm's `--`, for example `--config.directories.output=dist-customer`. `npm run dev` keeps the editable sign-in form and the independent local web override above.
 
@@ -141,6 +171,11 @@ npm run package:mac:x64
 
 # Windows x64 NSIS installer, on a Windows x64 machine or runner
 npm run package:win
+
+# UOS V20 x86_64 / Linux x64 deb, on the target Linux machine
+npm run package:linux:x64
+# Separate development identity and profile
+npm run package:dev:linux:x64
 ```
 
 For a delivery-test installer, run the matching native command. These commands produce `*-delivery-test-*` artifacts in `dist-test` and disable the local enterprise web override; packaged builds still use the enterprise update source. Leave the origin unset for a blank editable address, or supply an origin with `--DESKTOP_TEST=true` to prefill it.
@@ -153,9 +188,15 @@ npm run package:test:win
 
 Do not invoke `electron-builder --win` from macOS or Linux for a distributable Windows package. The target verification scripts intentionally reject host/target mismatches.
 
-For local branch packages, use the corresponding `package:dev:*` command. All installers use app ID `com.tantanai.eai`; local macOS packages use ad-hoc signing and Windows NSIS installers are unsigned unless `DESKTOP_WINDOWS_SIGNING=certum` is set. CI branch packages use Developer ID signing and notarization on macOS, and every Windows package built from a branch push, tag or manual dispatch signs through Certum SimplySign and verifies the Authenticode signature. Pull-request builds stay unsigned and never receive the signing secrets. Windows resource editing remains enabled so the icon and product metadata are included. Apple certificate, notarization, and Windows UKey credentials are not required for local builds.
+Local macOS packages use ad-hoc signing. The DTT GitHub workflows use Developer ID signing and notarization for macOS, including development builds. DTT Windows packages from eligible pushes, tags and manual runs use Certum SimplySign and verify Authenticode before upload. DTT pull requests and local packages use the unsigned default unless an authorized local signing build enables `DESKTOP_WINDOWS_SIGNING=certum`. Both paths retain icon and product metadata. The separate BiSheng release workflow uses SafeNet signing.
 
-Packages run Harness and package commands through the packaged Electron runtime (a utility process and the Helper in Node mode on macOS, the executable in Node mode on Windows); no standalone `node_modules/node` may be present under `app.asar.unpacked`. Verify the packaged native-module, pnpm and Harness smokes, then the final installer's separate installed-app smoke before handoff. Office preparation is included in dev, build and test: it fetches hash-locked native Python and wheels into `.build/office-runtime`, outside ASAR, and ships no second Node runtime. See [Office runtime](office-runtime.md). The locked Electron 43.0.0 must remain compatible with the native loader: `scripts/verify-target.mjs` fails packaging when Electron in Node mode cannot load it, and changing Electron still requires a new Windows package qualification. Before packaging, `node scripts/probe-electron-node-runtime.mjs` boots Harness from the repository through Electron Node mode with a disposable `DSH_HOME` and checks an authenticated HTTP response; the Windows CI job runs it on every build.
+For local development packages, use the corresponding `package:dev:*` command. Packaged macOS builds launch Harness in an Electron utility process and run package commands through the Helper in Node mode. Windows uses the packaged Electron executable in Node mode. No standalone `node` executable is shipped under `app.asar.unpacked`. Office preparation in dev, build and test places hash-locked Python and wheels in `.build/office-runtime`, outside ASAR. See [Office runtime](office-runtime.md). With the pinned Electron 44.7.0, `scripts/verify/verify-target.mjs` checks that Electron can load the Harness native loader before packaging. The optional source diagnostic `node scripts/verify/probe-electron-node-runtime.mjs` starts a built Host in Electron Node mode with a disposable Profile and checks an authenticated HTTP response. After packaging, verify the packaged native bindings, pnpm and Harness, and verify the installed release on its target system.
+
+Linux packaging is currently a local, target-native qualification path, not part of the macOS/Windows release workflow. UOS V20 must allow the downloaded build tools and locally built ELF files to execute under its application policy. Keep Chromium sandboxing enabled; do not use `--no-sandbox` or disable system-wide security to get a passing build. If a verified tool exits before initialization, collect read-only mapping evidence with `python3 scripts/verify/probe-linux-exec-policy.py /path/to/tool /bin/ls`. A successful read mapping paired with an executable mapping returning `EPERM`, while a trusted system ELF succeeds, indicates an execution-policy boundary; it does not identify the rejecting policy by itself. Ask the administrator to approve the toolchain using the organization's supported process and retain the audit evidence. Do not copy integrity attributes from trusted programs or alter ELF verification settings.
+
+For a VM without a working GLES context, run the opt-in navigation qualification with `DISPLAY=:0 DSH_NAVIGATION_SOFTWARE_RENDERING=1 node scripts/verify/verify-desktop-navigation.mjs` under the desktop session authority. This adds only `--disable-gpu`, retains renderer sandboxing, and qualifies software rendering rather than the default GPU path. A failed default GPU probe must still be reported.
+
+Linux uses the same 40 DIP caption, native window-control overlay and 应用 / 编辑 menus as Windows, with manual deb upgrades; automatic update/application rollback remains unsupported. The locked LibreOfficeKit uses its bundled WASM engine on Linux when no compatible native engine is installed. Qualification must execute the same packaged Harness, terminal, PPT and Office afterPack gates, then install and launch the deb in a disposable test environment. A generated deb alone is not evidence of successful UI activation or model requests.
 
 DTT macOS releases and pushes to `dtt-develop` or `dtt` use the CI signing policy in the [release runbook](release-runbook.md). A local build or pull-request check is not formal release evidence.
 
@@ -165,3 +206,7 @@ DTT macOS releases and pushes to `dtt-develop` or `dtt` use the CI signing polic
 - Preserve unrelated worktree changes.
 - Keep temporary research, local reports, and internal working documents under the ignored `doc/` directory.
 - Update all localized README files when changing user-visible facts.
+
+### Optional workbench shell audit
+
+The `@deepseek-ai/dsh-web-frontend@0.2.1-rc.3` patch carries forward #762: the shell audit exempts only manifest-declared optional workbench entries present in the recorded failure snapshot. Required and unknown entries remain fatal, and failure diagnostics remain available. The rc.3 shell still performs the conflicting audit, so the rc.2 patch is ported to its current asset rather than retired. `test/client-shell-failure-isolation.test.ts` executes the pinned shell boot, audit and mount functions with their real Cordis dependency closure. Remove this patch when upstream provides equivalent isolation and required-entry handling.

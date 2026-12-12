@@ -1,13 +1,14 @@
 import { join } from 'node:path'
 import { realpath } from 'node:fs/promises'
 import { registerAssistantIdentity } from './assistant-identity.js'
-import { completionProjection } from './completion-projection.js'
 import { registerTodoReconciliation } from './todo-reconciliation.js'
+import { registerDesktopBootRoute } from './boot.js'
+import { repairPresetDefinition } from './repair-preset.js'
 
-/** Desktop completion facts share Harness's authenticated, reconnecting control stream. */
-export const inject = ['sessionProjections']
-export function apply(ctx) {
-  ctx.sessionProjections.register(completionProjection)
+/** The registry and tools belong to the existing Harness runtime. */
+export const inject = ['agentPresets', 'sessionProjections']
+export async function apply(ctx) {
+  registerDesktopBootRoute(ctx)
   registerTodoReconciliation(ctx)
   ctx.inject(['systemPrompt'], registerAssistantIdentity)
   ctx.inject(['connection', 'workspaceRegistry'], (scope) => {
@@ -36,4 +37,6 @@ export function apply(ctx) {
       }
     })
   })
+  const dispose = await ctx.agentPresets.register(repairPresetDefinition())
+  ctx.effect(() => dispose)
 }

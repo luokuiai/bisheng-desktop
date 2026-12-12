@@ -6,8 +6,86 @@ window.__ModuleLoader__.load({
     Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' })
 
     const React = require('react')
-    const { Menu, MenuItemButton, Modal, Button, Tooltip, ReferenceIconRegular, IconPanelLeftOutlineRegular, IconNewChatOutlineRegular, IconSearchOutlineRegular, IconUsersOutlineRegular, IconChevronLeftOutlineRegular } = require('@deepseek-ai/dsh-client-ui-primitives')
+    const { Menu, MenuItemButton, Modal, Button, Tooltip, ReferenceIconRegular, IconPanelLeftOutlineRegular, IconNewChatOutlineRegular, IconSearchOutlineRegular, IconUsersOutlineRegular, IconChevronLeftOutlineRegular } = require('@deepseek-ai/dsh-client-ui-primitives/client')
 
+    // Small presentation-only primitives shared by PPT and native Office templates.
+    // Callers own file import, persistence, translations and template state.
+    const templateElement = React.createElement
+    function TemplateIcon({ name }) {
+      const paths = name === 'create' ? ['m4 20 11-11 3 3L7 23z', 'm14 10 3 3', 'M6 3v4M4 5h4M18 2v4M16 4h4M21 8v4M19 10h4']
+        : name === 'edit' ? ['m15 4 5 5', 'M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z']
+        : name === 'delete' ? ['M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7'] : ['m6 6 12 12M6 18 18 6']
+      return templateElement('svg', { width: name === 'create' ? 28 : 16, height: name === 'create' ? 28 : 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.65, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+        ...paths.map((d, key) => templateElement('path', { key, d })))
+    }
+    function TemplateCreateButton({ label, hint, disabled, onClick }) {
+      return templateElement('button', { type: 'button', className: 'dsh-template-create', disabled, title: hint, onClick }, templateElement(TemplateIcon, { name: 'create' }), templateElement('span', null, label))
+    }
+    function TemplateCardActions({ busy, editLabel, deleteLabel, onEdit, onDelete }) {
+      return templateElement('div', { className: 'dsh-template-actions' },
+        templateElement('button', { type: 'button', disabled: busy, title: editLabel, 'aria-label': editLabel, onClick: onEdit }, templateElement(TemplateIcon, { name: 'edit' })),
+        templateElement('button', { type: 'button', disabled: busy, title: deleteLabel, 'aria-label': deleteLabel, onClick: onDelete }, templateElement(TemplateIcon, { name: 'delete' })))
+    }
+    function TemplateManagementDialog({ deleting, name, description, onNameChange, onDescriptionChange, onSave, onDelete, onRequestDelete, onClose, onCancelDelete, busy, error, t }) {
+      const dialog = React.useRef(null), first = React.useRef(null), title = React.useId()
+      React.useLayoutEffect(() => {
+        const node = dialog.current
+        node.showModal(); first.current?.focus()
+        return () => { if (node.open) node.close() }
+      }, [])
+      React.useLayoutEffect(() => { first.current?.focus() }, [deleting])
+      const close = () => { if (!busy) onClose() }
+      const button = (label, onClick, props = {}) => templateElement('button', { type: 'button', disabled: busy, onClick, ...props }, label)
+      return templateElement('dialog', { ref: dialog, className: 'dsh-template-dialog', 'aria-modal': true, 'aria-labelledby': title,
+        onCancel: event => { event.preventDefault(); close() },
+        onClick: event => {
+          if (event.target !== event.currentTarget) return
+          const rect = event.currentTarget.getBoundingClientRect()
+          if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close()
+        },
+        onKeyDown: event => {
+          if (event.key !== 'Tab') return
+          const fields = [...event.currentTarget.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled)')]
+          const first = fields[0], last = fields.at(-1)
+          if (!first) { event.preventDefault(); return }
+          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+        } },
+        templateElement('header', null, templateElement('h2', { id: title }, t(deleting ? 'deleteTitle' : 'editTitle')),
+          templateElement('button', { type: 'button', className: 'dsh-template-close', disabled: busy, 'aria-label': t('close'), onClick: close }, templateElement(TemplateIcon, { name: 'close' }))),
+        deleting ? templateElement('div', { className: 'dsh-template-fields' },
+          templateElement('p', { className: 'dsh-template-delete-copy' },
+            templateElement('bdi', null, name), templateElement('br'), t('deleteHint')),
+          error ? templateElement('div', { role: 'alert', className: 'dsh-template-error' }, error) : null,
+          templateElement('footer', null, button(t('cancel'), onCancelDelete ?? close, { ref: first }), button(t(busy ? 'processing' : 'confirmDelete'), onDelete)))
+        : templateElement('form', { 'aria-busy': busy, onSubmit: event => { event.preventDefault(); if (!busy && name.trim()) onSave() } },
+          templateElement('label', null, t('name'), templateElement('input', { ref: first, value: name, maxLength: 80, required: true, disabled: busy, autoComplete: 'off', onChange: event => onNameChange(event.target.value) })),
+          templateElement('label', null, t('description'), templateElement('textarea', { value: description, maxLength: 1000, disabled: busy, placeholder: t('descriptionPlaceholder'), onChange: event => onDescriptionChange(event.target.value) })),
+          error ? templateElement('div', { role: 'alert', className: 'dsh-template-error' }, error) : null,
+          templateElement('footer', null, button(t('delete'), onRequestDelete), templateElement('button', { type: 'submit', disabled: busy || !name.trim() }, t(busy ? 'processing' : 'update')))))
+    }
+    const templateControlsCss = `
+.dsh-template-create{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;aspect-ratio:16/9;width:100%;padding:20px;border:2px solid transparent;border-radius:14px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;cursor:pointer;transition:background .15s,color .15s}
+.dsh-template-create:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 10%,var(--dsw-alias-bg-base));color:var(--dsw-alias-label-primary)}
+.dsh-template-create:disabled{opacity:.55;cursor:default}
+.dsh-template-actions{position:absolute;top:8px;right:8px;display:flex;gap:4px;z-index:2;opacity:0;pointer-events:none;transition:opacity .12s}
+[data-template-card]:hover .dsh-template-actions,[data-template-card]:focus-within .dsh-template-actions{opacity:1;pointer-events:auto}
+.dsh-template-actions button{display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary-foreground) 15%,transparent);border-radius:7px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 80%,transparent);color:var(--dsw-alias-label-primary-foreground);cursor:pointer;backdrop-filter:blur(8px)}
+.dsh-template-actions button:hover{background:var(--dsw-alias-label-primary)}.dsh-template-actions button:disabled{opacity:.5;cursor:default}
+.dsh-template-dialog{box-sizing:border-box;width:min(560px,calc(100vw - 40px));max-height:calc(100dvh - 48px);margin:auto;padding:26px;border:1px solid var(--dsw-alias-border-l2-darkmode-thin);border-radius:20px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;box-shadow:0 24px 80px color-mix(in srgb,var(--dsw-alias-label-primary) 20%,transparent);overflow-y:auto;overscroll-behavior:contain}
+.dsh-template-dialog::backdrop{background:color-mix(in srgb,var(--dsw-alias-label-primary) 50%,transparent)}
+.dsh-template-dialog header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:26px}.dsh-template-dialog h2{margin:0;font-size:18px;line-height:26px;font-weight:600}
+.dsh-template-dialog .dsh-template-close{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.dsh-template-dialog form,.dsh-template-fields{display:grid;gap:22px}.dsh-template-dialog label{display:grid;gap:9px;color:var(--dsw-alias-label-secondary);font-size:14px;line-height:20px}
+.dsh-template-dialog input,.dsh-template-dialog textarea{box-sizing:border-box;width:100%;margin:0;padding:12px 14px;border:1px solid transparent;border-radius:12px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:21px}.dsh-template-dialog textarea{min-height:112px;resize:vertical;max-height:260px}.dsh-template-dialog input::placeholder,.dsh-template-dialog textarea::placeholder{color:var(--dsw-alias-label-tertiary)}
+.dsh-template-dialog footer{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:4px}.dsh-template-dialog footer button{min-height:38px;padding:8px 16px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);border-radius:10px;font:inherit;font-size:14px;line-height:20px;cursor:pointer;transition:transform 120ms cubic-bezier(.23,1,.32,1)}
+.dsh-template-dialog :disabled{cursor:default;opacity:.55}.dsh-template-delete-copy{margin:0 0 26px;color:var(--dsw-alias-label-secondary);font-size:14px;line-height:1.65;overflow-wrap:anywhere}.dsh-template-error{margin:0;padding:10px 12px;border-radius:10px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.dsh-template-create:focus-visible,.dsh-template-actions button:focus-visible,.dsh-template-dialog :is(button,input,textarea):focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
+@media(hover:none){.dsh-template-actions{opacity:1;pointer-events:auto}}@media(hover:hover) and (pointer:fine){.dsh-template-dialog button:hover:not(:disabled){filter:brightness(.94)}.dsh-template-dialog .dsh-template-close:hover{background:var(--dsw-alias-interactive-bg-hover)}}@media(prefers-reduced-motion:reduce){.dsh-template-create,.dsh-template-actions,.dsh-template-dialog footer button{transition:none}}
+`
+    const TemplateLibraryControls = { CreateButton: TemplateCreateButton, CardActions: TemplateCardActions, ManagementDialog: TemplateManagementDialog }
+
+    // Tight bounds of the mark inside its 1000x1000 source artwork.
     // luokui-ui:list-section:start
     /** A host can inject its own React runtime (including classic script loaders). */
     function createListSection(h) {
@@ -106,11 +184,12 @@ window.__ModuleLoader__.load({
         : React.createElement(IconUsersOutlineRegular, { size: 16 })
     }
 
-    function WorkThinkingStatus({ navigation, elapsedLabel, fallback, t }) {
+    function WorkThinkingStatus({ navigation, elapsedLabel, fallback, t, turn }) {
       const inWork = React.useSyncExternalStore(navigation.subscribe, () => navigation.snapshot().workspacePath === '/chat')
       const controls = useChatControls(inWork)
-      if (!inWork || !controls) return fallback
-      return React.createElement(controls.ChatThinking, { label: t('workThinking'), elapsedLabel })
+      if (!inWork || !controls) return fallback ?? null
+      if (turn && !turn.running) return null
+      return React.createElement(controls.ChatThinking, { label: t('workThinking'), elapsedLabel: elapsedLabel ?? turn?.elapsedLabel })
     }
 
     function WorkComposerDecoration({ navigation, running }) {
@@ -134,7 +213,7 @@ window.__ModuleLoader__.load({
         void workModelPickerRequest.then(module => { if (active && module) setPicker(() => module.WorkModelPicker) })
         return () => { active = false }
       }, [inWork, Picker])
-      if (!inWork) return fallback
+      if (!inWork || !Array.isArray(props.groups)) return fallback ?? null
       const groups = props.groups.filter(group => !group.id?.startsWith('local-') ||
         !group.models.some(model => model.id === 'default' && model.name === 'CLI default'))
       const hasAgentRoutes = groups.length !== props.groups.length
@@ -147,17 +226,20 @@ window.__ModuleLoader__.load({
       return hasAgentRoutes ? null : fallback
     }
 
-    function ChatSidebarContent({ navigation, defaultContent, renderContent, renderNewSession, renderWorkspaces, renderSettings, panels, renderPanelIcon, selectPanel }) {
+    function ChatSessionAction({ navigation, wide, fallback, t, shortcutKeys }) {
       const isChat = React.useSyncExternalStore(navigation.subscribe, () => navigation.snapshot().workspacePath === '/chat')
       const controls = useChatControls(isChat)
-      React.useLayoutEffect(() => {
-        navigation.setWorkspacePanelSource(panels, renderPanelIcon, selectPanel)
-      }, [navigation, panels, renderPanelIcon, selectPanel])
-      return isChat ? renderContent(React.createElement(React.Fragment, null,
-        React.createElement('div', { className: 'dshChatSidebarNew' },
-          renderNewSession(controls ? props => React.createElement(controls.ChatNewSession, props) : undefined)),
-        React.createElement('div', { className: 'dshChatWorkspaceList' }, renderWorkspaces()),
-        React.createElement('div', { hidden: true }, renderSettings?.()))) : defaultContent
+      if (!isChat) return fallback
+      return React.createElement('div', { className: 'dshChatSidebarNew' },
+        controls
+          ? React.createElement(controls.ChatNewSession, {
+              label: typeof fallback?.props?.children === 'string' ? fallback.props.children : t('newSession'),
+              ariaLabel: fallback?.props?.['aria-label'] || t('newSession'),
+              shortcut: fallback?.props?.['aria-keyshortcuts'],
+              shortcutKeys: shortcutKeys ?? fallback?.props?.shortcutKeys,
+              onClick: fallback?.props?.onClick ?? (() => navigation.startSession?.())
+            })
+          : fallback)
     }
 
     function ChatSidebarSearch({ fallback, t, ...props }) {
@@ -177,146 +259,6 @@ window.__ModuleLoader__.load({
         HeroAgents: showArt ? controls?.HeroAgents : undefined
       })
       return React.createElement('span', { 'data-dsh-welcome-title': true }, state.navigation?.branding?.welcomeMessage || t('welcomeMessage'))
-    }
-
-    const LOCAL_OPEN_NS = 'desktop.localOpen'
-    const LOCAL_OPEN_COPY = {
-      zh: {
-        label: '用本地应用打开',
-        pending: '正在打开…',
-        revealedDarwin: '已在访达中显示',
-        revealedWindows: '已在文件资源管理器中显示',
-        revealedOther: '已在文件管理器中显示',
-        failed: '无法用本地应用打开'
-      },
-      en: {
-        label: 'Open with local app',
-        pending: 'Opening…',
-        revealedDarwin: 'Shown in Finder',
-        revealedWindows: 'Shown in File Explorer',
-        revealedOther: 'Shown in the file manager',
-        failed: 'Could not open with a local app'
-      }
-    }
-    // macOS Archive Utility extracts a zip and then closes, so a successful
-    // default open looks like a no-op. Revealing the archive keeps a visible result.
-    const ARCHIVE_EXTENSIONS = new Set(['zip', '7z', 'rar', 'tar', 'gz', 'tgz', 'bz2'])
-
-    function isArchivePath(absolutePath) {
-      if (typeof absolutePath !== 'string' || absolutePath.length === 0) return false
-      const name = absolutePath.replace(/\\/g, '/').split('/').pop()?.toLowerCase() ?? ''
-      const dot = name.lastIndexOf('.')
-      if (dot < 0 || dot === name.length - 1) return false
-      return ARCHIVE_EXTENSIONS.has(name.slice(dot + 1))
-    }
-
-    function revealedCopyKey() {
-      const platform = document.documentElement?.dataset?.platform
-      if (platform === 'darwin') return 'revealedDarwin'
-      if (platform === 'windows') return 'revealedWindows'
-      return 'revealedOther'
-    }
-
-    function feedbackMessage(reason) {
-      if (typeof reason === 'string') return reason.trim()
-      if (reason instanceof Error) return reason.message.trim()
-      if (reason && typeof reason === 'object' && typeof reason.message === 'string') {
-        return reason.message.trim()
-      }
-      return ''
-    }
-
-    function OpenUnpreviewableFile({ absolutePath, openWorkspacePath, t }) {
-      const [phase, setPhase] = React.useState('idle')
-      const [feedback, setFeedback] = React.useState(null)
-      const alive = React.useRef(true)
-      const generation = React.useRef(0)
-      const timer = React.useRef(0)
-      const copy = (key) => t(key)
-      React.useEffect(() => {
-        setPhase('idle')
-        setFeedback(null)
-        return () => {
-          generation.current += 1
-          window.clearTimeout(timer.current)
-        }
-      }, [absolutePath])
-      React.useEffect(() => {
-        alive.current = true
-        return () => {
-          alive.current = false
-        }
-      }, [])
-      const label = phase === 'pending' ? copy('pending') : copy('label')
-      return React.createElement(
-        'div',
-        { 'data-textpreview-open-local-wrap': true },
-        React.createElement('button', {
-          type: 'button',
-          'data-textpreview-open-local': true,
-          'aria-busy': phase === 'pending' || undefined,
-          disabled: phase === 'pending',
-          onClick: () => {
-            if (phase === 'pending') return
-            const ticket = generation.current + 1
-            generation.current = ticket
-            window.clearTimeout(timer.current)
-            setFeedback(null)
-            setPhase('pending')
-            const request = isArchivePath(absolutePath)
-              ? { path: absolutePath, action: 'reveal' }
-              : { path: absolutePath }
-            let opened
-            try {
-              opened = openWorkspacePath(request)
-            } catch (reason) {
-              if (!alive.current || generation.current !== ticket) return
-              setPhase('idle')
-              setFeedback({
-                kind: 'error',
-                message: feedbackMessage(reason) || copy('failed')
-              })
-              return
-            }
-            void Promise.resolve(opened).then((result) => {
-                if (!alive.current || generation.current !== ticket) return
-                if (result && result.ok === false) {
-                  setPhase('idle')
-                  setFeedback({
-                    kind: 'error',
-                    message: feedbackMessage(result.error) || copy('failed')
-                  })
-                  return
-                }
-                setPhase('idle')
-                if (!isArchivePath(absolutePath)) return
-                setFeedback({ kind: 'success', message: copy(revealedCopyKey()) })
-                timer.current = window.setTimeout(() => {
-                  if (!alive.current || generation.current !== ticket) return
-                  setFeedback((current) => current && current.kind === 'success' ? null : current)
-                }, 2000)
-              }, (reason) => {
-                if (!alive.current || generation.current !== ticket) return
-                setPhase('idle')
-                setFeedback({
-                  kind: 'error',
-                  message: feedbackMessage(reason) || copy('failed')
-                })
-              })
-          }
-        },
-          React.createElement('span', { 'data-textpreview-open-local-label': true }, label),
-          React.createElement('span', {
-            'data-textpreview-open-local-sizer': true,
-            'aria-hidden': 'true'
-          }, copy('label'))
-        ),
-        feedback && React.createElement('span', {
-          role: feedback.kind === 'error' ? 'alert' : 'status',
-          'data-textpreview-open-local-feedback': true,
-          'data-kind': feedback.kind
-        }, feedback.message)
-      )
     }
 
     const DELETE_SESSION_NS = 'dsh-desktop-delete-session'
@@ -404,15 +346,15 @@ window.__ModuleLoader__.load({
       }, label)
     }
 
-    function UnreadSessionMenuItem({ sessionId, unread, onUnreadChange, useMenuOpenState }) {
+    const UNREAD_SESSION_NS = 'dsh-desktop-unread-session'
+    function UnreadSessionMenuItem({ sessionId, unread, onUnreadChange, useMenuOpenState, t }) {
       const [, setMenuOpen] = useMenuOpenState()
-      const chinese = document.documentElement.lang?.toLowerCase().startsWith('zh')
       return React.createElement(MenuItemButton, {
         onSelect: () => {
           setMenuOpen(false)
           onUnreadChange(sessionId, !unread)
         }
-      }, unread ? (chinese ? '标为已读' : 'Mark as read') : (chinese ? '标为未读' : 'Mark as unread'))
+      }, t(unread ? 'markRead' : 'markUnread'))
     }
 
     const CLOUD_DELETE_NS = 'desktop.cloudChatDelete'
@@ -1517,7 +1459,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       return React.createElement(DesktopModes, { navigation, ...props })
     }
 
-    function DesktopModes({ work, rightbarWidth, resizeHandle, navigation, t, locale, slots, shortcuts, botSidebarText }) {
+    function DesktopModes({ work, columns, rightbarWidth, resizeHandle, navigation, t, locale, slots, shortcuts, botSidebarText }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
       const { mode, settingsOpen, settingsSurface } = state
       const inChatWorkspace = state.workspacePath === '/chat'
@@ -1803,7 +1745,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         }, React.createElement('p', { className: 'dshChatSignInDescription' }, t('signInDescription'))),
         showLegacyModePicker && React.createElement('header', { className: 'dshModesHeader' },
           React.createElement(ModeTabs, { mode, select: navigation.choose, t, onAnimate: setAnimateWork })),
-        React.createElement('section', { ref: workSeat, id: 'dsh-panel-work', role: 'tabpanel', 'aria-label': t('work'), hidden: !workVisible, className: 'dshModeBody dshWorkContent', 'data-reveal-controls': animateWork, onTransitionEnd: event => { if (event.propertyName === 'clip-path') setAnimateWork(false) }, style: { '--dsh-work-rightbar-width': `${rightbarWidth ?? 0}px` } },
+        React.createElement('section', { ref: workSeat, id: 'dsh-panel-work', role: 'tabpanel', 'aria-label': t('work'), hidden: !workVisible, className: 'dshModeBody dshWorkContent', 'data-reveal-controls': animateWork, onTransitionEnd: event => { if (event.propertyName === 'clip-path') setAnimateWork(false) }, style: { '--dsh-work-rightbar-width': `${rightbarWidth ?? 0}px`, ...(columns ? { '--dsh-work-columns': columns } : {}) } },
           React.createElement('span', { className: 'dshWorkspacePageDrag', 'aria-hidden': true }), work, resizeHandle),
         workspaceView && React.createElement(WorkspaceView, { navigation, path: state.workspacePath, arrival, t }),
         state.remotePageId && React.createElement('section', {
@@ -2146,7 +2088,15 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       })
     }
 
-    function PrimaryNavigation({ wide, renderAction, panels, selectPanel, renderPanelIcon, navigation, botNavigation, t }) {
+    function PrimaryNavigation({ wide, renderAction, panels, selectPanel, renderPanelIcon, renderFactorySlot, navigation, botNavigation, t }) {
+      const panelIcon = id => typeof renderFactorySlot === 'function'
+        ? renderFactorySlot('sidebar.panel.icon', { id, size: wide ? 16 : 18, active: false })
+        : renderPanelIcon(id)
+      React.useLayoutEffect(() => {
+        navigation.setWorkspacePanelSource?.(panels, id => typeof renderFactorySlot === 'function'
+          ? renderFactorySlot('sidebar.panel.icon', { id, size: 16, active: false })
+          : renderPanelIcon(id), selectPanel)
+      }, [navigation, panels, renderFactorySlot, renderPanelIcon, selectPanel])
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
       const { entry: botEntry, action: botAction } = useBotReturn(botNavigation)
       const botSurface = botAction ?? EMPTY_BOT_SOURCE
@@ -2177,7 +2127,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       const morePanels = panels.filter(panel => panel.id !== 'plugins')
       const items = orderNavigationItems([
         ...entries.map(entry => ({ id: `web:${entry.id}`, label: entry.label, icon: React.createElement(NavigationIcon, { id: entry.id }) })),
-        ...morePanels.map(panel => ({ id: `local:${panel.id}`, label: panel.label, icon: renderPanelIcon(panel.id) })),
+        ...morePanels.map(panel => ({ id: `local:${panel.id}`, label: panel.label, icon: panelIcon(panel.id) })),
         ...(botVisible ? [{ id: BOT_RETURN_ID, label: t('multiAgentCollaboration'), icon: React.createElement(IconUsersOutlineRegular, { size: wide ? 16 : 18 }) }] : [])
       ], order)
       const visible = items.slice(0, VISIBLE_NAVIGATION_COUNT)
@@ -2218,7 +2168,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         }
       }
       return React.createElement('nav', { className: 'dshPrimaryNavigation', 'data-wide': wide, 'aria-label': t('navigation') },
-        plugins && renderAction({ id: plugins.id, label: plugins.label, icon: renderPanelIcon(plugins.id), active: state.mode === 'work' && state.activePanelId === plugins.id, onClick: () => { setMenuOpen(false); navigation.select('work'); selectPanel(plugins.id) } }),
+        plugins && renderAction({ id: plugins.id, label: plugins.label, icon: panelIcon(plugins.id), active: state.mode === 'work' && state.activePanelId === plugins.id, onClick: () => { setMenuOpen(false); navigation.select('work'); selectPanel(plugins.id) } }),
         visible.map(item => React.createElement(React.Fragment, { key: item.id }, renderAction({ ...item, active: item.id === selectedId, onClick: () => openItem(item.id) }))),
         items.length > 0 && React.createElement(Menu, {
           open: !popupSidebarMenu && menuOpen, onClose: () => setMenuOpen(false), items: menuItems, autoFocus: true, dense: true,
@@ -2381,19 +2331,19 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         return () => style.remove()
       })
       ctx.slots.inject('sidebar.primaryNavigation', () => ctx.slots.register({ name: 'sidebar.primaryNavigation', id: 'desktop-primary-navigation', inject: () => ({ navigation, botNavigation, t: ctx.locale.bind(MODES_NS) }) }, PrimaryNavigation))
-      ctx.slots.inject('sidebar.content', () => ctx.slots.register({ name: 'sidebar.content', id: 'desktop-chat-sidebar', inject: () => ({ navigation }) }, ChatSidebarContent))
-      ctx.slots.inject('sidebar.workspaces.search', () => ctx.slots.register({
-        name: 'sidebar.workspaces.search', id: 'desktop-chat-search', locale: MODES_NS
+      ctx.slots.inject('sidebar.session.action', () => ctx.slots.register({ name: 'sidebar.session.action', id: 'desktop-chat-session-action', inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS) }) }, ChatSessionAction))
+      ctx.slots.inject('sidebar.quickSwitcher', () => ctx.slots.register({
+        name: 'sidebar.quickSwitcher', id: 'desktop-chat-search', priority: 10, locale: MODES_NS
       }, ChatSidebarSearch))
-      ctx.slots.inject('conversation.chat.runningStatus', () => ctx.slots.register({
-        name: 'conversation.chat.runningStatus', id: 'desktop-work-thinking',
+      ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({
+        name: 'conversation.chat.turnTail', id: 'desktop-work-thinking',
         inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS) })
       }, WorkThinkingStatus))
-      ctx.slots.inject('conversation.input.decoration', () => ctx.slots.register({
-        name: 'conversation.input.decoration', id: 'desktop-work-composer-decoration', inject: () => ({ navigation })
+      ctx.slots.inject('conversation.input.activity', () => ctx.slots.register({
+        name: 'conversation.input.activity', id: 'desktop-work-composer-decoration', priority: -10, inject: () => ({ navigation })
       }, WorkComposerDecoration))
-      ctx.slots.inject('conversation.input.model.picker', () => ctx.slots.register({
-        name: 'conversation.input.model.picker', id: 'desktop-work-model-picker',
+      ctx.slots.inject('conversation.input.model', () => ctx.slots.register({
+        name: 'conversation.input.model', id: 'desktop-work-model-picker', priority: 10,
         inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS) })
       }, WorkModelPickerSeat))
       ctx.slots.inject('sidebar.workspaces.title', () => ctx.slots.register({ name: 'sidebar.workspaces.title', inject: () => ({ t: ctx.locale.bind(MODES_NS) }) }, ({ flat, t }) => t(flat ? 'all' : 'projects')))
@@ -3802,6 +3752,28 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
      * new-session card uses the pinned module class instead of that later hook.
      */
     const UI_STYLE = `
+      /* Utilities own their button layout; leave other contributions unconstrained. */
+      [data-dsh-desktop-utilities] {
+        display:flex; align-items:center; flex-wrap:wrap; gap:4px; padding:4px;
+      }
+      [data-dsh-desktop-utilities][data-wide="false"] { flex-direction:column; padding-inline:0; }
+      [data-dsh-desktop-utilities] button {
+        box-sizing:border-box; appearance:none; -webkit-appearance:none;
+        display:inline-flex; align-items:center; justify-content:center; flex:none;
+        width:32px; height:32px; padding:0; border:0; border-radius:8px;
+        background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; cursor:pointer;
+      }
+      [data-dsh-desktop-utilities] button:hover:not(:disabled) {
+        background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-primary);
+      }
+      [data-dsh-desktop-utilities] button:focus-visible {
+        outline:2px solid var(--dsw-alias-state-business-primary); outline-offset:2px;
+      }
+      [data-dsh-desktop-utilities] button:disabled { opacity:.5; cursor:wait; }
+      [data-dsh-desktop-utilities] [role=alert] {
+        flex-basis:100%; min-width:0; overflow-wrap:anywhere; font-size:12px;
+        color:var(--dsw-alias-label-primary);
+      }
       /* App shell: the frame owns scrolling; never expose document scrollbars. */
       html, body {
         overflow: hidden;
@@ -4372,8 +4344,205 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       }
     `
 
+    const ENTERPRISE_NS = 'dsh-desktop-enterprise-entry'
+    function EnterpriseEntry({ t }) {
+      return React.createElement('a', {
+        href: 'https://dshdesktop.com/zh/enterprise/', target: '_blank', rel: 'noopener noreferrer',
+        'data-dsh-enterprise-entry': true
+      }, t('learnMore'), React.createElement('span', { 'aria-hidden': true }, ' ↗'))
+    }
+
+    const REPAIR_NS = 'dsh-desktop-repair'
+    function DesktopUtilityActions({ t, wide }) {
+      const [busy, setBusy] = React.useState(false)
+      // Internal messages are translated at render time; external diagnostics
+      // remain verbatim instead of becoming a stale translated state string.
+      const [error, setError] = React.useState(null)
+      const [connected, setConnected] = React.useState(false)
+      const mounted = React.useRef(true)
+      React.useEffect(() => {
+        mounted.current = true
+        const bridge = window.dshDesktop
+        const unsubscribe = bridge?.onMobileStatus?.(status => {
+          if (mounted.current) setConnected(status.connected === true)
+        })
+        void bridge?.getMobileStatus?.().then(status => {
+          if (mounted.current) setConnected(status.connected === true)
+        }).catch(() => { if (mounted.current) setError({ key: 'phoneFailed' }) })
+        return () => { mounted.current = false; unsubscribe?.() }
+      }, [t])
+      const bridge = window.dshDesktop
+      if (!bridge) return null
+      const open = async (operation) => {
+        if (busy) return
+        setBusy(true); setError(null)
+        try {
+          const result = await operation()
+          if (mounted.current && result?.ok === false) {
+            setError(typeof result.error === 'string' && result.error !== ''
+              ? { diagnostic: result.error }
+              : { key: 'failed' })
+          }
+        } catch (reason) {
+          if (mounted.current) setError({ diagnostic: reason instanceof Error ? reason.message : String(reason) })
+        } finally { if (mounted.current) setBusy(false) }
+      }
+      const icon = (kind) => React.createElement('svg', {
+        width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true
+      }, kind === 'phone'
+        ? React.createElement(React.Fragment, null,
+          React.createElement('rect', { x: 7, y: 2.75, width: 10, height: 18.5, rx: 2.25 }),
+          React.createElement('path', { d: 'M10.2 5.5h3.6M10.5 18.35h3' }))
+        : React.createElement('path', { d: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-7.91 7.91a2.12 2.12 0 0 1-3-3l7.91-7.91a6 6 0 0 1 7.94-7.94z' }))
+      return React.createElement('div', { 'data-dsh-desktop-utilities': true, 'data-wide': wide },
+        typeof bridge.openRepairAgent === 'function' && React.createElement(Tooltip, {
+          label: t(busy ? 'opening' : 'description'), side: 'top', align: 'end',
+          portal: true, maxWidth: 280, delayMs: 0, focusDelayMs: 0
+        }, React.createElement('button', {
+          type: 'button', disabled: busy,
+          'aria-label': t(busy ? 'opening' : 'open'), 'aria-description': t('description'), 'data-dsh-repair-entry': true,
+          onClick: () => { void open(() => bridge.openRepairAgent()) }
+        }, icon('repair'))),
+        typeof bridge.openMobilePairing === 'function' && (wide || connected) && React.createElement('button', {
+          type: 'button', disabled: busy, title: t(connected ? 'phoneManage' : 'phone'),
+          'aria-label': t(connected ? 'phoneManage' : 'phone'), 'data-dsh-mobile-entry': true,
+          onClick: () => { void open(() => bridge.openMobilePairing()) }
+        }, icon('phone'), connected && React.createElement('span', { 'data-connected': true, 'aria-hidden': true })),
+        error && React.createElement('span', { role: 'alert', 'data-dsh-utility-error': true }, error.key ? t(error.key) : error.diagnostic))
+    }
+
+    // The session-scope slot supplies Harness's public editor actions. Capture the
+    // revision before IPC so an async suggestion can never overwrite a user's edit.
+    function RepairDraft({ session, input, inputActions }) {
+      const currentInput = React.useRef(input)
+      currentInput.current = input
+      React.useEffect(() => {
+        const bridge = window.dshDesktop
+        if (typeof bridge?.getRepairDraft !== 'function') return
+        let alive = true
+        const span = inputActions.captureInsertion()
+        const empty = input.draft === '' && input.attachmentIds.length === 0 && input.phase === 'plain'
+        void bridge.getRepairDraft(session.sessionId).then(async draft => {
+          if (!alive || typeof draft?.token !== 'string') return
+          const current = currentInput.current
+          if (empty && current.draft === '' && current.attachmentIds.length === 0 && current.phase === 'plain' && typeof draft.text === 'string' && draft.text) {
+            if (inputActions.insertText(draft.text, span)) inputActions.persistDraft()
+          }
+          await bridge.acknowledgeRepairDraft(session.sessionId, draft.token)
+        }).catch(error => { console.warn('[desktop-repair] draft initialization failed', error) })
+        return () => { alive = false }
+      }, [session.sessionId, inputActions])
+      return null
+    }
+    function applyRepair(ctx) {
+      ctx.effect(() => ctx.locale.register(REPAIR_NS, {
+        zh: { open: '进入维修模式', description: '维修 Agent：协助排查和修复问题。点击进入修复模式，描述问题后发送。', opening: '正在打开维修…', failed: '无法打开维修会话，请重试', phone: '连接手机', phoneManage: '管理手机连接', phoneFailed: '无法读取手机连接状态' },
+        en: { open: 'Enter repair mode', description: 'Repair Agent helps diagnose and resolve problems. Click to enter repair mode, describe the issue, and send when ready.', opening: 'Opening repair…', failed: 'Could not open repair. Please retry.', phone: 'Connect phone', phoneManage: 'Manage phone connection', phoneFailed: 'Could not read phone connection status.' },
+        ja: {"open": "修復モードに入る", "description": "修復 Agent が問題の診断と解決を支援します。修復モードに入り、問題を説明して送信してください。", "opening": "修復を開いています…", "failed": "修復を開けません。もう一度お試しください。", "phone": "スマートフォンを接続", "phoneManage": "スマートフォン接続を管理", "phoneFailed": "接続状態を取得できません。"},
+        es: {"open": "Entrar en modo de reparación", "description": "El agente de reparación ayuda a diagnosticar y resolver problemas. Entre, describa el problema y envíelo cuando esté listo.", "opening": "Abriendo reparación…", "failed": "No se pudo abrir la reparación. Inténtelo de nuevo.", "phone": "Conectar teléfono", "phoneManage": "Administrar conexión del teléfono", "phoneFailed": "No se pudo consultar el estado de conexión."},
+        fr: {"open": "Passer en mode réparation", "description": "L’agent de réparation aide à diagnostiquer et résoudre les problèmes. Entrez, décrivez le problème et envoyez-le.", "opening": "Ouverture de la réparation…", "failed": "Impossible d’ouvrir la réparation. Réessayez.", "phone": "Connecter un téléphone", "phoneManage": "Gérer la connexion du téléphone", "phoneFailed": "Impossible de lire l’état de connexion."},
+        de: {"open": "Reparaturmodus öffnen", "description": "Der Reparatur-Agent hilft bei Diagnose und Fehlerbehebung. Öffnen Sie den Modus, beschreiben Sie das Problem und senden Sie es ab.", "opening": "Reparatur wird geöffnet…", "failed": "Reparatur konnte nicht geöffnet werden. Bitte erneut versuchen.", "phone": "Telefon verbinden", "phoneManage": "Telefonverbindung verwalten", "phoneFailed": "Verbindungsstatus konnte nicht gelesen werden."},
+        ru: {"open": "Открыть режим восстановления", "description": "Агент восстановления помогает выявлять и устранять проблемы. Откройте режим, опишите проблему и отправьте сообщение.", "opening": "Открытие восстановления…", "failed": "Не удалось открыть восстановление. Повторите попытку.", "phone": "Подключить телефон", "phoneManage": "Управлять подключением телефона", "phoneFailed": "Не удалось получить состояние подключения."},
+        pt: {"open": "Entrar no modo de reparo", "description": "O agente de reparo ajuda a diagnosticar e resolver problemas. Entre no modo, descreva o problema e envie quando estiver pronto.", "opening": "Abrindo reparo…", "failed": "Não foi possível abrir o reparo. Tente novamente.", "phone": "Conectar telefone", "phoneManage": "Gerenciar conexão do telefone", "phoneFailed": "Não foi possível consultar o estado da conexão."}
+      }))
+      const bridge = window.dshDesktop
+      if (typeof bridge?.getRepairDraft === 'function') ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({ name: 'conversation.input.dock', id: 'desktop-repair-draft' }, RepairDraft))
+      if (typeof bridge?.openRepairAgent === 'function' || typeof bridge?.openMobilePairing === 'function') ctx.slots.inject('settings.launcher.action', () => ctx.slots.register({ name: 'settings.launcher.action', id: 'desktop-utilities', locale: REPAIR_NS, inject: () => ({ t: ctx.locale.bind(REPAIR_NS) }) }, DesktopUtilityActions))
+    }
+
+    // Ordinary http(s) clicks inside a conversation follow Settings → General → link opening.
+    // Links outside that conversation, modifier clicks, the middle button, and explicit window.open stay with the browser.
+    function readHttpLink(value, baseHref) {
+      if (typeof value !== 'string' || value === '') return undefined
+      try {
+        const url = new URL(value, baseHref)
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined
+        if (url.username !== '' || url.password !== '') return undefined
+        return url.href
+      } catch {
+        return undefined
+      }
+    }
+
+    function configuredLinkDestination(linkOpening, browserAvailable) {
+      const opening = linkOpening === 'new-tab' ? 'new-tab' : 'sidebar'
+      return opening === 'sidebar' && browserAvailable ? 'sidebar' : 'external'
+    }
+
+    function linkClickFollowsSetting(event, baseHref) {
+      if (event.defaultPrevented || event.button !== 0) return undefined
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return undefined
+      const target = event.target
+      const anchor = target !== null && typeof target === 'object' && typeof target.closest === 'function'
+        ? target.closest('a[href]')
+        : undefined
+      if (anchor === undefined || anchor === null || anchor.hasAttribute('download')) return undefined
+      return readHttpLink(anchor.getAttribute('href'), baseHref)
+    }
+
+    function conversationSessionId(event) {
+      const target = event.target
+      const root = target !== null && typeof target === 'object' && typeof target.closest === 'function'
+        ? target.closest('[data-conversation-session]')
+        : undefined
+      if (root === undefined || root === null || typeof root.getAttribute !== 'function') return undefined
+      const sessionId = root.getAttribute('data-conversation-session')
+      return typeof sessionId === 'string' && sessionId !== '' ? sessionId : undefined
+    }
+
+    function installConfiguredLinkClicks(ctx) {
+      const forms = ctx.configForms
+      const sidebar = ctx.sidebarRight
+      const tabs = ctx.sidebarRightTabs
+      if (forms === undefined || typeof forms.get !== 'function'
+        || sidebar === undefined || typeof sidebar.openTabIn !== 'function'
+        || tabs === undefined || typeof tabs.get !== 'function') return
+      const settings = forms.get('ui-chat')
+      if (settings === undefined || typeof settings.getSnapshot !== 'function') return
+      ctx.effect(() => {
+        if (typeof window.addEventListener !== 'function') return
+        // Capture runs before a tool-row link stops the bubble, so search and fetch
+        // links use the same setting as markdown. Stopping the event keeps chat
+        // from opening the same address again and keeps the row from toggling.
+        const onClick = (event) => {
+          const url = linkClickFollowsSetting(event, window.location.href)
+          if (url === undefined) return
+          const sessionId = conversationSessionId(event)
+          if (sessionId === undefined) return
+          const linkOpening = settings.getSnapshot()?.value?.linkOpening
+          const destination = configuredLinkDestination(linkOpening, tabs.get('browser') !== undefined)
+          event.preventDefault()
+          event.stopPropagation()
+          if (destination === 'sidebar') {
+            sidebar.openTabIn(sessionId, 'browser', { params: { url }, revealIfOpened: false })
+            return
+          }
+          window.open(url, '_blank', 'noopener,noreferrer')
+        }
+        window.addEventListener('click', onClick, true)
+        return () => window.removeEventListener('click', onClick, true)
+      })
+    }
+
     const inject = ['slots', 'locale', 'remote', 'remote.session', 'sessions', 'uiWorkspace', 'layout', 'theme']
     function apply(ctx) {
+      if (typeof ctx.inject === 'function') {
+        ctx.inject(['configForms', 'sidebarRight', 'sidebarRightTabs'], installConfiguredLinkClicks)
+      }
+      applyRepair(ctx)
+      ctx.effect(() => ctx.locale.register(ENTERPRISE_NS, {
+        zh: { learnMore: '了解企业版' }, en: { learnMore: 'Explore Enterprise' },
+        ja: { learnMore: 'エンタープライズ版について' }, es: { learnMore: 'Conocer la edición empresarial' },
+        fr: { learnMore: 'Découvrir la version entreprise' }, de: { learnMore: 'Enterprise-Version entdecken' },
+        ru: { learnMore: 'Корпоративная версия' }, pt: { learnMore: 'Conhecer a versão empresarial' }
+      }))
+      const enterpriseText = ctx.locale.bind(ENTERPRISE_NS)
+      ctx.slots.inject('settings.sidebar.footer', () => ctx.slots.register({
+        name: 'settings.sidebar.footer', id: 'desktop-enterprise-entry', locale: ENTERPRISE_NS,
+        inject: () => ({ t: enterpriseText })
+      }, EnterpriseEntry))
+
       const themeStore = {
         subscribe: listener => ctx.on('theme/change', listener),
         snapshot: () => ctx.theme.getTheme().active.colorScheme
@@ -4459,7 +4628,6 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       // `ctx.remote` without declaring `remote` throws and unmounts this slot.
       const remote = ctx.remote
       const locale = ctx.locale
-      ctx.effect(() => locale.register(LOCAL_OPEN_NS, LOCAL_OPEN_COPY), 'desktop local open locale')
       ctx.effect(() => {
         const id = 'dsh-desktop-preset-toolbar-style'
         let style = document.getElementById(id)
@@ -4468,7 +4636,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           style.dataset.plugin = 'dsh-desktop-client-ui'
           style.id = id
         }
-        style.textContent = `
+        style.textContent = `${templateControlsCss}
           [data-dsh-sidebar-brand-identity] { display:none !important; }
           body[data-dsh-desktop-ui="dsh"] {
             --dsh-module-gutter: 18px;
@@ -4525,36 +4693,6 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             outline:2px solid var(--dsw-alias-state-business-primary); outline-offset:2px;
             background:var(--dsw-alias-bg-base);
           }
-          [data-textpreview-open-local-wrap] {
-            display:flex; flex-direction:column; align-items:center; gap:8px;
-            min-width:0; max-width:100%;
-          }
-          [data-textpreview-open-local] {
-            box-sizing:border-box; appearance:none; -webkit-appearance:none;
-            display:inline-grid; place-items:center;
-            height:36px; margin:0; padding:6px 14px;
-            border:.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md);
-            background:var(--dsw-alias-bg-base); color:var(--dsw-alias-label-primary);
-            font-family:var(--dsw-font-family); font-size:14px; line-height:20px;
-            white-space:nowrap; cursor:pointer;
-          }
-          [data-textpreview-open-local] > span { grid-area:1 / 1; }
-          [data-textpreview-open-local-sizer] { visibility:hidden; }
-          [data-textpreview-open-local]:hover:not(:disabled),
-          [data-textpreview-open-local]:focus:not(:disabled) {
-            background:var(--dsw-alias-interactive-bg-hover);
-          }
-          [data-textpreview-open-local]:focus-visible {
-            outline:2px solid var(--dsw-alias-label-primary); outline-offset:2px;
-          }
-          [data-textpreview-open-local]:disabled { cursor:default; }
-          [data-textpreview-open-local-feedback] {
-            margin:0; max-width:100%; color:var(--dsw-alias-label-secondary);
-            font-size:12px; line-height:1.5; text-align:center; overflow-wrap:anywhere;
-          }
-          [data-textpreview-open-local-feedback][data-kind='error'] {
-            color:var(--dsw-alias-state-error-primary);
-          }
         `
         document.head.appendChild(style)
         return () => style.remove()
@@ -4576,17 +4714,6 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         inject: sessionId => ({ sessionId, navigation, services, t: ctx.locale.bind(MODES_NS) })
       }, WorkSpeechAction))
       ctx.slots.inject('conversation.hero.brand.title', () => ctx.slots.register({ name: 'conversation.hero.brand.title', inject: () => ({ navigation, services, t: ctx.locale.bind(MODES_NS) }) }, ConversationBrandTitle))
-      ctx.slots.inject('sidebar.right.tab.document.unpreviewable', () =>
-        ctx.slots.register({
-          name: 'sidebar.right.tab.document.unpreviewable',
-          id: 'desktop-open-local',
-          locale: LOCAL_OPEN_NS,
-          inject: () => ({
-            t: locale.bind(LOCAL_OPEN_NS),
-            openWorkspacePath: (request) => remote.session.openWorkspacePath(request)
-          })
-        }, OpenUnpreviewableFile)
-      )
       ctx.slots.inject('sidebar.workspaces.session.menu.item', () =>
         ctx.slots.register({
           name: 'sidebar.workspaces.session.menu.item',
@@ -4610,11 +4737,22 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           })
         }, OpenSessionFolderMenuItem)
       )
+      ctx.effect(() => ctx.locale.register(UNREAD_SESSION_NS, {
+        zh: { markRead: '标为已读', markUnread: '标为未读' },
+        en: { markRead: 'Mark as read', markUnread: 'Mark as unread' },
+        ja: { markRead: '既読にする', markUnread: '未読にする' },
+        es: { markRead: 'Marcar como leído', markUnread: 'Marcar como no leído' },
+        fr: { markRead: 'Marquer comme lu', markUnread: 'Marquer comme non lu' },
+        de: { markRead: 'Als gelesen markieren', markUnread: 'Als ungelesen markieren' },
+        ru: { markRead: 'Отметить как прочитанное', markUnread: 'Отметить как непрочитанное' },
+        pt: { markRead: 'Marcar como lida', markUnread: 'Marcar como não lida' }
+      }))
       ctx.slots.inject('sidebar.workspaces.session.menu.item', () =>
         ctx.slots.register({
           name: 'sidebar.workspaces.session.menu.item',
           id: 'desktop-unread-session',
-          order: 350
+          order: 350,
+          locale: UNREAD_SESSION_NS
         }, UnreadSessionMenuItem)
       )
     }
@@ -4632,6 +4770,11 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
     exports.workDeliverableSpaceOptions = workDeliverableSpaceOptions
     exports.canConfirmWorkDeliverableSave = canConfirmWorkDeliverableSave
     exports.createWorkDeliverableProposalRegistry = createWorkDeliverableProposalRegistry
+    exports.TemplateLibraryControls = TemplateLibraryControls
+    exports.readHttpLink = readHttpLink
+    exports.configuredLinkDestination = configuredLinkDestination
+    exports.linkClickFollowsSetting = linkClickFollowsSetting
+    exports.conversationSessionId = conversationSessionId
     exports.apply = apply
     exports.installWorkCompletionNotifications = installWorkCompletionNotifications
     exports.inject = inject

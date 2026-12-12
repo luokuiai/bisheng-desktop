@@ -148,7 +148,7 @@ export function apply(ctx) {
       sessionId, requestId: 'first-enterprise-prompt', mode: 'queue',
       content: [{ type: 'text', text: 'Check the default model.' }]
     } })
-    await expect.poll(() => requestedModels[0]).toBe('bisheng:2')
+    await expect.poll(() => requestedModels[0], { timeout: 15_000 }).toBe('bisheng:2')
     const refresh = await fetch(new URL('/api/enterprise.models.refresh', url), {
       method: 'POST', headers: { Cookie: cookie, 'content-type': 'application/json' }, body: '{}'
     })

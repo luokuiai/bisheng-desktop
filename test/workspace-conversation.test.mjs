@@ -187,8 +187,7 @@ it('insets question headings and their controls without changing the aligned Wor
   const frame = document.body.appendChild(document.createElement('div'))
   try {
     const source = await readFile('node_modules/@deepseek-ai/dsh-client-ui-user-questions/lib/client.js', 'utf8')
-    const declaration = source.split('\n').find(line => line.trimStart().startsWith('const css$1 = '))
-    const questionCss = JSON.parse(declaration.slice(declaration.indexOf('= ') + 2, -1))
+    const questionCss = source.match(/`(\.Mbwy4a_[\s\S]*?)`/)?.[1] ?? ''
     const desktopCss = await readFile('packages/dsh-desktop-client-ui/workspace/static/work-conversation.css', 'utf8')
     style.textContent = questionCss + desktopCss
     frame.innerHTML = `
@@ -326,9 +325,10 @@ it('hides the Work composer on the rendered trajectory view and restores the sam
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const source = await readFile('node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js', 'utf8')
   const start = source.indexOf('function resolveActiveView(')
-  const end = source.indexOf('//#region lib/types/client/skeleton/ConversationSession.js', start)
+  const end = source.indexOf('function ConversationSession(', start)
   const Views = runInNewContext(`${source.slice(start, end)}\nDefaultConversationViews`, {
-    react: React, react_jsx_runtime: jsx, ConversationRoot_module_css_default: { viewArea: 'viewArea' }
+    react: React, react_jsx_runtime: jsx, ConversationRoot_module_css_default: { viewArea: 'viewArea' },
+    restoredViewRequest: () => undefined
   })
   const style = document.createElement('style')
   style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/work-conversation.css', 'utf8')
@@ -341,6 +341,7 @@ it('hides the Work composer on the rendered trajectory view and restores the sam
   const props = {
     useConversationViews: select => select(tabs),
     useInspectCall: select => select(undefined),
+    useInspectRequest: select => select(undefined),
     useSession: select => select({ blank: false }),
     useConversation: select => select({}),
     inputActions: { persistDraft() {} },
@@ -508,11 +509,12 @@ it('groups one enterprise tenant by the advertised providers, keeping transport 
 
 it('passes turn elapsed time to the running-status slot while announcing the running state only once', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  vi.useFakeTimers()
+  // Measure the component's interval without counting timers scheduled by the renderer.
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
   vi.setSystemTime(new Date('2026-11-27T12:00:00Z'))
   const source = await readFile('node_modules/@deepseek-ai/dsh-client-ui-chat/lib/client.js', 'utf8')
-  const start = source.indexOf('//#region lib/types/client/chat/RunningStatus.js')
-  const end = source.indexOf('//#endregion', start)
+  const start = source.indexOf('const RunningStatus=')
+  const end = source.indexOf('function isLocalSubmission(', start)
   const RunningStatus = runInNewContext(`${source.slice(start, end)}\nRunningStatus`, {
     react: React,
     react_jsx_runtime: jsx,
@@ -524,25 +526,20 @@ it('passes turn elapsed time to the running-status slot while announcing the run
     ChatView_module_css_default: {},
     accessibility_module_css_default: {},
     RunningWhaleTail: () => null,
-    _deepseek_ai_dsh_client_ui_primitives: { TextShimmer: ({ children }) => children }
+    _deepseek_ai_dsh_client_ui_primitives_client: { TextShimmer: ({ children }) => children }
   })
   const host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
-  const renderSlot = vi.fn((name, owner) => React.createElement('span', { 'data-elapsed': name }, owner.elapsedLabel))
-  const startTime = Date.now() - 2000
   const render = time => act(async () => root.render(React.createElement(RunningStatus, {
-    startTime: time, renderSlot, t: key => key
+    startTime: time, t: (key, vars) => vars?.duration ? vars.duration : key
   })))
   await render(undefined)
-  expect(host.querySelector('[data-elapsed]').textContent).toBe('')
-  await render(startTime)
-  expect(host.querySelector('[data-elapsed]').textContent).toBe('2 s')
+  expect(host.textContent).toBe('chat.deepDivingchat.deepDiving')
+  await render(Date.now() - 2000)
+  expect(host.textContent).toContain('2 s')
   await act(async () => vi.advanceTimersByTime(1000))
-  expect(host.querySelector('[data-elapsed]').textContent).toBe('3 s')
+  expect(host.textContent).toContain('3 s')
   expect(host.querySelectorAll('[role=status]')).toHaveLength(1)
-  expect(renderSlot).toHaveBeenLastCalledWith('conversation.chat.runningStatus',
-    expect.objectContaining({ elapsedLabel: '3 s', fallback: expect.anything() }),
-    expect.objectContaining({ fallback: expect.anything() }))
   await act(async () => root.render(null))
   expect(vi.getTimerCount()).toBe(0)
 })
@@ -550,14 +547,14 @@ it('passes turn elapsed time to the running-status slot while announcing the run
 it('retains projected tasks for the collapse transition and hides them from assistive technology', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const source = await readFile('node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js', 'utf8')
-  const start = source.indexOf('//#region lib/types/client/skeleton/TodoPanel.js')
-  const end = source.indexOf('//#endregion', start)
+  const start = source.indexOf('function statusDotState(')
+  const end = source.indexOf('const todoDockEntry=', start)
   const Icon = ({ state }) => React.createElement('span', { 'data-state': state })
   const TodoDock = runInNewContext(`${source.slice(start, end)}\nTodoDock`, {
     react: React,
     react_jsx_runtime: jsx,
     TodoPanel_module_css_default: {},
-    _deepseek_ai_dsh_client_ui_primitives: {
+    _deepseek_ai_dsh_client_ui_primitives_client: {
       StateDot: Icon, IconChecklistOutlineRegular: Icon,
       IconChevronDownOutlineRegular: Icon, IconChevronUpOutlineRegular: Icon
     }

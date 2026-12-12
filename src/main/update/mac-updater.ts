@@ -1,13 +1,13 @@
 import { app } from 'electron'
 import electronUpdater from 'electron-updater'
 import type { DownloadUpdateOptions } from 'electron-updater/out/AppUpdater'
-import { ElectronHttpExecutor } from 'electron-updater/out/electronHttpExecutor.js'
+import { UpdateHttpExecutor } from './http-executor'
 import { prepareMacUpdate, launchMacUpdateInstaller } from './mac-update-installer'
 import { retryUpdateDownload } from './download-retry'
 import { downloadUpdateHttp1 } from './http1-download'
 
 export class MacUpdater extends electronUpdater.AppUpdater {
-  private readonly downloader = new ElectronHttpExecutor((info, callback) => this.emit('login', info, callback))
+  private readonly downloader = new UpdateHttpExecutor(undefined, (info, callback) => this.emit('login', info, callback))
   private downloaded?: { path: string; version: string; sha512: string }
 
   constructor() {
@@ -18,13 +18,14 @@ export class MacUpdater extends electronUpdater.AppUpdater {
   }
 
   quitAndInstall(): void {
-    void this.installDownloadedUpdate().catch(error => this.dispatchError(error))
+    void this.installDownloadedUpdate(() => false).catch(error => this.dispatchError(error))
   }
 
-  async installDownloadedUpdate(): Promise<void> {
+  async installDownloadedUpdate(isAuthorized: () => boolean): Promise<void> {
+    if (!isAuthorized()) throw new Error('The macOS update offer is no longer authorized.')
     if (!this.downloaded) throw new Error('No downloaded macOS installer is ready.')
     const staging = await prepareMacUpdate(this.downloaded, process.execPath, process.resourcesPath, app.getVersion())
-    await launchMacUpdateInstaller(staging, app.getPath('logs'), app)
+    await launchMacUpdateInstaller(staging, app.getPath('logs'), app, isAuthorized)
     app.quit()
   }
 

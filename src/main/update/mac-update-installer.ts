@@ -105,10 +105,11 @@ export async function prepareMacUpdate(
 export async function launchMacUpdateInstaller(
   { target, workspace }: PreparedMacUpdate,
   logsPath: string,
-  app: Pick<App, 'once'>
+  app: Pick<App, 'once'>,
+  isAuthorized: () => boolean
 ): Promise<void> {
   const authorize = (_event: Electron.Event, exitCode: number): void => {
-    if (exitCode !== 0) return
+    if (exitCode !== 0 || !isAuthorized()) return
     try {
       writeFileSync(join(workspace, 'ready'), '', { flag: 'wx', mode: 0o600 })
     } catch (error) {
@@ -119,6 +120,7 @@ export async function launchMacUpdateInstaller(
     await mkdir(logsPath, { recursive: true })
     const log = await open(join(logsPath, 'mac-update.log'), 'a', 0o600)
     try {
+      if (!isAuthorized()) throw new Error('The macOS update offer changed during staging.')
       await new Promise<void>((resolve, reject) => {
         const helper = spawn('/bin/bash', [join(workspace, 'install.sh'), String(process.pid), target, workspace], {
           detached: true,
@@ -128,6 +130,11 @@ export async function launchMacUpdateInstaller(
         })
         helper.once('error', reject)
         helper.once('spawn', () => {
+          if (!isAuthorized()) {
+            helper.kill()
+            reject(new Error('The macOS update offer changed before installation.'))
+            return
+          }
           helper.unref()
           resolve()
         })

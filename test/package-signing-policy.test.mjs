@@ -96,7 +96,7 @@ it('enables Certum ssign signing only for an explicitly configured build', () =>
     signExecutable: true,
     verifyUpdateCodeSignature: true,
     forceCodeSigning: true,
-    signExts: ['TanTan-AI.exe', '-setup.exe', '!.exe'],
+    signExts: ['TanTan-AI.exe', '-setup.exe', '__uninstaller.exe', '!.exe'],
     signtoolOptions: {
       sign: './scripts/ssign-windows-hook.mjs',
       signingHashAlgorithms: ['sha256'],
@@ -116,7 +116,8 @@ it('signs shipped Windows artifacts and skips bundled third-party executables', 
   const packager = { platformSpecificBuildOptions: config }
   for (const file of [
     'D:\\dist\\win-unpacked\\TanTan-AI.exe',
-    'D:\\dist\\win-unpacked\\Uninstall TanTan-AI.exe',
+    'D:\\dist-dev\\win-unpacked\\TanTan-AI.exe',
+    'D:\\dist\\tantan-ai-windows-x64-setup.__uninstaller.exe',
     'D:\\dist\\luokui-ai-windows-x64-setup.exe',
     'D:\\dist\\tantan-ai-windows-x64-setup.exe'
   ]) {
@@ -143,6 +144,8 @@ it('applies the Certum signing configuration to development builds', () => {
   vi.stubEnv('WINDOWS_PUBLISHER_NAME', 'CN=Example, O=Example Corp, C=US')
   try {
     const config = require('../electron-builder.dev.cjs')
+    const appInfo = new AppInfo({ config, metadata }, undefined, config.win)
+    expect(appInfo.productFilename).toBe('TanTan-AI')
     expect(config.win).toMatchObject({
       signExecutable: true,
       verifyUpdateCodeSignature: true,
@@ -196,7 +199,9 @@ it('signs and verifies every Windows build in both workflows', async () => {
   const verify = windows.find(step => step.name === 'Verify Windows Authenticode signatures')
   expect(verify.if).toBeUndefined()
   expect(verify.run).toContain('Get-AuthenticodeSignature')
-  expect(verify.run).toContain('dist-dev')
+  expect(verify.env.SIGNED_APP).toContain('dist-dev\\win-unpacked\\TanTan-AI.exe')
+  const smoke = windows.find(step => step.name === 'Smoke test packaged Windows Harness')
+  expect(smoke.env.SMOKE_EXE).toBe(verify.env.SIGNED_APP)
 
   const development = parse(await readFile(new URL('../.github/workflows/desktop-build.yml', import.meta.url), 'utf8'))
   const steps = development.jobs.build.steps
