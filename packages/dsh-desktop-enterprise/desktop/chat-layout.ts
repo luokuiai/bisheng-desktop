@@ -1,3 +1,6 @@
+import appIcon from '../../../build/app-icon.svg?raw'
+import { resolveEnterpriseUrl } from '../deep-link.js'
+
 // The searchable Cascader puts the combobox role on its input; the compact one puts it on the shell.
 export const CHAT_MODEL_TRIGGER = '.dsh-composer-trailing > [data-state]:is([role="combobox"], :has(input[role="combobox"]))'
 const DESKTOP_CHAT = ':root[data-bisheng-surface="desktop"] .dsh-chat-surface'
@@ -194,8 +197,16 @@ html[data-bisheng-surface="desktop"][data-dsh-page="square"] .dsh-web-chat [clas
 `
 
 /** Windows owns dragging in its separate caption row; macOS uses the Chat header. */
-export function chatLayoutCss(platform: NodeJS.Platform): string {
-  return platform === 'darwin'
+export function chatLayoutCss(platform: NodeJS.Platform, base?: string): string {
+  const layout = platform === 'darwin'
     ? `${CHAT_LAYOUT_CSS}\n${MACOS_CHAT_LAYOUT_CSS}`
     : CHAT_LAYOUT_CSS
+  if (!base) return layout
+  // workbenchBranding returns an absolute URL. Match only the built-in welcome
+  // mark for this deployment, never a configured avatar with the same filename.
+  const mark = resolveEnterpriseUrl('/workspace/assets/bisheng/logo-mark.svg', base)
+  return `${layout}
+${DESKTOP_CHAT} .dsh-chat-landing .dsh-chat-headline img.dsh-chat-hero-mark[src=${JSON.stringify(mark.href)}] {
+  content: url("data:image/svg+xml,${encodeURIComponent(appIcon)}");
+}`
 }

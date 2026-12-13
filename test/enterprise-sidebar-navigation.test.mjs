@@ -99,13 +99,13 @@ it('keeps More accessible without an account or panels and expands the narrow si
   expect(host.querySelector('[data-id="settings:plugins"]')).not.toBeNull()
   expect(host.querySelector('[data-id="web:knowledge"]')).toBeNull()
 })
-it('allows the account settings bridge to open the Plugins section', async () => {
+it.each(['plugins', 'general', 'models', 'desktop-about', 'enterprise-account'])('opens %s through the account settings bridge', async section => {
   const client = await readFile('packages/dsh-desktop-enterprise/client.js', 'utf8')
   const start = client.indexOf('const openSection = useCallback(id => {')
   const body = client.slice(start + 'const openSection = useCallback(id => {'.length, client.indexOf('}, [openSettingsSection', start))
   const openSettingsSection = vi.fn()
-  vm.runInNewContext(`(id => {${body}})('plugins')`, { openSettingsSection, openSettings: vi.fn(), setMenuOpen: vi.fn(), setApprovalsOpen: vi.fn() })
-  expect(openSettingsSection).toHaveBeenCalledWith('plugins')
+  vm.runInNewContext(`(id => {${body}})(section)`, { section, ENTERPRISE_SECTION_ID: 'enterprise-account', openSettingsSection, openSettings: vi.fn(), setMenuOpen: vi.fn(), setApprovalsOpen: vi.fn() })
+  expect(openSettingsSection).toHaveBeenCalledWith(section)
 })
 
 it.each([false, true])('renders native and third-party panel icons in More (legacy Plugins panel: %s)', async hasPluginPanel => {

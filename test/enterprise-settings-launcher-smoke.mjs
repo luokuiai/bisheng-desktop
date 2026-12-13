@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { runInNewContext } from 'node:vm'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { createPortal } from 'react-dom'
 import { JSDOM } from 'jsdom'
 
 const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' })
@@ -24,15 +25,16 @@ dom.window.__ModuleLoader__ = { load: value => { definition = value } }
 // The account surface reads display metadata from the host; drive it per case.
 let accountState = { connected: false }
 const requests = []
-runInNewContext(source.replace('exports.apply = apply', 'exports.launcherTest = { AccountLauncher, RemoteSettings }; exports.apply = apply'), {
+runInNewContext(source.replace('exports.apply = apply', 'exports.launcherTest = { AccountLauncher, RemoteSettings, SidebarAccountLauncher, WorkspaceAccountLauncher, DesktopUsage }; exports.apply = apply'), {
   window: dom.window, document: dom.window.document, CustomEvent: dom.window.CustomEvent, AbortController,
   fetch: async (path, init) => {
     requests.push({ path, reason: init?.body ? JSON.parse(init.body).reason : undefined })
     return Response.json(accountState)
   }
 })
-const { AccountLauncher, RemoteSettings } = definition.factory(name => {
+const { AccountLauncher, RemoteSettings, SidebarAccountLauncher, WorkspaceAccountLauncher, DesktopUsage } = definition.factory(name => {
   if (name === 'react') return React
+  if (name === 'react-dom') return { createPortal }
   if (name === '@deepseek-ai/dsh-client-ui-primitives') return primitives
   throw Error('Unexpected enterprise client import: ' + name)
 }).launcherTest
@@ -113,6 +115,101 @@ try {
     assert.equal(avatar().textContent, 'B')
     assert.equal(avatar().querySelector('img'), null)
   } finally { await act(async () => avatarRoot.unmount()) }
+  const launcherRoot = createRoot(dom.window.document.getElementById('root'))
+  const seat = dom.window.document.createElement('div')
+  const changed = () => dom.window.document.dispatchEvent(new dom.window.Event('luokui:workspace-account-slot-ready'))
+  const updates = new Set()
+  const subscribe = listener => { updates.add(listener); return () => updates.delete(listener) }
+  dom.window.dshEnterpriseChat = {
+    subscribe, state: async () => ({ connected: true }),
+    profile: async () => ({ avatar: 'https://enterprise.example/profile.png' })
+  }
+  accountState = {
+    ...accountState, user: { ...accountState.user, avatar_url: 'https://enterprise.example/login.png' },
+    usage: { used: 3000000, limit: -1, source: 'live', quota_state: 'available' }
+  }
+  const props = { wide: true, settingsOpen: false, openSettingsSection: id => sections.push(id), t }
+  const credits = () => dom.window.document.querySelector('.dshAccountMenuCredits strong').textContent
+  const update = async revision => act(async () => {
+    for (const listener of updates) listener({ connected: true, epoch: 1, accountRevision: revision })
+  })
+  try {
+    await act(async () => launcherRoot.render(React.createElement(React.Fragment, null,
+      React.createElement(SidebarAccountLauncher, props), React.createElement(WorkspaceAccountLauncher, props))))
+    assert.equal(dom.window.document.querySelectorAll('.dshAccountTrigger').length, 1)
+    for (const density of ['expanded', 'compact']) {
+      await act(async () => {
+        seat.dataset.workspaceAccountSlot = density
+        dom.window.document.body.appendChild(seat)
+        changed()
+      })
+      assert.equal(dom.window.document.querySelectorAll('.dshAccountTrigger').length, 1)
+      assert.equal(seat.querySelector('.dshAccountTrigger').classList.contains('dshAccountTriggerRail'), density === 'compact')
+      assert.equal(links.size, 1)
+      sections.length = 0
+      await act(async () => {
+        for (const id of ['general', 'models', 'enterprise-account']) {
+          dom.window.dispatchEvent(new dom.window.CustomEvent('dsh-desktop:open-settings-section', { detail: { id } }))
+        }
+      })
+      assert.deepEqual(sections, ['general', 'models', 'enterprise-account'])
+    }
+    await act(async () => avatar().closest('button').click())
+    assert.equal(credits(), 'unlimitedUsage')
+    assert.equal(avatar().querySelector('img').src, 'https://enterprise.example/profile.png')
+    await act(async () => avatar().querySelector('img').dispatchEvent(new dom.window.Event('error')))
+    assert.equal(avatar().querySelector('img').src, accountState.user.avatar_url)
+    accountState.usage.limit = null
+    accountState.user.avatar = 'https://enterprise.example/saved.png'
+    await update(2)
+    assert.equal(credits(), 'unlimitedUsage')
+    assert.equal(avatar().querySelector('img').src, accountState.user.avatar)
+    accountState.user.avatar = null
+    accountState.usage.limit = 4300000
+    await update(3)
+    assert.equal(credits(), '1.3')
+    assert.equal(avatar().dataset.avatarVariant, 'initial')
+    accountState.usage.source = 'unavailable'
+    await update(4)
+    assert.equal(credits(), '—')
+    await act(async () => { seat.remove(); changed() })
+    assert.equal(dom.window.document.querySelectorAll('#root .dshAccountTrigger').length, 1)
+    assert.equal(links.size, 1)
+  } finally { await act(async () => launcherRoot.unmount()) }
+  assert.equal(links.size, 0)
+  assert.equal(updates.size, 0)
+  const usageRoot = createRoot(dom.window.document.getElementById('root'))
+  const stats = { total_tokens: 12, input_tokens: 9, output_tokens: 3, message_count: 2 }
+  const point = { ...stats, start_at: '2026-10-22T00:00:00+08:00', end_at: '2026-10-23T00:00:00+08:00' }
+  const profileComponents = {
+    AiProfileCard: ({ avatar, name, stats, department, children }) => React.createElement('section', null,
+      React.createElement('img', { src: avatar, alt: name }), department, stats.map(item => item.value).join(' '), children),
+    TokensChartCard: ({ series }) => React.createElement('output', null, series[0].value),
+    contributionCellPresentation: (_row, _column, tier) => ({ 'data-tier': tier })
+  }
+  const activity = () => dom.window.document.querySelector('[data-usage-activity]')
+  const choose = async label => act(async () => {
+    const option = [...activity().querySelectorAll('button')].find(button => button.textContent === label)
+    option.click()
+  })
+  try {
+    await act(async () => usageRoot.render(React.createElement(DesktopUsage, {
+      t, identity: accountState.user, avatar: 'https://enterprise.example/card.png',
+      profile: { department_name: 'QA' }, credits: 'Unlimited', creditsLabel: 'Credits',
+      data: { totals: stats, points: [point] }, profileComponents
+    })))
+    const card = dom.window.document.querySelector('#root')
+    assert.equal(card.querySelector('img').src, 'https://enterprise.example/card.png')
+    assert.match(card.textContent, /QAUnlimited/)
+    assert.equal(card.querySelector('[data-usage-trend] output').textContent, '12')
+    assert.equal(activity().dataset.usageActivity, 'year')
+    await choose('modeMonth')
+    assert.equal(activity().querySelectorAll('[role=listitem]').length, 42)
+    await choose('modeWeek')
+    assert.equal(activity().querySelectorAll('[role=listitem]').length, 7)
+    await choose('messages')
+    assert.equal(activity().querySelector('.dshUsageMetricSwitch [aria-pressed=true]').textContent, 'messages')
+  } finally { await act(async () => usageRoot.unmount()) }
   console.log('PASS')
 } finally {
   dom.window.close()

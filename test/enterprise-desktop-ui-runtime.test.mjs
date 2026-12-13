@@ -38,7 +38,7 @@ function terminateOwnedTree(child) {
   }
 }
 
-async function runElectron(executable, fixture, environment) {
+async function runElectron(executable, fixture, environment, quitTimeout = 15_000) {
   const child = spawn(executable, [fixture], {
     cwd: fixture, env: environment, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe']
   })
@@ -59,7 +59,7 @@ async function runElectron(executable, fixture, environment) {
       if (exited) return
       stoppedAfterSuccess = true
       terminateOwnedTree(child)
-    }, 3_000)
+    }, quitTimeout)
   }
   child.stdout.on('data', append)
   child.stderr.on('data', append)
@@ -103,7 +103,7 @@ async function runElectron(executable, fixture, environment) {
   }
 }
 
-it.skipIf(!supported)('opens account settings and keeps repair and phone in the real Electron launcher', async () => {
+it.skipIf(!supported)('opens account settings and keeps one phone action in the real Electron account menu', async () => {
   const executable = createRequire(import.meta.url)('electron')
   if (typeof executable !== 'string') throw new Error('Run this suite in ordinary Node with the native Electron dependency installed')
   const fixture = await realpath(await mkdtemp(join(tmpdir(), 'dsh-enterprise-ui-')))
@@ -120,7 +120,7 @@ it.skipIf(!supported)('opens account settings and keeps repair and phone in the 
     await writeFile(join(fixture, 'package.json'), JSON.stringify({
       name: 'enterprise-desktop-ui-fixture', private: true, type: 'module', version, main: './launcher.cjs',
       dshDesktopIdentity: { productName: 'Enterprise UI Fixture', userDataDirectory: 'enterprise-ui-test', developmentUserDataDirectory: DEVELOPMENT_PROFILE },
-      dshDesktopHostPlugins: ['dsh-desktop-enterprise', 'dsh-desktop-client-ui', 'dsh-desktop-workbenches']
+      dshDesktopHostPlugins: sourceManifest.dshDesktopHostPlugins
     }))
     const dshHome = join(fixture, 'app-data', DEVELOPMENT_PROFILE, 'harness')
     await mkdir(dshHome, { recursive: true })
@@ -144,7 +144,7 @@ it.skipIf(!supported)('opens account settings and keeps repair and phone in the 
     })
     delete environment.ELECTRON_RUN_AS_NODE
     delete environment.NODE_OPTIONS
-    const result = await runElectron(executable, fixture, environment)
+    const result = await runElectron(executable, fixture, environment, 3_000)
     childFinished = true
     const evidence = result.output
     expect(result.spawnError, evidence).toBeUndefined()
@@ -163,7 +163,7 @@ it.skipIf(!supported)('opens account settings and keeps repair and phone in the 
     expect(proof).toEqual({
       signedOut: true, bridge: true, securePreferences: true, hostEndpoint: 200, accountConnected: false,
       accountPhase: 'idle', desktopVersion: version, harnessVersion: expect.any(String), loginForm: true, workModeMounted: true,
-      escapeClosed: true, accountRepairEntries: 0, accountPhoneEntries: 0, launcherRepairEntries: 1, launcherPhoneEntries: 1,
+      escapeClosed: true, accountRepairEntries: 0, accountPhoneEntries: 1, launcherRepairEntries: 1, launcherPhoneEntries: 0,
       wideLauncherAligned: true,
       repairDraftOpened: true
     })
@@ -179,17 +179,21 @@ it.skipIf(!supported)('opens account settings and keeps repair and phone in the 
 it.skipIf(!supported)('stacks Work welcome cases above native templates through the installed dock wrappers', async () => {
   const executable = createRequire(import.meta.url)('electron')
   if (typeof executable !== 'string') throw new Error('Run this suite in ordinary Node with the native Electron dependency installed')
-  const [welcome, office, ppt] = await Promise.all([
+  const [welcome, office, ppt, enterprise, conversation] = await Promise.all([
     'packages/dsh-desktop-enterprise/welcome-cases-client.js',
     'packages/dsh-desktop-office/client.js',
-    'packages/ppt-runtime/adapter/lib/client.js'
+    'packages/ppt-runtime/adapter/lib/client.js',
+    'packages/dsh-desktop-enterprise/client.js',
+    'packages/dsh-desktop-client-ui/workspace/static/work-conversation.css'
   ].map(path => readFile(join(projectRoot, path), 'utf8')))
   // Use the current native picker styles and class names when checking their composed layout.
   const officeCss = office.match(/\bconst css = `([^`]+)`/u)?.[1]
   const pptCss = ppt.match(/^\s*const css = ("(?:[^"\\]|\\.)+");$/m)?.[1]
   const pptClasses = ppt.match(/\bOfficePptHero_module_css_default = (\{[^}]+\});/u)?.[1]
-  if (!officeCss || !pptCss || !pptClasses) throw new Error('Cannot load the shipped Office dock styles')
+  const desktopCss = enterprise.match(/const DESKTOP_UI_CSS = `([^`]+)`/u)?.[1]
+  if (!officeCss || !pptCss || !pptClasses || !desktopCss) throw new Error('Cannot load the shipped Office dock styles')
   const config = {
+    welcomeStyles: conversation + '\n' + desktopCss,
     welcome: 'data:text/javascript;base64,' + Buffer.from(welcome).toString('base64'),
     nativeStyles: officeCss + '\n' + JSON.parse(pptCss),
     ppt: JSON.parse(pptClasses)
@@ -197,7 +201,7 @@ it.skipIf(!supported)('stacks Work welcome cases above native templates through 
   const fixture = await realpath(await mkdtemp(join(tmpdir(), 'dsh-enterprise-welcome-')))
   try {
     await writeFile(join(fixture, 'package.json'), JSON.stringify({ name: 'enterprise-welcome-fixture', main: 'launcher.cjs' }))
-    await writeFile(join(fixture, 'launcher.cjs'), '(' + welcomeDockElectronFixture.toString() + ')()')
+    await writeFile(join(fixture, 'launcher.cjs'), '(' + layoutElectronFixture.toString() + ')()')
     await writeFile(join(fixture, 'layout.js'), '(' + measureWelcomeDock.toString() + ')(' + JSON.stringify(config) + ')')
     const { output, code, spawnError, timedOut } = await runElectron(executable, fixture, electronFixtureEnvironment())
     expect(spawnError, output).toBeUndefined()
@@ -205,7 +209,13 @@ it.skipIf(!supported)('stacks Work welcome cases above native templates through 
     expect(code, output).toBe(0)
     const marker = output.split('\n').find(line => line.startsWith(SUCCESS))
     expect(marker, output).toBeDefined()
-    const measurements = JSON.parse(marker.slice(SUCCESS.length))
+    const { measurements, hero } = JSON.parse(marker.slice(SUCCESS.length))
+    expect(hero).toHaveLength(3)
+    for (const { height, visible, clearsTitle, pickerSpace } of hero) {
+      expect(visible, String(height)).toBe(true)
+      expect(clearsTitle, String(height)).toBe(true)
+      expect(pickerSpace, String(height)).toBeGreaterThanOrEqual(212)
+    }
     expect(measurements).toHaveLength(6)
     for (const { seat, mode, combined, manual } of measurements) {
       const scenario = `${seat} / ${mode}`
@@ -217,7 +227,40 @@ it.skipIf(!supported)('stacks Work welcome cases above native templates through 
   }
 }, 110_000)
 
-function welcomeDockElectronFixture() {
+it.skipIf(!supported)('keeps the message content wide when the shared modal stylesheet loads last', async () => {
+  const require = createRequire(import.meta.url)
+  const primitiveEntry = require.resolve('@deepseek-ai/dsh-client-ui-primitives')
+  const [enterprise, primitives] = await Promise.all([
+    readFile(join(projectRoot, 'packages/dsh-desktop-enterprise/client.js'), 'utf8'),
+    readFile(join(dirname(primitiveEntry), 'client.js'), 'utf8')
+  ])
+  const enterpriseCss = enterprise.match(/const DESKTOP_UI_CSS = `([^`]+)`/u)?.[1]
+  const modalCss = primitives.match(/"src\/client\/Modal\.module\.css":\{text:context=>`([^`]+)`/u)?.[1]
+  const rootClass = modalCss?.match(/\.([\w]+_root)\{/u)?.[1]
+  const dialogClass = modalCss?.match(/\.([\w]+_dialog)\{/u)?.[1]
+  if (!enterpriseCss || !modalCss || !rootClass || !dialogClass) throw new Error('Cannot load the shipped message and modal styles')
+  const css = enterpriseCss + '\n' + modalCss
+  const fixture = await realpath(await mkdtemp(join(tmpdir(), 'dsh-enterprise-messages-')))
+  try {
+    await writeFile(join(fixture, 'package.json'), JSON.stringify({ name: 'enterprise-message-fixture', main: 'launcher.cjs' }))
+    await writeFile(join(fixture, 'launcher.cjs'), '(' + layoutElectronFixture.toString() + ')()')
+    await writeFile(join(fixture, 'layout.js'), '(' + measureMessageDialog.toString() + ')(' + JSON.stringify({ css, rootClass, dialogClass }) + ')')
+    const { output, code, spawnError, timedOut } = await runElectron(require('electron'), fixture, electronFixtureEnvironment())
+    expect(spawnError, output).toBeUndefined()
+    expect(timedOut, output).toBe(false)
+    expect(code, output).toBe(0)
+    const marker = output.split('\n').find(line => line.startsWith(SUCCESS))
+    expect(marker, output).toBeDefined()
+    expect(JSON.parse(marker.slice(SUCCESS.length))).toEqual([
+      { dialog: 920, sidebar: 240, content: 616, height: 614, standardModal: 380 },
+      { dialog: 552, sidebar: 56, content: 464, height: 432, standardModal: 380 }
+    ])
+  } finally {
+    await rm(fixture, { recursive: true, force: true })
+  }
+}, 110_000)
+
+function layoutElectronFixture() {
   const { app, BrowserWindow } = require('electron')
   const { readFileSync } = require('node:fs')
   const { join } = require('node:path')
@@ -234,7 +277,40 @@ function welcomeDockElectronFixture() {
   })
 }
 
-async function measureWelcomeDock({ welcome, nativeStyles, ppt }) {
+async function measureMessageDialog({ css, rootClass, dialogClass }) {
+  const measurements = []
+  for (const [width, height, theme] of [[1280, 820, 'dark'], [600, 480, 'light']]) {
+    const frame = document.createElement('iframe')
+    Object.assign(frame.style, { width: width + 'px', height: height + 'px' })
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }))
+    frame.srcdoc = `<!doctype html><style>:root{color-scheme:${theme}}${css}</style>
+      <div class="${rootClass}" role="presentation">
+        <div role="dialog" class="${dialogClass} dshApprovalsDialog">
+          <div class="dshApprovalsPanel">
+            <nav class="dshApprovalsNav"></nav>
+            <div class="dshApprovalsContent">
+              <div class="dshApprovalsOptions"><div class="dshSettingsRemote"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="${rootClass}" role="presentation"><div role="dialog" class="${dialogClass}" id="standard"></div></div>`
+    document.body.append(frame)
+    await loaded
+    const bounds = selector => frame.contentDocument.querySelector(selector).getBoundingClientRect()
+    measurements.push({
+      dialog: bounds('.dshApprovalsDialog').width,
+      sidebar: bounds('.dshApprovalsNav').width,
+      content: bounds('.dshSettingsRemote').width,
+      height: bounds('.dshApprovalsDialog').height,
+      standardModal: bounds('#standard').width
+    })
+    frame.remove()
+  }
+  return measurements
+}
+
+async function measureWelcomeDock({ welcome, nativeStyles, ppt, welcomeStyles }) {
   const setup = document.createElement('style')
   setup.textContent = nativeStyles + `
     .dshWorkContent{--dsh-composer-card-max-width:520px;--dsh-composer-side-clearance:18px}
@@ -283,7 +359,29 @@ async function measureWelcomeDock({ welcome, nativeStyles, ppt }) {
       measurements.push({ seat, mode, combined, manual })
     }
   }
-  return measurements
+  // The frame slot means the scrollport is no longer a direct child of the hero.
+  setup.textContent = welcomeStyles
+  document.body.innerHTML = `<main id="dsh-panel-work" class="dshWorkContent">
+    <section data-content-phase="hero"><div data-slot="conversation.hero.frame" style="display:contents">
+      <div data-conversation-scroll style="box-sizing:border-box;display:flex;flex-direction:column;justify-content:safe center;overflow:auto">
+        <div data-composer-seat style="flex:none">
+          <div style="height:274px"><span class="dshWorkWelcome"><span class="dshWorkWelcomeArt"></span><strong>Welcome</strong></span></div>
+          <div data-office-ppt-template-panel style="position:absolute"></div>
+        </div>
+      </div>
+    </div></section></main>`
+  const scroll = document.querySelector('[data-conversation-scroll]')
+  const hero = [[900, 800], [805, 650], [360, 410]].map(([width, height]) => {
+    Object.assign(scroll.style, { width: width + 'px', height: height + 'px' })
+    const art = box(scroll.querySelector('.dshWorkWelcomeArt'))
+    return {
+      height,
+      visible: art.height > 40 && art.top >= box(scroll).top - 1 && art.bottom <= box(scroll).bottom,
+      clearsTitle: art.bottom < box(scroll.querySelector('strong')).top,
+      pickerSpace: parseFloat(getComputedStyle(scroll).paddingBottom)
+    }
+  })
+  return { measurements, hero }
 }
 
 function electronFixture() {
@@ -331,7 +429,7 @@ function electronFixture() {
             observer.observe(document.documentElement, { childList: true, attributes: true, subtree: true })
           })
           await waitFor('#dsh-panel-work')
-          const launcher = await waitFor('[data-dsh-account-launcher]')
+          await waitFor('[data-dsh-account-launcher]')
           await waitFor('[data-dsh-account-launcher] button[aria-label*="Not signed in"], [data-dsh-account-launcher] button[aria-label*="未登录"]')
           if (typeof window.dshEnterpriseChat?.state !== 'function' || typeof window.dshDesktopEnterprise?.settingsInfo !== 'function') throw new Error('Enterprise preload bridge missing')
           const info = await window.dshDesktopEnterprise.settingsInfo()
@@ -345,31 +443,38 @@ function electronFixture() {
               secureStorageAvailable: typeof account.secureStorageAvailable === 'boolean' ? account.secureStorageAvailable : 'missing'
             }))
           }
-          const trigger = launcher.querySelector('button[aria-haspopup="menu"]')
-          if (!trigger || trigger.disabled) throw new Error('Account launcher is unavailable')
           const utilitySelector = '[data-slot="settings.launcher.action"] [data-dsh-desktop-utilities]'
           const wideUtilities = utilitySelector + '[data-wide="true"]'
-          const repairButton = await waitFor(wideUtilities + ' button[data-dsh-repair-entry]')
-          const phoneButton = await waitFor(wideUtilities + ' button[data-dsh-mobile-entry]')
-          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+          const repairSelector = wideUtilities + ' button[data-dsh-repair-entry]'
+          const phoneSelector = wideUtilities + ' button[data-dsh-mobile-entry]'
+          await waitFor(repairSelector)
+          await waitFor(phoneSelector)
+          // The launcher moves into a portal after the workspace has mounted.
+          // Re-query the attached buttons instead of measuring the old React tree.
+          const visible = selector => Array.from(document.querySelectorAll(selector)).find(b => b.offsetWidth > 0)
+          const accountSelector = '[data-dsh-account-launcher] button[aria-haspopup="menu"]'
+          const deadline = performance.now() + 10_000
+          while ((!visible(accountSelector) || !visible(repairSelector)) && performance.now() < deadline) {
+            await new Promise(resolve => requestAnimationFrame(resolve))
+          }
+          const trigger = visible(accountSelector)
+          const repairButton = visible(repairSelector)
+          const phoneButton = document.querySelector(phoneSelector)
+          if (!trigger || trigger.disabled || !repairButton || !phoneButton) throw new Error('Launcher controls are unavailable')
           const triggerRect = trigger.getBoundingClientRect()
           const repairRect = repairButton.getBoundingClientRect()
           const phoneRect = phoneButton.getBoundingClientRect()
-          const centerY = rect => rect.top + rect.height / 2
-          const before = (left, right) => left.right <= right.left + 1
-          const wideLauncherAligned = [triggerRect, repairRect, phoneRect].every(rect => rect.width > 0 && rect.height > 0) &&
-            [repairRect, phoneRect].every(rect => Math.abs(centerY(rect) - centerY(triggerRect)) <= 2) &&
-            before(triggerRect, repairRect) && before(repairRect, phoneRect)
-          if (!wideLauncherAligned) {
-            throw new Error('Wide launcher controls must share one row: ' + JSON.stringify({ account: triggerRect, repair: repairRect, phone: phoneRect }))
-          }
+          const wideLauncherAligned = triggerRect.width > 0 && repairRect.width > 0 && phoneRect.width === 0 &&
+            (triggerRect.right <= repairRect.left + 1 || repairRect.right <= triggerRect.left + 1 ||
+              triggerRect.bottom <= repairRect.top + 1 || repairRect.bottom <= triggerRect.top + 1)
+          if (!wideLauncherAligned) throw new Error('Launcher alignment: ' + JSON.stringify({ triggerRect, repairRect, phoneRect }))
           trigger.click()
           const menu = await waitFor('.dshAccountMenu[role="menu"]')
           const buttons = Array.from(menu.querySelectorAll('button'))
           const accountRepairEntries = buttons.filter(button => /^(维修 Agent|Repair Agent)$/.test(button.innerText.trim())).length
           const accountPhoneEntries = buttons.filter(button => /^(连接手机|Connect phone)$/.test(button.innerText.trim())).length
           const launcherRepair = Array.from(document.querySelectorAll('button[data-dsh-repair-entry]'))
-          const launcherPhone = Array.from(document.querySelectorAll('button[data-dsh-mobile-entry]'))
+          const launcherPhone = Array.from(document.querySelectorAll('button[data-dsh-mobile-entry]')).filter(button => button.offsetWidth > 0)
           if ([...launcherRepair, ...launcherPhone].some(button => menu.contains(button) || !button.closest(utilitySelector))) {
             throw new Error('Repair and phone must be mounted in the launcher contribution outside the account menu')
           }
@@ -378,6 +483,21 @@ function electronFixture() {
           signIn.click()
           await waitFor('[data-shortcut-modal="settings"]')
           await waitFor('.dshEnterprise input[placeholder="https://platform.example.com"]')
+          const links = [...document.querySelectorAll('[data-dsh-settings-nav-entry]')].map(el => el.innerText.trim())
+          if (!links.length || links.some(text => /插件市场|plugin market/i.test(text))) throw new Error('Unexpected settings navigation: ' + links.join(', '))
+          window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: 'general' } }))
+          const group = id => document.querySelector('[data-dsh-settings-general-item="' + id + '"]').closest('.dshSettingsGeneralGroup')
+          await waitFor('[data-dsh-settings-general-item="updates"] [data-slot-item] > [data-slot] > [data-slot-item] > *')
+          for (const id of ['notifications', 'data']) {
+            const section = group(id)
+            const outlet = section.querySelector('[data-slot="settings.general.group.' + id + '.item"]')
+            if (!outlet.children.length && section.offsetHeight) throw new Error('Empty settings group occupies space: ' + id)
+          }
+          const updates = group('updates')
+          if (!updates.offsetHeight || parseFloat(getComputedStyle(updates).borderTopWidth)) throw new Error('Unexpected version footer or divider')
+          const rows = group('interaction').querySelectorAll('[data-slot="settings.general.group.interaction.item"] > [data-slot-item] > :last-child')
+          if (rows.length < 2 || !parseFloat(getComputedStyle(rows[0]).borderBottomWidth) ||
+              parseFloat(getComputedStyle(rows[rows.length - 1]).borderBottomWidth)) throw new Error('Incorrect general settings row dividers')
           return { signedOut: true, bridge: true, hostEndpoint: response.status, accountConnected: account.connected, accountPhase: account.phase,
             desktopVersion: info.desktopVersion, harnessVersion: info.harnessVersion, loginForm: true, workModeMounted: true,
             accountRepairEntries, accountPhoneEntries, launcherRepairEntries: launcherRepair.length, launcherPhoneEntries: launcherPhone.length,

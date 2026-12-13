@@ -206,6 +206,53 @@ describe('enterprise adapter without a Broker', () => {
 })
 
 describe('enterprise adapter with a Broker', () => {
+  it('shares a burst of broker state reads, backs off resets and never returns a stale account', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'enterprise-state-'))
+    vi.stubEnv('DSH_HOME', home)
+    vi.stubEnv('DSH_DESKTOP_ENTERPRISE_BROKER_URL', 'http://127.0.0.1:43219')
+    vi.stubEnv('DSH_DESKTOP_ENTERPRISE_BROKER_CAPABILITY', 'state-fixture')
+    let reads = 0
+    let failing = true
+    let now = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const registerAdapter = vi.fn()
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const path = new URL(String(input)).pathname
+      if (path === '/v1/profile/refresh') return Response.json({ connected: false, revision: 3 })
+      if (path !== '/v1/state') throw new Error('Unexpected path')
+      reads++
+      if (failing) throw Object.assign(new Error('reset'), { code: 'ECONNRESET' })
+      return Response.json({ connected: false, revision: 2, modelsAvailable: true, models: [{ id: 'denied' }] })
+    })
+    adapterCleanups.push(async () => {
+      clock.mockRestore()
+      request.mockRestore()
+      vi.unstubAllEnvs()
+      await rm(home, { recursive: true, force: true })
+    })
+    const routes = createPluginContext({ registerAdapter })
+    const read = () => invoke(routes, '/api/enterprise.state')
+    const failed = await Promise.all(Array.from({ length: 100 }, read))
+    expect(failed.every(response => response.status === 503)).toBe(true)
+    expect(reads).toBe(1)
+    now += 999
+    expect((await read()).status).toBe(503)
+    expect(reads).toBe(1)
+    now += 1
+    expect((await read()).status).toBe(503)
+    expect(reads).toBe(2)
+    failing = false
+    now += 1999
+    expect((await read()).status).toBe(503)
+    now += 1
+    expect((await read()).status).toBe(200)
+    expect(reads).toBe(3)
+    expect(registerAdapter).not.toHaveBeenCalled()
+    expect((await invoke(routes, '/api/enterprise.profile.refresh', 'POST', { reason: 'account' })).status).toBe(200)
+    expect(reads).toBe(3)
+    expect((await read()).status).toBe(409)
+  })
+
   it('starts plugin authorization as soon as the account becomes connected', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'enterprise-market-login-'))
     vi.stubEnv('DSH_HOME', directory)
@@ -268,7 +315,7 @@ describe('enterprise adapter with a Broker', () => {
       const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {}
       if (request.url === '/v1/work-skills') calls.push({ operation: body.operation, authorization: request.headers.authorization })
       const payload = request.url === '/v1/state'
-        ? { connected: true, connectionKey: 'account-a', base: 'https://enterprise.example', tenant: { id: 2 }, user: { id: 3 }, models: [] }
+        ? { connected: true, revision: 1, connectionKey: 'account-a', base: 'https://enterprise.example', tenant: { id: 2 }, user: { id: 3 }, models: [] }
         : body.operation === 'list'
           ? [{ id: 7, name: 'office', display_name: 'Office', description: 'Create files', content_hash: version }]
           : body.operation === 'dependencies' ? [] : {}
@@ -318,7 +365,7 @@ describe('enterprise adapter with a Broker', () => {
       calls.push({ path: request.url ?? '', authorization: request.headers.authorization })
       request.resume()
       const payload = request.url === '/v1/state'
-        ? { connected: true, connectionKey: 'account-a', phase: 'connected', models: [] }
+        ? { connected: true, revision: 1, connectionKey: 'account-a', phase: 'connected', models: [] }
         : request.url === '/v1/market'
           ? { status_code: 200, data: {
             id, identity_kind: 'repository', workbench_key: 'company/workbench', legacy_id: null,
@@ -445,9 +492,10 @@ describe('enterprise image request target', () => {
   it('passes official pixel dimensions and the enterprise byte budget to readImageRequest', async () => {
     const calls: unknown[][] = []
     const broker = await listenJson({
-      connected: false,
-      secureStorageAvailable: false,
-      phase: 'idle',
+      connected: true,
+      connectionKey: 'image-fixture',
+      secureStorageAvailable: true,
+      phase: 'connected',
       revision: 1,
       modelsAvailable: true,
       models: [{ id: 'vision-model' }]

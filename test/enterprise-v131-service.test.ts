@@ -178,6 +178,75 @@ it('logs the same client request ID sent to the backend when a caller aborts bef
 })
 
 describe('enterprise service login loop', () => {
+  it('isolates a pending server and resumes only the committed account after denial, expiry or failed exchange', async () => {
+    const first = createMockEnterpriseServer({ port: 0, auditContext: { fields: ['conversation_id'] } })
+    const second = createMockEnterpriseServer({ port: 0 })
+    const origin = await first.listen()
+    const candidate = await second.listen()
+    cleanups.push(() => first.close(), () => second.close())
+    let now = Date.now()
+    let leaked = false
+    let rejectedSetup = false
+    const candidatePaths: string[] = []
+    const { service, vault } = await createService(async (url, init) => {
+      if (new URL(url).origin === candidate) {
+        const path = new URL(url).pathname
+        candidatePaths.push(path)
+        if (new Headers(init?.headers).has('authorization') || String(init?.body).includes('refresh_token')) leaked = true
+        if (rejectedSetup && path.endsWith('/config')) return Response.json({}, { status: 503 })
+        if (path.endsWith('/token')) return Response.json({ error: { code: 'access_denied' } }, { status: 403 })
+      }
+      return fetch(url, init)
+    }, { now: () => now })
+    await completeBrowserLogin(origin, (await service.startLogin(origin)).authorizationUrl)
+    await waitFor(() => service.snapshot().phase === 'connected')
+    const before = service.snapshot()
+    const original = service.authState()
+    const stored = await vault.read()
+    await expect(service.startLogin('invalid')).rejects.toThrow()
+    rejectedSetup = true
+    await expect(service.startLogin(candidate)).rejects.toMatchObject({ status: 503 })
+    rejectedSetup = false
+    expect(service.authState()).toEqual(original)
+    const assertResumed = () => {
+      expect(service.authState().connected).toBe(true)
+      expect(service.readMobileAccessAccount().base).toBe(origin)
+      expect(service.snapshot()).toMatchObject({
+        base: origin, connected: true, phase: 'connected', modelsAvailable: true,
+        models: before.models, connectionKey: before.connectionKey, audit_context: before.audit_context
+      })
+    }
+    const pending = await service.startLogin(candidate)
+    expect(service.snapshot()).toMatchObject({ connected: false, phase: 'authorizing', models: [], base: candidate })
+    expect(service.snapshot().user).toBeUndefined()
+    expect(service.readMobileAccessAccount()).toEqual({})
+    await expect(service.refresh()).rejects.toMatchObject({ status: 409 })
+    await service.refreshModels()
+    const authId = new URL(pending.authorizationUrl).searchParams.get('auth_id')
+    const denied = await fetch(candidate + '/__mock/authorize', {
+      method: 'POST', body: new URLSearchParams({ auth_id: authId ?? '', decision: 'deny' })
+    })
+    const callback = /location\.replace\((".*?")\)/u.exec(await denied.text())?.[1]
+    if (!callback) throw new Error('Expected a denial callback')
+    await fetch(JSON.parse(callback))
+    await waitFor(() => service.snapshot().errorCode === 'access_denied')
+    assertResumed()
+    await service.startLogin(candidate)
+    await service.submitManualTicket('rejected-fixture-ticket')
+    assertResumed()
+    await service.startLogin(candidate)
+    now = Date.parse(service.snapshot().loginExpiresAt ?? '')
+    expect((await service.readState()).errorCode).toBe('authorization_expired')
+    assertResumed()
+    expect(await vault.read()).toEqual(stored)
+    const calls = candidatePaths.length
+    await service.refreshModels()
+    await service.refresh()
+    await service.logout()
+    expect(candidatePaths).toHaveLength(calls)
+    expect(leaked).toBe(false)
+  })
+
   it('locks login to the built-in origin and leaves an account from another origin dormant', async () => {
     const platform = createMockEnterpriseServer({ port: 0 })
     const origin = await platform.listen()
@@ -314,7 +383,7 @@ describe('enterprise service login loop', () => {
     expect((await vault.read()).generation).toBe(3)
   })
 
-  it('does not poll after login or retry in the background after failure, but recovers on demand', async () => {
+  it('keeps the current session catalog on transport failure and recovers on demand without polling', async () => {
     const platform = createMockEnterpriseServer({ port: 0 })
     const origin = await platform.listen()
     cleanups.push(async () => platform.close())
@@ -336,7 +405,11 @@ describe('enterprise service login loop', () => {
       expect(requests).toEqual([])
     } finally { vi.useRealTimers() }
     failModels = true
-    expect((await service.refreshModels()).phase).toBe('degraded')
+    const granted = service.snapshot().models
+    expect(await service.refreshModels()).toMatchObject({
+      phase: 'connected', modelsAvailable: true, models: granted, errorCode: 'catalog_stale'
+    })
+    expect(requests.filter(url => url.includes('/api/v1/dsh/models'))).toHaveLength(2)
     requests.length = 0
     vi.useFakeTimers()
     try {
@@ -347,6 +420,34 @@ describe('enterprise service login loop', () => {
     expect((await service.refreshModels(true)).phase).toBe('connected')
     expect(requests.some(url => url.includes('/api/v1/dsh/models'))).toBe(true)
     expect(requests.some(url => url.includes('/api/v1/dsh/usage'))).toBe(true)
+  })
+
+  it('recovers a timed out catalog once, but drops revoked and empty grants without replay', async () => {
+    const platform = createMockEnterpriseServer({ port: 0 })
+    const origin = await platform.listen()
+    cleanups.push(() => platform.close())
+    let reads = 0
+    const { service } = await createService(async (url, init) => {
+      if (new URL(url).pathname.endsWith('/models')) {
+        reads++
+        if (reads === 1) throw new DOMException('timeout', 'TimeoutError')
+        if (reads === 3) return Response.json({ error: { code: 'seat_revoked' } }, { status: 403 })
+        if (reads === 5) return Response.json({ object: 'list', data: [] })
+      }
+      return fetch(url, init)
+    })
+    await completeBrowserLogin(origin, (await service.startLogin(origin)).authorizationUrl)
+    await waitFor(() => service.snapshot().phase === 'connected')
+    expect(reads).toBe(2)
+    expect(service.snapshot().modelsAvailable).toBe(true)
+    expect(await service.refreshModels()).toMatchObject({ models: [], modelsAvailable: false, errorCode: 'seat_revoked', phase: 'connected' })
+    expect(reads).toBe(3)
+    expect((await service.refreshModels()).modelsAvailable).toBe(true)
+    const empty = await service.refreshModels()
+    expect(empty).toMatchObject({ models: [], modelsAvailable: false, phase: 'connected' })
+    expect(empty.errorCode).toBeUndefined()
+    expect(empty.modelUsage).toBeUndefined()
+    expect(reads).toBe(5)
   })
 
   it('publishes a new catalog revision when only an administrator display name changes', async () => {

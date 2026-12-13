@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { app, session, shell, WebContentsView, type BrowserWindow, type Session } from 'electron'
 import { parseEnterpriseNavigation, parseEnterpriseSettingsSection, parseChatPage, parseChatId, parseChatName, parseChatPresentation, parseRunningConversations, type EnterpriseSettingsSection, type EnterpriseChatFrame, type EnterpriseChatHistory, type EnterpriseChatLandingGeometry, type EnterpriseChatPresentation, type EnterpriseChatViewState } from './shared/enterprise-chat-view'
 import type { EnterpriseDesktopRuntime } from './enterprise-desktop'
@@ -103,6 +104,87 @@ async function loadWithin<T>(operation: Promise<T>, ms: number): Promise<T> {
   } finally { clearTimeout(timer) }
 }
 
+/** Both desktop views use the same isolated-session history endpoint and grant rules. */
+export class ChatHistoryReads {
+  private readonly pending = new Map<number, Promise<EnterpriseChatHistory>>()
+  private lifetime = new AbortController()
+
+  clear(): void {
+    this.lifetime.abort()
+    this.pending.clear()
+    this.lifetime = new AbortController()
+  }
+
+  read(page: number, epoch: number, isolated: Session, base: string, current: () => boolean,
+    routes: Map<string, string>, deleted: Set<string>): Promise<EnterpriseChatHistory> {
+    const lifetime = this.lifetime.signal
+    const check = () => {
+      if (lifetime.aborted || !current()) throw new Error('Chat identity changed.')
+    }
+    check()
+    const existing = this.pending.get(page)
+    if (existing) return existing
+    const url = resolveEnterpriseUrl(`/api/v1/chat/list?page=${page}&limit=40`, base).href
+    const readPage = async () => {
+      const timeout = AbortSignal.timeout(15_000)
+      const signal = AbortSignal.any([lifetime, timeout])
+      try {
+        const response = await isolated.fetch(url, { redirect: 'error', signal })
+        check()
+        if (!response.ok) {
+          const transient = [408, 502, 503, 504].includes(response.status) && !response.headers.get('retry-after')
+          // Discard the body without letting cleanup errors replace the HTTP status.
+          await response.body?.cancel().catch(() => undefined)
+          throw Object.assign(new Error('Chat history unavailable.'), { status: response.status, transient })
+        }
+        const result: unknown = await response.json()
+        check()
+        return result
+      } catch (error) {
+        check()
+        if (error instanceof Error && 'status' in error) throw error
+        if (timeout.aborted) throw timeout.reason
+        throw error
+      }
+    }
+    const task: Promise<EnterpriseChatHistory> = readPage().catch(async (error: unknown) => {
+      check()
+      if (!(error instanceof Error)) throw error
+      const code = 'code' in error ? error.code : error.cause instanceof Error && 'code' in error.cause ? error.cause.code : undefined
+      const retry = 'status' in error
+        ? 'transient' in error && error.transient === true
+        : error.name === 'TimeoutError' || code === 'ECONNRESET' || code === 'ETIMEDOUT' ||
+          (typeof code === 'string' && RETRYABLE_NETWORK_CODES.has(code)) ||
+          /net::ERR_(?:TIMED_OUT|CONNECTION_TIMED_OUT|CONNECTION_RESET|NETWORK_CHANGED)\b/u.test(error.message)
+      if (!retry) throw error
+      try { await delay(300, undefined, { signal: lifetime }) } finally { check() }
+      return readPage()
+    }).then(result => {
+      check()
+      if (!result || typeof result !== 'object' || ('status_code' in result && result.status_code !== 200) ||
+        !('data' in result) || !Array.isArray(result.data) || result.data.length > 40) throw new Error('Invalid Chat history.')
+      // Validate the entire page before granting navigation, rename or deletion.
+      const grants = new Map<string, string>()
+      const items = result.data.flatMap((value: unknown) => {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid Chat history.')
+        const row = value as Record<string, unknown>
+        const id = parseChatId(row.chat_id)
+        if (deleted.has(id)) return []
+        const flowType = Number(row.flow_type)
+        const route = flowType === 20 ? `/workspace/linsight/${id}` : [1, 5, 10].includes(flowType) ? `/workspace/chat/${id}/${parseChatId(String(row.flow_id ?? ''))}/${flowType}` : `/workspace/c/${id}`
+        grants.set(id, route)
+        return [{ id, title: String(row.name || row.flow_name || '').slice(0, 500), updatedAt: String(row.update_time || row.create_time || '').slice(0, 50) }]
+      })
+      for (const [id, route] of grants) routes.set(id, route)
+      return { epoch, items, hasMore: result.data.length === 40 }
+    }).finally(() => {
+      if (this.pending.get(page) === task) this.pending.delete(page)
+    })
+    this.pending.set(page, task)
+    return task
+  }
+}
+
 export class DttEnterpriseChatView {
   private projects?: EnterpriseChatProjects
   private projectsRequested = false
@@ -133,6 +215,7 @@ export class DttEnterpriseChatView {
   private navigationRequest = 0
   private origin?: string
   private base?: string
+  private readonly historyReads = new ChatHistoryReads()
   private routes = new Map<string, string>()
   private deletedConversations = new Set<string>()
   /** Reported by the current enterprise document; a new document starts empty and reports again. */
@@ -502,20 +585,12 @@ export class DttEnterpriseChatView {
     const page = parseChatPage(input)
     const epoch = this.generation
     if (this.state.phase !== 'ready') await this.connect()
-    if (epoch !== this.generation || !this.isolated || !this.origin || !this.enterprise.snapshot().connected) throw new Error('Chat identity changed.')
-    const response = await this.isolated.fetch(resolveEnterpriseUrl(`/api/v1/chat/list?page=${page}&limit=40`, this.base ?? this.origin).href, { redirect: 'error', signal: AbortSignal.timeout(15_000) })
-    if (!response.ok) throw new Error('Chat history unavailable.')
-    const result = await response.json() as { data?: unknown }
-    if (epoch !== this.generation) throw new Error('Chat identity changed.')
-    if (!Array.isArray(result.data) || result.data.length > 40) throw new Error('Invalid Chat history.')
-    const items = result.data.filter((row: Record<string, unknown>) => !this.deletedConversations.has(String(row.chat_id))).map((row: Record<string, unknown>) => {
-      const id = parseChatId(row.chat_id)
-      const flowType = Number(row.flow_type)
-      const route = flowType === 20 ? `/workspace/linsight/${id}` : [1, 5, 10].includes(flowType) ? `/workspace/chat/${id}/${parseChatId(String(row.flow_id))}/${flowType}` : `/workspace/c/${id}`
-      this.routes.set(id, route)
-      return { id, title: String(row.name || row.flow_name || '').slice(0, 500), updatedAt: String(row.update_time || row.create_time || '').slice(0, 50) }
-    })
-    return { epoch, items, hasMore: result.data.length === 40 }
+    const isolated = this.isolated, key = this.key
+    if (!isolated || !key || !this.origin) throw new Error('Chat identity changed.')
+    return this.historyReads.read(page, epoch, isolated, this.base ?? this.origin, () => {
+      const account = this.enterprise.snapshot()
+      return epoch === this.generation && isolated === this.isolated && account.connected && account.connectionKey === key
+    }, this.routes, this.deletedConversations)
   }
 
   /** The history grant and confirmation belong to one authenticated identity. */
@@ -1009,7 +1084,7 @@ export class DttEnterpriseChatView {
           if (generation !== this.generation) return
           if (this.pageURL(view.webContents.getURL()).pathname.match(/^\/workspace(?:\/|$)/u) !== null) {
             // Host-owned module styles live in this document until the next full load replaces it.
-            void view.webContents.insertCSS(`${MODULE_THEME_CSS}\n${chatLayoutCss(process.platform)}`).catch(() => this.note('[enterprise-chat] module_style_failed'))
+            void view.webContents.insertCSS(`${MODULE_THEME_CSS}\n${chatLayoutCss(process.platform, credential.base)}`).catch(() => this.note('[enterprise-chat] module_style_failed'))
             this.dialogViewport = undefined
             this.state = { phase: 'ready' }; void this.syncSettings(); this.layout(); this.notify()
           } else {
@@ -1251,6 +1326,7 @@ export class DttEnterpriseChatView {
     this.key = undefined
     this.origin = undefined
     this.base = undefined
+    this.historyReads.clear()
     this.routes.clear()
     this.deletedConversations.clear()
     this.running = []

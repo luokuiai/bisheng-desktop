@@ -4,6 +4,8 @@ import { EnterpriseService } from '../packages/dsh-desktop-enterprise/desktop/en
 function fixture() {
   const service = new EnterpriseService({ vault: { available: true } })
   service.session = { base: 'https://enterprise.example.test', access_token: 'synthetic-token' }
+  service.phase = 'connected'
+  service.authEnabled = true
   service.modelsAvailable = true
   service.models = [{ id: 'bisheng:1', capabilities: { responses: true } }]
   const chat = signal => service.proxyChat({ request: {
@@ -44,4 +46,16 @@ it('still cleans up controllers when a model transport fails', async () => {
   service.runChat = vi.fn(async () => { throw new Error('synthetic transport failure') })
   await expect(chat(new AbortController().signal)).rejects.toThrow('synthetic transport failure')
   expect(service.chatControllers.size).toBe(0)
+})
+
+it('prevents Chat and Responses from using a revoked or expired catalog', async () => {
+  const { service, chat, responses } = fixture()
+  service.runChat = vi.fn()
+  for (const phase of ['degraded', 'connected']) {
+    service.phase = phase
+    if (phase === 'connected') service.session.session_expires_at = new Date(0).toISOString()
+    expect(service.snapshot().modelsAvailable).toBe(false)
+    for (const request of [chat, responses]) await expect(request(new AbortController().signal)).rejects.toMatchObject({ status: 409 })
+  }
+  expect(service.runChat).not.toHaveBeenCalled()
 })

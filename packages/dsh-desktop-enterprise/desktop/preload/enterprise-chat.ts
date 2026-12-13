@@ -1,9 +1,23 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import { applyChatBrand } from '../chat-brand'
 import { enterpriseChatPathname } from '../shared/enterprise-chat-path'
 import { observeEnterpriseModals } from './enterprise-modal'
 
 const basePath = decodeURIComponent(process.argv.find(value => value.startsWith('--dsh-enterprise-base-path='))?.slice('--dsh-enterprise-base-path='.length) ?? '/')
 const pathname = (): string => enterpriseChatPathname(window.location.pathname, basePath)
+
+// The parser has run brand-runtime.js at interactive, before deferred modules.
+// A DOMContentLoaded listener would race the web client's i18n initialization.
+if (process.isMainFrame && /^\/workspace(?:\/|$)/u.test(pathname())) {
+  document.addEventListener('readystatechange', () => {
+    if (document.readyState !== 'interactive' || !/^\/workspace(?:\/|$)/u.test(pathname())) return
+    try {
+      contextBridge.executeInMainWorld({ func: applyChatBrand })
+    } catch {
+      console.warn('[enterprise-chat] brand_bridge_failed')
+    }
+  }, { once: true })
+}
 
 let modals: ReturnType<typeof observeEnterpriseModals> | undefined
 let navigationToggle: HTMLButtonElement | undefined

@@ -152,7 +152,8 @@ describe('DSH Desktop enterprise package', () => {
 
     expect(client).toContain("const ENTERPRISE_SECTION_ID = 'enterprise-account'")
     expect(client).toContain("const OPEN_SETTINGS_SECTION_EVENT = 'dsh-desktop:open-settings-section'")
-    expect(client).toContain('function AccountLauncher({ wide, settingsOpen, openSettings, openSettingsSection, settingsShortcut, t })')
+    expect(client).toContain("registerSlot(ctx, 'settings.launcher', 'desktop-account-menu', SidebarAccountLauncher)")
+    expect(client).toContain("registerSlot(ctx, 'settings.workspace.account', 'desktop-workspace-account-menu', WorkspaceAccountLauncher)")
     expect(client).toContain('.dshAccountLauncher{display:block;flex:1;width:auto;min-width:0}')
     expect(client).toContain('.dshAccountMenuAnchor{display:block;width:100%;min-width:0}')
     expect(client).toContain('[data-dsh-desktop-utilities][data-wide="true"]{flex:none;flex-wrap:nowrap}')
@@ -237,7 +238,6 @@ it('keeps sign-in focused and shows unified credits without model quotas', async
     expect(client).toContain("state?.phase === 'authorizing' ? t('loginAgain') : t('login')")
     expect(client).toContain('@media (prefers-reduced-motion: reduce)')
     expect(client).toContain("h('span', { 'aria-hidden': 'true' }, '↻')")
-    expect(client).toContain('.dshEnterpriseButton.login {')
     expect(client).toContain('disabled: !state || busy || !base.trim()')
     expect(client).toContain("const inspected = await api('/api/enterprise.base.inspect', { base })")
     expect(client).toContain('inspected.insecurePrivateHttp')

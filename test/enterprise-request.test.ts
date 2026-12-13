@@ -90,3 +90,17 @@ describe('enterprise stream conversation metadata', () => {
     expect(fetchImpl).not.toHaveBeenCalled()
   })
 })
+
+it('classifies truncated responses without retrying writes or masking permission denials', async () => {
+  for (const status of [200, 403]) {
+    const fetchImpl = vi.fn(async () => new Response(new ReadableStream({
+      start(controller) { controller.error(new DOMException('timeout', 'TimeoutError')) }
+    }), { status }))
+    await expect(requestEnterpriseJson(fetchImpl, 'https://platform.example.com', '/api/v1/dsh/profile', {
+      method: 'POST', body: {}, uncertainOnTransport: true
+    })).rejects.toMatchObject(status === 403
+      ? { status, code: 'request_failed', uncertain: false, message: 'TanTan-AI rejected the request (403).' }
+      : { code: 'network_error', type: 'timeout', uncertain: true })
+    expect(fetchImpl).toHaveBeenCalledOnce()
+  }
+})

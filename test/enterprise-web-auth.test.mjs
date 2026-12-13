@@ -39,10 +39,11 @@ async function pluginFixture({ expired = false, sessionExpired = false, fetchImp
   apply(ctx, {})
   cleanups.push(() => { for (const dispose of effects) dispose?.() })
   const route = async (path, body = {}) => routes.get(path).fetch(new Request('http://host' + path, { method: 'POST', body: JSON.stringify(body) }))
-  return { file, fetchMock, route, dispose: () => effects.forEach(dispose => dispose?.()), auth: mounted.auth, account: mounted.account }
+  const history = (page = 1) => routes.get('/api/enterprise.chat.history').fetch(new Request('http://host/api/enterprise.chat.history?page=' + page))
+  return { file, fetchMock, route, history, dispose: () => effects.forEach(dispose => dispose?.()), auth: mounted.auth, account: mounted.account }
 }
 
-it.each([['', 'BISHENG'], ['Example & <Web>', 'Example &amp; &lt;Web&gt;']])('uses the Web host identity for device metadata and escaped callback title: %j', async (name, escaped) => {
+it.each([['', 'TanTan-AI'], ['Example & <Web>', 'Example &amp; &lt;Web&gt;']])('uses the Web host identity for device metadata and escaped callback title: %j', async (name, escaped) => {
   vi.stubEnv('DSH_DESKTOP_PRODUCT_NAME', name)
   const nativeFetch = globalThis.fetch
   let authorization
@@ -56,7 +57,7 @@ it.each([['', 'BISHENG'], ['Example & <Web>', 'Example &amp; &lt;Web&gt;']])('us
   } })
   const response = await fixture.route('/api/enterprise.login.start', { base })
   expect(response.status).toBe(200)
-  expect(authorization.device_name).toBe(name || 'BISHENG')
+  expect(authorization.device_name).toBe(name || 'TanTan-AI')
   const callback = new URL(authorization.redirect_uri)
   callback.search = new URLSearchParams({ auth_id: 'auth', state: authorization.state }).toString()
   const page = await nativeFetch(callback, { headers: { connection: 'close' } }).then(response => response.text())
@@ -327,4 +328,73 @@ it('refuses account changes during credential lookup and rejects unsafe targets 
   await expect(pending).rejects.toMatchObject({ errorCode: 'session_changed' })
   expect(fetchImpl).not.toHaveBeenCalled()
   auth.invalidate()
+})
+
+
+it('shares one history retry per page and rejects invalid or denied lists', async () => {
+  let reads = 0
+  const fixture = await pluginFixture({ fetchImpl: async url => {
+    if (!String(url).includes('/api/v1/chat/list')) return Response.json({ status_code: 200, data: [] })
+    reads++
+    if (reads === 1) throw new DOMException('timeout', 'TimeoutError')
+    if (reads === 3) return Response.json({ status_code: 403, data: [{ chat_id: 'hidden' }] })
+    if (reads === 4) return Response.json({ data: null })
+    return Response.json({ data: [{ chat_id: 'one', name: 'History item', update_time: '2026-01-02' }] })
+  } })
+  const pages = await Promise.all([fixture.history(), fixture.history()])
+  for (const page of pages) expect(await page.json()).toMatchObject({
+    items: [{ id: 'one', title: 'History item', updatedAt: '2026-01-02' }], hasMore: false
+  })
+  expect(reads).toBe(2)
+  expect((await fixture.history(2)).status).toBe(403)
+  expect((await fixture.history(3)).status).toBe(502)
+  expect(reads).toBe(4)
+})
+
+it('discards late Web history and profile reads after logout', async () => {
+  const history = deferred(), profile = deferred(), both = deferred()
+  let reads = 0
+  const fixture = await pluginFixture({ fetchImpl: async url => {
+    const path = new URL(url).pathname
+    if (path === '/api/v1/chat/list' || path === '/api/v1/dsh/profile') {
+      if (++reads === 2) both.resolve()
+      return path.endsWith('/list') ? history.promise : profile.promise
+    }
+    return Response.json({ status_code: 200, data: [] })
+  } })
+  const pending = [fixture.history(), fixture.route('/api/enterprise.profile.refresh', { reason: 'account' })]
+  await both.promise
+  await fixture.route('/api/enterprise.logout')
+  history.resolve(Response.json({ data: [{ chat_id: 'private-history' }] }))
+  profile.resolve(Response.json({ user, tenant }))
+  for (const response of await Promise.all(pending)) {
+    expect(response.status).toBe(409)
+    expect(await response.text()).not.toMatch(/private-history|user-one/)
+  }
+  expect((await fixture.history()).status).toBe(401)
+})
+
+it('isolates quota failures and does not turn denied model grants into polling', async () => {
+  let reads = 0
+  const fixture = await pluginFixture({ fetchImpl: async url => {
+    const path = new URL(url).pathname
+    if (path.endsWith('/usage')) throw new TypeError('unavailable')
+    if (path.endsWith('/models')) {
+      reads++
+      if (reads === 1) throw new DOMException('timeout', 'TimeoutError')
+      if (reads > 2) return Response.json({}, { status: 403 })
+      return Response.json({ object: 'list', data: [{
+        id: 'fixture-model', display_name: 'Granted',
+        capabilities: { streaming: true, tools: true, reasoning_content: false }
+      }] })
+    }
+    return Response.json({ status_code: 200, data: [] })
+  } })
+  expect(await fixture.account.refreshState()).toMatchObject({ modelsAvailable: true, phase: 'connected' })
+  expect(reads).toBe(2)
+  const denied = await fixture.route('/api/enterprise.models.refresh')
+  expect(await denied.json()).toMatchObject({ models: [], modelsAvailable: false, errorCode: 'model_not_allowed' })
+  await fixture.account.refreshState()
+  await fixture.account.refreshState()
+  expect(reads).toBe(3)
 })

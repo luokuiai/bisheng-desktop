@@ -26,7 +26,7 @@ import { parseEnterpriseProfile, type EnterpriseProfile } from './shared/enterpr
 import { parseUsageSummary, parseUsageStorage, type EnterpriseUsage, type UsageSection } from './shared/enterprise-usage'
 import { EnterprisePlatformError, isEnterprisePlatformError } from './enterprise-request'
 import { HostedAppView, hostedApplication } from './hosted-app-view'
-import { DttEnterpriseChatView } from './chat-view-dtt'
+import { ChatHistoryReads, DttEnterpriseChatView } from './chat-view-dtt'
 import type { EnterpriseWebSession } from './web-session'
 import { EnterpriseChatProjects } from './chat-projects'
 import { projectUuid, type ChatProjectsState, type ProjectConversationPage } from './shared/chat-projects'
@@ -165,6 +165,7 @@ export class EnterpriseChatView {
   private workspaceArrival?: symbol
   private origin?: string
   private base?: string
+  private readonly historyReads = new ChatHistoryReads()
   private routes = new Map<string, string>()
   private deletedConversations = new Set<string>()
   /** Reported by the current enterprise document; a new document starts empty and reports again. */
@@ -625,20 +626,12 @@ export class EnterpriseChatView {
     const page = parseChatPage(input)
     const epoch = this.generation
     if (this.state.phase !== 'ready') await this.connect()
-    if (epoch !== this.generation || !this.isolated || !this.origin || !this.enterprise.snapshot().connected) throw new Error('Chat identity changed.')
-    const response = await this.isolated.fetch(resolveEnterpriseUrl(`/api/v1/chat/list?page=${page}&limit=40`, this.base ?? this.origin).href, { redirect: 'error', signal: AbortSignal.timeout(15_000) })
-    if (!response.ok) throw new Error('Chat history unavailable.')
-    const result = await response.json() as { data?: unknown }
-    if (epoch !== this.generation) throw new Error('Chat identity changed.')
-    if (!Array.isArray(result.data) || result.data.length > 40) throw new Error('Invalid Chat history.')
-    const items = result.data.filter((row: Record<string, unknown>) => !this.deletedConversations.has(String(row.chat_id))).map((row: Record<string, unknown>) => {
-      const id = parseChatId(row.chat_id)
-      const flowType = Number(row.flow_type)
-      const route = flowType === 20 ? `/workspace/linsight/${id}` : [1, 5, 10].includes(flowType) ? `/workspace/chat/${id}/${parseChatId(String(row.flow_id))}/${flowType}` : `/workspace/c/${id}`
-      this.routes.set(id, route)
-      return { id, title: String(row.name || row.flow_name || '').slice(0, 500), updatedAt: String(row.update_time || row.create_time || '').slice(0, 50) }
-    })
-    return { epoch, items, hasMore: result.data.length === 40 }
+    const isolated = this.isolated, key = this.key
+    if (!isolated || !key || !this.origin) throw new Error('Chat identity changed.')
+    return this.historyReads.read(page, epoch, isolated, this.base ?? this.origin, () => {
+      const account = this.enterprise.snapshot()
+      return epoch === this.generation && isolated === this.isolated && account.connected && account.connectionKey === key
+    }, this.routes, this.deletedConversations)
   }
 
   /** The history grant and confirmation belong to one authenticated identity. */
@@ -1229,7 +1222,7 @@ export class EnterpriseChatView {
           this.navigatingMainFrame = false
           if (this.pageURL(view.webContents.getURL()).pathname.match(/^\/workspace(?:\/|$)/u) !== null) {
             // Host-owned module styles live in this document until the next full load replaces it.
-            void view.webContents.insertCSS(`${MODULE_THEME_CSS}\n${chatLayoutCss(process.platform)}`).catch(() => this.note('[enterprise-chat] module_style_failed'))
+            void view.webContents.insertCSS(`${MODULE_THEME_CSS}\n${chatLayoutCss(process.platform, credential.base)}`).catch(() => this.note('[enterprise-chat] module_style_failed'))
             this.dialogViewport = undefined
             this.state = { phase: 'ready' }; void this.syncSettings(); this.layout(); this.notify()
           } else {
@@ -1479,6 +1472,7 @@ export class EnterpriseChatView {
     this.key = undefined
     this.origin = undefined
     this.base = undefined
+    this.historyReads.clear()
     this.routes.clear()
     this.deletedConversations.clear()
     this.running = []

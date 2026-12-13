@@ -1,5 +1,4 @@
 import { parseDisplayProfile } from './display-profile.js'
-import { enterpriseProductName } from './product-name.js'
 import { createAuditFeedbackSync } from './audit-feedback.js'
 import { registerCloudTools } from './cloud-tools.js'
 import { changeCloudMembership } from './cloud-membership.js'
@@ -8,6 +7,7 @@ import { applyCloudBrowse, cloudLaunch } from './cloud-browse.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
+import { setTimeout as delay } from 'node:timers/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readFileSync, writeFileSync, unlinkSync, mkdirSync } from 'node:fs'
@@ -201,7 +201,7 @@ function registerJsonRoute(connection, path, methods, handler) {
         return jsonResponse(await handler(request))
       } catch (error) {
         const status = Number(error?.status) || (error instanceof EnterpriseHttpError ? error.status : 400)
-        const errorCode = error?.code || (status === 401 ? 'UNAUTHORIZED' : status === 403 ? 'FORBIDDEN' : 'BAD_REQUEST')
+        const errorCode = error?.errorCode || error?.code || (status === 401 ? 'UNAUTHORIZED' : status === 403 ? 'FORBIDDEN' : 'BAD_REQUEST')
         return jsonResponse({ ok: false, error: errorMessage(error), errorCode }, status)
       }
     }
@@ -262,7 +262,7 @@ async function requestBrokerJson(broker, path, body, signal) {
     })
   } catch (error) {
     signal?.throwIfAborted()
-    console.warn('[enterprise] broker request failed', { path }, error)
+    console.warn('[enterprise] broker request failed', { path, code: error?.cause?.code ?? error?.code ?? error?.name })
     unavailable()
   }
   const payload = await response.json().catch(() => ({}))
@@ -273,6 +273,10 @@ async function requestBrokerJson(broker, path, body, signal) {
     })
   }
   return payload
+}
+
+function enterpriseProductName() {
+  return process.env.DSH_DESKTOP_PRODUCT_NAME?.trim() || 'TanTan-AI'
 }
 
 function startEphemeralLoginCallbackServer(onAccepted) {
@@ -359,6 +363,32 @@ export function apply(ctx, config) {
   if (typeof ctx.inject === 'function') ctx.inject(['loader'], applyEnterpriseSearchPolicy)
   const broker = brokerConfig(ctx, config)
   const brokerJson = (path, body, signal) => requestBrokerJson(broker, path, body, signal)
+  // State is shared only while the local GET is pending. A failed read must
+  // never fall back to the last account's data or capability flags.
+  let stateRead
+  const stateUnavailable = () => new EnterpriseHttpError('TanTan-AI state is temporarily unavailable.', { status: 503, code: 'network_error' })
+  let retryAt = 0
+  let backoff = 1000
+  const lifetime = new AbortController()
+  const brokerState = async () => {
+    if (disposed) throw sessionChanged()
+    if (stateRead) return stateRead
+    if (Date.now() < retryAt) throw stateUnavailable()
+    const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(5000)])
+    stateRead = brokerJson('/v1/state', undefined, signal).then(state => {
+      signal.throwIfAborted()
+      if (typeof state?.connected !== 'boolean' || !Number.isSafeInteger(state.revision)) throw stateUnavailable()
+      backoff = 1000
+      retryAt = 0
+      return state
+    }).catch(error => {
+      retryAt = Date.now() + backoff
+      backoff = Math.min(15_000, backoff * 2)
+      if (signal.aborted || error.status === 503) throw stateUnavailable()
+      throw error
+    }).finally(() => { stateRead = undefined })
+    return stateRead
+  }
   const brokerUpload = broker
     ? createWorkDeliverableBrokerUpload({ origin: broker.origin, capability: broker.capability })
     : undefined
@@ -410,34 +440,36 @@ export function apply(ctx, config) {
     refreshUsageConnection(state)
   }
 
-  const fetchSessionData = async (base, accessToken) => {
-    let models = []
-    let usage = unavailableUsage()
-    try {
-      const [modelsRes, usageRes] = await Promise.all([
-        fetch(`${base}${API_PATHS.models}`, {
-          headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' }
-        }),
-        fetch(`${base}${API_PATHS.usage}`, {
-          headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' }
-        })
-      ])
-      if (modelsRes.ok) {
-        models = parseModelsLenient(await modelsRes.json())
-      } else {
-        console.warn(`[enterprise] models request failed: ${modelsRes.status}`)
+  const fetchSessionData = async (base, accessToken, current) => {
+    const read = async path => {
+      if (disposed || !current()) throw sessionChanged()
+      const response = await fetch(`${base}${path}`, {
+        signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(12_000)]), redirect: 'error',
+        headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' }
+      })
+      if (!response.ok) {
+        await response.body?.cancel()
+        throw new EnterpriseHttpError('TanTan-AI request failed.', { status: response.status })
       }
-      if (usageRes.ok) {
-        const usageJson = await usageRes.json()
-        console.log('[enterprise] usage response:', usageJson)
-        usage = parseUsageLenient(usageJson)
-      } else {
-        console.warn(`[enterprise] usage request failed: ${usageRes.status}`)
-      }
-    } catch (err) {
-      console.warn('[enterprise] failed to fetch models or usage', err)
+      return response.json()
     }
-    return { models, usage }
+    // Quota discovery must not discard a separately verified model grant.
+    const [catalog, quota] = await Promise.allSettled([
+      read(API_PATHS.models).catch(async error => {
+        if (error.name !== 'TimeoutError' && !(error instanceof TypeError) && ![408, 504].includes(error.status)) throw error
+        await delay(300, undefined, { signal: lifetime.signal })
+        return read(API_PATHS.models)
+      }),
+      read(API_PATHS.usage)
+    ])
+    const denied = catalog.status === 'rejected' && [401, 403].includes(catalog.reason?.status)
+    const errorCode = catalog.status === 'fulfilled' ? undefined : denied ? 'model_not_allowed' : 'network_error'
+    return {
+      models: catalog.status === 'fulfilled' ? parseModelsLenient(catalog.value) : [],
+      usage: quota.status === 'fulfilled' ? parseUsageLenient(quota.value) : unavailableUsage(),
+      phase: errorCode === 'network_error' ? 'degraded' : 'connected',
+      errorCode
+    }
   }
 
   let disposed = false
@@ -548,7 +580,7 @@ export function apply(ctx, config) {
     return sessionAuth
   }
   const webAuth = broker ? null : createWebEnterpriseAuth({ getAccount: () => account, getSessionAuth: ensureValidSessionAuth, refreshSession: refreshWebSession })
-  ctx.effect(() => () => { disposed = true; webAuth?.invalidate() }, 'dsh-desktop-enterprise: Web authorization')
+  ctx.effect(() => () => { disposed = true; lifetime.abort(); webAuth?.invalidate() }, 'dsh-desktop-enterprise: Web authorization')
 
   const enterpriseClient = new EnterpriseClient({
     getSessionAuth: ensureValidSessionAuth,
@@ -563,14 +595,16 @@ export function apply(ctx, config) {
     if (refreshPromise) return refreshPromise
     refreshPromise = (async () => {
       try {
-        await ensureValidSessionAuth()
-        if (!sessionAuth) return account
-        const { models, usage } = await fetchSessionData(sessionAuth.base, sessionAuth.tokens.access_token)
+        const key = account.connectionKey
+        const auth = await ensureValidSessionAuth()
+        if (!auth) throw sessionChanged()
+        const current = () => sessionAuth === auth && account.connected && account.connectionKey === key
+        const catalog = await fetchSessionData(auth.base, auth.tokens.access_token, current)
+        if (disposed || !current()) throw sessionChanged()
         account = {
           ...account,
-          models,
-          modelsAvailable: models.length > 0,
-          usage,
+          ...catalog,
+          modelsAvailable: catalog.models.length > 0,
           revision: (account.revision || 0) + 1
         }
         ingestEnterpriseState(account)
@@ -597,13 +631,17 @@ export function apply(ctx, config) {
       allowThirdPartyWorkbenches: connected && fallbackPolicy.allowThirdPartyWorkbenches === true
     }
   }
+  let accountUpdate = Promise.resolve()
   const applyAccountState = (state) => {
     const update = accountUpdate.then(async () => {
-      if (Number.isInteger(state.revision) && state.revision < account.revision) return account
+      if (typeof state?.connected !== 'boolean' || !Number.isSafeInteger(state.revision)) throw stateUnavailable()
+      if (disposed || state.revision < account.revision) throw sessionChanged()
       const identityChanged = account.connectionKey !== state.connectionKey
       const signedOut = !state.connected && account.connected
       const restore = state.connected && (identityChanged || !account.connected)
       if (identityChanged || signedOut) {
+        webAuth?.invalidate()
+        fallbackPolicy = { allowThirdPartyPlugins: false, allowThirdPartyWorkbenches: false, connectionKey: '' }
         await market?.stop()
         await workbenches?.stop()
         capabilityPolicy?.reset()
@@ -612,9 +650,10 @@ export function apply(ctx, config) {
         workCapabilities?.clear()
         workDeliverables?.clear()
       }
+      if (disposed) throw sessionChanged()
       account = state
       ingestEnterpriseState(state)
-      if (restore) market?.restore()
+      if (restore) market?.restore?.()
       return state
     })
     accountUpdate = update.catch(error => {
@@ -622,24 +661,19 @@ export function apply(ctx, config) {
     })
     return update
   }
+  let pendingAccountRead
   const readBrokerState = async () => {
-    if (!broker && sessionAuth && !account.modelsAvailable) {
-      await refreshSessionState().catch(() => undefined)
+    if (!broker) return readAccount()
+    if (!pendingAccountRead) {
+      pendingAccountRead = readAccount().finally(() => { pendingAccountRead = undefined })
     }
-    const state = broker ? await brokerJson('/v1/state') : account
-    const identityChanged = account.connectionKey !== state.connectionKey
-    const signedOut = !state.connected && account.connected
-    const shouldRestore = state.connected && (identityChanged || !account.connected)
-    if (identityChanged) {
-      webAuth?.invalidate()
-      await market?.stop()
-      await workbenches?.stop()
-      capabilityPolicy?.reset()
-      fallbackPolicy = { allowThirdPartyPlugins: false, allowThirdPartyWorkbenches: false, connectionKey: '' }
-    }
-    if (signedOut || identityChanged) { workResources?.clear(); workSkills?.clear(); workCapabilities?.clear(); workDeliverables?.clear() }
-    account = state
-    if (shouldRestore) market?.restore?.()
+    return pendingAccountRead
+  }
+  const readAccount = async () => {
+    // An empty or denied catalog is a valid result. State polling must not
+    // trigger another platform request on every read.
+    if (!broker && refreshPromise) await refreshPromise.catch(() => undefined)
+    const state = broker ? await applyAccountState(await brokerState()) : account
     if (state.connected) void workCapabilities?.sync?.()?.catch(error => console.warn('[enterprise] tool catalog warmup failed', error))
     if (!state.connected) {
       capabilityPolicy?.reset()
@@ -649,7 +683,8 @@ export function apply(ctx, config) {
     } else if (!broker && fallbackPolicy.connectionKey !== state.connectionKey) {
       await refreshFallbackPolicy(state.connectionKey)
     }
-    ingestEnterpriseState(state)
+    if (!broker) ingestEnterpriseState(state)
+    if (disposed || state.connectionKey !== account.connectionKey || state.connected !== account.connected) throw sessionChanged()
     return { ...state, ...thirdPartyFlags() }
   }
   const marketRequest = async (path, body, binary = false, screenshot = null) => {
@@ -976,16 +1011,54 @@ export function apply(ctx, config) {
       }
     })
   }
+  // History and display metadata are scoped to one Web login. Share only
+  // concurrent reads of the same page and discard responses after logout.
+  const webReads = new Map()
+  const readWebMetadata = async (path) => {
+    const key = account.connectionKey
+    if (!key || !account.connected || !sessionAuth) throw new EnterpriseHttpError('Enterprise login required.', { status: 401 })
+    const check = () => {
+      if (disposed || !sessionAuth || !account.connected || account.connectionKey !== key ||
+        (sessionAuth.tokens.session_expires_at && !(Date.parse(sessionAuth.tokens.session_expires_at) > Date.now()))) throw sessionChanged()
+    }
+    const id = JSON.stringify([key, path])
+    if (webReads.has(id)) return webReads.get(id)
+    const read = async () => {
+      check()
+      const response = await enterpriseClient.request(path, {
+        headers: { accept: 'application/json' }, timeoutMs: 12_000, signal: lifetime.signal
+      })
+      const data = await response.json()
+      check()
+      if (data?.status_code !== undefined && data.status_code !== 200) {
+        const status = [401, 403].includes(data.status_code) ? data.status_code : 502
+        throw new EnterpriseHttpError('TanTan-AI request rejected.', { status })
+      }
+      return data
+    }
+    const pending = read().catch(async error => {
+      check()
+      if (error.code !== 'NETWORK_ERROR' && ![408, 504].includes(error.status) && error.name !== 'TimeoutError') throw error
+      if ([401, 403].includes(error.status)) throw error
+      await delay(300, undefined, { signal: lifetime.signal })
+      return read()
+    }).finally(() => webReads.delete(id))
+    webReads.set(id, pending)
+    return pending
+  }
   registerJsonRoute(connection, LOCAL_PATHS.state, ['GET'], async () => readBrokerState())
   registerJsonRoute(connection, LOCAL_PATHS.refreshProfile, ['POST'], async request => {
     const body = await readJson(request)
     if (!body || !['account', 'foreground', 'image'].includes(body.reason) || Object.keys(body).some(key => key !== 'reason')) {
       throw Object.assign(new Error('Invalid profile refresh reason.'), { status: 400 })
     }
-    if (broker) await brokerJson('/v1/profile/refresh', { reason: body.reason })
-    else if (account.connected) {
+    if (broker) {
+      const state = await applyAccountState(await brokerJson('/v1/profile/refresh', { reason: body.reason }))
+      return { ...state, ...thirdPartyFlags() }
+    }
+    if (account.connected) {
       const before = account
-      const profile = await enterpriseClient.requestJson('/api/v1/dsh/profile')
+      const profile = await readWebMetadata('/api/v1/dsh/profile')
       const user = parseDisplayProfile(profile, before.base, before.user.id, before.tenant.id)
       if (!account.connected || account.connectionKey !== before.connectionKey) throw Object.assign(new Error('Enterprise account changed.'), { status: 409 })
       account = { ...account, user, revision: (account.revision || 0) + 1 }
@@ -994,7 +1067,7 @@ export function apply(ctx, config) {
   })
   registerJsonRoute(connection, LOCAL_PATHS.inspectBase, ['POST'], async (request) => {
     const body = await readJson(request)
-    const state = broker && await brokerJson('/v1/state')
+    const state = broker && await brokerState()
     return inspectedBase(state?.configuredBase ?? normalizeEnterpriseServerUrl(String(body?.base ?? ''), inspectUrlOptions()))
   })
 
@@ -1003,8 +1076,9 @@ export function apply(ctx, config) {
     if (!sessionPending || Date.now() > sessionPending.expiresAt) {
       throw Object.assign(new Error('No enterprise login is waiting for a code.'), { status: 409 })
     }
-    const tokenRes = await fetch(`${sessionPending.base}${API_PATHS.token}`, {
-      method: 'POST',
+    const pending = sessionPending
+    const tokenRes = await fetch(`${pending.base}${API_PATHS.token}`, {
+      method: 'POST', redirect: 'error',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({
         grant_type: 'identity_ticket',
@@ -1016,13 +1090,14 @@ export function apply(ctx, config) {
     if (!tokenRes.ok) {
       const payload = await tokenRes.json().catch(() => ({}))
       const errorMsg = payload.error || payload.status_message || `Login verification failed (${tokenRes.status}).`
-      console.warn('[enterprise] token exchange failed', { status: tokenRes.status, payload })
+      console.warn('[enterprise] token exchange failed', { status: tokenRes.status })
       throw Object.assign(new Error(errorMsg), { status: tokenRes.status })
     }
-    const tokens = parseToken(await tokenRes.json(), sessionPending.base)
-    const { models, usage } = await fetchSessionData(sessionPending.base, tokens.access_token)
+    const tokens = parseToken(await tokenRes.json(), pending.base)
+    const catalog = await fetchSessionData(pending.base, tokens.access_token, () => sessionPending === pending)
+    if (disposed || sessionPending !== pending) throw sessionChanged()
     sessionAuth = {
-      base: sessionPending.base,
+      base: pending.base,
       tokens,
       user: tokens.user,
       tenant: tokens.tenant
@@ -1034,15 +1109,13 @@ export function apply(ctx, config) {
       connected: true,
       secureStorageAvailable: true,
       storageMode: 'session',
-      phase: 'connected',
+      ...catalog,
       connectionKey: randomUUID(),
       revision: (account.revision || 0) + 1,
       base: sessionAuth.base,
       user: tokens.user,
       tenant: tokens.tenant,
-      models,
-      modelsAvailable: models.length > 0,
-      usage,
+      modelsAvailable: catalog.models.length > 0,
       desktopVersion: process.env.DSH_DESKTOP_VERSION || '1.0.1',
       ...(account.navigation ? { navigation: account.navigation } : {})
     }
@@ -1054,7 +1127,7 @@ export function apply(ctx, config) {
       fallbackPolicy = { allowThirdPartyPlugins: false, allowThirdPartyWorkbenches: false, connectionKey: '' }
     }
     if ((!state.connected && account.connected) || account.connectionKey !== state.connectionKey) {
-      workResources?.clear(); workSkills?.clear(); workCapabilities?.clear()
+      workResources?.clear(); workSkills?.clear(); workCapabilities?.clear(); workDeliverables?.clear()
     }
     account = state
     ingestEnterpriseState(state)
@@ -1127,7 +1200,7 @@ export function apply(ctx, config) {
     }
     account = {
       ...account,
-      base,
+      base: account.connected ? account.base : base,
       phase: 'authorizing',
       revision: (account.revision || 0) + 1,
       loginExpiresAt: expiresAt
@@ -1157,17 +1230,7 @@ export function apply(ctx, config) {
     if (!broker && !webSessionMode) unavailable()
     const ticket = String(body?.identityTicket ?? '').trim()
     if (broker) {
-      const state = await brokerJson('/v1/login/manual', { identityTicket: ticket })
-      if (account.connectionKey !== state.connectionKey) {
-        webAuth?.invalidate()
-        await market?.stop()
-        await workbenches?.stop()
-        capabilityPolicy?.reset()
-        fallbackPolicy = { allowThirdPartyPlugins: false, allowThirdPartyWorkbenches: false, connectionKey: '' }
-      }
-      if ((!state.connected && account.connected) || account.connectionKey !== state.connectionKey) { workResources?.clear(); workSkills?.clear(); workCapabilities?.clear() }
-      account = state
-      ingestEnterpriseState(state)
+      const state = await applyAccountState(await brokerJson('/v1/login/manual', { identityTicket: ticket }))
       if (state.connected) {
         if (capabilityPolicy) await capabilityPolicy.refresh(state.connectionKey).catch(() => undefined)
         else await refreshFallbackPolicy(state.connectionKey)
@@ -1178,7 +1241,7 @@ export function apply(ctx, config) {
   })
   registerJsonRoute(connection, LOCAL_PATHS.inspectDeepLink, ['POST'], async (request) => {
     const body = await readJson(request)
-    const state = broker && await brokerJson('/v1/state')
+    const state = broker && await brokerState()
     const parsed = parseEnterpriseLoginDeepLink(String(body?.url ?? ''), {
       ...inspectUrlOptions(),
       requiredServerUrl: state?.configuredBase
@@ -1199,9 +1262,8 @@ export function apply(ctx, config) {
   registerJsonRoute(connection, LOCAL_PATHS.refreshModels, ['POST'], async (request) => {
     await readJson(request)
     if (broker) {
-      const state = await brokerJson('/v1/models/refresh', {})
-      ingestEnterpriseState(state)
-      return state
+      const state = await applyAccountState(await brokerJson('/v1/models/refresh', {}))
+      return { ...state, ...thirdPartyFlags() }
     }
     if (sessionAuth) {
       return refreshSessionState()
@@ -1211,9 +1273,8 @@ export function apply(ctx, config) {
   registerJsonRoute(connection, LOCAL_PATHS.refresh, ['POST'], async (request) => {
     await readJson(request)
     if (broker) {
-      const state = await brokerJson('/v1/refresh', {})
-      ingestEnterpriseState(state)
-      return state
+      const state = await applyAccountState(await brokerJson('/v1/refresh', {}))
+      return { ...state, ...thirdPartyFlags() }
     }
     if (sessionAuth) {
       return refreshSessionState()
@@ -1224,7 +1285,8 @@ export function apply(ctx, config) {
     await readJson(request)
     let state
     if (broker) {
-      state = await brokerJson('/v1/logout', {})
+      state = await applyAccountState(await brokerJson('/v1/logout', {}))
+      return { ...state, allowThirdPartyPlugins: false, allowThirdPartyWorkbenches: false }
     } else {
       webAuth?.invalidate()
       sessionAuth = null
@@ -1237,7 +1299,7 @@ export function apply(ctx, config) {
     await workbenches?.stop()
     capabilityPolicy?.reset()
     fallbackPolicy = { allowThirdPartyPlugins: false, allowThirdPartyWorkbenches: false, connectionKey: '' }
-    if ((!state.connected && account.connected) || account.connectionKey !== state.connectionKey) { workResources?.clear(); workSkills?.clear(); workCapabilities?.clear() }
+    if ((!state.connected && account.connected) || account.connectionKey !== state.connectionKey) { workResources?.clear(); workSkills?.clear(); workCapabilities?.clear(); workDeliverables?.clear() }
     account = state
     ingestEnterpriseState(state)
     return { ...state, allowThirdPartyPlugins: false, allowThirdPartyWorkbenches: false }
@@ -1246,8 +1308,14 @@ export function apply(ctx, config) {
     const url = new URL(request.url, 'http://127.0.0.1')
     const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1)
     if (!broker) {
-      const result = await enterpriseClient.requestJson(`/api/v1/chat/list?page=${page}&limit=40`)
-      const rawItems = Array.isArray(result?.data) ? result.data : []
+      const key = account.connectionKey
+      const result = await readWebMetadata(`/api/v1/chat/list?page=${page}&limit=40`)
+      if (disposed || !account.connected || account.connectionKey !== key) throw sessionChanged()
+      if (!Array.isArray(result?.data) || result.data.length > 40 ||
+        result.data.some(row => !row || !['number', 'string'].includes(typeof row.chat_id) || !String(row.chat_id).trim())) {
+        throw new EnterpriseHttpError('Invalid TanTan-AI history.', { status: 502 })
+      }
+      const rawItems = result.data
       const items = rawItems.map(row => ({
         id: String(row.chat_id || ''),
         title: String(row.name || row.flow_name || '').slice(0, 500),
@@ -1259,7 +1327,7 @@ export function apply(ctx, config) {
         hasMore: rawItems.length === 40
       }
     }
-    return { epoch: account.revision || 1, items: [], hasMore: false }
+    throw new EnterpriseHttpError('Use the desktop chat history service.', { status: 501 })
   })
   registerJsonRoute(connection, LOCAL_PATHS.chatDelete, ['POST'], async (request) => {
     const body = await readJson(request)
@@ -1295,8 +1363,8 @@ export function apply(ctx, config) {
     const connectionKey = account.connectionKey
     try {
       if (broker) {
-        const state = await brokerJson('/v1/state', undefined, controller.signal)
-        if (!usageStopped) usageTelemetry.ingest(state)
+        const state = await brokerState()
+        if (!usageStopped && state.revision >= account.revision) usageTelemetry.ingest(state)
       } else if (account.connected && sessionAuth && usageCapabilityConnection !== connectionKey) {
         const auth = await ensureValidSessionAuth()
         if (!auth?.base) return
@@ -1350,7 +1418,7 @@ export function apply(ctx, config) {
   void pollUsage()
   const llm = ctx.llm
   if (llm) {
-    const handle = startEnterpriseLlm(ctx, llm, broker, ensureValidSessionAuth)
+    const handle = startEnterpriseLlm(ctx, llm, broker, ensureValidSessionAuth, brokerState)
     ingestLlmState = handle.ingest
     ctx.provide?.('desktopEnterpriseModelDefaults', { resolve: handle.resolveDefault })
     if (typeof ctx.effect === 'function' && broker) {
@@ -1407,7 +1475,7 @@ function contentSafetyLocale(request) {
   }
 }
 
-function startEnterpriseLlm(ctx, llm, broker, getSessionAuth) {
+function startEnterpriseLlm(ctx, llm, broker, getSessionAuth, brokerState) {
   const safetyLocale = new AsyncLocalStorage()
   const disposeSafetyLocale = typeof ctx.on === 'function'
     ? ctx.on('connection/request', (request, _response, next) =>
@@ -1454,10 +1522,10 @@ function startEnterpriseLlm(ctx, llm, broker, getSessionAuth) {
       return response.json()
     },
     note: (reason, details) => console.warn('[enterprise-audit-feedback]', JSON.stringify({ reason, ...details })),
-    reread: async () => { if (broker && !stopped) ingest(await requestBrokerJson(broker, '/v1/state')) }
+    reread: async () => { if (broker && !stopped) ingest(await brokerState()) }
   })
   const adapter = new EnterpriseLlmAdapter({
-    providerName: () => latest.tenant?.name || latest.user?.display_name || 'BiSheng Enterprise',
+    providerName: () => latest.tenant?.name || latest.user?.display_name || 'TanTan-AI',
     models: () => modelsAvailable ? models : [],
     auditFields: () => latest.connected ? latest.audit_context?.fields ?? [] : [],
     resolveAuditSession: (id) => {
@@ -1514,13 +1582,15 @@ function startEnterpriseLlm(ctx, llm, broker, getSessionAuth) {
   })
 
   const ingest = (state) => {
+    if (stopped || (broker && state.revision < revision)) return
+    const sameAccount = state.connectionKey === latest.connectionKey && state.connected === latest.connected
     latest = state
     titles.ingest(state)
     feedback.ingest(state)
-    if (state.revision === revision) return
+    if (sameAccount && state.revision === revision) return
     const nextRevision = Number.isSafeInteger(state.revision) ? state.revision : revision
     models = Array.isArray(state.models) ? state.models : []
-    modelsAvailable = state.modelsAvailable === true && models.length > 0
+    modelsAvailable = state.connected === true && state.modelsAvailable === true && models.length > 0
     if (modelsAvailable) {
       if (!registration) registration = llm.registerAdapter([BISHENG_PROVIDER_ROUTE], adapter)
       else registration.replace([BISHENG_PROVIDER_ROUTE])
@@ -1533,11 +1603,12 @@ function startEnterpriseLlm(ctx, llm, broker, getSessionAuth) {
   const poll = async () => {
     if (stopped || !broker) return
     try {
-      ingest(await requestBrokerJson(broker, '/v1/state'))
+      ingest(await brokerState())
     } catch {
       // Keep the last published catalog until the next local snapshot.
     }
-    const delay = ['authorizing', 'refreshing'].includes(latest.phase) || (latest.connected && (!modelsAvailable || latest.auditRefreshing))
+    if (stopped) return
+    const delay = ['authorizing', 'refreshing'].includes(latest.phase) || latest.auditRefreshing
       ? 1_000
       : latest.connected
         ? 30_000

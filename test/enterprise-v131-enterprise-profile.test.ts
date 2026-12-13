@@ -235,6 +235,17 @@ describe('enterprise service display profile refresh', () => {
     expect(r.service.snapshot().user?.display_name).toBe('Alice Updated')
   })
 
+  it('retries a timed out profile read once and applies the verified identity', async () => {
+    const read = vi.fn().mockRejectedValueOnce(new DOMException('timeout', 'TimeoutError'))
+      .mockResolvedValueOnce(Response.json(profile()))
+    const r = await runtime(read)
+    await Promise.all([r.service.refreshProfile(), r.service.refreshProfile('image')])
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(r.service.snapshot().user?.display_name).toBe('Alice Updated')
+    expect(r.notes).toContain('metadata_retry')
+    expect(r.notes).not.toContain('profile_refresh_failed')
+  })
+
   it('aborts and ignores an old profile response after logout', async () => {
     const gate = deferred<Response>()
     const entered = deferred<void>()

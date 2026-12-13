@@ -29,10 +29,7 @@
     "protocolScheme": "tantanai"
   },
   "dshDesktopHostPlugins": [
-    "dsh-desktop-enterprise",
-    "dsh-desktop-client-ui",
-    "dsh-desktop-settings",
-    "dsh-desktop-workbenches"
+    "dsh-desktop-enterprise"
   ],
   "scripts": {
     "postinstall": "patch-package && node scripts/release/install-brand-assets.mjs && install-electron --no",
@@ -380,10 +377,7 @@
         "protocolScheme": "tantanai"
       },
       "dshDesktopHostPlugins": [
-        "dsh-desktop-enterprise",
-        "dsh-desktop-client-ui",
-        "dsh-desktop-settings",
-        "dsh-desktop-workbenches"
+        "dsh-desktop-enterprise"
       ]
     },
     "asar": true,
@@ -482,6 +476,10 @@
     "extraResources": [
       {
         "from": "build/app-icon.png",
+        "to": "app-icon.png"
+      },
+      {
+        "from": "build/icon.png",
         "to": "icon.png"
       },
       {
@@ -513,7 +511,7 @@
         "to": "dsh-desktop-safe.patch.yml"
       },
       {
-        "from": "build/splash.html",
+        "from": "build/bisheng-splash.html",
         "to": "splash.html"
       },
       {

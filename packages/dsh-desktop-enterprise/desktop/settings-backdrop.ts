@@ -33,7 +33,7 @@ export class SettingsBackdrop {
     const contents = owner.webContents
     const frame = contents.mainFrame
     const zoom = contents.getZoomFactor()
-    const origin = new URL(contents.getURL()).origin
+    const origin = frame.origin
     const isCurrent = () => this.active === active && active.pending && !owner.isDestroyed() && contents.mainFrame === frame
     const finish = (stage?: string) => {
       if (!isCurrent()) return

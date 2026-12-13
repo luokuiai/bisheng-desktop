@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { createEnterpriseAppTokenCache, resolveEnterpriseAppAccess } from 'dsh-desktop-enterprise/auth-apps-host'
 import { EnterpriseAuthError as AppAuthError } from 'dsh-desktop-enterprise/auth'
 import { EnterpriseProfileState, type ProfileRefreshReason } from './profile-state'
@@ -121,7 +122,7 @@ export interface EnterprisePublicModel {
     vision?: boolean
     responses?: boolean
   }
-  /** F016 display-only credit ratio; absent from older BiSheng servers. */
+  /** F016 display-only credit ratio; absent from older servers. */
   pricing_hint?: { ratio: string | null; base: boolean; free: boolean }
 }
 
@@ -200,6 +201,8 @@ export interface EnterpriseServiceOptions {
 }
 
 interface PendingLogin {
+  previousPhase: 'connected' | 'degraded' | 'idle'
+  allowInsecurePrivateHttp: boolean
   epoch: number
   authEpoch: number
   base: string
@@ -261,6 +264,30 @@ export class EnterpriseService {
     }
   }
 
+  // Only these two idempotent reads get a second attempt. Never replay a token
+  // exchange, a model invocation or a write after an uncertain transport failure.
+  private async readMetadata(path: string, accessToken: string, signal: AbortSignal, timeoutMs: number) {
+    const base = this.session?.base
+    const read = () => {
+      signal.throwIfAborted()
+      if (!base || !this.authState().connected || this.session?.access_token !== accessToken) {
+        throw enterpriseSessionChangedAbortReason()
+      }
+      return requestEnterpriseJson(this.options.fetchImpl, base, path, {
+        ...this.platformRequestOptions(), accessToken, signal, timeoutMs
+      })
+    }
+    try {
+      return await read()
+    } catch (error) {
+      if (!(error instanceof EnterprisePlatformError) || isInvalidRefreshError(error) ||
+        !(error.status === 408 || error.status === 504 || (error.status === undefined && error.code === 'network_error'))) throw error
+      this.note('metadata_retry', { path, ...noteFromError(error) })
+      await delay(300, undefined, { signal })
+      return read()
+    }
+  }
+
   /** Event-triggered metadata refresh, deliberately independent from state polling. */
   async refreshProfile(reason: ProfileRefreshReason = 'account'): Promise<EnterprisePublicState> {
     if (!this.authState().connected) return this.snapshot()
@@ -281,9 +308,7 @@ export class EnterpriseService {
       try {
         const accessToken = await this.ensureAccess(epoch)
         if (!current()) return this.snapshot()
-        const result = await requestEnterpriseJson(this.options.fetchImpl, base, '/api/v1/dsh/profile', {
-          ...this.platformRequestOptions(), accessToken, signal: controller.signal, timeoutMs: 10_000
-        })
+        const result = await this.readMetadata('/api/v1/dsh/profile', accessToken, controller.signal, 10_000)
         if (current() && readRevision === this.profileReadRevision) {
           this.profile.apply(result.body, base, userId, tenantId, this.now())
           this.publish()
@@ -294,7 +319,7 @@ export class EnterpriseService {
           this.profile.fail(status === 404 || status === 405)
           // A profile fetch/parse failure does not change account phase or model availability.
           // ensureAccess still owns the normal expiry/revocation semantics of the credentials.
-          this.note('profile_refresh_failed', { status })
+          this.note('profile_refresh_failed', noteFromError(error))
         }
       } finally {
         this.authenticatedControllers.delete(controller)
@@ -359,7 +384,10 @@ export class EnterpriseService {
   }
 
   snapshot(): EnterprisePublicState {
-    const connected = Boolean(this.session?.access_token) && (this.phase === 'connected' || this.phase === 'degraded' || this.phase === 'refreshing')
+    const connected = this.authState().connected
+    const base = connected ? this.session?.base : this.pendingLogin?.base
+    const user = connected ? publicIdentity(this.profile.user ?? this.session?.user) : undefined
+    const tenant = connected ? publicIdentity(this.session?.tenant) : undefined
     return {
       connected,
       ...(connected && this.auditRefreshPromise ? { auditRefreshing: true } : {}),
@@ -373,9 +401,9 @@ export class EnterpriseService {
       desktopVersion: this.options.desktopVersion,
       ...(this.options.configuredBase ? { configuredBase: this.options.configuredBase } : {}),
       ...(this.options.defaultBase ? { defaultBase: this.options.defaultBase } : {}),
-      ...(this.session?.access_token ? { connectionKey: this.connectionKey() } : {}),
-      ...(this.session?.session_expires_at ? { sessionExpiresAt: this.session.session_expires_at } : {}),
-      models: this.models.map((model) => ({
+      ...(connected ? { connectionKey: this.connectionKey() } : {}),
+      ...(connected && this.session?.session_expires_at ? { sessionExpiresAt: this.session.session_expires_at } : {}),
+      models: (connected ? this.models : []).map((model) => ({
         id: model.id,
         display_name: model.display_name,
         ...(model.slug === undefined ? {} : { slug: model.slug }),
@@ -387,12 +415,12 @@ export class EnterpriseService {
         capabilities: { ...model.capabilities },
         ...(model.pricing_hint === undefined ? {} : { pricing_hint: { ...model.pricing_hint } })
       })),
-      modelsAvailable: this.modelsAvailable && (this.phase === 'connected' || this.phase === 'refreshing'),
-      ...(this.session?.base ? { base: this.session.base } : {}),
-      ...(publicIdentity(this.profile.user ?? this.session?.user) ? { user: publicIdentity(this.profile.user ?? this.session?.user) } : {}),
-      ...(publicIdentity(this.session?.tenant) ? { tenant: publicIdentity(this.session?.tenant) } : {}),
-      ...(this.usage ? { usage: { ...this.usage } } : {}),
-      ...(Object.keys(this.modelUsage).length > 0 ? { modelUsage: { ...this.modelUsage } } : {}),
+      modelsAvailable: connected && this.modelsAvailable && (this.phase === 'connected' || this.phase === 'refreshing'),
+      ...(base ? { base } : {}),
+      ...(user ? { user } : {}),
+      ...(tenant ? { tenant } : {}),
+      ...(connected && this.usage ? { usage: { ...this.usage } } : {}),
+      ...(connected && Object.keys(this.modelUsage).length > 0 ? { modelUsage: { ...this.modelUsage } } : {}),
       ...(this.error ? { error: this.error } : {}),
       ...(this.error && this.errorCode ? { errorCode: this.errorCode } : {}),
       ...(this.requestId ? { requestId: this.requestId } : {}),
@@ -465,17 +493,8 @@ export class EnterpriseService {
     baseValue: string,
     options: { confirmInsecurePrivateHttp?: boolean } = {}
   ): Promise<EnterpriseLoginStartResult> {
-    this.invalidateAuthSession()
-    const authEpoch = this.authEpoch
     return this.enqueueMutation(async () => {
-      if (!await this.options.vault.checkAvailable()) {
-        this.phase = this.options.vault.available === false ? 'disabled' : 'error'
-        this.error = this.options.vault.unavailableReason ?? 'Operating-system secure storage is unavailable.'
-        this.publish()
-        throw Object.assign(new Error(this.error), {
-          status: 503
-        })
-      }
+      const authEpoch = this.authEpoch
       const { isInsecurePrivateHttpOrigin, normalizeEnterpriseServerUrl } = await import(
         'dsh-desktop-enterprise/deep-link'
       )
@@ -492,29 +511,32 @@ export class EnterpriseService {
           status: 400
         })
       }
+      if (!await this.options.vault.checkAvailable()) {
+        const message = this.options.vault.unavailableReason ?? 'Operating-system secure storage is unavailable.'
+        if (!this.session && !this.pendingLogin) {
+          this.phase = this.options.vault.available === false ? 'disabled' : 'error'
+          this.error = message
+          this.publish()
+        }
+        throw Object.assign(new Error(message), { status: 503 })
+      }
       // A rejected startup unlock leaves the saved generation unknown. Capture it
       // before requesting new tokens so the eventual write has a meaningful CAS.
       if (this.vaultGeneration === undefined) this.vaultGeneration = (await this.options.vault.read()).generation
       const base = preview
-      this.allowPrivateHttpForSession = insecurePrivateHttp
+      // Keep the candidate origin and HTTP confirmation separate from committed credentials.
+      const loginOptions = { allowInsecureLoopback: this.options.allowInsecureLoopback, allowInsecurePrivateHttp: insecurePrivateHttp }
       const contract = await loadEnterpriseContract()
-      await this.cancelPendingLogin()
-      this.epoch += 1
-      for (const controller of this.chatControllers) controller.abort(enterpriseSessionChangedAbortReason())
-      this.chatControllers.clear()
-      for (const controller of this.authenticatedControllers) controller.abort(enterpriseSessionChangedAbortReason())
-      this.authenticatedControllers.clear()
-      const loginEpoch = this.epoch
-      this.pauseSessionForRelogin()
+      const loginEpoch = this.epoch + 1
       const config = contract.parseConfig((await requestEnterpriseJson(
-        this.options.fetchImpl, base, contract.API_PATHS.config, this.platformRequestOptions()
+        this.options.fetchImpl, base, contract.API_PATHS.config, loginOptions
       )).body)
       if (!config.enabled) throw Object.assign(new Error('Enterprise login is disabled.'), { status: 503 })
       const pkce = contract.createPkceTransaction()
       let expectedAuthId: string | undefined
       const callback = await (this.options.startCallback ?? startLoginCallbackServer)({
         expectedState: pkce.state,
-        productName: this.options.productName,
+        productName: this.options.productName?.trim() || 'TanTan-AI',
         expectedAuthId: () => expectedAuthId,
         timeoutMs: ENTERPRISE_CALLBACK_FLOW_TIMEOUT_MS,
         onAccepted: (result) => {
@@ -529,14 +551,14 @@ export class EnterpriseService {
           (
             await requestEnterpriseJson(this.options.fetchImpl, base, contract.API_PATHS.authorizations, {
               method: 'POST',
-              ...this.platformRequestOptions(),
+              ...loginOptions,
               body: {
                 client_id: contract.CLIENT_ID,
                 redirect_uri: callback.redirectUri,
                 code_challenge: pkce.codeChallenge,
                 code_challenge_method: 'S256',
                 state: pkce.state,
-                device_name: this.options.productName?.trim() ? this.options.productName : 'BISHENG',
+                device_name: this.options.productName?.trim() || 'TanTan-AI',
                 ...(this.options.desktopVersion ? { client_version: this.options.desktopVersion } : {})
               }
             })
@@ -547,9 +569,20 @@ export class EnterpriseService {
         const lifetimeMs = Math.min(authorization.expires_in * 1000, ENTERPRISE_CALLBACK_FLOW_TIMEOUT_MS)
         const expiresAt = this.now() + lifetimeMs
         callback.alignTimeout(lifetimeMs)
+        const previousPhase = this.pendingLogin?.previousPhase ??
+          (this.authState().connected ? (this.phase === 'degraded' ? 'degraded' : 'connected') : 'idle')
+        if (authEpoch !== this.authEpoch) throw enterpriseSessionChangedAbortReason()
+        await this.cancelPendingLogin()
+        if (authEpoch !== this.authEpoch) throw enterpriseSessionChangedAbortReason()
+        this.epoch = loginEpoch
+        this.invalidateAuthSession(true)
+        for (const controller of this.chatControllers) controller.abort(enterpriseSessionChangedAbortReason())
+        this.chatControllers.clear()
         this.pendingLogin = {
+          previousPhase,
+          allowInsecurePrivateHttp: insecurePrivateHttp,
           epoch: loginEpoch,
-          authEpoch,
+          authEpoch: this.authEpoch,
           base,
           codeVerifier: pkce.codeVerifier,
           state: pkce.state,
@@ -559,7 +592,6 @@ export class EnterpriseService {
         }
         this.scheduleLoginExpiry(loginEpoch)
         this.phase = 'authorizing'
-        this.session = this.session ? { ...this.session, base } : { base }
         this.clearError()
         this.publish()
         this.note('login_started', { originHash: hashEnterpriseOrigin(base) })
@@ -569,9 +601,8 @@ export class EnterpriseService {
           base
         }
       } catch (error) {
-        this.clearLoginExpiryTimer()
         await callback.close()
-        if (this.epoch === loginEpoch) this.pendingLogin = undefined
+        if (this.pendingLogin || this.authEpoch !== authEpoch) throw error
         this.rememberRequest(error)
         if (!this.session?.access_token) this.phase = this.options.vault.available === false ? 'disabled' : 'idle'
         this.publish()
@@ -620,7 +651,7 @@ export class EnterpriseService {
     } finally {
       if (this.modelsRefresh === refresh) this.modelsRefresh = undefined
     }
-    if (includeUsage && this.epoch === epoch && this.phase === 'connected') {
+    if (includeUsage && this.epoch === epoch && this.phase === 'connected' && !this.errorCode) {
       await this.refreshUsageCatalog(epoch)
     }
     return this.snapshot()
@@ -669,12 +700,7 @@ export class EnterpriseService {
   }
 
   private async proxyModel(parsed: ReturnType<typeof parseEnterpriseChatPayload> | ReturnType<typeof parseEnterpriseResponsesPayload>, response: ServerResponse, signal: AbortSignal): Promise<void> {
-    if (!this.session?.base || !this.session.access_token || !this.modelsAvailable) {
-      throw Object.assign(new Error('Enterprise models are unavailable.'), { status: 409 })
-    }
-    if (!this.models.some((model) => model.id === parsed.model)) {
-      throw Object.assign(new Error('Model is not assigned to this account.'), { status: 403 })
-    }
+    this.assertModelAvailable(parsed)
     const epoch = this.epoch
     const sessionController = new AbortController()
     this.chatControllers.add(sessionController)
@@ -684,6 +710,16 @@ export class EnterpriseService {
     } finally {
       this.chatControllers.delete(sessionController)
       this.chatInFlight -= 1
+    }
+  }
+
+  private assertModelAvailable(parsed: ReturnType<typeof parseEnterpriseChatPayload> | ReturnType<typeof parseEnterpriseResponsesPayload>): void {
+    if (!this.authState().connected || this.phase === 'degraded' || !this.modelsAvailable) {
+      throw Object.assign(new Error('Enterprise models are unavailable.'), { status: 409 })
+    }
+    const model = this.models.find(entry => entry.id === parsed.model)
+    if (!model || ('protocol' in parsed && (parsed.connectionKey !== this.connectionKey() || !model.capabilities.responses))) {
+      throw Object.assign(new Error('Model is not assigned to this account.'), { status: 403 })
     }
   }
 
@@ -710,8 +746,18 @@ export class EnterpriseService {
     this.clearLoginExpiryTimer()
     this.pendingLogin = undefined
     await pending.callback.close().catch(() => undefined)
+    if (pending.authEpoch !== this.authEpoch) return
+    const resumePrevious = () => {
+      this.phase = pending.previousPhase
+      this.authEnabled = pending.previousPhase !== 'idle' && Boolean(this.session?.access_token)
+      if (this.authEnabled && !this.authState().connected) {
+        this.authEnabled = false
+        this.phase = 'reauthRequired'
+      }
+    }
+    if (pending.expiresAt <= this.now()) result = { ...result, error: 'authorization_expired' }
     if (result.error || !result.identityTicket) {
-      this.phase = this.session?.access_token ? 'connected' : 'idle'
+      resumePrevious()
       if (
         result.error === 'access_denied' ||
         result.error === 'authorization_expired' ||
@@ -735,7 +781,8 @@ export class EnterpriseService {
         (
           await requestEnterpriseJson(this.options.fetchImpl, pending.base, contract.API_PATHS.token, {
             method: 'POST',
-            ...this.platformRequestOptions(),
+            allowInsecureLoopback: this.options.allowInsecureLoopback,
+            allowInsecurePrivateHttp: pending.allowInsecurePrivateHttp,
             body: {
               grant_type: 'identity_ticket',
               identity_ticket: result.identityTicket,
@@ -747,10 +794,14 @@ export class EnterpriseService {
         pending.base,
         this.now()
       )
-      if (this.epoch !== expectedEpoch) return
+      if (this.epoch !== expectedEpoch || this.authEpoch !== pending.authEpoch) return
       if (!await this.commitSession(token as EnterpriseCredentialSession, expectedEpoch)) return
-      if (this.authEpoch === pending.authEpoch && this.session?.access_token) this.authEnabled = true
-      await this.syncCatalog(expectedEpoch, { includeUsage: true })
+      if (this.authEpoch !== pending.authEpoch) return
+      this.clearAccountMetadata()
+      this.allowPrivateHttpForSession = pending.allowInsecurePrivateHttp
+      this.authEnabled = true
+      await this.syncCatalog(expectedEpoch)
+      if (pending.authEpoch !== this.authEpoch || !this.authState().connected) return
       void this.refreshProfile()
       this.note('login_committed', { originHash: hashEnterpriseOrigin(pending.base) })
       try {
@@ -761,15 +812,17 @@ export class EnterpriseService {
       }
     } catch (error) {
       if (this.epoch !== expectedEpoch) return
+      if (pending.authEpoch !== this.authEpoch) return
       this.rememberRequest(error)
-      this.phase = 'idle'
+      if (!this.authEnabled) resumePrevious()
+      else this.phase = 'degraded'
       this.publish()
       this.note('login_failed', noteFromError(error))
     }
   }
 
   private async refreshLocked(): Promise<EnterprisePublicState> {
-    if (!this.session?.base || !this.session.refresh_token) {
+    if (!this.authState().connected || !this.session?.base || !this.session.refresh_token) {
       throw Object.assign(new Error('No enterprise session is available to refresh.'), { status: 409 })
     }
     if (this.phase === 'disabled' || this.phase === 'reauthRequired') {
@@ -797,8 +850,14 @@ export class EnterpriseService {
         this.now()
       )
       if (this.epoch !== epoch) return this.snapshot()
-      if (!await this.commitSession(token as EnterpriseCredentialSession, epoch, generation)) return this.snapshot()
-      await this.syncCatalog(epoch, { includeUsage: true })
+      const renewed = token as EnterpriseCredentialSession
+      if (!renewed.user?.id || !renewed.tenant?.id ||
+        renewed.user.id !== this.session.user?.id || renewed.tenant.id !== this.session.tenant?.id) {
+        throw new EnterprisePlatformError('Enterprise account changed.', { code: 'session_revoked', status: 401 })
+      }
+      if (!await this.commitSession(renewed, epoch, generation)) return this.snapshot()
+      await this.syncCatalog(epoch)
+      if (this.epoch !== epoch || !this.authState().connected) return this.snapshot()
       this.note('refresh_committed')
       return this.snapshot()
     } catch (error) {
@@ -816,6 +875,7 @@ export class EnterpriseService {
         this.note('refresh_degraded', noteFromError(error))
         return this.snapshot()
       }
+      this.clearModels()
       this.phase = this.session ? 'degraded' : 'error'
       this.publish()
       this.note('refresh_failed', noteFromError(error))
@@ -866,27 +926,47 @@ export class EnterpriseService {
     }
   }
 
-  private async syncCatalog(expectedEpoch: number, options: { includeUsage: boolean }): Promise<void> {
-    if (this.epoch !== expectedEpoch || !this.session?.base || !this.session.access_token) return
-    const contract = await loadEnterpriseContract()
+  private clearModels(): void {
+    this.models = []
+    this.modelUsage = {}
+    this.modelsAvailable = false
+  }
+
+  private async syncCatalog(expectedEpoch: number): Promise<void> {
+    if (this.epoch !== expectedEpoch || !this.authState().connected) return
     await this.refreshAuditCapability()
     if (this.epoch !== expectedEpoch) return
+    await this.tickModels(true)
+    if (this.epoch !== expectedEpoch || !this.authState().connected) return
+    await this.refreshUsageCatalog(expectedEpoch)
+    if (this.epoch !== expectedEpoch) return
+    if (this.phase === 'refreshing') this.phase = 'connected'
+    this.publish()
+  }
+
+  private async tickModels(insideMutation = false): Promise<void> {
+    if (!this.authState().connected || !this.session?.access_token) return
+    const epoch = this.epoch
+    const session = this.session
+    const accessToken = this.session.access_token
+    const controller = new AbortController()
+    this.authenticatedControllers.add(controller)
+    const current = () => !controller.signal.aborted && this.epoch === epoch &&
+      this.session === session && this.authState().connected
     try {
-      const modelsResult = await requestEnterpriseJson(
-        this.options.fetchImpl,
-        this.session.base,
-        contract.API_PATHS.models,
-        {
-          accessToken: this.session.access_token,
-          ...this.platformRequestOptions()
-        }
-      )
-      if (this.epoch !== expectedEpoch) return
-      const parsedModels = contract.parseModelsLenient(modelsResult.body)
-      if (this.auditRefreshPromise) {
-        await this.auditRefreshPromise
-        if (this.epoch !== expectedEpoch) return
+      const contract = await loadEnterpriseContract()
+      if (!current()) return
+      // Token rotation already synchronizes the catalog under the mutation lock.
+      if (!insideMutation && session.access_expires_at &&
+        contract.accessNeedsRefresh({ access_expires_at: session.access_expires_at }, this.now())) {
+        await this.refresh()
+        return
       }
+      const modelsResult = await this.readMetadata(contract.API_PATHS.models, accessToken, controller.signal, 12_000)
+      if (!current()) return
+      const parsedModels = contract.parseModelsLenient(modelsResult.body)
+      if (this.auditRefreshPromise) await this.auditRefreshPromise
+      if (!current()) return
       this.models = parsedModels.map((model) => ({
         id: model.id,
         display_name: model.display_name,
@@ -902,87 +982,56 @@ export class EnterpriseService {
       this.modelsAvailable = this.models.length > 0
       const seededUsage: Record<string, EnterprisePublicUsage> = {}
       for (const model of parsedModels) {
-        if (model.usage) seededUsage[model.id] = model.usage
+        const usage = model.usage ?? this.modelUsage[model.id]
+        if (usage) seededUsage[model.id] = usage
       }
-      if (Object.keys(seededUsage).length > 0) {
-        this.modelUsage = { ...this.modelUsage, ...seededUsage }
-      }
-      this.publish()
-      this.rememberRequest(undefined, modelsResult.requestId)
-    } catch (error) {
-      if (this.epoch !== expectedEpoch) return
-      this.modelsAvailable = false
-      this.rememberRequest(error)
-      if (isTransientPlatformError(error)) this.phase = 'degraded'
-    }
-    if (options.includeUsage) await this.refreshUsageCatalog(expectedEpoch)
-    if (this.epoch !== expectedEpoch) return
-    if (this.phase === 'refreshing') this.phase = 'connected'
-    this.publish()
-  }
-
-  private async tickModels(accessRetried = false): Promise<void> {
-    if (!this.session?.base || !this.session.access_token) return
-    const epoch = this.epoch
-    try {
-      const contract = await loadEnterpriseContract()
-      let accessToken = this.session.access_token
-      if (contract.accessNeedsRefresh(this.session as { access_expires_at: string }, this.now())) {
-        await this.refresh()
-        if (this.epoch !== epoch || !this.session?.access_token) return
-        accessToken = this.session.access_token
-      }
-      const modelsResult = await requestEnterpriseJson(
-        this.options.fetchImpl,
-        this.session.base,
-        contract.API_PATHS.models,
-        {
-          accessToken,
-          ...this.platformRequestOptions()
-        }
-      )
-      if (this.epoch !== epoch) return
-      const parsedModels = contract.parseModelsLenient(modelsResult.body)
-      if (this.auditRefreshPromise) {
-        await this.auditRefreshPromise
-        if (this.epoch !== epoch) return
-      }
-      this.models = parsedModels.map((model) => ({
-        id: model.id,
-        display_name: model.display_name,
-        ...(model.slug === undefined ? {} : { slug: model.slug }),
-        ...(model.context_window === undefined ? {} : { context_window: model.context_window }),
-        ...(model.input_modalities === undefined ? {} : { input_modalities: [...model.input_modalities] }),
-        ...(model.supported_reasoning_levels === undefined ? {} : { supported_reasoning_levels: structuredClone(model.supported_reasoning_levels) }),
-        ...(model.default_reasoning_level === undefined ? {} : { default_reasoning_level: model.default_reasoning_level }),
-        ...(model.reasoning === undefined ? {} : { reasoning: model.reasoning }),
-        capabilities: model.capabilities,
-        ...(model.pricing_hint === undefined ? {} : { pricing_hint: model.pricing_hint })
-      }))
-      this.modelsAvailable = this.models.length > 0
+      this.modelUsage = seededUsage
       if (this.phase === 'degraded') this.phase = 'connected'
       this.clearError()
+      if (insideMutation) this.rememberRequest(undefined, modelsResult.requestId)
       this.publish()
     } catch (error) {
-      if (this.epoch !== epoch) return
-      if (!accessRetried && error instanceof EnterprisePlatformError && error.code === 'invalid_access_token') {
-        try {
-          await this.refresh()
-        } catch {
-          return
-        }
-        if (this.epoch !== epoch || !this.session?.access_token) return
-        await this.tickModels(true)
+      if (!current()) return
+      // A failed read is not a revocation. Only reuse the currently registered
+      // catalog under the same unexpired token, never across login or renewal.
+      const temporary = error instanceof EnterprisePlatformError && !isInvalidRefreshError(error) &&
+        (error.status === undefined && error.code === 'network_error' || error.status === 408 ||
+          (error.status !== undefined && error.status >= 500 && error.status < 600))
+      if (!insideMutation && temporary && this.phase === 'connected' && this.modelsAvailable &&
+        this.models.length && session.access_expires_at && Date.parse(session.access_expires_at) > this.now()) {
+        this.rememberRequest(error)
+        this.errorCode = 'catalog_stale'
+        this.note('models_refresh_cached', noteFromError(error))
+        this.publish()
+        return
+      }
+      this.modelsAvailable = false
+      if (!insideMutation && error instanceof EnterprisePlatformError && error.status === 401 && error.code === 'invalid_access_token') {
+        this.clearModels()
+        this.publish()
+        await this.refresh().catch(() => this.note('catalog_access_refresh_failed'))
         return
       }
       if (isInvalidRefreshError(error)) {
-        await this.enqueueMutation(async () => this.endSessionKeepingError('idle', error))
+        const end = async () => { if (current()) await this.endSessionKeepingError('idle', error) }
+        if (insideMutation) await end()
+        else await this.enqueueMutation(end)
         return
       }
-      this.modelsAvailable = false
-      this.phase = this.session ? 'degraded' : this.phase
+      const forbidden = error instanceof EnterprisePlatformError && error.status === 403
+      if (!isTransientPlatformError(error) || forbidden || (error instanceof EnterprisePlatformError && error.status === 401)) {
+        this.clearModels()
+      }
+      // An explicit refusal is authoritative. Don't advertise a connectivity retry for it.
+      this.phase = forbidden ? 'connected' : 'degraded'
       this.rememberRequest(error)
+      if (forbidden && (!this.errorCode || ['request_failed', 'invalid_response', 'network_error'].includes(this.errorCode))) {
+        this.errorCode = 'model_not_allowed'
+      }
+      this.note('models_refresh_failed', noteFromError(error))
       this.publish()
+    } finally {
+      this.authenticatedControllers.delete(controller)
     }
   }
 
@@ -997,6 +1046,8 @@ export class EnterpriseService {
     if (this.epoch !== epoch) throw enterpriseSessionChangedAbortReason()
     const accessToken = await this.ensureAccess(epoch)
     const contract = await loadEnterpriseContract()
+    if (this.epoch !== epoch) throw enterpriseSessionChangedAbortReason()
+    this.assertModelAvailable(parsed)
     const totalTimeout = AbortSignal.timeout(CHAT_TOTAL_TIMEOUT_MS)
     const headerController = new AbortController()
     const startedAt = Date.now()
@@ -1073,12 +1124,19 @@ export class EnterpriseService {
     }
   }
 
-  private invalidateAuthSession(): void {
+  private clearAccountMetadata(): void {
+    this.profile.clear()
+    this.clearModels()
+    this.usage = undefined
+    this.revokeAuditCapability()
+  }
+
+  private invalidateAuthSession(pauseForLogin = false): void {
     // Hand off the latest still-authorized cleanup credential before hiding it.
     // The getter remains authoritative: expired or already-revoked sessions emit {}.
     this.publishMobileAccessAccount()
     this.authEpoch += 1
-    this.profile.clear()
+    if (!pauseForLogin) this.clearAccountMetadata()
     this.profileInFlight = undefined
     for (const controller of this.authenticatedControllers) controller.abort(enterpriseSessionChangedAbortReason())
     this.authEnabled = false
@@ -1937,7 +1995,7 @@ export class EnterpriseService {
   }
 
   private async ensureAccess(epoch: number): Promise<string> {
-    if (!this.session?.base || !this.session.access_token) {
+    if (!this.authState().connected || this.epoch !== epoch || !this.session?.base || !this.session.access_token) {
       throw Object.assign(new Error('Enterprise models are unavailable.'), { status: 409 })
     }
     const contract = await loadEnterpriseContract()
@@ -1947,7 +2005,8 @@ export class EnterpriseService {
     ) {
       await this.refresh()
     }
-    if (this.epoch !== epoch || !this.session?.access_token) {
+    if (this.epoch !== epoch || !this.authState().connected || !this.session?.access_token ||
+      (this.session.access_expires_at !== undefined && !(Date.parse(this.session.access_expires_at) > this.now()))) {
       throw Object.assign(new Error('Enterprise models are unavailable.'), { status: 409 })
     }
     return this.session.access_token
@@ -1962,7 +2021,12 @@ export class EnterpriseService {
       code = undefined
     }
     if (status === 403 && code === 'model_not_allowed') {
-      void this.syncCatalog(epoch, { includeUsage: false })
+      if (this.epoch !== epoch) return
+      this.models = this.models.filter(entry => entry.id !== model)
+      delete this.modelUsage[model]
+      this.modelsAvailable = this.modelsAvailable && this.models.length > 0
+      this.publish()
+      void this.refreshModels()
     }
     if (status === 429) {
       void this.syncUsage(epoch, model)
@@ -1987,12 +2051,10 @@ export class EnterpriseService {
   private async refreshUsageCatalog(expectedEpoch: number): Promise<void> {
     if (this.epoch !== expectedEpoch || !this.session?.base || !this.session.access_token) return
     const contract = await loadEnterpriseContract()
-    try {
-      this.usage = await this.readUsage(contract.API_PATHS.usage)
-    } catch {
-      this.usage = contract.unavailableUsage()
-    }
-    if (this.epoch !== expectedEpoch) return
+    if (this.epoch !== expectedEpoch || !this.authState().connected) return
+    const usage = await this.readUsage(contract.API_PATHS.usage).catch(() => contract.unavailableUsage())
+    if (this.epoch !== expectedEpoch || !this.authState().connected) return
+    this.usage = usage
     const nextModelUsage = { ...this.modelUsage }
     await Promise.all(this.models.map(async (model) => {
       try {
@@ -2013,20 +2075,15 @@ export class EnterpriseService {
   private async syncUsage(expectedEpoch: number, modelId?: string): Promise<void> {
     if (this.epoch !== expectedEpoch || !this.session?.base || !this.session.access_token) return
     const contract = await loadEnterpriseContract()
-    try {
-      this.usage = await this.readUsage(contract.API_PATHS.usage)
-    } catch {
-      this.usage = contract.unavailableUsage()
-    }
-    if (this.epoch !== expectedEpoch) return
+    if (this.epoch !== expectedEpoch || !this.authState().connected) return
+    const usage = await this.readUsage(contract.API_PATHS.usage).catch(() => contract.unavailableUsage())
+    if (this.epoch !== expectedEpoch || !this.authState().connected) return
+    this.usage = usage
     if (modelId) {
       try {
-        this.modelUsage = {
-          ...this.modelUsage,
-          [modelId]: await this.readUsage(
-            `${contract.API_PATHS.usage}?model=${encodeURIComponent(modelId)}`
-          )
-        }
+        const next = await this.readUsage(`${contract.API_PATHS.usage}?model=${encodeURIComponent(modelId)}`)
+        if (this.epoch !== expectedEpoch || !this.authState().connected) return
+        this.modelUsage = { ...this.modelUsage, [modelId]: next }
       } catch {
         // Keep the last known per-model usage.
       }
@@ -2169,12 +2226,6 @@ export class EnterpriseService {
       allowInsecureLoopback: this.options.allowInsecureLoopback,
       allowInsecurePrivateHttp: this.allowPrivateHttpForSession
     }
-  }
-
-  private pauseSessionForRelogin(): void {
-    this.revokeAuditCapability()
-    this.modelsAvailable = false
-    this.publish()
   }
 
   /** Drop optional audit authorization. Callers publish when the snapshot must move. */
@@ -2498,6 +2549,8 @@ function publicStateSignature(state: EnterprisePublicState): string {
     connected: state.connected,
     secureStorageAvailable: state.secureStorageAvailable,
     phase: state.phase,
+    loginExpiresAt: state.loginExpiresAt,
+    auditRefreshing: state.auditRefreshing,
     models: state.models,
     modelsAvailable: state.modelsAvailable,
     audit_context: state.audit_context,

@@ -3,7 +3,7 @@ import vm from 'node:vm'
 import { expect, it, vi } from 'vitest'
 
 const source = readFileSync(new URL('../packages/dsh-desktop-enterprise/index.js', import.meta.url), 'utf8')
-const start = source.indexOf('  const applyAccountState = (state) => {')
+const start = source.indexOf('  let accountUpdate = ')
 const block = source.slice(start, source.indexOf('  const marketRequest =', start))
 
 it('does not clear work resources repeatedly while disconnected', async () => {
@@ -12,10 +12,10 @@ it('does not clear work resources repeatedly while disconnected', async () => {
   const restore = vi.fn()
   const reset = vi.fn()
   const invalidate = vi.fn()
-  let state = { connected: false }
-  const create = vm.runInNewContext('(function(deps) { let account = { connected: false }; const { broker, brokerJson, market, workbenches, capabilityPolicy, workResources, workSkills, workCapabilities, workDeliverables, ingestEnterpriseState, thirdPartyFlags, disabledState, webAuth } = deps; ' + block + '; return readBrokerState })')
+  let state = { connected: false, revision: 0 }
+  const create = vm.runInNewContext('(function(deps) { let account = { connected: false }, fallbackPolicy, disposed = false; const { broker, brokerState, market, workbenches, capabilityPolicy, workResources, workSkills, workCapabilities, workDeliverables, ingestEnterpriseState, thirdPartyFlags, disabledState, webAuth } = deps; ' + block + '; return readBrokerState })')
   const read = create({
-    broker: {}, brokerJson: async () => state, webAuth: { invalidate },
+    broker: {}, brokerState: async () => state, webAuth: { invalidate },
     market: { stop: vi.fn(), restore }, workbenches: { stop: vi.fn() },
     capabilityPolicy: { reset, refresh: async () => {} },
     workResources: { clear }, workSkills: { clear }, workCapabilities: { clear },

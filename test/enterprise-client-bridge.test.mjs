@@ -64,7 +64,14 @@ function loadClient(bridges = {}, language = 'en') {
   const window = Object.assign(target, bridges)
   let definition
   window.__ModuleLoader__ = { load: value => { definition = value } }
-  const document = { getElementById: () => ({}), querySelector: vi.fn(() => { throw new Error('Shell focus must use owner callbacks') }) }
+  hooks.react.useLayoutEffect = hooks.react.useEffect
+  const document = {
+    addEventListener: vi.fn(), removeEventListener: vi.fn(), getElementById: () => ({}),
+    querySelector: vi.fn(selector => {
+      if (selector === '[data-workspace-account-slot]') return null
+      throw new Error('Shell focus must use owner callbacks')
+    })
+  }
   vm.runInNewContext(source, { window, document, CustomEvent, AbortController, fetch, Intl })
   const plugin = definition.factory(id => {
     if (id === 'react') return hooks.react
@@ -91,7 +98,10 @@ function nodes(tree) {
   return [tree, ...(tree.props?.children ?? []).flat(Infinity).flatMap(nodes)]
 }
 const text = tree => !tree ? '' : typeof tree !== 'object' ? String(tree) : (tree.props?.children ?? []).flat(Infinity).map(text).join(' ')
-const render = (client, component, props = {}) => client.hooks.render(component, { t: key => key, ...props })
+const render = (client, component, props = {}) => {
+  const tree = client.hooks.render(component, { t: key => key, ...props })
+  return tree?.type?.name === 'AccountLauncher' ? client.hooks.render(tree.type, tree.props) : tree
+}
 const button = (tree, label) => nodes(tree).find(node => typeof node.props?.onClick === 'function' && text(node) === label)
 const accountMenu = tree => nodes(tree).find(node => node.props?.anchor)
 const accountMenuItem = (tree, label) => nodes(accountMenu(tree)).find(node => node.props?.onSelect && text(node) === label)
@@ -108,13 +118,15 @@ function subscriptions() {
 }
 
 describe('enterprise client desktop bridge behavior', () => {
-  it.each([['en', 'Example Dev', 'Example Dev version'], ['zh', 'Example Dev', 'Example Dev 版本'], ['en', undefined, 'BISHENG version'], ['zh', '   ', 'BISHENG 版本']])('uses the renderer identity in the %s About label (%j)', async (language, name, expected) => {
+  it.each([['en', 'Example Dev', 'TanTan-AI version'], ['zh', 'Example Dev', 'TanTan-AI 版本'], ['en', undefined, 'TanTan-AI version'], ['zh', '   ', 'TanTan-AI 版本']])('keeps only the TanTan-AI product version in %s About (%j)', async (language, name, expected) => {
     const client = loadClient({ __DSH_PRODUCT_NAME__: name, dshDesktopEnterprise: { settingsInfo: async () => ({ desktopVersion: '1.2.3' }) } }, language)
     client.effects.get('enterprise: settings copy')()
     const slot = client.slots.find(slot => slot.options.id === 'desktop-about' && slot.options.name === 'settings.section')
     render(client, slot.component, slot.options.inject())
     await tick()
-    expect(text(render(client, slot.component, slot.options.inject()))).toContain(expected)
+    const about = text(render(client, slot.component, slot.options.inject()))
+    expect(about).toContain(expected + ' 1.2.3')
+    expect(about).not.toMatch(/Example Dev|BISHENG|Harness|DeepSeek/i)
     client.hooks.dispose()
   })
 
@@ -139,7 +151,8 @@ describe('enterprise client desktop bridge behavior', () => {
     await tick()
     let tree = render(client, About)
     expect(text(tree)).toContain('1.2.3')
-    expect(text(tree)).toContain('0.2.2')
+    expect(text(tree)).not.toContain('0.2.2')
+    expect(nodes(tree).filter(node => node.type === 'dd')).toHaveLength(1)
     for (const [label, action] of [['update', 'check-for-updates'], ['logs', 'show-harness-log'], ['recovery', 'safe-mode']]) {
       await button(tree, label).props.onClick()
       expect(settingsAction).toHaveBeenLastCalledWith(action)
@@ -200,7 +213,7 @@ describe('enterprise client desktop bridge behavior', () => {
     expect(text(render(late, LateAbout))).not.toContain('stale-version')
   })
 
-  it.each([false, true])('leaves repair and phone to the native launcher (desktop capabilities: %s)', capabilities => {
+  it.each([false, true])('offers phone pairing only through the available desktop capability (desktop capabilities: %s)', capabilities => {
     const client = loadClient({ dshDesktop: capabilities ? { openRepairAgent: vi.fn(), openMobilePairing: vi.fn() } : { protocolVersion: 1 } })
     client.effects.get('enterprise: settings copy')()
     const slot = client.slots.find(entry => entry.options.id === 'desktop-account-menu')
@@ -210,9 +223,28 @@ describe('enterprise client desktop bridge behavior', () => {
     const tree = view()
     expect(accountMenu(tree).props.open).toBe(true)
     expect(accountMenuItem(tree, 'Settings')).toBeDefined()
-    expect(accountMenuItem(tree, 'Connect phone')).toBeUndefined()
+    expect(Boolean(accountMenuItem(tree, 'Connect phone'))).toBe(capabilities)
     expect(accountMenuItem(tree, 'Repair Agent')).toBeUndefined()
     expect(client.slots.some(entry => entry.options.id === 'desktop-utilities')).toBe(false)
+    client.hooks.dispose()
+  })
+
+  it('retries failed mobile pairing in the account menu and closes it on success', async () => {
+    const openMobilePairing = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined)
+    const client = loadClient({ dshDesktop: { openMobilePairing } }, 'zh')
+    client.effects.get('enterprise: settings copy')()
+    const slot = client.slots.find(entry => entry.options.id === 'desktop-account-menu')
+    const view = () => render(client, slot.component, slot.options.inject())
+    accountMenu(view()).props.anchor.props.onClick()
+    const pending = accountMenuItem(view(), '连接手机').props.onSelect()
+    expect(accountMenuItem(view(), '连接手机').props.disabled).toBe(true)
+    await pending
+    expect(accountMenu(view()).props.open).toBe(true)
+    expect(text(view())).toContain('无法打开手机配对窗口')
+    await accountMenuItem(view(), '重试').props.onSelect()
+    expect(openMobilePairing).toHaveBeenCalledTimes(2)
+    expect(accountMenu(view()).props.open).toBe(false)
+    expect(text(view())).not.toContain('无法打开手机配对窗口')
     client.hooks.dispose()
   })
 
@@ -261,13 +293,17 @@ describe('enterprise client desktop bridge behavior', () => {
     expect(openSettingsSection).toHaveBeenCalledOnce()
     client.window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: 'desktop-ai-access' } }))
     expect(openSettingsSection).toHaveBeenLastCalledWith('desktop-ai-access')
+    for (const id of ['general', 'models']) {
+      client.window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id } }))
+      expect(openSettingsSection).toHaveBeenLastCalledWith(id)
+    }
     // Rerender with the same owner callbacks must not duplicate event subscriptions.
     tree = render(client, Launcher, props)
     client.window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: 'enterprise-account' } }))
-    expect(openSettingsSection).toHaveBeenCalledTimes(3)
+    expect(openSettingsSection).toHaveBeenCalledTimes(5)
     client.hooks.dispose()
     client.window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: 'enterprise-account' } }))
-    expect(openSettingsSection).toHaveBeenCalledTimes(3)
+    expect(openSettingsSection).toHaveBeenCalledTimes(5)
     await tick()
   })
 
@@ -354,6 +390,7 @@ describe('enterprise client desktop bridge behavior', () => {
   it('returns approval focus to its own active navigation and close refs and closes only its owner', async () => {
     const client = loadClient({ dshEnterpriseChat: { subscribe: () => () => {}, state: async () => ({ connected: true }) } })
     const launcher = render(client, client.component('desktop-account-menu'), { openSettings: vi.fn() })
+    client.document.querySelector.mockClear() // Workspace seat discovery precedes any focus request.
     const dialog = nodes(launcher).find(node => node.type?.name === 'ApprovalsDialog')
     const onClose = vi.fn()
     const dialogTree = render(client, dialog.type, { ...dialog.props, open: true, onClose })

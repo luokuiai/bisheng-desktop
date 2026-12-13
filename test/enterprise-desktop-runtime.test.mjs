@@ -52,7 +52,8 @@ beforeEach(async () => {
   const argvLink = vi.fn(async () => undefined)
   const protocol = vi.fn()
   const harnessVersion = vi.fn(() => '0.2.2-test')
-  vi.doMock('electron', () => ({ app, ipcMain, net: { fetch: vi.fn() }, safeStorage: {} }))
+  const windows = []
+  vi.doMock('electron', () => ({ app, BrowserWindow: { getAllWindows: () => windows }, ipcMain, net: { fetch: vi.fn() }, safeStorage: {} }))
   vi.doMock(root + 'enterprise-desktop', () => ({ startEnterpriseDesktop: start }))
   vi.doMock(root + 'cloud-workbench-view', () => ({ CloudWorkbenchView: class { constructor() { return cloud } } }))
   vi.doMock(root + 'chat-view', () => ({ EnterpriseChatView: Chat }))
@@ -60,7 +61,7 @@ beforeEach(async () => {
   vi.doMock(root + 'login-link', () => ({ allowInsecureEnterpriseLoopback: () => false, enterpriseLoginFromArgv: argvLink, parseEnterpriseLoginLink: parseLink, registerEnterpriseLoginProtocol: protocol }))
   vi.doMock('../src/main/version-info', () => ({ bundledHarnessVersion: harnessVersion }))
   createRuntime = (await import('../packages/dsh-desktop-enterprise/desktop/runtime')).createEnterpriseProductRuntime
-  mocks = { cloud, accountListeners, app, handlers, views, desktop, start, ipcMain, environment, argvLink, parseLink, protocol, harnessVersion }
+  mocks = { windows, cloud, accountListeners, app, handlers, views, desktop, start, ipcMain, environment, argvLink, parseLink, protocol, harnessVersion }
 })
 afterEach(async () => {
   for (const runtime of runtimes) await runtime.dispose()
@@ -85,6 +86,16 @@ function attach(runtime, window = fakeWindow()) {
 }
 
 describe('enterprise desktop product runtime', () => {
+  it.skipIf(process.platform !== 'darwin')('only notifies the local launch page before Keychain access', async () => {
+    const remote = fakeWindow('https://example.test/build/bisheng-splash.html')
+    const splash = fakeWindow('file:///fixture/app/build/bisheng-splash.html?theme=dark')
+    mocks.windows.push(remote, splash)
+    await startRuntime()
+    await mocks.start.mock.calls[0][0].beforeKeychainAccess()
+    expect(splash.webContents.send).toHaveBeenCalledExactlyOnceWith('enterprise:splash-keychain')
+    expect(remote.webContents.send).not.toHaveBeenCalled()
+  })
+
   it('awaits broker initialization and returns Host environment without mutating process.env', async () => {
     const started = deferred()
     mocks.start.mockReturnValue(started.promise)
@@ -203,7 +214,7 @@ describe('enterprise desktop product runtime', () => {
   it('returns product versions and permits only the three settings actions', async () => {
     const runtime = await startRuntime()
     const { event, actions } = attach(runtime)
-    expect(handler('enterprise:settings-info')(event)).toEqual({ desktopVersion: context.version, harnessVersion: '0.2.2-test' })
+    expect(handler('enterprise:settings-info')(event)).toEqual({ desktopVersion: context.version, packaged: false, harnessVersion: '0.2.2-test' })
     expect(mocks.harnessVersion).toHaveBeenCalledWith('/fixture/app')
     const action = handler('enterprise:settings-action')
     await action(event, 'check-for-updates')

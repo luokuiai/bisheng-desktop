@@ -162,7 +162,7 @@ function withConversationAuditContext(body: unknown, attribution?: Record<string
   if (auditContext !== undefined && !isPlainObject(auditContext)) {
     throw new Error('Enterprise audit context must be a JSON object.')
   }
-  // BiSheng reads body metadata; retain headers for older gateways and prefer body metadata.
+  // The platform reads body metadata; retain headers for older gateways and prefer body metadata.
   return {
     ...body,
     audit_context: { conversation_id: conversationId, ...auditContext }
@@ -185,8 +185,10 @@ export async function requestEnterpriseJson(
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
   const requestId = randomUUID()
   const fetchEnterprise = createEnterpriseFetch(fetchImpl)
-  let response: Response
+  let response: Response | undefined
+  let text: string
   try {
+    signal.throwIfAborted()
     response = await fetchEnterprise(endpoint.toString(), {
       method: options.method ?? 'GET',
       signal,
@@ -198,18 +200,23 @@ export async function requestEnterpriseJson(
       },
       ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) })
     })
+    text = await response.text()
   } catch (error) {
-    if (options.signal?.aborted) throw error
-    console.warn('[enterprise] platform request failed', { path, requestId }, error)
-    throw new EnterprisePlatformError('Could not reach the enterprise platform.', {
-      code: 'network_error',
-      uncertain: options.uncertainOnTransport === true
+    options.signal?.throwIfAborted()
+    const status = response && !response.ok ? response.status : undefined
+    const timedOut = timeout.aborted || (error instanceof Error && error.name === 'TimeoutError')
+    // A truncated denial is still a denial. Never classify it as a retryable read.
+    throw new EnterprisePlatformError(status ? `TanTan-AI rejected the request (${status}).` : 'Could not reach the enterprise platform.', {
+      status,
+      code: status ? 'request_failed' : 'network_error',
+      type: timedOut ? 'timeout' : 'transport',
+      requestId: response?.headers.get('x-request-id') ?? requestId,
+      uncertain: options.uncertainOnTransport === true && (!status || status >= 500)
     })
   }
   const upstreamRequestId = response.headers.get('x-request-id') ?? requestId
-  const text = await response.text()
   if (Buffer.byteLength(text) > ENTERPRISE_REQUEST_MAX_BYTES) {
-    throw new EnterprisePlatformError('BiSheng response is too large.', {
+    throw new EnterprisePlatformError('TanTan-AI response is too large.', {
       status: response.status,
       code: 'invalid_response',
       requestId: upstreamRequestId
@@ -219,7 +226,7 @@ export async function requestEnterpriseJson(
   try {
     body = text === '' ? {} : JSON.parse(text)
   } catch {
-    throw new EnterprisePlatformError(`BiSheng returned a non-JSON response (${response.status}).`, {
+    throw new EnterprisePlatformError(`TanTan-AI returned a non-JSON response (${response.status}).`, {
       status: response.status,
       code: 'invalid_response',
       requestId: upstreamRequestId
@@ -231,7 +238,7 @@ export async function requestEnterpriseJson(
     throw new EnterprisePlatformError(
       typeof error.message === 'string' && error.message.length <= 1000
         ? error.message
-        : `BiSheng rejected the request (${response.status}).`,
+        : `TanTan-AI rejected the request (${response.status}).`,
       {
         status: response.status,
         code: typeof error.code === 'string' ? error.code : 'request_failed',

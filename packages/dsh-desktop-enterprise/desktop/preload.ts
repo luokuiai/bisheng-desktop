@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import { mountProductTitle } from './product-title'
 import { isEnterpriseAppUrl } from './ipc-policy'
 import { ENTERPRISE_SETTINGS_SECTIONS, type EnterpriseChatPresentation, type EnterpriseChatViewState } from './shared/enterprise-chat-view'
 import { parseDesktopSettingsAction, type DesktopSettingsAction } from './shared/desktop-settings'
@@ -6,6 +7,18 @@ import { parseDesktopSettingsAction, type DesktopSettingsAction } from './shared
 // 先导入底座主 Preload 逻辑（完成平台标记、存储持久化、安全模式、快捷键、拖拽、更新、PlatformView等初始化）
 import '../../../src/preload/app'
 import { exposeWorkDeliverableSurfaceBridge } from './preload/work-deliverable-surface'
+
+if (process.isMainFrame && location.protocol === 'file:' && /\/(?:bisheng-)?splash\.html$/u.test(location.pathname)) {
+  ipcRenderer.once('enterprise:splash-keychain', () => {
+    window.dispatchEvent(new Event('tantan-keychain'))
+  })
+}
+
+if (process.isMainFrame && isEnterpriseAppUrl(location.href)) {
+  window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('pagehide', mountProductTitle(document), { once: true })
+  }, { once: true })
+}
 
 // Recovery, import and remote documents must never acquire the account bridge.
 if (isEnterpriseAppUrl(location.href) && !process.argv.includes('--dsh-desktop-safe-mode')) {
@@ -79,7 +92,7 @@ if (isEnterpriseAppUrl(location.href) && !process.argv.includes('--dsh-desktop-s
         ipcRenderer.on('enterprise-cloud:access-required', receive)
         return () => ipcRenderer.removeListener('enterprise-cloud:access-required', receive)
       },
-      settingsInfo: (): Promise<{ desktopVersion: string; harnessVersion?: string }> => ipcRenderer.invoke('enterprise:settings-info'),
+      settingsInfo: (): Promise<{ desktopVersion: string; harnessVersion?: string; packaged: boolean }> => ipcRenderer.invoke('enterprise:settings-info'),
       settingsAction: (action: DesktopSettingsAction): Promise<void> => ipcRenderer.invoke('enterprise:settings-action', parseDesktopSettingsAction(action)),
       onSettingsClose: (listener: () => void): (() => void) => {
         if (typeof listener !== 'function') throw new TypeError('Settings listener must be a function.')

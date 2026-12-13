@@ -265,6 +265,10 @@ describe('GitHub release contract', () => {
     expect(packageJson.build.dmg.title).toBe('TanTan-AI v${version}')
     expect(packageJson.build.extraResources).toContainEqual({
       from: 'build/app-icon.png',
+      to: 'app-icon.png'
+    })
+    expect(packageJson.build.extraResources).toContainEqual({
+      from: 'build/icon.png',
       to: 'icon.png'
     })
     expect(packageJson.build.extraResources).toContainEqual({
@@ -296,7 +300,7 @@ describe('GitHub release contract', () => {
     })
     expect(windowsHideConsoleImport).toContain('enforceWindowsChildProcessHide')
     expect(packageJson.build.extraResources).toContainEqual({
-      from: 'build/splash.html',
+      from: 'build/bisheng-splash.html',
       to: 'splash.html'
     })
     expect(packageJson.build.extraResources).toContainEqual({

@@ -1,5 +1,6 @@
 delete process.env.ELECTRON_RUN_AS_NODE
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
+import { desktopProduct } from './build/bisheng-product'
 import { resolve } from 'node:path'
 import { createRequire } from 'node:module'
 import { ENTERPRISE_BUILD_INPUT } from './scripts/enterprise-build-options.mjs'
@@ -20,7 +21,24 @@ export default defineConfig({
         ? buildInput.slice(ENTERPRISE_BUILD_INPUT.length)
         : '{}'
     },
-    plugins: [externalizeDepsPlugin(), packagedImportsPlugin(dependencies)],
+    plugins: [
+      desktopProduct(),
+      externalizeDepsPlugin(),
+      packagedImportsPlugin(dependencies),
+      {
+        name: 'enterprise-splash',
+        enforce: 'pre',
+        transform(source, id) {
+          if (resolve(id) !== resolve('src/main/shell/app.ts')) return
+          const original = "packagedPagePath('splash.html')"
+          if (!source.includes(original)) this.error('Desktop splash entry changed. Check the enterprise splash mapping.')
+          return {
+            code: source.replace(original, "packagedPagePath(app.isPackaged ? 'splash.html' : 'bisheng-splash.html')"),
+            map: null
+          }
+        }
+      }
+    ],
     build: {
       rollupOptions: {
         input: {
@@ -37,7 +55,7 @@ export default defineConfig({
         '../../build/brand-mark.svg?raw': resolve('packages/dsh-desktop-enterprise/desktop/update-brand.ts')
       }
     },
-    plugins: [externalizeDepsPlugin(), packagedImportsPlugin(dependencies, true)],
+    plugins: [desktopProduct(), externalizeDepsPlugin(), packagedImportsPlugin(dependencies, true)],
     build: {
       rollupOptions: {
         input: {

@@ -1,10 +1,11 @@
 import { createEnterpriseMobileExtension } from './mobile/mobile-extension'
 import { join } from 'node:path'
+import { isSplashPageUrl } from '../../../src/main/shell/splash-page'
 import { adoptLegacyCloudState } from '../legacy-cloud-state.js'
 import { CloudWorkbenchView } from './cloud-workbench-view'
 import type { CloudLaunch } from './cloud-workbench'
 import { assertCloudRendererRequest, confirmCloudEffect } from './cloud-confirmation'
-import { app, ipcMain, net, safeStorage, screen, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
+import { app, ipcMain, net, safeStorage, screen, BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import { startEnterpriseDesktop } from './enterprise-desktop'
 import { enterpriseLoginBuild } from './login-policy'
 import { EnterpriseChatView } from './chat-view'
@@ -60,7 +61,16 @@ export async function createEnterpriseProductRuntime(context: EnterpriseProductC
     productName: app.getName(),
     activateDesktop: () => { mainWindow?.show(); mainWindow?.focus() },
     safeStorage,
-    ...(process.platform === 'darwin' ? { macKeychain: safeStorage } : {}),
+    ...(process.platform === 'darwin' ? {
+      macKeychain: safeStorage,
+      beforeKeychainAccess: async () => {
+        // Credentials are restored before attachWindow. Only notify the local launch document.
+        const page = app.isPackaged ? join(process.resourcesPath, 'splash.html')
+          : join(app.getAppPath(), 'build', 'bisheng-splash.html')
+        const splash = BrowserWindow.getAllWindows().find(win => !win.isDestroyed() && isSplashPageUrl(win.webContents.getURL(), page))
+        splash?.webContents.send('enterprise:splash-keychain')
+      }
+    } : {}),
     fetchImpl: createElectronEnterpriseFetch(net.fetch.bind(net)),
     uploadImpl: createElectronEnterpriseUpload(options => net.request(options)),
     workDeliverableSurface: workSurface,
@@ -287,7 +297,7 @@ export async function createEnterpriseProductRuntime(context: EnterpriseProductC
     for (const channel of ['enterprise:settings-info', 'enterprise:settings-action']) channels.add(channel)
     ipcMain.handle('enterprise:settings-info', event => {
       assertTrustedMainWindowEvent(event)
-      return { desktopVersion: context.version, harnessVersion: bundledHarnessVersion(app.getAppPath()) }
+      return { desktopVersion: context.version, packaged: app.isPackaged === true, harnessVersion: bundledHarnessVersion(app.getAppPath()) }
     })
     ipcMain.handle('enterprise:settings-action', async (event, value: unknown) => {
       assertTrustedMainWindowEvent(event)
