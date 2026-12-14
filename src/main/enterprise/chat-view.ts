@@ -822,7 +822,10 @@ export class EnterpriseChatView {
       // session to the platform API.
       await view.webContents.session.cookies.set({ url: origin, name: credential.cookieName, value: credential.cookie, path: '/', httpOnly: true, secure: new URL(origin).protocol === 'https:', sameSite: 'lax', expirationDate: credential.expiresAt / 1000 })
       if (generation !== this.generation) return
-      this.webCredential = credential
+      // Hosted apps are authorized against the origin they load from. With the
+      // local web override that origin is the loopback dev server proxying the
+      // remote platform, not the issued login origin.
+      this.webCredential = origin === issuedOrigin ? credential : { ...credential, base: origin }
       stage = this.renewalMode ? 'renew' : 'load'
       const reloaded = !this.onWorkspace()
       if (reloaded) {
