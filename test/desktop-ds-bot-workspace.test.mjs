@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises'
 import { afterEach, expect, it, vi } from 'vitest'
-import { apply } from '../packages/dsh-desktop-client-ui/index.js'
+import { apply } from '../packages/dtt-desktop-ui/index.js'
 
 const homes = []
 afterEach(async () => {

@@ -2,6 +2,7 @@
  * Compare tracked patch-package filenames with the lockfile release set.
  * The lockfile version and sha512 integrity are the published package record.
  */
+import { existsSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -11,22 +12,26 @@ import { join } from 'node:path'
  */
 export async function checkPatchLock(root) {
   const lock = await readLock(root)
-  const files = (await readdir(join(root, 'patches'))).filter(name => name.endsWith('.patch')).sort()
+  const directories = ['patches', ...(existsSync(join(root, 'patches-dtt')) ? ['patches-dtt'] : [])]
   const errors = []
-  for (const file of files) {
-    const parsed = parsePatchName(file)
-    if (parsed === undefined) {
-      errors.push({ file, rule: 'filename' })
-      continue
+  for (const directory of directories) {
+    const files = (await readdir(join(root, directory))).filter(name => name.endsWith('.patch')).sort()
+    for (const file of files) {
+      const label = directory === 'patches' ? file : `${directory}/${file}`
+      const parsed = parsePatchName(file)
+      if (parsed === undefined) {
+        errors.push({ file: label, rule: 'filename' })
+        continue
+      }
+      const entry = lock[`node_modules/${parsed.name}`]
+      const version = typeof entry?.version === 'string' ? entry.version : undefined
+      const integrity = typeof entry?.integrity === 'string' ? entry.integrity : undefined
+      if (version !== parsed.version) {
+        errors.push({ file: label, rule: 'version' })
+        continue
+      }
+      if (!isSha512Integrity(integrity)) errors.push({ file: label, rule: 'integrity' })
     }
-    const entry = lock[`node_modules/${parsed.name}`]
-    const version = typeof entry?.version === 'string' ? entry.version : undefined
-    const integrity = typeof entry?.integrity === 'string' ? entry.integrity : undefined
-    if (version !== parsed.version) {
-      errors.push({ file, rule: 'version' })
-      continue
-    }
-    if (!isSha512Integrity(integrity)) errors.push({ file, rule: 'integrity' })
   }
   errors.sort((left, right) => left.file.localeCompare(right.file) || left.rule.localeCompare(right.rule))
   return errors

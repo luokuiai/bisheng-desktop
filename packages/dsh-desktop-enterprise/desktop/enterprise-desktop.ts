@@ -11,7 +11,7 @@ import {
 } from './credential-broker'
 import { EnterpriseService, type EnterprisePublicState } from './enterprise-service'
 import type { EnterpriseFetch } from './platform-fetch'
-import type { EnterpriseUpload } from './platform-upload'
+import type { EnterpriseUpload } from '../../dtt-desktop-enterprise/desktop/platform-upload'
 import {
   ENTERPRISE_VAULT_FILENAME,
   type MacKeychainCrypto,

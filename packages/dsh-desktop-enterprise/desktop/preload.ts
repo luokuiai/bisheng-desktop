@@ -1,12 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { mountProductTitle } from './product-title'
+import { mountProductTitle } from '../../dtt-desktop-enterprise/desktop/product-title'
 import { isEnterpriseAppUrl } from './ipc-policy'
 import { ENTERPRISE_SETTINGS_SECTIONS, type EnterpriseChatPresentation, type EnterpriseChatViewState } from './shared/enterprise-chat-view'
 import { parseDesktopSettingsAction, type DesktopSettingsAction } from './shared/desktop-settings'
 
 // 先导入底座主 Preload 逻辑（完成平台标记、存储持久化、安全模式、快捷键、拖拽、更新、PlatformView等初始化）
 import '../../../src/preload/app'
-import { exposeWorkDeliverableSurfaceBridge } from './preload/work-deliverable-surface'
+import { exposeWorkDeliverableSurfaceBridge } from '../../dtt-desktop-enterprise/desktop/preload/work-deliverable-surface'
 
 if (process.isMainFrame && location.protocol === 'file:' && /\/(?:bisheng-)?splash\.html$/u.test(location.pathname)) {
   ipcRenderer.once('enterprise:splash-keychain', () => {
@@ -55,7 +55,7 @@ if (isEnterpriseAppUrl(location.href) && !process.argv.includes('--dsh-desktop-s
     state: (): Promise<EnterpriseChatViewState> => ipcRenderer.invoke('enterprise-chat:state'),
     retry: (): Promise<void> => ipcRenderer.invoke('enterprise-chat:retry'),
     usage: (): Promise<import('./shared/enterprise-usage').EnterpriseUsage> => ipcRenderer.invoke('enterprise-chat:usage'),
-    profile: (): Promise<import('./shared/enterprise-profile').EnterpriseProfile | null> => ipcRenderer.invoke('enterprise-chat:profile'),
+    profile: (): Promise<import('../../dtt-desktop-enterprise/desktop/shared/enterprise-profile').EnterpriseProfile | null> => ipcRenderer.invoke('enterprise-chat:profile'),
     history: (page: number) => ipcRenderer.invoke('enterprise-chat:history', page),
     openPage: (id: string): Promise<void> => ipcRenderer.invoke('enterprise-chat:open-page', id),
     open: (id: string, projectId?: string): Promise<void> => ipcRenderer.invoke('enterprise-chat:open', id, projectId),

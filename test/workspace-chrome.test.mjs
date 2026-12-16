@@ -4,7 +4,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { installedWorkspaceTooltip } from './helpers/workspace-tooltip-fixture.mjs'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { buildDestinations, createWorkspaceChrome, sidebarShortcut, workspaceScene } from '../packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.js'
+import { buildDestinations, createWorkspaceChrome, sidebarShortcut, workspaceScene } from '../packages/dtt-desktop-ui/workspace/static/workspace-chrome.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 let root, container
@@ -39,7 +39,7 @@ afterEach(async () => {
 })
 
 it('bounds fixed navigation, account and sidebar fill above the shared bottom slot', async () => {
-  const css = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
   expect(css).toMatch(/\[data-shell-bottom\]\s*\{\s*anchor-name:\s*--dsh-workspace-bottom;/)
   const navigation = css.match(/\.dshWorkspaceRail,\.dshWorkspaceDirectory\s*\{([^}]+)\}/)?.[1]
   expect(navigation).toContain('inset-block-end: anchor(--dsh-workspace-bottom top, 0px)')
@@ -155,7 +155,7 @@ it('shows the brand without a home action and keeps native and enterprise destin
 it('keeps compact routes as icon-only controls', async () => {
   vi.stubGlobal('matchMedia', query => ({ matches: query === '(any-hover: hover)' }))
   const Tooltip = await installedWorkspaceTooltip(disposers)
-  const css = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
   const Chrome = createWorkspaceChrome(React, { Tooltip })
   const plugin = { ...pluginEntry, label: '代码审查与团队协作工作台' }
   const snapshot = { connected: true, workspaceEntries: [plugin],
@@ -192,7 +192,7 @@ it('keeps the divider aligned with the tightly inset brand and account and retai
   sessions.className = 'pI_x6G_sidebarCol'
   sessions.innerHTML = '<div data-dsh-sidebar-root></div>'
   try {
-    const css = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
     // jsdom does not expose pseudo-element computed styles. Apply those same
     // selectors to a probe child so their actual declarations can cascade.
     // This fixture has no bottom panel; jsdom cannot resolve CSS anchors.
@@ -283,7 +283,7 @@ it.each(['compact', 'expanded'])('draws the %s divider only beside a docked list
   const sheet = document.head.appendChild(document.createElement('style'))
   const content = document.body.appendChild(document.createElement('main'))
   try {
-    const css = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
     sheet.textContent = css.replaceAll('::after', ' > [data-test-after]')
     const Chrome = createWorkspaceChrome(React)
     const navigate = path => act(async () => root.render(React.createElement(Chrome, {
@@ -365,7 +365,7 @@ it('keeps the same navigation column and selected width on chat, panels and temp
     frame.className = 'pI_x6G_frame'
     frame.innerHTML = '<main></main><div data-shell-overlay></div>'
     const pluginArea = frame.querySelector('main')
-    sheet.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    sheet.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
     // Use the published plugin selectors, with CSS nesting expanded for jsdom.
     for (const plugin of plugins) {
       const owner = `body[data-dsh-workspace-scene=workspace][data-dsh-workspace-native=${plugin.surface}]:has(${plugin.selector})`
@@ -464,7 +464,7 @@ it.each(plugins.filter(plugin => plugin.surface !== 'agents'))('changes only the
       body[data-dsh-workspace-native=board][data-dsh-workspace-density=expanded] .sk-workspace-layout > [data-luokui-board-nav] {
         visibility: visible; pointer-events: auto;
       }`
-    sheet.append(await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8'))
+    sheet.append(await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8'))
     pane.innerHTML = plugin.html
     const sidebar = pane.querySelector('aside') ?? pane
     const surface = pane.querySelector(plugin.surfaceSelector)
@@ -552,7 +552,7 @@ it('keeps the Team conversation and window canvas on the current theme when the 
   const frame = document.body.appendChild(document.createElement('main'))
   try {
     const sheets = await Promise.all(['workspace-chrome', 'workspace-plugin-surfaces'].map(name =>
-      readFile(`packages/dsh-desktop-client-ui/workspace/static/${name}.css`, 'utf8')))
+      readFile(`packages/dtt-desktop-ui/workspace/static/${name}.css`, 'utf8')))
     style.textContent = `
       :root { --dsw-alias-bg-layer-1: #ffffff; }
       body[data-ds-dark-theme] { --dsw-alias-bg-layer-1: #232324; }
@@ -609,7 +609,7 @@ it('gives the Windows workspace list fade the desktop sidebar surface', async ()
   const fixture = document.body.appendChild(document.createElement('div'))
   const root = document.documentElement
   try {
-    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    style.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
     document.body.dataset.dshWorkspaceScene = 'chat'
     fixture.innerHTML = `
       <div class="dshChatWorkspaceList"><span class="bhn1Oq_fade"></span></div>
@@ -633,7 +633,7 @@ it('normalizes thin outline icons only inside workspace routes', async () => {
   const style = document.head.appendChild(document.createElement('style'))
   const fixture = document.body.appendChild(document.createElement('div'))
   try {
-    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    style.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
     fixture.innerHTML = `
       <button class="dshWorkspaceRoute">
         <svg id="outline" viewBox="0 0 16 16" fill="none" stroke-width="1"></svg>
@@ -684,7 +684,7 @@ it('keeps the session column at its own width and both conversation surfaces flu
   const frame = document.body.appendChild(document.createElement('div'))
   try {
     const sheets = await Promise.all(['workspace-chrome', 'work-conversation'].map(name =>
-      readFile(`packages/dsh-desktop-client-ui/workspace/static/${name}.css`, 'utf8')))
+      readFile(`packages/dtt-desktop-ui/workspace/static/${name}.css`, 'utf8')))
     sheet.textContent = sheets.join('\n')
     frame.className = 'pI_x6G_frame'
     // Harness wraps slot components in a display:contents provider.
@@ -737,7 +737,7 @@ it('keeps the session column at its own width and both conversation surfaces flu
 it('hides the header identity on desktop workspace pages while leaving the footer and template previews available', async () => {
   const sheet = document.head.appendChild(document.createElement('style'))
   try {
-    sheet.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    sheet.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
     const Chrome = createWorkspaceChrome(React)
     const navigation = { navigate: vi.fn() }
     const render = path => act(async () => root.render(React.createElement(React.Fragment, null,
@@ -760,7 +760,7 @@ it('hides the header identity on desktop workspace pages while leaving the foote
 it('uses the native right-panel glyph for marked plugin toggles in the titlebar', async () => {
   const sheet = document.head.appendChild(document.createElement('style'))
   try {
-    sheet.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    sheet.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
     const Chrome = createWorkspaceChrome(React)
     await act(async () => root.render(React.createElement(Chrome, {
       path: '/ai-image-generation', native: true, navigation: { navigate: vi.fn() }, t: key => key

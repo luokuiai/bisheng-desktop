@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { applyChatBrand } from '../chat-brand'
+import { applyChatBrand } from '../../../dtt-desktop-enterprise/desktop/chat-brand'
 import { enterpriseChatPathname } from '../shared/enterprise-chat-path'
 import { observeEnterpriseModals } from './enterprise-modal'
 

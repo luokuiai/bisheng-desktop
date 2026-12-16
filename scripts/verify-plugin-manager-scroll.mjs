@@ -12,18 +12,18 @@ const root = resolve(import.meta.dirname, '..')
 const temporary = await mkdtemp(join(tmpdir(), 'opencode', 'dsh-plugin-scroll-'))
 try {
   const manager = await readFile(join(root, 'node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/client.js'), 'utf8')
-  const desktop = await readFile(join(root, 'packages/dsh-desktop-client-ui/client.js'), 'utf8')
-  const hostStyle = desktop.match(/const id = 'dsh-desktop-preset-toolbar-style'[\s\S]*?style\.textContent = `([\s\S]*?)`/)
+  const desktop = await readFile(join(root, 'packages/dtt-desktop-ui/client.js'), 'utf8')
+  const hostStyle = desktop.match(/const id = 'dtt-desktop-module-layout-style'[\s\S]*?style\.textContent = `([\s\S]*?)`/)
   assert.ok(hostStyle, 'Desktop plugin heading styles are available')
   const styles = await Promise.all(['workspace-chrome', 'workspace-plugin-surfaces'].map(name =>
-    readFile(join(root, `packages/dsh-desktop-client-ui/workspace/static/${name}.css`), 'utf8')))
+    readFile(join(root, `packages/dtt-desktop-ui/workspace/static/${name}.css`), 'utf8')))
   await writeFile(join(temporary, 'workspace.css'), await readFile(join(root, 'node_modules/@deepseek-ai/dsh-web-frontend/dist/desktop-workspace/workspace.css')))
   await build({ stdin: { resolveDir: root, loader: 'jsx', contents: `
     import React from 'react'
     import * as ReactDOM from 'react-dom'
     import * as jsxRuntime from 'react/jsx-runtime'
     import { createRoot } from 'react-dom/client'
-    import { settingsControls } from './packages/dsh-desktop-client-ui/workspace/settings-controls.tsx'
+    import { settingsControls } from './packages/dtt-desktop-ui/workspace/settings-controls.tsx'
     const span = ({ children }) => <span>{children}</span>
     const icon = () => <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4L6 10L12 16" fill="none" stroke="currentColor" /></svg>
     const primitives = {
@@ -99,7 +99,7 @@ try {
         returned: !more || view.kind === 'list',
         installed, refreshed, background: getComputedStyle(head).backgroundColor }
     }
-  ` }, bundle: true, alias: { '@': join(root, 'packages/dsh-desktop-client-ui/workspace') }, outfile: join(temporary, 'renderer.js'), define: { 'process.env.NODE_ENV': '"production"' } })
+  ` }, bundle: true, alias: { '@': join(root, 'packages/dtt-desktop-ui/workspace') }, outfile: join(temporary, 'renderer.js'), define: { 'process.env.NODE_ENV': '"production"' } })
   await writeFile(join(temporary, 'index.html'), `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="workspace.css"><style>
     html,body,#root { margin:0; width:100%; height:100%; font-family:sans-serif }
     #root { padding-inline-start:72px; box-sizing:border-box }

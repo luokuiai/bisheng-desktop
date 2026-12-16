@@ -61,7 +61,7 @@ describe('private desktop release YAML contracts', () => {
   })
   it('keeps native targets, locked Node and least privilege; packaging runs only on tags or dispatch', () => {
     expect(workflow.on.pull_request).toBeUndefined()
-    expect(workflow.on.push).toEqual({ tags: ['v*'] })
+    expect(workflow.on.push).toBeUndefined()
     expect(workflow.on.workflow_dispatch).toBeDefined()
     expect(workflow.permissions).toEqual({ contents: 'write' })
     expect(jobs.macos.strategy.matrix.include.map(row => [row.arch, row.runner])).toEqual([
@@ -172,7 +172,7 @@ describe('private desktop release YAML contracts', () => {
     }
     const dttContract = resolveReleaseWorkflowContract(undefined, root)
     expect(dttContract.mode).toBe('dtt')
-    expect(dttContract.workflowPath).toBe(path.join(root, '.github/workflows/release.yml'))
+    expect(dttContract.workflowPath).toBe(path.join(root, '.github/workflows/dtt-release.yml'))
     expect(dttContract.artifactPrefix).toBe('tantan-ai')
     const bishengProduct = resolveReleaseWorkflowContract('bisheng', root).productName
     const smoke = named('windows-x64', 'Smoke test packaged Windows Harness')

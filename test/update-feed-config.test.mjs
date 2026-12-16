@@ -142,7 +142,7 @@ it.each([undefined, 'https://updates.example.com/dtt'])('uses the explicit DTT f
   expect(config.extraMetadata.dshDesktopUpdateSource).toBe(value ? 'packaged' : 'enterprise')
 })
 
-it.each(['release.yml', 'desktop-build.yml'])('passes the DTT update variable into %s', async workflowName => {
+it.each(['dtt-release.yml', 'desktop-build.yml'])('passes the DTT update variable into %s', async workflowName => {
   const { env } = parse(await readFile(path.join(projectRoot, '.github/workflows', workflowName), 'utf8'))
   expect(env.DTT_UPDATE_URL).toBe('${{ vars.DTT_UPDATE_URL }}')
 })

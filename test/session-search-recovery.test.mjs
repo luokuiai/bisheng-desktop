@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createSessionSearchFixture } from './helpers/session-search-fixture.mjs'
 
 const workspaceSource = await readFile(process.env.DSH_TEST_SEARCH_WORKSPACE_SOURCE || 'node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js', 'utf8')
-const desktopSource = await readFile(process.env.DSH_TEST_SEARCH_DESKTOP_SOURCE || 'packages/dsh-desktop-client-ui/client.js', 'utf8')
+const desktopSource = await readFile(process.env.DSH_TEST_SEARCH_DESKTOP_SOURCE || 'packages/dtt-desktop-ui/client.js', 'utf8')
 const originalScroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView')
 let fixture
 beforeEach(() => {

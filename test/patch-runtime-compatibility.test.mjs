@@ -6,8 +6,10 @@ import { createRequire } from 'node:module'
 import { expect, it } from 'vitest'
 
 const require = createRequire(import.meta.url)
-const patchedJs = [...new Set(readdirSync('patches').filter(name => name.endsWith('.patch')).flatMap(name =>
-  [...readFileSync(`patches/${name}`, 'utf8').matchAll(/^\+\+\+ b\/(.*\.js)$/gm)].map(match => match[1])
+const patchedJs = [...new Set(['patches', 'patches-dtt'].flatMap(dir =>
+  readdirSync(dir).filter(name => name.endsWith('.patch')).flatMap(name =>
+    [...readFileSync(`${dir}/${name}`, 'utf8').matchAll(/^\+\+\+ b\/(.*\.js)$/gm)].map(match => match[1])
+  )
 ))]
 
 it('all patched JavaScript has no unresolved local identifiers', () => {
@@ -81,7 +83,7 @@ it('maintained Desktop clients inject only slots declared by the installed Harne
     }
   })
   const declarations = new Set(clients.flatMap(source => [...source.matchAll(/["'`]([^"'`]+)["'`]\s*:\s*\{\s*kind:\s*["'`](?:list|single|keyed|chain|hoc)["'`]/g)].map(match => match[1])))
-  for (const file of ['packages/dsh-desktop-client-ui/client.js', 'packages/dsh-desktop-market-installer/client.js', 'packages/ppt-runtime/adapter/lib/client.js']) {
+  for (const file of ['packages/dsh-desktop-client-ui/client.js', 'packages/dtt-desktop-ui/client.js', 'packages/dsh-desktop-market-installer/client.js', 'packages/ppt-runtime/adapter/lib/client.js']) {
     for (const match of readFileSync(file, 'utf8').matchAll(/slots\.inject\(["']([^"']+)["']/g)) {
       expect(declarations.has(match[1]), `${file}: undeclared slot ${match[1]}`).toBe(true)
     }

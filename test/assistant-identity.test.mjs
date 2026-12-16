@@ -9,7 +9,7 @@ import * as persona from '@deepseek-ai/dsh-persona'
 import { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 import * as nativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { ToolRuntime } from '@deepseek-ai/dsh-tools'
-import * as desktop from '../packages/dsh-desktop-client-ui/index.js'
+import * as desktop from '../packages/dtt-desktop-ui/index.js'
 
 const ordinaryReply = 'Synthetic model response.'
 const fixtureReasoning = 'Synthetic reasoning from the model adapter.'

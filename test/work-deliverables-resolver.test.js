@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createWorkDeliverableResolver } from '../packages/dsh-desktop-enterprise/work-deliverables.js'
+import { createWorkDeliverableResolver } from '../packages/dtt-desktop-enterprise/work-deliverables.js'
 
 function fixture() {
   const workspaceRoot = resolve(process.cwd(), 'workspace')

@@ -22,7 +22,7 @@ import { applyWorkCapabilities } from './work-capabilities.js'
 import {
   applyWorkDeliverables,
   createWorkDeliverableBrokerUpload
-} from './work-deliverables.js'
+} from 'dtt-desktop-enterprise/work-deliverables'
 import { requestImageDimensions } from '@deepseek-ai/dsh-attachment'
 import { applyEnterpriseMarket } from './market.js'
 import { applyEnterpriseWorkbenchMarket } from './workbench-market.js'

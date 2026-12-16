@@ -52,7 +52,7 @@ export default defineConfig({
   preload: {
     resolve: {
       alias: {
-        '../../build/brand-mark.svg?raw': resolve('packages/dsh-desktop-enterprise/desktop/update-brand.ts')
+        '../../build/brand-mark.svg?raw': resolve('packages/dtt-desktop-enterprise/desktop/update-brand.ts')
       }
     },
     plugins: [desktopProduct(), externalizeDepsPlugin(), packagedImportsPlugin(dependencies, true)],

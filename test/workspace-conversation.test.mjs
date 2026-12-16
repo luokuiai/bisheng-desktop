@@ -7,8 +7,8 @@ import { readFile } from 'node:fs/promises'
 import postcss from 'postcss'
 import { runInNewContext } from 'node:vm'
 import { afterEach, expect, it, vi } from 'vitest'
-import { WorkModelPicker } from '../packages/dsh-desktop-client-ui/workspace/work-model-picker'
-import { readTranscript, recentRows, submitSuggestion, WorkHistory, WorkSpeech } from '../packages/dsh-desktop-client-ui/workspace/static/work-conversation.js'
+import { WorkModelPicker } from '../packages/dtt-desktop-ui/workspace/work-model-picker'
+import { readTranscript, recentRows, submitSuggestion, WorkHistory, WorkSpeech } from '../packages/dtt-desktop-ui/workspace/static/work-conversation.js'
 
 function store(value) {
   return { getSnapshot: () => value, subscribe: () => () => {} }
@@ -19,7 +19,7 @@ it('reserves the extension track for the active dock session and restores the sa
   const frame = document.body.appendChild(document.createElement('div'))
   try {
     const styles = await Promise.all(['workspace-chrome', 'work-conversation'].map(name =>
-      readFile(`packages/dsh-desktop-client-ui/workspace/static/${name}.css`, 'utf8')))
+      readFile(`packages/dtt-desktop-ui/workspace/static/${name}.css`, 'utf8')))
     const css = postcss.parse(styles.join('\n'))
     // jsdom does not cascade nested rules. Give its style engine the same
     // selectors Chromium expands from the stylesheet's ampersands.
@@ -109,7 +109,7 @@ it('centers the mode switch on the active conversation card independently of eit
   const sheet = document.head.appendChild(document.createElement('style'))
   const frame = document.body.appendChild(document.createElement('div'))
   try {
-    sheet.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/work-conversation.css', 'utf8')
+    sheet.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
     document.body.dataset.dshWorkspaceScene = 'chat'
     frame.className = 'pI_x6G_frame'
     frame.innerHTML = `
@@ -164,7 +164,7 @@ it('centers the Work header at message width and removes the inset before the ti
   const style = document.head.appendChild(document.createElement('style'))
   const frame = document.body.appendChild(document.createElement('div'))
   try {
-    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/work-conversation.css', 'utf8')
+    style.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
     document.body.dataset.dshWorkspaceScene = 'chat'
     frame.innerHTML = `
       <section id="dsh-panel-work"><header class="wSkVaW_header"></header></section>
@@ -188,7 +188,7 @@ it('insets question headings and their controls without changing the aligned Wor
   try {
     const source = await readFile('node_modules/@deepseek-ai/dsh-client-ui-user-questions/lib/client.js', 'utf8')
     const questionCss = source.match(/`(\.Mbwy4a_[\s\S]*?)`/)?.[1] ?? ''
-    const desktopCss = await readFile('packages/dsh-desktop-client-ui/workspace/static/work-conversation.css', 'utf8')
+    const desktopCss = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
     style.textContent = questionCss + desktopCss
     frame.innerHTML = `
       <section id="dsh-panel-work">
@@ -229,7 +229,7 @@ it('insets question headings and their controls without changing the aligned Wor
 
 it('centers the blank Work composer using the scroll container without stretching the composer seat', async () => {
   const style = document.createElement('style')
-  style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/work-conversation.css', 'utf8')
+  style.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
   document.head.append(style)
   document.body.dataset.dshWorkspaceScene = 'chat'
   document.body.innerHTML = `
@@ -331,7 +331,7 @@ it('hides the Work composer on the rendered trajectory view and restores the sam
     restoredViewRequest: () => undefined
   })
   const style = document.createElement('style')
-  style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/work-conversation.css', 'utf8')
+  style.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
   document.head.append(style)
   document.body.dataset.dshWorkspaceScene = 'chat'
   const host = document.body.appendChild(document.createElement('section'))

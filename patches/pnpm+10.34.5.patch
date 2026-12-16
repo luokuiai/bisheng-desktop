@@ -1,16 +1,8 @@
 diff --git a/node_modules/pnpm/dist/pnpm.cjs b/node_modules/pnpm/dist/pnpm.cjs
-index 0ace97c..f6b24de 100644
+index 0ace97c..89c59b8 100644
 --- a/node_modules/pnpm/dist/pnpm.cjs
 +++ b/node_modules/pnpm/dist/pnpm.cjs
-@@ -47244,6 +47244,7 @@ var require_fetchFromRegistry = __commonJS({
-             headers,
-             redirect: "manual",
-             retry: opts?.retry,
-+            ...(opts?.signal ? { signal: opts.signal } : {}),
-             timeout: opts?.timeout ?? 6e4
-           });
-           if (!(0, fetch_js_1.isRedirect)(response.status) || redirects >= MAX_FOLLOWED_REDIRECTS) {
-@@ -98153,6 +98154,7 @@ var require_npm_lifecycle = __commonJS({
+@@ -98153,6 +98153,7 @@ var require_npm_lifecycle = __commonJS({
        }
        let sh = "sh";
        let shFlag = "-c";
@@ -18,7 +10,7 @@ index 0ace97c..f6b24de 100644
        const customShell = opts.scriptShell;
        if (customShell) {
          sh = customShell;
-@@ -98160,6 +98162,9 @@ var require_npm_lifecycle = __commonJS({
+@@ -98160,6 +98161,9 @@ var require_npm_lifecycle = __commonJS({
          sh = process.env.comspec || "cmd";
          shFlag = "/d /s /c";
          conf.windowsVerbatimArguments = true;
@@ -28,7 +20,7 @@ index 0ace97c..f6b24de 100644
        }
        opts.log.verbose("lifecycle", logid(pkg, stage), "PATH:", env[PATH]);
        opts.log.verbose("lifecycle", logid(pkg, stage), "CWD:", wd);
-@@ -98189,7 +98194,7 @@ var require_npm_lifecycle = __commonJS({
+@@ -98189,7 +98193,7 @@ var require_npm_lifecycle = __commonJS({
          }).catch((err) => procError(err));
          return;
        }
@@ -37,7 +29,7 @@ index 0ace97c..f6b24de 100644
        proc.on("error", procError);
        proc.on("close", (code, signal) => {
          opts.log.silly("lifecycle", logid(pkg, stage), "Returned: code:", code, " signal:", signal);
-@@ -213588,6 +213593,24 @@ async function runPnpm() {
+@@ -213588,6 +213592,24 @@ async function runPnpm() {
    }
  }
  async function passThruToNpm() {

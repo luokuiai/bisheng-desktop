@@ -183,7 +183,7 @@ it('requires the TOTP seed before invoking ssign', async () => {
 })
 
 it('signs and verifies every Windows build in both workflows', async () => {
-  const release = parse(await readFile(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8'))
+  const release = parse(await readFile(new URL('../.github/workflows/dtt-release.yml', import.meta.url), 'utf8'))
   const windows = release.jobs['windows-x64'].steps
   const install = windows.find(step => step.name === 'Install ssign for Windows signing')
   expect(install.if).toBeUndefined()

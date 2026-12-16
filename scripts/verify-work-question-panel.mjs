@@ -17,7 +17,7 @@ try {
   const componentStart = source.indexOf('//#region lib/types/client/QuestionComposer.js')
   const componentEnd = source.indexOf('//#endregion', componentStart)
   assert.ok(stylesStart >= 0 && stylesEnd > stylesStart && componentStart >= 0 && componentEnd > componentStart)
-  const desktopCss = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/work-conversation.css'), 'utf8')
+  const desktopCss = await readFile(join(root, 'packages/dtt-desktop-ui/workspace/static/work-conversation.css'), 'utf8')
   await build({ stdin: { resolveDir: root, loader: 'jsx', contents: `
     import * as react from 'react'
     import React from 'react'

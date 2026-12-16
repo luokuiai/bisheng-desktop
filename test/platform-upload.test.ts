@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it } from 'vitest'
 import type { ClientRequest, IncomingMessage } from 'electron'
-import { createElectronEnterpriseUpload } from '../packages/dsh-desktop-enterprise/desktop/platform-upload'
+import { createElectronEnterpriseUpload } from '../packages/dtt-desktop-enterprise/desktop/platform-upload'
 
 class FakeRequest extends EventEmitter {
   chunkedEncoding = false

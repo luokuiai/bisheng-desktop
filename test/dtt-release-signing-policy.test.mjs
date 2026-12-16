@@ -26,7 +26,7 @@ it('keeps the DTT installed identity and the ad-hoc macOS / unsigned Windows rel
 
 it('keeps formal tags and legacy dispatches separate from the isolated artifact workflow', async () => {
   const read = async name => parse(await readFile(new URL(`../.github/workflows/${name}.yml`, import.meta.url), 'utf8'))
-  const [release, isolated] = await Promise.all([read('release'), read('desktop-build')])
+  const [release, isolated] = await Promise.all([read('dtt-release'), read('desktop-build')])
   expect(release.on.push.tags).toContain('dtt-v*')
   expect(release.on).not.toHaveProperty('pull_request')
   expect(release.on.workflow_dispatch.inputs.mode.options).toEqual(['development', 'signed', 'prerelease'])

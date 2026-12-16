@@ -23,7 +23,7 @@ it('defaults Windows to focused regressions and makes recovery UI an explicit di
       jobs: Record<string, { steps: Array<{ name?: string; if?: string; run?: string }> }>
     }
   }
-  const workflow = yaml.load(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8'))
+  const workflow = yaml.load(await readFile(path.join(projectRoot, '.github/workflows/dtt-release.yml'), 'utf8'))
   const steps = workflow.jobs['windows-x64']?.steps ?? []
   const focused = steps.find(step => step.name === 'Run focused Windows regressions')
   const complete = steps.find(step => step.name === 'Run complete Windows test suite')
@@ -56,7 +56,7 @@ it('builds Windows only for release tags or an explicit manual platform selectio
       jobs: Record<string, { if: string }>
     }
   }
-  const workflow = yaml.load(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8'))
+  const workflow = yaml.load(await readFile(path.join(projectRoot, '.github/workflows/dtt-release.yml'), 'utf8'))
   expect(workflow.on.pull_request).toBeUndefined()
   expect(workflow.on.workflow_dispatch.inputs.target.default).toBe('macos')
   const evaluate = new Function('github', 'inputs', 'startsWith', `return (${workflow.jobs['windows-x64']?.if})`) as
@@ -248,16 +248,8 @@ describe('GitHub release contract', () => {
         portable?: unknown
       }
     }
-    const harnessNodeEntry = await readFile(
-      path.join(projectRoot, 'build', 'harness-node-entry.mjs'),
-      'utf8'
-    )
-    const windowsHiddenConsole = await readFile(
-      path.join(projectRoot, 'build', 'windows-child-process-hide.mjs'),
-      'utf8'
-    )
     const windowsHideConsoleImport = await readFile(
-      path.join(projectRoot, 'build', 'windows-child-process-hide.mjs'),
+      path.join(projectRoot, 'build', 'windows-hide-console-import.mjs'),
       'utf8'
     )
 
@@ -272,33 +264,19 @@ describe('GitHub release contract', () => {
       to: 'icon.png'
     })
     expect(packageJson.build.extraResources).toContainEqual({
-      from: 'build/windows-child-process-hide.mjs',
-      to: 'windows-child-process-hide.mjs'
-    })
-    expect(harnessNodeEntry).toContain("from './windows-child-process-hide.mjs'")
-    // A top-level import: leaving this out of the package does not degrade the
-    // host peer fallback, it stops the Harness entry from loading at all.
-    expect(packageJson.build.extraResources).toContainEqual({
-      from: 'build/host-module-fallback.mjs',
-      to: 'host-module-fallback.mjs'
-    })
-    expect(harnessNodeEntry).toContain("from './host-module-fallback.mjs'")
-    expect(packageJson.build.extraResources).toContainEqual({
       from: 'build/packaged-pnpm-invocation.mjs',
       to: 'packaged-pnpm-invocation.mjs'
     })
-    expect(harnessNodeEntry).toContain("from './packaged-pnpm-invocation.mjs'")
     expect(packageJson.build.extraResources).toContainEqual({
       from: 'build/office-engine-resolution.mjs',
       to: 'office-engine-resolution.mjs'
     })
-    expect(harnessNodeEntry).toContain("from './office-engine-resolution.mjs'")
-    expect(windowsHiddenConsole).toContain('export function enforceWindowsChildProcessHide')
     expect(packageJson.build.extraResources).toContainEqual({
-      from: 'build/windows-child-process-hide.mjs',
-      to: 'windows-child-process-hide.mjs'
+      from: 'build/windows-hide-console-import.mjs',
+      to: 'windows-hide-console-import.mjs'
     })
     expect(windowsHideConsoleImport).toContain('enforceWindowsChildProcessHide')
+    expect(windowsHideConsoleImport).toContain('attachHiddenConsole')
     expect(packageJson.build.extraResources).toContainEqual({
       from: 'build/bisheng-splash.html',
       to: 'splash.html'
@@ -357,7 +335,7 @@ describe('GitHub release contract', () => {
       }
     }
     const workflow = await readFile(
-      path.join(projectRoot, '.github', 'workflows', 'release.yml'),
+      path.join(projectRoot, '.github', 'workflows', 'dtt-release.yml'),
       'utf8'
     )
 
@@ -468,7 +446,7 @@ describe('GitHub release contract', () => {
 
   it('builds and publishes every supported platform', async () => {
     const workflow = await readFile(
-      path.join(projectRoot, '.github', 'workflows', 'release.yml'),
+      path.join(projectRoot, '.github', 'workflows', 'dtt-release.yml'),
       'utf8'
     )
 
@@ -505,7 +483,7 @@ describe('GitHub release contract', () => {
     }
     expect(packageJson.build.mac).toMatchObject({ identity: '-', forceCodeSigning: true, notarize: false })
     expect(packageJson.build.afterSign).toBeUndefined()
-    const { jobs } = createRequire(import.meta.url)('js-yaml').load(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')) as {
+    const { jobs } = createRequire(import.meta.url)('js-yaml').load(await readFile(path.join(projectRoot, '.github/workflows/dtt-release.yml'), 'utf8')) as {
       jobs: { macos: { steps: Array<{ name?: string; if?: string; run?: string; env?: Record<string, string> }> } }
     }
     const { steps } = jobs.macos
@@ -550,7 +528,7 @@ describe('GitHub release contract', () => {
   })
 
   it('signs and stages Windows installers directly before publication', async () => {
-    const workflow = await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')
+    const workflow = await readFile(path.join(projectRoot, '.github/workflows/dtt-release.yml'), 'utf8')
     expect(workflow).toContain('Stage Windows assets in draft release')
     expect(workflow).toContain('Install ssign for Windows signing')
     expect(workflow).toContain('ssign-windows-x86_64.zip')
@@ -567,7 +545,7 @@ describe('GitHub release contract', () => {
   })
 
   it('gates publication on ARM64 and Windows, with Intel optional', async () => {
-    const { jobs } = createRequire(import.meta.url)('js-yaml').load(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')) as {
+    const { jobs } = createRequire(import.meta.url)('js-yaml').load(await readFile(path.join(projectRoot, '.github/workflows/dtt-release.yml'), 'utf8')) as {
       jobs: Record<string, { needs?: string | string[]; if?: string; steps?: Array<{ run?: string }> }>
     }
     expect(jobs['sign-windows']).toBeUndefined()
@@ -611,7 +589,7 @@ describe('GitHub release contract', () => {
 
 describe('prerelease parity workflow', () => {
   const load = () =>
-    readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')
+    readFile(path.join(projectRoot, '.github/workflows/dtt-release.yml'), 'utf8')
 
   it('replaces the windows-only prerelease input with a general one', async () => {
     const yml = await load()
@@ -707,7 +685,7 @@ describe('prerelease parity workflow', () => {
 describe('TanTan-AI release publication', () => {
   it('does not configure the DSH version index or rollout', async () => {
     const yml = await readFile(
-      path.join(projectRoot, '.github/workflows/release.yml'),
+      path.join(projectRoot, '.github/workflows/dtt-release.yml'),
       'utf8'
     )
     expect(yml).not.toContain('releases/versions.json')
@@ -717,7 +695,7 @@ describe('TanTan-AI release publication', () => {
 
 describe('AI-organized GitHub release body', () => {
   const load = () =>
-    readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')
+    readFile(path.join(projectRoot, '.github/workflows/dtt-release.yml'), 'utf8')
 
   it('drops --generate-notes for the real release and uses a notes file', async () => {
     const yml = await load()

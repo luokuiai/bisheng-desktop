@@ -16,7 +16,7 @@ try {
     'packages/dsh-desktop-office/client.js',
     'packages/ppt-runtime/adapter/lib/client.js'
   ].map(file => readFile(join(root, file), 'utf8')))
-  const styles = await readFile(process.env.DSH_OFFICE_HOVER_STYLES ?? join(root, 'packages/dsh-desktop-client-ui/workspace/static/work-conversation.css'), 'utf8')
+  const styles = await readFile(process.env.DSH_OFFICE_HOVER_STYLES ?? join(root, 'packages/dtt-desktop-ui/workspace/static/work-conversation.css'), 'utf8')
   const themeSource = await readFile(join(root, 'node_modules/@deepseek-ai/dsh-client-ui-theme/lib/client.js'), 'utf8')
   const themeDeclaration = themeSource.match(/var design_platform_css_default = ("[^\n]+");/)
   assert.ok(themeDeclaration, 'Installed Harness theme tokens')

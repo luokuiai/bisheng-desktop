@@ -40,9 +40,9 @@ function loadPlugin(page: {
     ...page
   }
   vm.runInNewContext(source, {
-    URL, setTimeout, clearTimeout,
+    URL,
     window,
-    document: { getElementById: () => null, createElement: () => ({ dataset: {}, remove() {} }), head: { appendChild() {} } }
+    document: { getElementById: () => null, createElement: () => ({ remove() {} }), head: { appendChild() {} } }
   })
   return definition!.factory(() => ({ createElement: () => null, useEffect: () => undefined, useState: () => [undefined, () => undefined], useRef: () => ({ current: undefined }) }))
 }
@@ -140,12 +140,9 @@ describe('configured http link clicks', () => {
       }
     })
     const disposers: Array<() => void> = []
-    const ctxObj = {
+    page.apply({
       locale: { register: () => undefined, bind: () => (key: string) => key },
       slots: { inject: (_name: string, callback: () => unknown) => callback(), register: () => () => undefined },
-      inject: (deps: string[], callback: (scope: any) => void) => {
-        if (deps.includes('configForms')) callback(ctxObj)
-      },
       effect: (setup: () => (() => void) | undefined) => {
         const dispose = setup()
         if (typeof dispose === 'function') disposers.push(dispose)
@@ -153,8 +150,7 @@ describe('configured http link clicks', () => {
       configForms: { get: () => ({ getSnapshot: () => ({ value: { linkOpening } }) }) },
       sidebarRight: { openTabIn: (...args: unknown[]) => { opened.push(args) } },
       sidebarRightTabs: { get: (id: string) => browser && id === 'browser' ? {} : undefined }
-    }
-    page.apply(ctxObj)
+    })
     const registered = listeners.get('click')
     expect(registered?.capture).toBe(true)
     const listener = registered!.listener

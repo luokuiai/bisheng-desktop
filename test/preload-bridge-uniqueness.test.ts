@@ -18,7 +18,7 @@ describe('desktop preload bridge', () => {
 
   it('assembles the Work surface lease bridge exactly once', () => {
     const index = readFileSync(new URL('../packages/dsh-desktop-enterprise/desktop/preload.ts', import.meta.url), 'utf8')
-    const bridge = readFileSync(new URL('../packages/dsh-desktop-enterprise/desktop/preload/work-deliverable-surface.ts', import.meta.url), 'utf8')
+    const bridge = readFileSync(new URL('../packages/dtt-desktop-enterprise/desktop/preload/work-deliverable-surface.ts', import.meta.url), 'utf8')
     expect(index.match(/exposeWorkDeliverableSurfaceBridge\(\)/g)).toHaveLength(1)
     expect(bridge).toContain("WORK_DELIVERABLE_SURFACE_BRIDGE = 'dshWorkDeliverableSurface'")
     expect(bridge.match(/ipcRenderer\.invoke\(/g)).toHaveLength(3)

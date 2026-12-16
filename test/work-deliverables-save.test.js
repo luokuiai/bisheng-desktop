@@ -8,7 +8,7 @@ import {
   WorkDeliverableError,
   applyWorkDeliverables,
   createWorkDeliverableBrokerUpload
-} from '../packages/dsh-desktop-enterprise/work-deliverables.js'
+} from '../packages/dtt-desktop-enterprise/work-deliverables.js'
 
 const token = 'a'.repeat(43)
 const cleanups = []

@@ -39,7 +39,7 @@ it.each([
 })
 
 it('stages release packages in draft Releases and uploads only Windows smoke evidence from the build jobs', async () => {
-  const source = await readFile(path.resolve(import.meta.dirname, '../.github/workflows/release.yml'), 'utf8')
+  const source = await readFile(path.resolve(import.meta.dirname, '../.github/workflows/dtt-release.yml'), 'utf8')
   expect(source).not.toMatch(/actions\/download-artifact@|gh\s+run\s+download|\/actions\/artifacts/)
   const { jobs } = YAML.parse(source)
   const uploads = job => jobs[job].steps.filter(step => step.uses?.startsWith('actions/upload-artifact@'))
@@ -298,7 +298,7 @@ it.skipIf(process.platform === 'win32').each([
   ['prerelease', 'refs/heads/dtt-develop', 'dtt-1.0.3-rc.1']
 ])('prepares the correct draft for %s at %s and rejects published releases', async (mode, ref, expectedTag) => {
   const directory = await temporaryDirectory()
-  const workflow = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/release.yml'), 'utf8'))
+  const workflow = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/dtt-release.yml'), 'utf8'))
   const prepare = workflow.jobs['validate-dispatch'].steps.find(step => step.name === 'Prepare draft release for verified publication')
   const script = path.join(directory, 'prepare.sh')
   const calls = path.join(directory, 'calls.jsonl')
@@ -338,7 +338,7 @@ if (args[1] === 'view') {
 })
 
 it('stages every signed and prerelease target for the requested platforms', async () => {
-  const workflow = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/release.yml'), 'utf8'))
+  const workflow = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/dtt-release.yml'), 'utf8'))
   const jobs = workflow.jobs
   const evaluate = (expression, mode, target) => new Function('github', 'inputs', 'startsWith', `return (${expression})`)(
     { event_name: 'workflow_dispatch', ref: 'refs/heads/main' }, { mode, target }, (value, prefix) => value.startsWith(prefix)

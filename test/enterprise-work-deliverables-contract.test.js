@@ -11,7 +11,7 @@ import {
   parseWorkDeliverableSpaces,
   parseWorkDeliverableUploadResult,
   rotateWorkDeliverableFileName
-} from '../packages/dsh-desktop-enterprise/desktop/shared/work-deliverables'
+} from '../packages/dtt-desktop-enterprise/desktop/shared/work-deliverables'
 
 const token = 'a'.repeat(43)
 const sessionId = 'session-1'

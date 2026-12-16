@@ -11,18 +11,20 @@ const { parsePatchFile } = require('patch-package/dist/patch/parse') as {
 
 describe('patch hunk counts', () => {
   it('keeps every patch-package file parseable so Windows postinstall can apply them', async () => {
-    const patchesDir = path.join(projectRoot, 'patches')
-    const names = (await readdir(patchesDir)).filter((name) => name.endsWith('.patch'))
-    expect(names.length).toBeGreaterThan(0)
-
     const errors: string[] = []
-    for (const name of names) {
-      const content = await readFile(path.join(patchesDir, name), 'utf8')
-      try {
-        parsePatchFile(content)
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
-        errors.push(`${name}: ${message}`)
+    for (const folder of ['patches', 'patches-dtt']) {
+      const patchesDir = path.join(projectRoot, folder)
+      const names = (await readdir(patchesDir)).filter((name) => name.endsWith('.patch'))
+      expect(names.length).toBeGreaterThan(0)
+
+      for (const name of names) {
+        const content = await readFile(path.join(patchesDir, name), 'utf8')
+        try {
+          parsePatchFile(content)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          errors.push(`${folder}/${name}: ${message}`)
+        }
       }
     }
 

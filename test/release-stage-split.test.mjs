@@ -7,7 +7,7 @@ import { expect, it } from 'vitest'
 import YAML from 'yaml'
 
 const root = path.resolve(import.meta.dirname, '..')
-const { jobs } = YAML.parse(await readFile(path.join(root, '.github/workflows/release.yml'), 'utf8'))
+const { jobs } = YAML.parse(await readFile(path.join(root, '.github/workflows/dtt-release.yml'), 'utf8'))
 const step = (job, name) => jobs[job].steps.find(item => item.name === name)
 
 it('gates Windows builds on shared checks while retaining native coverage', async () => {

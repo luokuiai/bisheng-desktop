@@ -264,7 +264,7 @@ it('keeps global navigation and the workbench switcher out of the workspace sess
     <button data-workspace-sidebar-toggle>Workspace navigation</button>
     <nav data-global-navigation><button>Plugins</button></nav>
     <aside data-dsh-sidebar-root>
-      <div data-slot="sidebar.primaryNavigation" data-plugin="dsh-desktop-client-ui" style="display:contents">
+      <div data-slot="sidebar.primaryNavigation" data-plugin="dtt-desktop-ui" style="display:contents">
         <nav data-legacy-navigation><button>Plugins</button></nav>
       </div>
       <button data-dsh-sidebar-new-session>New session</button>

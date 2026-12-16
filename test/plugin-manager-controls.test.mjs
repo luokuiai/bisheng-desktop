@@ -12,7 +12,7 @@ import * as jsxRuntime from 'react/jsx-runtime'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 
 const harnessRequire = createRequire(import.meta.url)
-const workspace = resolve('packages/dsh-desktop-client-ui/workspace')
+const workspace = resolve('packages/dtt-desktop-ui/workspace')
 const { createElement: element } = React
 let managerPage, idleInstall, settingsControls, container, root
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -125,7 +125,7 @@ it('keeps the installed list from shrinking the sticky plugin toolbar', async ()
   const style = document.head.appendChild(document.createElement('style'))
   document.body.dataset.dshWorkspaceScene = 'workspace'
   try {
-    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
+    style.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
     const page = managerFixture(false)
     page.state.packages.push(...Array.from({ length: 40 }, (_, i) => ({
       name: `@fixture/installed-${i}`, installed: true, enabled: true, availability: 'profile', rows: []
@@ -203,7 +203,7 @@ it('keeps the Board UI experimental-list back button at its own height on macOS'
   document.body.dataset.dshWorkspaceScene = 'workspace'
   container.classList.add('dshWorkContent')
   try {
-    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    style.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
     const page = managerFixture(true)
     await page.render()
     await act(async () => button('moreAction').click())

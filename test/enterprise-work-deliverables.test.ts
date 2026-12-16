@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { EnterpriseService, type EnterpriseServiceNote } from '../packages/dsh-desktop-enterprise/desktop/enterprise-service'
 import { createEnterpriseFetch, type EnterpriseFetch } from '../packages/dsh-desktop-enterprise/desktop/platform-fetch'
-import type { EnterpriseUpload } from '../packages/dsh-desktop-enterprise/desktop/platform-upload'
+import type { EnterpriseUpload } from '../packages/dtt-desktop-enterprise/desktop/platform-upload'
 import {
   ENTERPRISE_VAULT_FILENAME,
   type SafeStorageCryptoAdapter,
@@ -19,11 +19,11 @@ import {
   parseWorkDeliverableUploadRequest,
   WORK_DELIVERABLE_MAX_UPLOAD_BYTES,
   type WorkDeliverableMultipart
-} from '../packages/dsh-desktop-enterprise/desktop/work-deliverables'
+} from '../packages/dtt-desktop-enterprise/desktop/work-deliverables'
 import {
   WorkDeliverableError,
   isWorkDeliverableError
-} from '../packages/dsh-desktop-enterprise/desktop/shared/work-deliverables'
+} from '../packages/dtt-desktop-enterprise/desktop/shared/work-deliverables'
 
 const cleanups: Array<() => Promise<void>> = []
 const cookie = 'signed-browser-cookie-host-only-123456'

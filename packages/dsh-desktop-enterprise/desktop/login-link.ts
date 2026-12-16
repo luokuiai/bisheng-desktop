@@ -1,7 +1,7 @@
 import { join, resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { app } from 'electron'
-import { builtInEnterprisePlatformOrigin } from './login-policy'
+import { builtInEnterprisePlatformOrigin } from '../../dtt-desktop-enterprise/desktop/login-policy'
 import { sameHarnessOrigin } from './harness-origin'
 import { resolveDesktopProtocolScheme } from '../../../src/main/shell/product-identity'
 

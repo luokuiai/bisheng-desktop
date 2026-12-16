@@ -3,7 +3,7 @@ import { createContext, runInContext } from 'node:vm'
 import { shell } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EnterpriseChatView } from '../packages/dsh-desktop-enterprise/desktop/chat-view'
-import { closeTransientOverlaysScript } from '../packages/dsh-desktop-enterprise/desktop/dismiss-overlays'
+import { closeTransientOverlaysScript } from '../packages/dtt-desktop-enterprise/desktop/dismiss-overlays'
 import { EnterprisePlatformError } from '../packages/dsh-desktop-enterprise/desktop/enterprise-request'
 import { parseChatPresentation } from '../packages/dsh-desktop-enterprise/desktop/shared/enterprise-chat-view'
 import { parseWebSession } from '../packages/dsh-desktop-enterprise/desktop/web-session'
@@ -2275,6 +2275,41 @@ describe('enterprise Chat local web override', () => {
       expect(fake.sessions[0].cookies.set).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://enterprise.example', secure: true }))
     } finally { f.host.dispose() }
   })
+
+  it('authorizes hosted apps loaded from the loopback dev origin', async () => {
+    fake.packaged = false
+    vi.stubEnv('DSH_DESKTOP_ENTERPRISE_WEB_ORIGIN', 'http://localhost:4001')
+    const f = fixture()
+    try {
+      const origin = 'http://localhost:4001'
+      const localAppUrl = `${origin}/apps/writing-assistant/`
+      f.host.present(f.owner, presentation)
+      await flush()
+      const contents = fake.views[0].webContents
+      await contents.loadURL(`${origin}/workspace/apps`)
+      const handler: PopupHandler = contents.setWindowOpenHandler.mock.lastCall[0]
+      handler({ ...popupDetails(localAppUrl), referrer: { url: contents.getURL(), policy: 'default' } })
+      await flush()
+      expect(f.host.snapshot().hostedApp).toEqual({ kind: 'app', slug: 'writing-assistant', phase: 'ready' })
+      const guest = fake.views[1].webContents
+      const beforeRequest: Parameters<Electron.WebRequest['onBeforeRequest']>[0] = guest.session.webRequest.onBeforeRequest.mock.calls[0].find((argument: unknown) => typeof argument === 'function')
+      const beforeHeaders: Parameters<Electron.WebRequest['onBeforeSendHeaders']>[0] = guest.session.webRequest.onBeforeSendHeaders.mock.calls[0].find((argument: unknown) => typeof argument === 'function')
+      if (!beforeRequest || !beforeHeaders) throw new Error('Expected hosted request handlers to be installed')
+      const request = {
+        url: `${origin}/apps/writing-assistant/api/me`,
+        resourceType: 'xhr' as const,
+        method: 'GET', id: 1, timestamp: 0, referrer: localAppUrl, uploadData: [],
+        webContentsId: guest.id,
+        requestHeaders: { Accept: 'application/json' }
+      }
+      const allowed = vi.fn()
+      beforeRequest(request, allowed)
+      expect(allowed).toHaveBeenCalledWith({ cancel: false })
+      const attached = vi.fn<(response: Electron.BeforeSendResponse) => void>()
+      beforeHeaders(request, attached)
+      expect(attached).toHaveBeenCalledWith({ requestHeaders: { Accept: 'application/json', Cookie: 'bs_credits_3007=test-cookie' } })
+    } finally { f.host.dispose() }
+  })
 })
 
 it('opens the host navigation only for the visible compact macOS module', async () => {
@@ -2331,7 +2366,7 @@ describe('enterprise Chat presentation script deduplication', () => {
   })
 
   it.each(['http://127.0.0.1:43129', 'dsh-app://app'])('paints settings backdrops in the Chromium frame at %s', async (origin) => {
-    const { SettingsBackdrop } = await import('../packages/dsh-desktop-enterprise/desktop/settings-backdrop')
+    const { SettingsBackdrop } = await import('../packages/dtt-desktop-enterprise/desktop/settings-backdrop')
     const resize = vi.fn()
     const toJPEG = vi.fn(() => Buffer.from('jpeg-bytes'))
     const mount = vi.fn()

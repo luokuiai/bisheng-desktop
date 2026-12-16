@@ -15,8 +15,8 @@ export function resolveReleaseWorkflowPath(
   rootDir = process.cwd()
 ): string {
   const relative = mode === 'bisheng'
-    ? '.github/workflows/bisheng-release.yml'
-    : '.github/workflows/release.yml'
+    ? '.github/workflows/release.yml'
+    : '.github/workflows/dtt-release.yml'
   return path.join(rootDir, relative)
 }
 

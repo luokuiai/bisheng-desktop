@@ -23,7 +23,7 @@ export function desktopProduct(): Plugin & { enforce: 'pre' } {
     enforce: 'pre',
     resolveId(id, importer) {
       const product = importer === shell && modules.get(id)
-      return product ? resolve('packages/dsh-desktop-enterprise/desktop', product + '.ts') : null
+      return product ? resolve('packages/dtt-desktop-enterprise/desktop', product + '.ts') : null
     },
     transform(source, id) {
       if (id === resolve('src/main/web-import-view.ts')) {

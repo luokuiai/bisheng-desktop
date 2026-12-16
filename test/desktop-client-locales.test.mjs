@@ -23,8 +23,7 @@ it('uses Harness locale for every desktop client action and keeps registrations 
   const effects = []
   const confirm = vi.fn(() => false)
   vm.runInNewContext(source, {
-    setTimeout, clearTimeout,
-    document: { getElementById: () => true, createElement: () => ({ dataset: {}, textContent: '', remove() {} }), head: { appendChild() {} }, documentElement: { get lang() { throw new Error('DOM language must not be read') } } },
+    document: { getElementById: () => true, documentElement: { get lang() { throw new Error('DOM language must not be read') } } },
     window: { __ModuleLoader__: { load: (value) => { definition = value } }, dshDesktop: { openInFinder: vi.fn() }, confirm }
   })
   const plugin = definition.factory((id) => {
@@ -52,7 +51,7 @@ it('uses Harness locale for every desktop client action and keeps registrations 
     }
   })
   for (const messages of dictionaries.values()) {
-    expect(Object.keys(messages)).toEqual(expect.arrayContaining(['en', 'zh']))
+    expect(Object.keys(messages).sort()).toEqual(['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh'])
     for (const entries of Object.values(messages)) {
       expect(Object.keys(entries).sort()).toEqual(Object.keys(messages.en ?? {}).sort())
       for (const [key, value] of Object.entries(entries)) {
@@ -65,17 +64,14 @@ it('uses Harness locale for every desktop client action and keeps registrations 
   const injected = deletion.config.inject()
   const sessionProps = { ...injected, sessionId: 'session', displayTitle: '<My session>', useMenuOpenState: () => [true, vi.fn()] }
   const japanese = deletion.component(sessionProps)
-  expect(japanese.children).toContain('Delete session permanently')
-  const dialog = registrations.find(item => item.config.id === 'desktop-delete-session-dialog')
-  const { deletion: deletionStore } = dialog.config.inject()
+  expect(japanese.children).toContain('セッションを完全に削除')
   japanese.props.onSelect()
-  await new Promise(resolve => setTimeout(resolve, 0))
-  expect(deletionStore.getSnapshot()?.displayTitle).toBe('<My session>')
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('<My session>'))
+  expect(confirm).toHaveBeenCalledWith(expect.not.stringContaining('{title}'))
   active = 'fr'
-  expect(deletion.component(sessionProps).children).toContain('Delete session permanently')
+  expect(deletion.component(sessionProps).children).toContain('Supprimer définitivement la session')
   const unread = registrations.find(item => item.config.id === 'desktop-unread-session')
-  const unreadT = (key) => dictionaries.get(unread.config.locale)?.[active]?.[key] ?? dictionaries.get(unread.config.locale)?.en?.[key]
-  expect(unread.component({ ...unread.config.inject?.(), t: unreadT, unread: false, useMenuOpenState: () => [true, vi.fn()] }).children).toContain('Marquer comme non lu')
+  expect(unread.component({ ...unread.config.inject(), unread: false, useMenuOpenState: () => [true, vi.fn()] }).children).toContain('Marquer comme non lu')
   for (const dispose of effects) dispose()
   expect(dictionaries.size).toBe(0)
 })
@@ -89,7 +85,6 @@ async function mountUtilities(bridge) {
   let registration
   window.dshDesktop = bridge
   vm.runInNewContext(source, {
-    setTimeout, clearTimeout,
     document,
     window: { dshDesktop: bridge, __ModuleLoader__: { load: value => { definition = value } } },
     Error

@@ -204,7 +204,7 @@ print('model summary behavior passed')
 
   it('waits for the selected platform verification gates in legacy signed mode', () => {
     const yaml = require('js-yaml') as { load(source: string): { jobs: Record<string, { needs: string[]; if: string }> } }
-    const workflow = yaml.load(readFileSync('.github/workflows/release.yml', 'utf8'))
+    const workflow = yaml.load(readFileSync('.github/workflows/dtt-release.yml', 'utf8'))
     const job = workflow.jobs['publish-signed']
     expect(job?.needs).toEqual(['macos', 'macos-x64', 'windows-x64'])
     if (!job) throw new Error('Missing signed test publication job')

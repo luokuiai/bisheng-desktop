@@ -2,6 +2,17 @@
 
 本文件适用于整个仓库；目录级 `AGENTS.md` 只补充该目录的规则。规则放在能覆盖其作用域的最深层，不重复维护。新增约束与现状、工具覆盖的区别见 [规范设计说明](docs/code-standards.md)。
 
+## 0. DTT 二级定制与上游 Tag 同步优先约束（必读）
+
+本仓库（`luokuiai/bisheng-desktop` / TanTan-AI）是商业上游 `https://github.com/dataelement/bisheng-desktop` 的二级 Fork（当前合入基准 tag：`v1.4.2`）。**本节与 [DTT 二级定制与上游 Tag 同步规范](docs/dtt-fork-sync-standards.md) 的优先级高于下文承接自上游的第 1 节及之后内容**（尤其是下文提到的 `git rebase upstream` 与 `verify:boundary` 不适用于本仓库向上游 `bisheng-desktop` 同步）：
+
+- **四大零漂移区禁改**：`patches/`、`packages/dsh-desktop-client-ui/`、`src/host/` 必须与上游基线 tag 保持 100% 字节一致，禁止登记 override；所有定制放进 `packages/dtt-desktop-ui/`、`packages/dtt-desktop-enterprise/`、`patches-dtt/` 等白名单目录。
+- **扩展机制优先级**：**P1** 独立插件/Slot 接管或返回 `null` 屏蔽旧槽位 → **P2** `build/bisheng-product.ts` / `electron.vite.config.ts` 的 `resolveId` 模块别名包装 → **P3** 1–5 行薄 Hook + 登记 `scripts/dtt-upstream-overrides.mjs` 精确 OID（「只减不增」）→ **P4** `patches-dtt/` 最小补丁 + 同步 `patches-dtt/manifest.json`（仅在仅完成 Pass 1 的干净 `npm ci` `node_modules` 生成）。
+- **上游 Tag 同步铁律**：同步 `https://github.com/dataelement/bisheng-desktop` 新 tag 必须创建临时分支并执行 `git merge --no-ff` 保留双父祖先，**严禁**对共享主干 `rebase` 或 squash 同步；完整 8 步流程见 [docs/dtt-fork-sync-standards.md](docs/dtt-fork-sync-standards.md) 与 Skill `.agents/skills/upstream-tag-sync/SKILL.md`。
+- **交付前置门禁**：任何改动交付前必须先通过 `npm run verify:dtt-boundary`、`npm run typecheck`、受影响测试及 `git diff --check`。
+
+---
+
 ## 1. 项目边界与上下游架构
 
 本仓库（BiSheng Desktop / Work）采用 **Downstream Fork 架构**，下游派生自开源/公共底座 `dataelem/dsh-desktop`。

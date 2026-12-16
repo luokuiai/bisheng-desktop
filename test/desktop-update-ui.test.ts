@@ -461,4 +461,29 @@ describe('desktop update presentation at the IPC boundary', () => {
     ipc.handlers.get('desktop:ui-locale')?.({}, 'zh')
     expect(ui.aboutShadow.querySelector('.version-switch')?.textContent).toContain('版本切换')
   })
+
+  it('defers updates:status IPC and listeners until mountDesktopUpdateUi is called', async () => {
+    vi.resetModules()
+    ipc.handlers.clear()
+    ipc.invoke.mockReset()
+    ipc.invoke.mockResolvedValue(status('idle', { manual: false }))
+    dom = new JSDOM('<div></div>')
+    vi.stubGlobal('window', dom.window)
+    vi.stubGlobal('document', dom.window.document)
+    vi.stubGlobal('HTMLElement', dom.window.HTMLElement)
+    vi.stubGlobal('ShadowRoot', dom.window.ShadowRoot)
+    vi.stubGlobal('MutationObserver', dom.window.MutationObserver)
+
+    const module = await import('../src/preload/desktop-update-ui')
+    expect(ipc.invoke).not.toHaveBeenCalled()
+    expect(ipc.handlers.size).toBe(0)
+
+    module.mountDesktopUpdateUi()
+    module.mountDesktopUpdateUi()
+    await Promise.resolve()
+
+    expect(ipc.invoke).toHaveBeenCalledTimes(1)
+    expect(ipc.invoke).toHaveBeenCalledWith('updates:status')
+    expect(ipc.handlers.has('updates:status-changed')).toBe(true)
+  })
 })

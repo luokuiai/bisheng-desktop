@@ -22,7 +22,7 @@ export async function validateOutput(output, projectRoot = project) {
   if (typeof output !== 'string' || !path.isAbsolute(output)) throw new TypeError('Output must be an absolute new directory')
   const root = await fs.realpath(projectRoot)
   const resolved = path.resolve(output)
-  for (const source of ['packages', 'scripts', 'patches', 'build', 'node_modules', '.git']) {
+  for (const source of ['packages', 'scripts', 'patches', 'patches-dtt', 'build', 'node_modules', '.git']) {
     const input = path.join(root, source)
     if (contained(input, resolved) || contained(resolved, input)) throw new Error('Output overlaps repository inputs')
   }
@@ -121,7 +121,7 @@ export async function readInstallFlags(projectRoot) {
 /** Install exactly the production lock graph and replay all patches using the already installed build tool. */
 export async function prepareProductionModules({ staging, projectRoot = project, npmCli, cache }) {
   for (const name of ['package.json', 'package-lock.json']) await fs.copyFile(path.join(projectRoot, name), path.join(staging, name))
-  for (const name of ['packages', 'patches', 'scripts']) await copyInputs(path.join(projectRoot, name), path.join(staging, name))
+  for (const name of ['packages', 'patches', 'patches-dtt', 'scripts']) await copyInputs(path.join(projectRoot, name), path.join(staging, name))
   const original = await fs.readFile(path.join(staging, 'package-lock.json'))
   const lock = JSON.parse(original)
   const manifest = JSON.parse(await fs.readFile(path.join(staging, 'package.json'), 'utf8'))
@@ -141,6 +141,7 @@ export async function prepareProductionModules({ staging, projectRoot = project,
   if (!original.equals(await fs.readFile(path.join(staging, 'package-lock.json')))) throw new Error('Production install changed the authoritative lockfile')
   const patchTool = path.join(projectRoot, 'node_modules/patch-package/index.js')
   await runNodeScript(patchTool, ['--error-on-fail'], { cwd: staging, env: { NODE_ENV: 'production' }, label: 'Complete production patch replay' })
+  await runNodeScript(patchTool, ['--patch-dir', 'patches-dtt', '--error-on-fail'], { cwd: staging, env: { NODE_ENV: 'production' }, label: 'Complete production DTT patch replay' })
   for (const name of Object.keys(manifest.devDependencies ?? {})) {
     const entry = lock.packages?.['node_modules/' + name]
     if (!entry?.dev) continue

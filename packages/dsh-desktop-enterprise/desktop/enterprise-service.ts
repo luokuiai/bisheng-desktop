@@ -21,17 +21,17 @@ import {
   parseWorkDeliverableUploadResponse,
   readWorkDeliverableResponseText,
   WORK_DELIVERABLE_PROBE_PAGE_SIZE
-} from './work-deliverables'
+} from '../../dtt-desktop-enterprise/desktop/work-deliverables'
 import {
   WorkDeliverableError,
   type WorkDeliverableRegistrationRecord,
   type WorkDeliverableSpace,
   type WorkDeliverableUploadResult
-} from './shared/work-deliverables'
+} from '../../dtt-desktop-enterprise/desktop/shared/work-deliverables'
 import { parseWebSession, type EnterpriseWebSession } from './web-session'
 import { CloudWorkbenchService, type CloudAuthorize } from './cloud-workbench'
 import { parseMarketRequest } from './enterprise-market'
-import type { EnterpriseUpload, EnterpriseUploadResult } from './platform-upload'
+import type { EnterpriseUpload, EnterpriseUploadResult } from '../../dtt-desktop-enterprise/desktop/platform-upload'
 import { parseEnterpriseResponsesPayload } from './enterprise-responses'
 import { discardWorkbenchArtifact, rememberWorkbenchArtifact, releaseWorkbenchArtifact as releaseRetainedWorkbenchArtifact, verifyWorkbenchArtifactResponse, WORKBENCH_ARTIFACT_LIMIT } from './workbench-artifact'
 import { randomUUID } from 'node:crypto'

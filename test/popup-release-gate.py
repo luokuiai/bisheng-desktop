@@ -273,7 +273,7 @@ class RunnerTests(unittest.TestCase):
 
 class GenerationTests(unittest.TestCase):
     def test_initial_generation_denies_tools(self):
-        workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/bisheng-release.yml').read_text(encoding='utf-8')
+        workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/release.yml').read_text(encoding='utf-8')
         command = next(line for line in workflow.splitlines()
                        if 'copilot -p' in line and 'popup-notes.json' in line)
         self.assertIn("--available-tools= --disable-builtin-mcps", command)

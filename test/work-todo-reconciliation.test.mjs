@@ -9,7 +9,7 @@ import * as nativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import * as todoPlugin from '@deepseek-ai/dsh-tool-todo'
 import { defineTool, ToolRuntime } from '@deepseek-ai/dsh-tools'
 import { describe, expect, it } from 'vitest'
-import * as desktopPlugin from '../packages/dsh-desktop-client-ui/index.js'
+import * as desktopPlugin from '../packages/dtt-desktop-ui/index.js'
 import { EnterpriseLlmAdapter } from '../packages/dsh-desktop-enterprise/openai.js'
 
 const stale = [

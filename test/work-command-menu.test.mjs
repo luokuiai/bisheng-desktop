@@ -60,7 +60,7 @@ describe('Work command menus', () => {
     const host = document.body.appendChild(document.createElement('div'))
     try {
       style.textContent = ['workspace-chrome', 'work-conversation'].map(name =>
-        readFileSync(`packages/dsh-desktop-client-ui/workspace/static/${name}.css`, 'utf8')).join('\n')
+        readFileSync(`packages/dtt-desktop-ui/workspace/static/${name}.css`, 'utf8')).join('\n')
       host.innerHTML = `
         <div data-trigger-menu="/">
           <div role="presentation">添加</div>

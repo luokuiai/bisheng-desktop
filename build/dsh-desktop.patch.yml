@@ -43,6 +43,9 @@
     - id: dsh-desktop-client-ui
       name: dsh-desktop-client-ui
 
+    - id: dtt-desktop-ui
+      name: dtt-desktop-ui
+
     - id: dsh-desktop-enterprise
       name: dsh-desktop-enterprise
 

@@ -663,9 +663,6 @@ function onUiLocale(_event: Electron.IpcRendererEvent, next: unknown): void {
   render()
   renderAbout()
 }
-ipcRenderer.on('updates:status-changed', onUpdateStatus)
-ipcRenderer.on('desktop:show-about', onShowAbout)
-ipcRenderer.on('desktop:ui-locale', onUiLocale)
 
 function closeAbout(): void {
   aboutOpen = false
@@ -684,8 +681,6 @@ function onKeydown(event: KeyboardEvent): void {
   if (aboutOpen) closeAbout()
   else dismissCurrent()
 }
-window.addEventListener('pointerdown', onOutsidePointer)
-window.addEventListener('keydown', onKeydown)
 
 function themeHosts(): HTMLElement[] {
   const nodes: HTMLElement[] = []
@@ -746,7 +741,10 @@ function stopDesktopThemeWatch(): void {
   themeObserver = undefined
 }
 
-window.addEventListener('unload', () => {
+let initialized = false
+
+function onUnload(): void {
+  initialized = false
   stopDesktopThemeWatch()
   stopNoticePriorityWatch?.()
   window.removeEventListener('pointerdown', onOutsidePointer)
@@ -755,17 +753,27 @@ window.addEventListener('unload', () => {
   ipcRenderer.removeListener('updates:status-changed', onUpdateStatus)
   ipcRenderer.removeListener('desktop:show-about', onShowAbout)
   ipcRenderer.removeListener('desktop:ui-locale', onUiLocale)
-}, { once: true })
+}
 
-void ipcRenderer
-  .invoke('updates:status')
-  .then((status: UpdateStatus) => {
-    if (!receivedStatusEvent) applyStatus(status, 'snapshot')
-  })
-  .catch((error: unknown) => console.warn('[updater] unable to read update status', error))
-
+function ensureInitialized(): void {
+  if (initialized) return
+  initialized = true
+  ipcRenderer.on('updates:status-changed', onUpdateStatus)
+  ipcRenderer.on('desktop:show-about', onShowAbout)
+  ipcRenderer.on('desktop:ui-locale', onUiLocale)
+  window.addEventListener('pointerdown', onOutsidePointer)
+  window.addEventListener('keydown', onKeydown)
+  window.addEventListener('unload', onUnload, { once: true })
+  void ipcRenderer
+    .invoke('updates:status')
+    .then((status: UpdateStatus) => {
+      if (!receivedStatusEvent) applyStatus(status, 'snapshot')
+    })
+    .catch((error: unknown) => console.warn('[updater] unable to read update status', error))
+}
 
 export function mountDesktopUpdateUi(): void {
+  ensureInitialized()
   mount()
   mountAbout()
   watchDesktopTheme()

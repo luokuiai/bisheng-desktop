@@ -64,7 +64,7 @@ describe('TanTan-AI brand assets', () => {
 
   it('uses the application icon while preserving blue for ordinary mobile UI', async () => {
     const desktopBrand = await readFile(
-      path.join(projectRoot, 'packages', 'dsh-desktop-client-ui', 'client.js'),
+      path.join(projectRoot, 'packages', 'dtt-desktop-ui', 'client.js'),
       'utf8'
     )
     const mobilePages = await readFile(

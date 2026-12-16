@@ -3,7 +3,7 @@ import vm from 'node:vm'
 
 export async function loadDesktopClient(windowOverrides = {}) {
   const source = await readFile(
-    new URL('../packages/dsh-desktop-client-ui/client.js', import.meta.url),
+    new URL('../packages/dtt-desktop-ui/client.js', import.meta.url),
     'utf8'
   )
   let definition

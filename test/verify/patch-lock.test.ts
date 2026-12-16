@@ -52,4 +52,20 @@ describe('patch lock', () => {
       { file: 'undici+8.11.2.patch', rule: 'integrity' }
     ])
   })
+
+  it('also rejects mismatched patches in patches-dtt', async () => {
+    const fixture = await mkdtemp(join(tmpdir(), 'dsh-patch-lock-dtt-'))
+    temporary.push(fixture)
+    await mkdir(join(fixture, 'patches'))
+    await mkdir(join(fixture, 'patches-dtt'))
+    await writeFile(join(fixture, 'patches-dtt', '@deepseek-ai+dsh-llm+0.0.0.patch'), '')
+    await writeFile(join(fixture, 'package-lock.json'), JSON.stringify({
+      packages: {
+        'node_modules/@deepseek-ai/dsh-llm': { version: '0.2.3-alpha.3', integrity: 'sha512-published' }
+      }
+    }))
+    expect(await checkPatchLock(fixture)).toEqual([
+      { file: 'patches-dtt/@deepseek-ai+dsh-llm+0.0.0.patch', rule: 'version' }
+    ])
+  })
 })

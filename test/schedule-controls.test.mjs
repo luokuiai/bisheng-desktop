@@ -6,7 +6,7 @@ import * as ReactDOM from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import * as jsxRuntime from 'react/jsx-runtime'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { settingsControls } from '../packages/dsh-desktop-client-ui/workspace/settings-controls'
+import { settingsControls } from '../packages/dtt-desktop-ui/workspace/settings-controls'
 
 const source = await readFile('node_modules/@deepseek-ai/dsh-client-ui-schedule/lib/client.js', 'utf8')
 const { createElement: element } = React

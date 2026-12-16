@@ -10,7 +10,7 @@ These repository gates do not themselves publish anything. Local macOS transport
 
 ## Manual workflow dispatch
 
-The BiSheng release workflow (`bisheng-release.yml`) has five manual inputs:
+The BiSheng release workflow (`release.yml`) has five manual inputs:
 
 | Input | Use |
 | --- | --- |
@@ -27,7 +27,7 @@ The BiSheng release workflow (`bisheng-release.yml`) has five manual inputs:
 - `publish`: recover official publication after all native builds and signing succeed. For example, from reviewed tooling on `main`:
 
   ```bash
-  gh workflow run bisheng-release.yml --ref main -f mode=publish -f target=all \
+  gh workflow run release.yml --ref main -f mode=publish -f target=all \
     -f version=v0.13.0 -f source_run_id=40618960397
   ```
 
@@ -92,7 +92,7 @@ Qualify a newly signed build using an isolated development profile or test machi
 
 ## DTT CI enterprise login address
 
-The DTT packaging workflows (`desktop-build.yml` and `release.yml`) pass the repository Actions variable `ENTERPRISE_PLATFORM_ORIGIN` to their application build. A nonempty value embeds a locked address after the normal HTTPS/private-IP validation. Leave the variable unset to keep the editable address. Keep the package and publish steps on their existing channels. Migrate old `BISHENG_ENTERPRISE_LOGIN_CONFIG` secrets or `enterprise-login.config.json` files by moving the `platformOrigin` into `ENTERPRISE_PLATFORM_ORIGIN`. See [enterprise login configuration](development.md#enterprise-login-configuration).
+The DTT packaging workflows (`desktop-build.yml` and `dtt-release.yml`) pass the repository Actions variable `ENTERPRISE_PLATFORM_ORIGIN` to their application build. A nonempty value embeds a locked address after the normal HTTPS/private-IP validation. Leave the variable unset to keep the editable address. Keep the package and publish steps on their existing channels. Migrate old `BISHENG_ENTERPRISE_LOGIN_CONFIG` secrets or `enterprise-login.config.json` files by moving the `platformOrigin` into `ENTERPRISE_PLATFORM_ORIGIN`. See [enterprise login configuration](development.md#enterprise-login-configuration).
 
 ## DTT update feed and local packaging
 
@@ -100,7 +100,7 @@ DTT release, branch CI, development, and delivery-test packages default to the e
 
 ## DTT macOS Developer ID signing
 
-Local macOS packaging uses the checked-in ad-hoc signing default. The DTT GitHub workflows (`desktop-build.yml` and `release.yml`) use `scripts/package-signed-macos.sh` for every macOS package. The wrapper requires Developer ID signing, notarization and a valid stapled ticket. Windows uses the DTT Authenticode policy below and retains metadata and icon resource editing. The separate `bisheng-release.yml` workflow retains its own signing and publication policy.
+Local macOS packaging uses the checked-in ad-hoc signing default. The DTT GitHub workflows (`desktop-build.yml` and `dtt-release.yml`) use `scripts/package-signed-macos.sh` for every macOS package. The wrapper requires Developer ID signing, notarization and a valid stapled ticket. Windows uses the DTT Authenticode policy below and retains metadata and icon resource editing. The separate `release.yml` workflow retains its own signing and publication policy.
 
 Apple Silicon and Windows x64 are the default DTT targets. Set `build_mac_x64` on an eligible manual run or set the repository variable `DESKTOP_BUILD_MAC_X64=true` for releases that also require Intel. The merged macOS feed and published asset set reflect the architectures that built successfully. A failed or cancelled Intel build blocks publication when requested. The ARM64-only verifier still requires matching ZIP and DMG metadata and verifies the Windows installer for an all-platform release.
 
@@ -118,7 +118,7 @@ Missing credentials, a signature from the wrong team, or a missing stapled app t
 
 ## DTT Windows Authenticode signing
 
-The DTT `release.yml` dispatch retains `development`, `signed` and `prerelease`. `development` stores packages in a per-run draft. `signed` uses `signed_version` for the test channel, and `prerelease` uses `prerelease_tag`. DTT refs keep their draft handoff. The legacy test and prerelease publication jobs keep their existing ModelScope and GitHub conditions.
+The DTT `dtt-release.yml` dispatch retains `development`, `signed` and `prerelease`. `development` stores packages in a per-run draft. `signed` uses `signed_version` for the test channel, and `prerelease` uses `prerelease_tag`. DTT refs keep their draft handoff. The legacy test and prerelease publication jobs keep their existing ModelScope and GitHub conditions.
 
 DTT Windows tag and manual release builds, and development CI pushes and manual runs, verify the pinned `ssign` archive SHA-256 before packaging. The app executable, generated NSIS uninstaller and final installer use Certum SimplySign with timestamping. Existing Microsoft and third-party signatures are preserved. The build requires signing and verifies the app and installer signatures before upload. The production app updater is configured with the expected publisher. Unsigned local builds and pull requests use the repository defaults. The independent BiSheng workflow retains its SafeNet signing stage and runtime sidecars.
 

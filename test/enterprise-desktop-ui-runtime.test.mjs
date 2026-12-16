@@ -184,7 +184,7 @@ it.skipIf(!supported)('stacks Work welcome cases above native templates through 
     'packages/dsh-desktop-office/client.js',
     'packages/ppt-runtime/adapter/lib/client.js',
     'packages/dsh-desktop-enterprise/client.js',
-    'packages/dsh-desktop-client-ui/workspace/static/work-conversation.css'
+    'packages/dtt-desktop-ui/workspace/static/work-conversation.css'
   ].map(path => readFile(join(projectRoot, path), 'utf8')))
   // Use the current native picker styles and class names when checking their composed layout.
   const officeCss = office.match(/\bconst css = `([^`]+)`/u)?.[1]

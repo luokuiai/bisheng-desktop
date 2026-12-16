@@ -11,7 +11,7 @@ import {
   type SurfaceLeaseView,
   type SurfaceStatusRequest,
   type SurfaceVerifyRequest
-} from './shared/work-deliverables'
+} from '../../dtt-desktop-enterprise/desktop/shared/work-deliverables'
 import {
   WORK_DELIVERABLE_MAX_UPLOAD_BYTES,
   parseWorkDeliverableProbeRequest,
@@ -19,7 +19,7 @@ import {
   parseWorkDeliverableSpacesRequest,
   parseWorkDeliverableUploadQuery,
   type WorkDeliverableUploadQuery
-} from './work-deliverables'
+} from '../../dtt-desktop-enterprise/desktop/work-deliverables'
 
 export const ENTERPRISE_BROKER_HOST = '127.0.0.1'
 export const ENTERPRISE_BROKER_JSON_LIMIT = 256 * 1024

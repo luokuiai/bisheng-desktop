@@ -6,9 +6,9 @@ import { loadConfigFromFile } from 'electron-vite'
 import { JSDOM } from 'jsdom'
 import { parse } from 'yaml'
 import { expect, it, vi } from 'vitest'
-import { dispatchAppDocument, productDocument } from '../packages/dsh-desktop-enterprise/desktop/product-document'
-import { writeDesktopProductPatch } from '../packages/dsh-desktop-enterprise/desktop/product-overlay'
-import { mountProductTitle } from '../packages/dsh-desktop-enterprise/desktop/product-title'
+import { dispatchAppDocument, productDocument } from '../packages/dtt-desktop-enterprise/desktop/product-document'
+import { writeDesktopProductPatch } from '../packages/dtt-desktop-enterprise/desktop/product-overlay'
+import { mountProductTitle } from '../packages/dtt-desktop-enterprise/desktop/product-title'
 
 it.each(['desktop', 'safe'])('uses the shipped %s metadata without duplicate registrations or vendor probes', async mode => {
   const home = await mkdtemp(join(tmpdir(), 'product-patch-'))
@@ -20,6 +20,8 @@ it.each(['desktop', 'safe'])('uses the shipped %s metadata without duplicate reg
     expect(new Set(plugins).size).toBe(plugins.length)
     if (mode === 'safe') expect(plugins).toEqual(['dsh-desktop-client-ui'])
     else {
+      expect(plugins).toContain('dsh-desktop-client-ui')
+      expect(plugins).toContain('dtt-desktop-ui')
       expect(plugins).toContain('dsh-desktop-enterprise')
       expect(plugins).not.toContain('dsh-desktop-settings')
       expect(entries.find(item => item.id === 'session-query-sqlite').config.path).toBe(join(home, 'session-query.sqlite'))
@@ -77,7 +79,7 @@ it('routes only shell imports through product adapters and preserves the native 
   const plugin = config.main.plugins.find(entry => entry.name === 'tantan-product')
   const shell = resolve('src/main/shell/app.ts')
   const adapter = plugin.resolveId('./product-patch', shell)
-  expect(adapter).toBe(resolve('packages/dsh-desktop-enterprise/desktop/product-overlay.ts'))
+  expect(adapter).toBe(resolve('packages/dtt-desktop-enterprise/desktop/product-overlay.ts'))
   expect(plugin.resolveId('./product-patch', adapter)).toBeNull()
   const about = resolve('src/preload/desktop-update-ui.ts')
   const { code } = plugin.transform(await readFile(about, 'utf8'), about)

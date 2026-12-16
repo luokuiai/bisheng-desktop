@@ -8,8 +8,8 @@ import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { installedWorkspaceTooltip } from './helpers/workspace-tooltip-fixture.mjs'
-import * as workspaceChrome from '../packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.js'
-import * as workConversation from '../packages/dsh-desktop-client-ui/workspace/static/work-conversation.js'
+import * as workspaceChrome from '../packages/dtt-desktop-ui/workspace/static/workspace-chrome.js'
+import * as workConversation from '../packages/dtt-desktop-ui/workspace/static/work-conversation.js'
 
 // The package root is a Host plugin. Test the SlotCore from the published renderer bundle.
 const slotSource = await readFile('node_modules/@deepseek-ai/dsh-client-ui-slots/lib/client.js', 'utf8')
@@ -159,7 +159,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
       throw new Error(name)
     })
   } }
-  const source = await readFile(process.env.DSH_TEST_HOST_DIALOG_CLIENT_SOURCE || 'packages/dsh-desktop-client-ui/client.js', 'utf8')
+  const source = await readFile(process.env.DSH_TEST_HOST_DIALOG_CLIENT_SOURCE || 'packages/dtt-desktop-ui/client.js', 'utf8')
   const client = source.replace("import('/desktop-workspace/workspace-chrome.js')", 'loadWorkspaceChrome()')
     .replace("import('/desktop-workspace/chat-controls.js')", 'loadChatControls()')
     .replace("import('/desktop-workspace/work-conversation.js')", 'loadWorkConversation()')
@@ -405,7 +405,7 @@ it('closes transient overlays before the workspace destination changes', async (
 })
 
 it('renders the shared agents above the Work welcome only on a blank Harness conversation', async () => {
-  const { HeroAgents } = await vi.importActual('../packages/dsh-desktop-client-ui/workspace/components/workspace/hero-agents')
+  const { HeroAgents } = await vi.importActual('../packages/dtt-desktop-ui/workspace/components/workspace/hero-agents')
   const { navigation, brandTitle } = await mount(false, {}, false, undefined, false, {
     workspaceRoutes: true, localized: true, chatControls: { HeroAgents }
   })

@@ -105,5 +105,5 @@ export function resolveVitestConfig(mode = resolveCliMode()) {
 
 export default defineConfig({
   ...resolveVitestConfig(),
-  resolve: { alias: { '@': fileURLToPath(new URL('./packages/dsh-desktop-client-ui/workspace', import.meta.url)) } }
+  resolve: { alias: { '@': fileURLToPath(new URL('./packages/dtt-desktop-ui/workspace', import.meta.url)) } }
 })

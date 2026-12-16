@@ -10,15 +10,15 @@ import {
   type WorkDeliverableSurfaceLease,
   type WorkDeliverableSurfaceMainWindow,
   type WorkDeliverableSurfaceStore
-} from '../packages/dsh-desktop-enterprise/desktop/work-deliverable-surface'
+} from '../packages/dtt-desktop-enterprise/desktop/work-deliverable-surface'
 import {
   WORK_DELIVERABLE_SURFACE_ATTACH as PRELOAD_ATTACH,
   WORK_DELIVERABLE_SURFACE_DETACH as PRELOAD_DETACH,
   WORK_DELIVERABLE_SURFACE_RENEW as PRELOAD_RENEW,
   exposeWorkDeliverableSurfaceBridge,
   workDeliverableSurfaceBridge
-} from '../packages/dsh-desktop-enterprise/desktop/preload/work-deliverable-surface'
-import { WorkDeliverableError } from '../packages/dsh-desktop-enterprise/desktop/shared/work-deliverables'
+} from '../packages/dtt-desktop-enterprise/desktop/preload/work-deliverable-surface'
+import { WorkDeliverableError } from '../packages/dtt-desktop-enterprise/desktop/shared/work-deliverables'
 
 const electronMock = vi.hoisted(() => ({
   handle: vi.fn(),

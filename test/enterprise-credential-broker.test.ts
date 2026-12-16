@@ -21,7 +21,7 @@ import { createMockEnterpriseServer } from '../scripts/mock-bisheng-enterprise.m
 import {
   WorkDeliverableError,
   type SurfaceLeaseView
-} from '../packages/dsh-desktop-enterprise/desktop/shared/work-deliverables'
+} from '../packages/dtt-desktop-enterprise/desktop/shared/work-deliverables'
 
 const cleanups: Array<() => Promise<void>> = []
 

@@ -3,7 +3,7 @@ import {
   ENTERPRISE_WEB_ORIGIN_ENV,
   enterpriseWebOriginOverride,
   parseEnterpriseWebOrigin
-} from '../packages/dsh-desktop-enterprise/desktop/web-origin-override'
+} from '../packages/dtt-desktop-enterprise/desktop/web-origin-override'
 
 describe('enterprise web origin override', () => {
   it('accepts bare loopback origins', () => {

@@ -29,16 +29,18 @@
     "protocolScheme": "tantanai"
   },
   "dshDesktopHostPlugins": [
+    "dtt-desktop-ui",
     "dsh-desktop-enterprise"
   ],
   "scripts": {
-    "postinstall": "patch-package && node scripts/release/install-brand-assets.mjs && install-electron --no",
+    "postinstall": "node scripts/apply-patches.mjs --error-on-fail && node scripts/release/install-brand-assets.mjs && install-electron --no",
     "dev": "npm run office:prepare && npm run ppt:build && DSH_DESKTOP_PRIMARY_RUNTIME_DIR=\"$PWD/.build/office-runtime/primary-runtime\" electron-vite dev",
     "build": "node scripts/desktop-build.mjs build",
     "cua:windows:prepare": "node scripts/cua-windows/prepare.mjs",
     "icons:generate": "node scripts/release/generate-app-icons.mjs",
     "loader:generate": "node scripts/release/generate-loader-gifs.mjs",
     "verify:boundary": "node scripts/verify-upstream-boundary.mjs",
+    "verify:dtt-boundary": "node scripts/verify-dtt-boundary.mjs",
     "web:pack": "node scripts/pack-web-runtime.mjs",
     "web:start": "bash bin/start.sh",
     "mock:enterprise": "node scripts/mock-bisheng-enterprise.mjs",
@@ -299,12 +301,13 @@
     "@deepseek-ai/dsh-workspace": "0.2.3-alpha.3",
     "@deepseek-ai/schemastery": "3.20.0-alpha.2",
     "dsh-desktop-client-ui": "file:packages/dsh-desktop-client-ui",
+    "dtt-desktop-ui": "file:packages/dtt-desktop-ui",
     "dsh-desktop-enterprise": "file:packages/dsh-desktop-enterprise",
+    "dtt-desktop-enterprise": "file:packages/dtt-desktop-enterprise",
     "dsh-desktop-hmr-fallback": "file:packages/dsh-desktop-hmr-fallback",
     "dsh-desktop-log-bridge": "file:packages/dsh-desktop-log-bridge",
     "dsh-desktop-market-installer": "file:packages/dsh-desktop-market-installer",
     "dsh-desktop-office": "file:packages/dsh-desktop-office",
-    "dsh-desktop-settings": "file:packages/dsh-desktop-settings",
     "dsh-desktop-onboarding": "file:packages/dsh-desktop-onboarding",
     "dsh-desktop-preset-transfer": "file:packages/dsh-desktop-preset-transfer",
     "dsh-desktop-workbenches": "file:packages/dsh-desktop-workbenches",
@@ -377,6 +380,7 @@
         "protocolScheme": "tantanai"
       },
       "dshDesktopHostPlugins": [
+        "dtt-desktop-ui",
         "dsh-desktop-enterprise"
       ]
     },
@@ -459,6 +463,9 @@
       "!**/LICENSE*.md",
       "!**/license*.md",
       "!node_modules/typescript/**",
+      "!node_modules/dsh-desktop-client-ui/workspace{,/**}",
+      "!node_modules/dtt-desktop-ui/workspace{,/**}",
+      "!node_modules/dtt-desktop-enterprise/desktop{,/**}",
       "!**/node_modules/**/test/**",
       "!**/node_modules/**/tests/**",
       "!**/node_modules/**/__tests__/**",
@@ -491,12 +498,8 @@
         "to": "office-engine-resolution.mjs"
       },
       {
-        "from": "build/host-module-fallback.mjs",
-        "to": "host-module-fallback.mjs"
-      },
-      {
-        "from": "build/windows-child-process-hide.mjs",
-        "to": "windows-child-process-hide.mjs"
+        "from": "build/windows-hide-console-import.mjs",
+        "to": "windows-hide-console-import.mjs"
       },
       {
         "from": "build/dsh-desktop.patch.yml",

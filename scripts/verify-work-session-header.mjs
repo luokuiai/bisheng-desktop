@@ -20,11 +20,11 @@ try {
   const classesEnd = installed.indexOf(';', classesStart)
   const headerCss = installed.match(/const css\$\d+ = ("\.wSkVaW_root(?:[^"\\]|\\.)*");/)
   assert.ok(headerStart > 0 && headerEnd > headerStart && classesStart > 0 && headerCss, 'Installed header and stylesheet are available')
-  const desktop = await readFile(join(root, 'packages/dsh-desktop-client-ui/client.js'), 'utf8')
+  const desktop = await readFile(join(root, 'packages/dtt-desktop-ui/client.js'), 'utf8')
   const modeCss = desktop.match(/function installDesktopModes\(ctx(?:, services)?\)[\s\S]*?style\.textContent = `([\s\S]*?)`/)
   assert.ok(modeCss)
-  const css = await Promise.all(['workspace-chrome.css', 'work-conversation.css'].map(name => readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static', name), 'utf8')))
-  const chromeSource = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.js'), 'utf8')
+  const css = await Promise.all(['workspace-chrome.css', 'work-conversation.css'].map(name => readFile(join(root, 'packages/dtt-desktop-ui/workspace/static', name), 'utf8')))
+  const chromeSource = await readFile(join(root, 'packages/dtt-desktop-ui/workspace/static/workspace-chrome.js'), 'utf8')
   const markNames = ['luokui-ai-logo.png', ...(chromeSource.includes('dshWorkspaceNavMarkDark') ? ['luokui-ai-logo-dark.png'] : [])]
   const marks = await Promise.all(markNames.map(async name => 'data:image/png;base64,' + (await readFile(join(root, '.build/desktop-workspace', name))).toString('base64')))
   const html = join(temporary, 'index.html')
@@ -47,7 +47,7 @@ try {
     import * as react_jsx_runtime from 'react/jsx-runtime'
     import { createRoot } from 'react-dom/client'
     import { flushSync } from 'react-dom'
-    import { createWorkspaceChrome } from './packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.js'
+    import { createWorkspaceChrome } from './packages/dtt-desktop-ui/workspace/static/workspace-chrome.js'
     const clsx = (...values) => values.filter(Boolean).join(' ')
     ${installed.slice(classesStart, classesEnd + 1)}
     const resolveActiveView = (tabs, id) => tabs.find(tab => tab.id === id)

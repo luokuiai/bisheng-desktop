@@ -1873,7 +1873,7 @@ window.__ModuleLoader__.load({
             failure && h('button', { type: 'button', onClick: () => { setFailed(false); setState(previous => ({ ...previous, phase: 'loading', settingsFailure: undefined, settingsReady: false })); void window.dshEnterpriseChat.retry().catch(() => { if (alive.current) setFailed(true) }) } }, t('retry'))))
     }
 
-    // Mirrors src/shared/enterprise-usage.ts at the browser boundary; keep both contracts aligned.
+    // Mirrors packages/dsh-desktop-enterprise/desktop/shared/enterprise-usage.ts at the browser boundary; keep both contracts aligned.
     function parseWebUsage(value, storage = false) {
       const object = row => { if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error('Invalid usage response'); return row }
       if (storage) {
@@ -2742,7 +2742,7 @@ window.__ModuleLoader__.load({
       html[data-platform="darwin"] body[data-dsh-workspace-scene="chat"]:has([data-workspace-sidebar-toggle])
         [data-dsh-sidebar-root] [data-sidebar-toggle]{display:none}
       body[data-dsh-workspace-scene="chat"]:has([data-workspace-sidebar-toggle]) [data-dsh-sidebar-root]
-        :is([data-slot="sidebar.primaryNavigation"][data-plugin="dsh-desktop-client-ui"] > nav,
+        :is([data-slot="sidebar.primaryNavigation"]:is([data-plugin="dsh-desktop-client-ui"],[data-plugin="dtt-desktop-ui"]) > nav,
             [data-dsh-sidebar-quick-switcher]:has([data-dsh-workbench-switcher])){display:none}
       [data-dsh-settings-section]:has(>*>[data-dsh-settings-content]){
         grid-template-columns:max-content minmax(0,1fr);

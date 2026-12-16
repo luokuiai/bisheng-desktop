@@ -32,7 +32,8 @@ function harness() {
   }
   const ctx = {
     inject: vi.fn((services, callback) => {
-      if (services.includes('webServer')) callback(webCtx)
+      expect(services).toEqual(['webServer'])
+      callback(webCtx)
     })
   }
   function request(method = 'GET', authenticated = true) {
@@ -126,9 +127,8 @@ describe('desktop boot payload route', () => {
     const h = harness()
     let rejectPreset
     const pending = new Promise((_resolve, reject) => { rejectPreset = reject })
-    h.ctx.on = vi.fn()
     h.ctx.agentPresets = { register: vi.fn(() => pending) }
-    expect(inject).toEqual(['agentPresets', 'sessionProjections'])
+    expect(inject).toEqual(['agentPresets'])
     const applying = apply(h.ctx)
     expect(h.webServer.match(DESKTOP_BOOT_PATH)).toBeDefined()
     expect(h.ctx.agentPresets.register).toHaveBeenCalledOnce()
