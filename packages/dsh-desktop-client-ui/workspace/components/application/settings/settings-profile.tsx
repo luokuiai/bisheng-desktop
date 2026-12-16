@@ -123,7 +123,7 @@ export function SettingsProfile({ onSaved }: { onSaved?: () => void } = {}) {
       </SettingsCard>
 
       <SettingsCard>
-        <SettingsRow label="LUOKUI-AI 账户">
+        <SettingsRow label="TanTan-AI 账户">
           <Button variant="secondary" size="small" leadingIcon={RiExternalLinkLine}>
             管理
           </Button>

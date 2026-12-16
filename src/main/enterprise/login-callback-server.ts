@@ -156,8 +156,8 @@ export async function startLoginCallbackServer(options: {
     sendHtml(
       response,
       200,
-      'Return to LUOKUI-AI',
-      'You can close this window and return to LUOKUI-AI.'
+      'Return to TanTan-AI',
+      'You can close this window and return to TanTan-AI.'
     )
     finish()
     options.onAccepted({

@@ -36,6 +36,7 @@ export function sidebarShortcut(event, binding, macos) {
 const pageKey = path => path.startsWith('/admin/') ? 'admin' : path.slice(1)
 const activeRoute = (path, dest) => path === dest || path.startsWith(dest + '/')
 const mark = '/desktop-workspace/luokui-ai-logo.png'
+const markDark = '/desktop-workspace/luokui-ai-logo-dark.png'
 const iconFile = '/desktop-workspace/workspace-icons.svg'
 const EMPTY_STATE = {}
 const EMPTY_SUBSCRIBE = () => () => {}
@@ -87,7 +88,10 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
     }, destination.renderGlyph ? destination.renderGlyph(!inactive) : destination.glyph ?? h(Icon, { name: destination.icon }),
       !compact && h('span', null, label))
     return withHint ? h(Tooltip, {
-      label: h('span', { 'data-workspace-rail-hint': '' }, label), side: 'right', portal: true, disabled: inactive
+      label: h('span', {
+        'data-workspace-rail-hint': '',
+        'data-workspace-rail-hint-kind': destination.kind
+      }, label), side: 'right', portal: true, disabled: inactive
     }, button) : button
   }
 
@@ -103,11 +107,15 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
       id, ref: navigationRef(navRef, inactive), className: compact ? 'dshWorkspaceRail' : 'dshWorkspaceDirectory',
       'aria-hidden': inactive || undefined
     },
-      h('nav', { 'aria-label': compact ? t('quickNavigation') : t('navigation') },
+        h('nav', { 'aria-label': compact ? t('quickNavigation') : t('navigation') },
         h('div', { className: 'dshWorkspaceNavBrand' },
-          h('img', { src: mark, alt: compact ? 'LUOKUI-AI' : '' }), !compact && h('strong', null, 'LUOKUI-AI')),
+          // Artwork switches with the theme rather than tinting the mark: the
+          // brand supplies a dedicated inverse symbol for dark surfaces.
+          h('img', { className: 'dshWorkspaceNavMarkLight', src: mark, alt: compact ? 'TanTan-AI' : '' }),
+          h('img', { className: 'dshWorkspaceNavMarkDark', src: markDark, alt: compact ? 'TanTan-AI' : '' }),
+          !compact && h('strong', null, 'TanTan-AI')),
         destinations.map(destination => h(RouteButton, {
-          key: destination.id, destination, active: destination.id === activeId, t, navigate, openRemote, compact, inactive
+          key: destination.id, destination, active: destination.id === activeId, t, navigate, openRemote, compact, inactive,
         }))),
       !inactive && h('div', { id: 'dsh-workspace-safe-mode-seat', 'data-compact': String(Boolean(compact)) }))
   }
@@ -129,10 +137,6 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
     const railRef = React.useRef(null)
     const scene = native ? 'workspace' : workspaceScene(path)
     const surface = native ? nativeSurfaces.get(path) : undefined
-    // Only the macOS caption hosts the conversation header. Windows keeps it in
-    // the chat card so the AI chat top stays under the caption row.
-    const captionSessionToolbar = document.documentElement.dataset.platform === 'darwin'
-    const sessionToolbar = captionSessionToolbar && scene === 'chat' && state.mode === 'work' && state.nativeWork && !state.panelOpen
     const accountPlacement = compact ? 'compact' : 'expanded'
     const toggle = () => {
       if ((compact ? railRef.current : navRef.current)?.contains(document.activeElement)) {
@@ -162,7 +166,7 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
       const signal = () => document.dispatchEvent(new Event('luokui:workspace-right-sidebar-slot-ready'))
       signal()
       return () => queueMicrotask(signal)
-    }, [sessionToolbar])
+    }, [])
     React.useLayoutEffect(() => {
       const signal = () => document.dispatchEvent(new Event('luokui:workspace-account-slot-ready'))
       signal()
@@ -191,7 +195,7 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
     // Windows keeps the switch in the card content, so it needs no hole.
     const headerRef = React.useRef(null)
     React.useLayoutEffect(() => {
-      if (scene !== 'chat' || !captionSessionToolbar) return
+      if (scene !== 'chat' || document.documentElement.dataset.platform !== 'darwin') return
       const header = headerRef.current
       if (!header) return
       // The measured drag hole is an enhancement for real Chromium pages; the
@@ -271,7 +275,6 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
           }),
           path.startsWith('/templates/') && tool('templates', t('templates'), () => navigate('/templates'))),
         h('div', { className: 'dshWorkspaceToolbarEnd' },
-          sessionToolbar && h('div', { 'data-workspace-session-toolbar': '' }),
           h('div', { className: 'dshWorkspaceTools' },
             h('span', { 'data-workspace-actions-slot': '', className: 'dshWorkspacePortal dshWorkspaceActions' }),
             h('span', { 'data-workspace-right-sidebar-slot': '' })))),

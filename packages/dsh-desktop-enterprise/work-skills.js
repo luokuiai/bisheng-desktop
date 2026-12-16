@@ -21,6 +21,7 @@ export function skillContentHash(files) {
 export function createEnterpriseSkills({ state, request, home = process.env.DSH_HOME }) {
   let revision = 0
   const pending = new Map()
+  const verified = new Map()
   const catalog = async signal => {
     const account = state(), key = identity(account), started = revision
     if (!key) return []
@@ -48,44 +49,73 @@ export function createEnterpriseSkills({ state, request, home = process.env.DSH_
     assertCurrent()
     // A fresh authorization check happens in load() before every cache use.
     const path = join(home, 'enterprise-skills', loc.key, String(loc.id), loc.version)
-    let files
-    try {
-      const bytes = await readFile(join(path, 'bundle.zip'))
-      files = readBundleZip(bytes)
-      if (skillContentHash(files) !== loc.version) throw new Error('Skill cache checksum mismatch.')
-      for (const [name, file] of files) {
-        const target = join(path, 'files', name)
-        if (!(await lstat(target)).isFile() || !(await readFile(target)).equals(file.data)) throw new Error('Skill cache requires refresh.')
-      }
-    } catch {
-      const bytes = await request({ operation: 'bundle', connectionKey: loc.connectionKey, id: loc.id, version: loc.version }, signal)
-      assertCurrent()
-      files = readBundleZip(bytes)
-      if (skillContentHash(files) !== loc.version || !files.has('SKILL.md')) throw new Error('Skill bundle content verification failed.')
-      const temporary = `${path}.${randomUUID()}.tmp`
-      await mkdir(temporary, { recursive: true, mode: 0o700 })
+    let skillMarkdown
+    const cached = verified.get(path)
+    if (cached) {
       try {
-        for (const [name, file] of files) {
-          const target = join(temporary, 'files', name)
-          await mkdir(dirname(target), { recursive: true, mode: 0o700 })
-          await writeFile(target, file.data, { mode: 0o600 })
+        for (const [name, expected] of cached.stats) {
+          const info = await lstat(join(path, 'files', name))
+          if (!info.isFile() || info.isSymbolicLink() || info.size !== expected.size || info.mtimeMs !== expected.mtimeMs || info.ctimeMs !== expected.ctimeMs || info.ino !== expected.ino) {
+            throw new Error('Skill cache modified.')
+          }
         }
-        await writeFile(join(temporary, 'bundle.zip'), bytes, { mode: 0o600 })
+        skillMarkdown = cached.skillMarkdown
+      } catch {
+        verified.delete(path)
+      }
+    }
+    if (skillMarkdown === undefined) {
+      let files
+      try {
+        const bytes = await readFile(join(path, 'bundle.zip'))
+        files = readBundleZip(bytes)
+        if (skillContentHash(files) !== loc.version) throw new Error('Skill cache checksum mismatch.')
+        const stats = new Map()
+        for (const [name, file] of files) {
+          const target = join(path, 'files', name)
+          const info = await lstat(target)
+          if (!info.isFile() || info.isSymbolicLink() || !(await readFile(target)).equals(file.data)) throw new Error('Skill cache requires refresh.')
+          stats.set(name, { size: info.size, mtimeMs: info.mtimeMs, ctimeMs: info.ctimeMs, ino: info.ino })
+        }
+        const skill = files.get('SKILL.md')
+        if (!skill) throw new Error('Skill instructions are missing.')
+        skillMarkdown = skill.data.toString('utf8')
+        verified.set(path, { skillMarkdown, stats })
+      } catch {
+        const bytes = await request({ operation: 'bundle', connectionKey: loc.connectionKey, id: loc.id, version: loc.version }, signal)
         assertCurrent()
-        await rm(path, { recursive: true, force: true })
-        await rename(temporary, path)
-      } finally { await rm(temporary, { recursive: true, force: true }) }
+        files = readBundleZip(bytes)
+        if (skillContentHash(files) !== loc.version || !files.has('SKILL.md')) throw new Error('Skill bundle content verification failed.')
+        const temporary = `${path}.${randomUUID()}.tmp`
+        await mkdir(temporary, { recursive: true, mode: 0o700 })
+        try {
+          for (const [name, file] of files) {
+            const target = join(temporary, 'files', name)
+            await mkdir(dirname(target), { recursive: true, mode: 0o700 })
+            await writeFile(target, file.data, { mode: 0o600 })
+          }
+          await writeFile(join(temporary, 'bundle.zip'), bytes, { mode: 0o600 })
+          assertCurrent()
+          await rm(path, { recursive: true, force: true })
+          await rename(temporary, path)
+        } finally { await rm(temporary, { recursive: true, force: true }) }
+        const stats = new Map()
+        for (const [name] of files) {
+          const info = await lstat(join(path, 'files', name))
+          stats.set(name, { size: info.size, mtimeMs: info.mtimeMs, ctimeMs: info.ctimeMs, ino: info.ino })
+        }
+        skillMarkdown = files.get('SKILL.md').data.toString('utf8')
+        verified.set(path, { skillMarkdown, stats })
+      }
     }
     assertCurrent()
     const toolIds = await request({ operation: 'dependencies', connectionKey: loc.connectionKey, id: loc.id, version: loc.version }, signal)
     assertCurrent()
     if (!Array.isArray(toolIds) || toolIds.some(id => !Number.isSafeInteger(id) || id <= 0)) throw new Error('Invalid enterprise tool dependencies.')
     const dependencies = toolIds.map(id => `- Tool ${id}: mcp__bisheng__bisheng_tool_${id}`).join('\n')
-    const skill = files.get('SKILL.md')
-    if (!skill) throw new Error('Skill instructions are missing.')
     const directory = join(path, 'files')
     return { ...candidate, path: join(directory, 'SKILL.md'), resourceBase: { kind: 'directory', path: directory },
-      content: `Enterprise skill: ${loc.displayName}\nOriginal bundle name: ${loc.originalName}\nRun this skill in the current Work environment using its available tools and permissions. Resolve bundled scripts and templates relative to the skill resource base. Report any unavailable tool or runtime dependency.\n\n${skill.data.toString('utf8')}${dependencies ? `\n\nEnterprise tools available in this Work task:\n${dependencies}` : ''}` }
+      content: `Enterprise skill: ${loc.displayName}\nOriginal bundle name: ${loc.originalName}\nRun this skill in the current Work environment using its available tools and permissions. Resolve bundled scripts and templates relative to the skill resource base. Report any unavailable tool or runtime dependency.\n\n${skillMarkdown}${dependencies ? `\n\nEnterprise tools available in this Work task:\n${dependencies}` : ''}` }
   }
   const load = async (name, signal) => {
     const candidate = (await catalog(signal)).find(row => row.name === name)
@@ -98,7 +128,7 @@ export function createEnterpriseSkills({ state, request, home = process.env.DSH_
     pending.set(key, loading)
     try { return await loading } finally { if (pending.get(key) === loading) pending.delete(key) }
   }
-  return { catalog, load, clear: () => { revision++ } }
+  return { catalog, load, clear: () => { revision++; verified.clear() } }
 }
 
 export function applyEnterpriseSkills(ctx, options) {

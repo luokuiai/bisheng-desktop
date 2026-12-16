@@ -2,15 +2,22 @@ delete process.env.ELECTRON_RUN_AS_NODE
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import { resolve } from 'node:path'
 import { createRequire } from 'node:module'
+import { ENTERPRISE_BUILD_INPUT } from './scripts/enterprise-build-options.mjs'
 
 const require = createRequire(import.meta.url)
 const { packagedImportsPlugin } = require('./scripts/packaged-imports.cjs') as {
   packagedImportsPlugin(dependencies: Record<string, string>, preload?: boolean): import('rollup').Plugin
 }
 const { dependencies } = require('./package.json') as { dependencies: Record<string, string> }
+const buildInput = process.argv.at(-1)
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   main: {
+    define: {
+      __DSH_ENTERPRISE_LOGIN_BUILD__: command === 'build' && buildInput?.startsWith(ENTERPRISE_BUILD_INPUT)
+        ? buildInput.slice(ENTERPRISE_BUILD_INPUT.length)
+        : '{}'
+    },
     plugins: [externalizeDepsPlugin(), packagedImportsPlugin(dependencies)]
   },
   preload: {
@@ -32,4 +39,4 @@ export default defineConfig({
       }
     }
   }
-})
+}))

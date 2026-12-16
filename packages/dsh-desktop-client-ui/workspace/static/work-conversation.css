@@ -59,13 +59,12 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-chat:not([hidden]) {
 html[data-platform=darwin] .dshModes > .dshWorkspaceModePicker { -webkit-app-region: initial; }
 /* macOS: the switch sits in the caption row so the chat card starts at the
    window edge. The strip stays click-through (only the switch takes input) and
-   paints above the toolbar, which keeps its own buttons reachable. Windows keeps
-   both the switch and the conversation header inside the card. */
+   paints above the toolbar, which keeps its own buttons reachable. The Work
+   conversation header stays in the card below the switch on both platforms. */
 html[data-platform=darwin] body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
   top: calc(anchor(top) - var(--dsh-workspace-bar));
   height: var(--dsh-workspace-bar);
-  /* Above the shell overlay layer (z-index 20) that hosts the toolbar and its
-     session title row, otherwise that row swallows the switch's clicks. */
+   /* Above the shell overlay layer (z-index 20) that hosts the toolbar. */
   z-index: 30;
 }
 html[data-platform=darwin][data-dsh-modal-open] .dshWorkspaceModePicker { display: none; }
@@ -173,12 +172,35 @@ body[data-dsh-workspace-scene=chat] .wSkVaW_header {
   border: 0;
   -webkit-app-region: no-drag;
 }
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header {
+  padding: 16px 20px 0;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header > :last-child {
+  gap: 8px;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header button[aria-label] {
+  width: 28px;
+  height: 28px;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header button[aria-label] > svg {
+  width: 16px;
+  height: 16px;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header button[aria-label]:last-child {
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header button[aria-label]:last-child:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-active);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-question-key] > section > header button:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
 body[data-dsh-workspace-scene=chat] .wSkVaW_headerBlank {
   height: 48px;
   min-height: 48px;
-}
-body[data-dsh-workspace-scene=chat]:has([data-workspace-session-toolbar] .wSkVaW_titleRow) #dsh-panel-work .wSkVaW_header:not(:has(.wSkVaW_titleRow, [data-conversation-tabs])) {
-  display: none;
 }
 .dshWorkChatBlankTitle {
   display: none;
@@ -208,6 +230,18 @@ body[data-dsh-workspace-scene=chat] .wSkVaW_root[data-phase=active] .wSkVaW_comp
   --dsh-composer-card-max-width: var(--dsh-chat-content-width);
   padding-bottom: 8px;
   background: linear-gradient(transparent, var(--dsh-work-paper) 20px);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-content-phase=active] > [data-conversation-scroll]:has(
+  > [data-slot="conversation.session"] > [data-dsh-conversation-view="chat"]
+):not(:has([data-conversation-composer-overlay])) {
+  & > [data-composer-seat] {
+    position: absolute;
+    inset: auto 0 0;
+  }
+  &::after {
+    content: "";
+    flex: 0 0 var(--dsh-composer-height, 0px);
+  }
 }
 body[data-dsh-workspace-scene=chat] #dsh-panel-work
   [data-conversation-scroll]:has(> [data-slot="conversation.session"] > [data-dsh-conversation-view="trajectory"])
@@ -283,6 +317,12 @@ body[data-dsh-workspace-scene=chat] [data-dsh-hero-controls] :is(
 ):is([aria-expanded=true], [aria-pressed=true], :active):not(:disabled) {
   border-color: var(--color-border-button-active, var(--dsw-alias-border-l2));
   background: var(--color-background-primary-active, var(--dsw-alias-interactive-bg-hover-solid));
+}
+/* Override the plugins' selected palette too, so hover and selection stay in sync. */
+body[data-dsh-workspace-scene=chat] [data-dsh-hero-controls] :is(button[data-desktop-ppt], button[data-office-mode]):is(:hover, [aria-pressed=true]):not(:disabled) {
+  border-color: var(--dsw-alias-label-primary) !important;
+  background: var(--dsw-alias-label-primary) !important;
+  color: var(--dsw-alias-bg-base) !important;
 }
 body[data-dsh-workspace-scene=chat] [data-dsh-hero-controls] :is(button[data-desktop-ppt], button[data-office-mode]):disabled {
   background: var(--color-background-primary-disabled, var(--dsw-alias-bg-layer-2));
@@ -410,16 +450,21 @@ body[data-dsh-workspace-scene=chat] [data-dsh-command-popup] > input {
   border-radius: 999px;
   corner-shape: round;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 20px;
 }
 body[data-dsh-workspace-scene=chat] [data-dsh-command-popup] > input:focus {
   border-color: var(--dsw-alias-state-business-primary);
 }
 body[data-dsh-workspace-scene=chat] :is([data-trigger-menu="/"], [data-dsh-command-popup]) [role=listbox] { gap: 2px; }
+body[data-dsh-workspace-scene=chat] :is([data-trigger-menu], [data-dsh-command-popup]) [role=option] {
+  font-size: 13px;
+  font-weight: 400;
+}
 body[data-dsh-workspace-scene=chat] [data-dsh-command-popup] [data-dsh-command-detail] {
   color: var(--dsw-alias-label-secondary);
-  font-size: inherit;
+  font-size: 12px;
+  font-weight: 400;
   line-height: inherit;
 }
 body[data-dsh-workspace-scene=chat] .uV2eYG_row :is(button[aria-haspopup="menu"], .dshWorkPickerTrigger) {
@@ -434,18 +479,19 @@ body[data-dsh-workspace-scene=chat] [data-trigger-menu="/"][data-overflow-below]
 body[data-dsh-workspace-scene=chat] [data-trigger-menu="/"] [role=presentation] {
   padding: 4px 8px;
   color: var(--dsw-alias-label-secondary);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 400;
   line-height: 20px;
 }
 body[data-dsh-workspace-scene=chat] [data-trigger-menu="/"] [role=option] > span[aria-hidden=true],
 body[data-dsh-workspace-scene=chat] [data-trigger-menu="/"] [role=option] > span[aria-hidden=true] > svg {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
 }
 body[data-dsh-workspace-scene=chat] [data-trigger-menu="/"] [data-trigger-detail] {
   color: var(--dsw-alias-label-secondary);
-  font-size: inherit;
+  font-size: 12px;
+  font-weight: 400;
   line-height: inherit;
   text-align: start;
 }
@@ -595,3 +641,15 @@ body[data-dsh-workspace-scene=chat] .wSkVaW_root .Sixlwa_bubble { border: none; 
   cursor: pointer; height: 28px; width: 28px;
 }
 .dshWorkSpeak:hover,.dshWorkSpeak[aria-pressed=true] { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+/* The work conversation header keeps the message column's width instead of
+   stretching to the panel edges: the title row and its controls sit above the
+   conversation, so both edges should line up with the replies below. */
+body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_header {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: clamp(680px, calc(100% * .64), 920px);
+  margin-inline: auto;
+  /* The old full-width bar relied on this inset; at column width it showed up
+     as dead space before the title, so the title now starts on the edge. */
+  padding-inline: 0;
+}

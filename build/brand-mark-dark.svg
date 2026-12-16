@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img"><title>TanTan-AI</title><defs>
+  <linearGradient id="shell" gradientUnits="userSpaceOnUse" x1="485" y1="24" x2="810" y2="415">
+    <stop stop-color="#009BC9"/><stop offset=".48" stop-color="#1375EE"/><stop offset="1" stop-color="#184DCB"/>
+  </linearGradient>
+  <linearGradient id="rays" gradientUnits="userSpaceOnUse" x1="370" y1="190" x2="90" y2="405">
+    <stop stop-color="#245BA7"/><stop offset="1" stop-color="#102A56"/>
+  </linearGradient>
+</defs><g transform="translate(40.960000000000036 290.6742857142857) scale(1.0514285714285714)"><g fill="#FFFFFF"><path d="M334 79Q403 33 464 19L391 71Q365 71 334 79Z"/><path d="M433 73L525 10Q590 3 678 31L531 105Q483 79 433 73Z"/><path d="M218 152Q290 101 364 90L315 125Q267 124 218 152Z"/><path d="M350 131L402 94Q441 105 474 134L399 172Q384 144 350 131Z"/><path d="M558 122L715 46Q785 79 834 153L639 210Q606 156 558 122Z"/><path d="M408 195L492 154Q516 191 530.5 241.5L416 275Q417 229 408 195Z"/><path d="M653 236L850.5 182Q869 218 880 260L672 295Q667 265 653 236Z"/><path d="M414.5 300.5L536.5 267Q542 292 544.5 318L408 341.5Z"/><path d="M678 323.5L887 291Q899 355 894 420.5L679 420.5Q685 370 678 323.5Z"/><path d="M403 366L546 344Q547 385 542.5 420.5L389 420.5Q398 392 403 366Z"/></g><g fill="#FFFFFF"><path d="M52 313Q118 226 196 176Q219 174 239 179Z"/><path d="M17 366L25 353 264 189.5Q284 203 289.5 228Z"/><path d="M0 395L2 392 385 206Q399 242 390 282Z"/><path d="M5 411L254.5 343.5 238 371Z"/><path d="M51 420.5L222 394 203 420.5Z"/></g></g></svg>

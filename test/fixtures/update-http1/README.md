@@ -1,0 +1,1 @@
+The certificate and private key in this directory are public, throwaway localhost test fixtures generated for the update HTTP/1.1 integration tests. They contain no production credentials and must never be used by the application or deployed services.

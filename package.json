@@ -1,7 +1,7 @@
 {
   "name": "dsh-desktop",
   "version": "1.2.0",
-  "description": "A cross-platform desktop shell for DeepSeek Harness.",
+  "description": "An AI workspace for everyday tasks, documents, and team workflows.",
   "private": true,
   "type": "module",
   "main": "./out/main/index.js",
@@ -25,7 +25,7 @@
   "scripts": {
     "postinstall": "patch-package && node scripts/prepare-reference-icons.mjs && node scripts/install-brand-assets.mjs && npm run workspace:prepare && install-electron --no",
     "dev": "npm run workspace:prepare && npm run reference-icons:prepare && npm run office:prepare && npm run ppt:build && node scripts/run-desktop-development.mjs dev",
-    "build": "npm run workspace:prepare && npm run reference-icons:prepare && npm run office:prepare && npm run ppt:build && electron-vite build",
+    "build": "node scripts/desktop-build.mjs build",
     "icons:generate": "node scripts/generate-app-icons.mjs",
     "preview": "node scripts/run-desktop-development.mjs preview",
     "mock:enterprise": "node scripts/mock-bisheng-enterprise.mjs",
@@ -34,16 +34,19 @@
     "test:windows": "vitest run --config vitest.windows.config.ts",
     "pretest:windows": "npm run ppt:build",
     "test:watch": "vitest",
-    "package:dir": "npm run build && electron-builder --dir",
-    "package:dev:dir": "npm run build && electron-builder --dir --config electron-builder.dev.cjs",
-    "package:dev:mac:arm64": "node scripts/verify-target.mjs darwin arm64 && npm run build && electron-builder --mac --arm64 --publish never --config electron-builder.dev.cjs",
-    "package:dev:mac:x64": "node scripts/verify-target.mjs darwin x64 && npm run build && electron-builder --mac --x64 --publish never --config electron-builder.dev.cjs",
-    "package:dev:win": "node scripts/verify-target.mjs win32 x64 && npm run build && node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs",
-    "package:mac": "npm run build && electron-builder --mac --publish never",
-    "package:mac:arm64": "node scripts/verify-target.mjs darwin arm64 && npm run build && electron-builder --mac --arm64 --publish never",
-    "package:mac:x64": "node scripts/verify-target.mjs darwin x64 && npm run build && electron-builder --mac --x64 --publish never",
-    "package:win": "node scripts/verify-target.mjs win32 x64 && npm run build && node scripts/electron-builder-windows.mjs --win --x64 --publish never",
-    "package:win:unpacked": "node scripts/verify-target.mjs win32 x64 && npm run build && node scripts/electron-builder-windows.mjs --win --x64 --dir --publish never",
+    "package:dir": "node scripts/desktop-build.mjs package production --dir",
+    "package:dev:dir": "npm run build -- --mode development && electron-builder --dir --config electron-builder.dev.cjs",
+    "package:dev:mac:arm64": "node scripts/verify-target.mjs darwin arm64 && npm run build -- --mode development && electron-builder --mac --arm64 --publish never --config electron-builder.dev.cjs",
+    "package:dev:mac:x64": "node scripts/verify-target.mjs darwin x64 && npm run build -- --mode development && electron-builder --mac --x64 --publish never --config electron-builder.dev.cjs",
+    "package:dev:win": "node scripts/verify-target.mjs win32 x64 && npm run build -- --mode development && node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs",
+    "package:test:mac:arm64": "node scripts/verify-target.mjs darwin arm64 && node scripts/desktop-build.mjs package delivery-test --mac --arm64 --publish never --config electron-builder.test.cjs",
+    "package:test:mac:x64": "node scripts/verify-target.mjs darwin x64 && node scripts/desktop-build.mjs package delivery-test --mac --x64 --publish never --config electron-builder.test.cjs",
+    "package:test:win": "node scripts/verify-target.mjs win32 x64 && node scripts/desktop-build.mjs package-win delivery-test --win --x64 --publish never --config electron-builder.test.cjs",
+    "package:mac": "node scripts/desktop-build.mjs package production --mac --publish never",
+    "package:mac:arm64": "node scripts/verify-target.mjs darwin arm64 && node scripts/desktop-build.mjs package production --mac --arm64 --publish never",
+    "package:mac:x64": "node scripts/verify-target.mjs darwin x64 && node scripts/desktop-build.mjs package production --mac --x64 --publish never",
+    "package:win": "node scripts/verify-target.mjs win32 x64 && node scripts/desktop-build.mjs package-win production --win --x64 --publish never",
+    "package:win:unpacked": "node scripts/verify-target.mjs win32 x64 && node scripts/desktop-build.mjs package-win production --win --x64 --dir --publish never",
     "ppt:build": "node scripts/prepare-ppt-runtime.mjs",
     "pretest": "npm run workspace:prepare && npm run reference-icons:prepare && npm run office:prepare && npm run ppt:build",
     "pretest:watch": "npm run workspace:prepare && npm run reference-icons:prepare && npm run office:prepare && npm run ppt:build",
@@ -294,6 +297,7 @@
     "dsh-ppt": "file:packages/ppt-runtime/core",
     "dsh-ppt-composer": "file:packages/ppt-runtime/adapter",
     "electron-updater": "^6.8.9",
+    "https-proxy-agent": "7.0.6",
     "pnpm": "10.34.5",
     "qrcode": "^1.5.4",
     "react": "18.3.1",
@@ -344,8 +348,9 @@
     "koffi": "3.1.5"
   },
   "build": {
-    "appId": "com.luokuiai.eai",
-    "productName": "LUOKUI-AI",
+    "appId": "com.tantanai.eai",
+    "productName": "TanTan-AI",
+    "copyright": "Copyright © 2026 ${productName}",
     "asar": true,
     "asarUnpack": [
       "**/*.{node,dylib,dll,so,exe}",
@@ -504,12 +509,18 @@
     "publish": [
       {
         "provider": "generic",
-        "url": "${env.BISHENG_UPDATE_URL}"
+        "url": ""
       }
     ],
     "detectUpdateChannel": false,
     "artifactName": "luokui-ai-${os}-${arch}.${ext}",
     "mac": {
+      "extraResources": [
+        {
+          "from": "build/mac-update-installer.sh",
+          "to": "mac-update-installer.sh"
+        }
+      ],
       "notarize": false,
       "identity": "-",
       "forceCodeSigning": true,
@@ -533,7 +544,7 @@
       "format": "UDZO"
     },
     "win": {
-      "executableName": "LUOKUI-AI",
+      "executableName": "TanTan-AI",
       "icon": "build/icon.ico",
       "signExecutable": false,
       "verifyUpdateCodeSignature": false,
@@ -560,9 +571,9 @@
     "afterPack": "scripts/after-pack.cjs",
     "protocols": [
       {
-        "name": "LUOKUI-AI Enterprise Login",
+        "name": "TanTan-AI Enterprise Login",
         "schemes": [
-          "luokuiai"
+          "tantanai"
         ]
       }
     ]

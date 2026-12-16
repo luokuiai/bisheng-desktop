@@ -31,8 +31,8 @@ describe('enterprise contract package export', () => {
 
   it('can dynamically import deep-link helpers from the package export', async () => {
     const deepLink = await import('dsh-desktop-enterprise/deep-link')
-    expect(deepLink.ENTERPRISE_LOGIN_PROTOCOL).toBe('luokuiai')
-    expect(deepLink.ENTERPRISE_LOGIN_DEV_PROTOCOL).toBe('luokuiai-dev')
+    expect(deepLink.ENTERPRISE_LOGIN_PROTOCOL).toBe('tantanai')
+    expect(deepLink.ENTERPRISE_LOGIN_DEV_PROTOCOL).toBe('tantanai-dev')
     expect(deepLink.normalizeEnterpriseServerUrl('https://platform.example.com')).toBe(
       'https://platform.example.com'
     )
@@ -45,12 +45,12 @@ describe('enterprise contract package export', () => {
     }
     const developmentConfig = require('../electron-builder.dev.cjs') as {
       protocols: Array<{ schemes: string[] }>
-      extraMetadata: { dshDesktopChannel: string }
+      extraMetadata: { productName: string }
     }
     const deepLink = await import('dsh-desktop-enterprise/deep-link')
 
     expect(packageJson.build.protocols[0]?.schemes).toEqual([deepLink.ENTERPRISE_LOGIN_PROTOCOL])
-    expect(developmentConfig.protocols[0]?.schemes).toEqual([deepLink.ENTERPRISE_LOGIN_DEV_PROTOCOL])
+    expect(developmentConfig.protocols[0]?.schemes).toEqual([deepLink.ENTERPRISE_LOGIN_PROTOCOL])
 
     electronApp.getAppPath.mockReturnValue(projectRoot)
     registerEnterpriseLoginProtocol()
@@ -58,13 +58,16 @@ describe('enterprise contract package export', () => {
       deepLink.ENTERPRISE_LOGIN_PROTOCOL
     )
 
-    const developmentAppPath = await mkdtemp(path.join(tmpdir(), 'luokuiai-login-channel-'))
+    const developmentAppPath = await mkdtemp(path.join(tmpdir(), 'tantanai-login-channel-'))
     try {
-      await writeFile(path.join(developmentAppPath, 'package.json'), JSON.stringify(developmentConfig.extraMetadata))
+      await writeFile(path.join(developmentAppPath, 'package.json'), JSON.stringify({
+        ...developmentConfig.extraMetadata,
+        dshDesktopChannel: 'development'
+      }))
       electronApp.getAppPath.mockReturnValue(developmentAppPath)
       registerEnterpriseLoginProtocol()
       expect(electronApp.setAsDefaultProtocolClient).toHaveBeenLastCalledWith(
-        deepLink.ENTERPRISE_LOGIN_DEV_PROTOCOL
+        deepLink.ENTERPRISE_LOGIN_PROTOCOL
       )
     } finally {
       await rm(developmentAppPath, { recursive: true, force: true })

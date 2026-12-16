@@ -1,6 +1,22 @@
 import type { EnterpriseChatPresentation, EnterprisePalette } from '../../shared/enterprise-chat-view'
 
 /**
+ * Hosted applications ship their own palettes and theme switches. The host only
+ * publishes which of the two resolved modes is current; it does not touch their
+ * `html` classes, styles or storage, so an application keeps its own choice.
+ * `dsh-host` marks the document as embedded in the desktop shell; applications
+ * use it to hide their own theme switch, which only applies to standalone use.
+ */
+export function hostedAppThemeScript(theme: EnterpriseChatPresentation['theme']): string {
+  const value = theme === 'dark' ? 'dark' : 'light'
+  return `(() => {
+    document.documentElement.dataset.dshHostTheme = '${value}';
+    document.documentElement.dataset.dshHost = 'desktop';
+    window.dispatchEvent(new CustomEvent('dsh:appearance', { detail: { theme: '${value}' } }));
+  })()`
+}
+
+/**
  * Module pages (knowledge spaces, subscriptions) ship no dark theme of their own: the
  * BISHENG client pins `<html class="light">` even though `@bisheng/ui` tokens define a
  * complete `.dark` ramp. The host therefore owns the class on module routes only, so the
@@ -17,8 +33,13 @@ export const MODULE_ROUTE_PATTERN = '^/workspace/(capabilities|knowledge|channel
  * (utility overrides apply there too, Chat included); `dsh-module-dark` is the module-only
  * scope where the host owns `html.dark`.
  */
-export function moduleThemeScript(theme: EnterpriseChatPresentation['theme'], palette?: EnterprisePalette, chatSurface?: EnterprisePalette['surface']): string {
+export function moduleThemeScript(theme: EnterpriseChatPresentation['theme'], palette?: EnterprisePalette, chatSurface?: EnterprisePalette['surface'], platform?: NodeJS.Platform): string {
   const paletteCss = palette ? moduleThemePaletteCss(palette) : ''
+  // Keep the frame canvas opaque and invert the article inside it. Light system
+  // colors become dark-theme colors after the filter.
+  const articleFrameCss = platform === 'win32' && palette
+    ? `\nhtml{filter:none;background:rgb(${palette.surface.join(' ')}) !important;color-scheme:light}\nbody{filter:invert(1) hue-rotate(180deg);color:#333}`
+    : ''
   const chatCss = chatSurface
     ? `html[data-dsh-host-theme] body .dsh-web-chat{--bg-page:${chatSurface.join(' ')};background-color:rgb(var(--bg-page))}
 html[data-dsh-host-theme] body .dsh-web-chat > main{--bg-page:${chatSurface.join(' ')}}
@@ -42,20 +63,23 @@ html[data-dsh-host-theme] body .dsh-web-chat .dsh-chat-surface{--dsh-chat-backgr
       // The page may manage html.dark itself on chat routes; the host only ever removes the
       // class it added, so the two never fight over the attribute (a tug of war hangs the page).
       let owned = false;
-      // Article readers render fetched HTML in same-origin srcdoc frames that pin a white page;
+      // Article readers render fetched HTML in same-origin frames that pin a white page;
       // the host styles each reachable frame document, and again whenever the frame reloads.
       const themeFrame = (frame) => {
         let doc = null;
         try { doc = frame.contentDocument; } catch (error) { doc = null; }
         if (!doc) return;
-        const dark = root.classList.contains('dsh-module-dark') && !frame.closest('[data-document-canvas]');
+         const dark = root.classList.contains('dsh-module-dark');
         let style = doc.getElementById('dsh-host-frame-dark');
-        if (dark && !style) { style = doc.createElement('style'); style.id = 'dsh-host-frame-dark'; style.textContent = frameCss; (doc.head || doc.documentElement).appendChild(style); }
-        else if (!dark && style) style.remove();
+        if (dark) {
+          const css = frameCss + (root.dataset.dshPage === 'channel' ? window.__dshModuleTheme.articleFrameCss : '');
+          if (!style) { style = doc.createElement('style'); style.id = 'dsh-host-frame-dark'; (doc.head || doc.documentElement).appendChild(style); }
+          if (style.textContent !== css) style.textContent = css;
+        } else if (style) style.remove();
       };
       const watched = new WeakSet();
       const themeFrames = () => {
-        for (const frame of document.querySelectorAll('iframe[srcdoc]')) {
+        for (const frame of document.querySelectorAll('iframe')) {
           if (!watched.has(frame)) { watched.add(frame); frame.addEventListener('load', () => themeFrame(frame)); }
           themeFrame(frame);
         }
@@ -76,6 +100,7 @@ html[data-dsh-host-theme] body .dsh-web-chat .dsh-chat-surface{--dsh-chat-backgr
       new MutationObserver((records) => { if (records.some((record) => [...record.addedNodes].some((node) => node.nodeType === 1))) themeFrames(); }).observe(root, { childList: true, subtree: true });
       window.__dshModuleTheme = { apply };
     }
+    window.__dshModuleTheme.articleFrameCss = ${JSON.stringify(articleFrameCss)};
     window.__dshModuleTheme.apply();
     window.dispatchEvent(new CustomEvent('dsh:appearance', { detail: { theme: '${theme}' } }));
     // Report the resolved page surface so the host log shows whether its palette reached the page.
@@ -169,7 +194,12 @@ export function moduleThemePaletteCss(palette: EnterprisePalette): string {
     ['--card-foreground', hslTriple(labelPrimary.join(' '))],
     ['--secondary-foreground', hslTriple(labelPrimary.join(' '))],
     ['--accent-foreground', hslTriple(labelPrimary.join(' '))],
-    ['--muted-foreground', hslTriple(labelTertiary.join(' '))]
+    ['--muted-foreground', hslTriple(labelTertiary.join(' '))],
+    // The article reader uses its own surface token for the dialog and frame.
+    ['--surface-page', surface.join(' ')],
+    ['--surface-card', raised.join(' ')],
+    ['--surface-panel', raised.join(' ')],
+    ['--surface-raised', lifted]
   ]
   const body = [...declarations, ...hsl].map(([name, value]) => `${name}:${value}`).join(';')
   // Chat owns its page/composer contrast. Module layouts use the panel palette;
@@ -191,8 +221,9 @@ export function moduleThemePaletteCss(palette: EnterprisePalette): string {
  * html background is chosen so the inversion lands on the dark page color.
  */
 export const FRAME_DARK_CSS = [
-  'html{filter:invert(1) hue-rotate(180deg);background:#ebebe9 !important;color-scheme:dark}',
-  'body{background:transparent !important}',
+  'html{filter:invert(1) hue-rotate(180deg);background:#ebebe9 !important;color-scheme:dark !important}',
+  'body{background:transparent !important;color:#333 !important}',
+  'body > *{background-color:transparent !important}',
   'img,video,canvas,picture,svg,iframe,[style*="background-image"],[style*="background:url"],[style*="background: url"]{filter:invert(1) hue-rotate(180deg)}'
 ].join('\n')
 

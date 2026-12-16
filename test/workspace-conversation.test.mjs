@@ -160,6 +160,74 @@ it('centers the mode switch on the active conversation card independently of eit
   }
 })
 
+it('centers the Work header at message width and removes the inset before the title and tabs', async () => {
+  const style = document.head.appendChild(document.createElement('style'))
+  const frame = document.body.appendChild(document.createElement('div'))
+  try {
+    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/work-conversation.css', 'utf8')
+    document.body.dataset.dshWorkspaceScene = 'chat'
+    frame.innerHTML = `
+      <section id="dsh-panel-work"><header class="wSkVaW_header"></header></section>
+      <section id="dsh-panel-chat"><header class="wSkVaW_header"></header></section>`
+    const work = getComputedStyle(frame.querySelector('#dsh-panel-work header'))
+    const chat = getComputedStyle(frame.querySelector('#dsh-panel-chat header'))
+    expect(work.maxInlineSize).toBe('clamp(680px, calc(100% * .64), 920px)')
+    expect(work.marginInline).toBe('auto')
+    expect(work.paddingInline).toBe('0px')
+    expect(chat.paddingInline).toBe('')
+  } finally {
+    frame.remove()
+    style.remove()
+    delete document.body.dataset.dshWorkspaceScene
+  }
+})
+
+it('insets question headings and their controls without changing the aligned Work header', async () => {
+  const style = document.head.appendChild(document.createElement('style'))
+  const frame = document.body.appendChild(document.createElement('div'))
+  try {
+    const source = await readFile('node_modules/@deepseek-ai/dsh-client-ui-user-questions/lib/client.js', 'utf8')
+    const declaration = source.split('\n').find(line => line.trimStart().startsWith('const css$1 = '))
+    const questionCss = JSON.parse(declaration.slice(declaration.indexOf('= ') + 2, -1))
+    const desktopCss = await readFile('packages/dsh-desktop-client-ui/workspace/static/work-conversation.css', 'utf8')
+    style.textContent = questionCss + desktopCss
+    frame.innerHTML = `
+      <section id="dsh-panel-work">
+        <header class="wSkVaW_header">Conversation</header>
+        <div data-question-key="failed-image-question"><section class="Mbwy4a_card">
+          <header class="Mbwy4a_header"><div class="Mbwy4a_headingBlock">
+            <div class="Mbwy4a_eyebrow">生图方式</div>
+            <h2 class="Mbwy4a_title">猫咪图片想怎么生成？</h2>
+          </div><div class="Mbwy4a_headerActions">
+            <button class="Mbwy4a_waitButton">慢慢想</button>
+            <button class="Mbwy4a_iconButton" aria-label="折叠"><svg></svg></button>
+            <button class="Mbwy4a_iconButton" aria-label="关闭"><svg></svg></button>
+          </div></header>
+        </section></div>
+      </section>`
+    document.body.dataset.dshWorkspaceScene = 'chat'
+    const question = getComputedStyle(frame.querySelector('[data-question-key] header'))
+    expect(question.paddingLeft).toBe('20px')
+    expect(question.paddingRight).toBe('20px')
+    expect(question.paddingTop).toBe('16px')
+    expect(question.marginInline).not.toBe('auto')
+    expect(question.maxInlineSize).not.toContain('clamp')
+    expect(getComputedStyle(frame.querySelector('.Mbwy4a_headerActions')).gap).toBe('8px')
+    expect(getComputedStyle(frame.querySelector('.Mbwy4a_waitButton')).width).not.toBe('28px')
+    for (const button of frame.querySelectorAll('[data-question-key] button[aria-label]')) {
+      expect(getComputedStyle(button).width).toBe('28px')
+      expect(getComputedStyle(button).height).toBe('28px')
+      expect(getComputedStyle(button.firstElementChild).width).toBe('16px')
+    }
+    expect(getComputedStyle(frame.querySelector('[aria-label="关闭"]')).borderRadius).toBe('50%')
+    expect(getComputedStyle(frame.querySelector('.wSkVaW_header')).paddingInline).toBe('0px')
+  } finally {
+    frame.remove()
+    style.remove()
+    delete document.body.dataset.dshWorkspaceScene
+  }
+})
+
 it('centers the blank Work composer using the scroll container without stretching the composer seat', async () => {
   const style = document.createElement('style')
   style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/work-conversation.css', 'utf8')
@@ -385,6 +453,13 @@ it('uses catalog routes and efforts, retains failed selections, and dismisses th
   await click(trigger)
   const dialog = document.querySelector('[role=dialog]')
   await act(async () => dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  expect(document.querySelector('[role=dialog]')).toBeNull()
+  await click(trigger)
+  expect(document.querySelector('[role=dialog]')).not.toBeNull()
+  await act(async () => window.dispatchEvent(new Event('luokui:close-transient-overlays')))
+  expect(document.querySelector('[role=dialog]')).toBeNull()
+  await click(trigger)
+  await act(async () => window.dispatchEvent(new Event('blur')))
   expect(document.querySelector('[role=dialog]')).toBeNull()
   await render({ disabled: true })
   expect(trigger.disabled).toBe(true)

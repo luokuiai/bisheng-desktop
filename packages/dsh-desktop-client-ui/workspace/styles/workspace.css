@@ -2,6 +2,49 @@ body {
   font-family: var(--font-inter), "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
+:scope > .dshScheduleStatusFilter {
+  gap: 0;
+  height: 36px;
+  padding: 3px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent);
+}
+
+.dshScheduleStatusFilter > span[aria-hidden] {
+  border-radius: 5px;
+  background: var(--dsw-alias-bg-base);
+  box-shadow: none;
+}
+
+.dshScheduleStatusFilter > button {
+  height: 30px;
+  padding: 0 20px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.dshScheduleStatusFilter > button[data-selected] {
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.dark .dshScheduleStatusFilter {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
+}
+
+.dark .dshScheduleStatusFilter > span[aria-hidden] {
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 20%, transparent);
+}
+
+.dark .dshScheduleStatusFilter > button[data-selected] {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dshScheduleStatusFilter > :is(button, span[aria-hidden]) { transition: none; }
+}
+
 .dshModalCloseButton {
   corner-shape: round;
 }

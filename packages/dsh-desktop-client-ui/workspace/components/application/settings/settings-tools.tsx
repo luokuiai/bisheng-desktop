@@ -98,7 +98,7 @@ const SERVERS: Record<string, McpServer> = {
 /** Per-scope server lists — switching a pill swaps the section below. */
 const SCOPES: { id: string; label: string; servers: McpServer[] }[] = [
   { id: "home", label: "首页", servers: [SERVERS.astro, SERVERS.figma] },
-  { id: "boardui", label: "LUOKUI-AI", servers: [SERVERS.figma, SERVERS.vercel] },
+  { id: "boardui", label: "TanTan-AI", servers: [SERVERS.figma, SERVERS.vercel] },
   { id: "iospoke", label: "iOS 示例项目", servers: [SERVERS.astro] },
   { id: "mideo", label: "媒体示例项目", servers: [SERVERS.posthog] },
   { id: "bereal", label: "BeReal 任务", servers: [SERVERS.figma] },
@@ -347,7 +347,7 @@ export function SettingsTools() {
           <div className="flex flex-col items-center gap-1 text-center">
             <p className="text-body-medium text-text-primary">暂无团队 MCP 服务器</p>
             <p className="max-w-[360px] text-body-2-regular text-text-secondary">
-              在管理面板配置 MCP 服务器后，即可在 LUOKUI-AI 桌面端与云端使用。
+              在管理面板配置 MCP 服务器后，即可在 TanTan-AI 桌面端与云端使用。
             </p>
           </div>
           <Button variant="secondary" size="small">

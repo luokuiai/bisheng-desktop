@@ -43,4 +43,33 @@ describe('native caption geometry without layout reservation', () => {
     expect(h.hits(400, 20)).toBe(true)
   })
   it('does not mount macOS drag regions on Windows', () => { const h = harness('win32'); h.mount(h.frame)(); expect(h.frame.children).toEqual([]); expect(h.observers).toEqual([]) })
+  it('skips ancestor layout walks for controls below the caption band and skips non-overflowing nodes', () => {
+    const h = harness()
+    let offBandAncestorReads = 0
+    let nonOverflowRectReads = 0
+    const offBandAncestor = {
+      parentElement: h.frame,
+      getBoundingClientRect() { offBandAncestorReads += 1; return h.rect(100, 120, 700, 400) }
+    }
+    h.frame.targets.push({
+      parentElement: offBandAncestor,
+      getBoundingClientRect: () => h.rect(180, 160, 320, 196),
+      getClientRects: () => [h.rect(180, 160, 320, 196)]
+    })
+    for (let index = 0; index < 200; index += 1) {
+      h.frame.scrollables.push({
+        parentElement: h.frame,
+        offsetWidth: 480,
+        clientWidth: 480,
+        offsetHeight: 24,
+        clientHeight: 24,
+        getBoundingClientRect() { nonOverflowRectReads += 1; return h.rect(120, 10, 600, 34) }
+      })
+    }
+    const cleanup = h.mount(h.frame)
+    expect(offBandAncestorReads).toBe(0)
+    expect(nonOverflowRectReads).toBe(0)
+    expect(h.hits(220, 20)).toBe(true)
+    cleanup()
+  })
 })

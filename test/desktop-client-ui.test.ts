@@ -28,7 +28,10 @@ describe('BISHENG client slot occupants', () => {
     const document = {
       getElementById: vi.fn(() => null),
       createElement: vi.fn(() => ({ id: '', dataset: {}, textContent: '', remove: removeStyle })),
-      head: { appendChild: (node: { textContent?: string }) => appended.push(node) }
+      head: { appendChild: (node: { textContent?: string }) => appended.push(node) },
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      visibilityState: 'visible'
     }
     const windowEvents = new EventTarget()
     vm.runInNewContext(source, {
@@ -104,6 +107,10 @@ describe('BISHENG client slot occupants', () => {
       theme: { getTheme: () => ({ active: { colorScheme } }) },
       on: vi.fn(),
       slots,
+      sessions: {
+        list: { getSnapshot: () => ({ byId: {} }), subscribe: () => () => undefined },
+        binding: () => undefined
+      },
       locale: {
         register: () => () => undefined,
         bind: () => (key: string) => key
@@ -126,6 +133,9 @@ describe('BISHENG client slot occupants', () => {
       'sidebar.workspaces.title',
       'desktop.mode.content',
       'sidebar.workspaces.collection',
+      'tool.call.toolview',
+      'shell.overlay',
+      'deliverables.file.actions',
       'sidebar.brand.mark',
       'sidebar.brand.name',
       'conversation.hero.brand.mark',
@@ -137,7 +147,7 @@ describe('BISHENG client slot occupants', () => {
       'sidebar.workspaces.session.menu.item'
     ])
     // Desktop shell + toolbar styles have owned lifetimes; branding stays in currentColor.
-    expect(appended).toHaveLength(3)
+    expect(appended).toHaveLength(4)
     const uiStyle = appended.find(node => node.id === 'dsh-desktop-ui-style')
     expect(uiStyle?.textContent).toContain('body[data-dsh-desktop-ui="dsh"] .dshModes')
     expect(uiStyle?.textContent).toMatch(/\.wSkVaW_root\s*\{\s*background: var\(--dsk-content-surface\);/u)

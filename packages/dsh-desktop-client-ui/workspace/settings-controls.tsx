@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Button } from '@/components/base/buttons/button'
 import { CloseButton } from '@/components/base/buttons/close-button'
 import { Input } from '@/components/base/input/input'
+import { SegmentedControl, SegmentedControlItem } from '@/components/base/segmented-control/segmented-control'
 import { Select, SelectItem } from '@/components/base/select/select'
 import { Switch } from '@/components/base/switch/switch'
 import { Tab, TabList, TabPanel, Tabs } from '@/components/base/tabs/tabs'
@@ -93,6 +94,25 @@ function SettingsCloseButton(props: Omit<ComponentPropsWithoutRef<typeof CloseBu
   </span>
 }
 
+type StatusFilterProps = {
+  label: string
+  value: string
+  options: readonly { id: string; label: string }[]
+  onChange: (id: string) => void
+}
+
+function StatusFilter({ label, value, options, onChange }: StatusFilterProps) {
+  return <div className="dshSettingsControl min-w-0 max-w-full overflow-x-auto p-0.5 -m-0.5">
+    <SegmentedControl aria-label={label} selectedKeys={[value]} className="dshScheduleStatusFilter"
+      onSelectionChange={keys => {
+        const selected = keys.values().next().value
+        if (typeof selected === 'string') onChange(selected)
+      }}>
+      {options.map(({ id, label }) => <SegmentedControlItem key={id} id={id}>{label}</SegmentedControlItem>)}
+    </SegmentedControl>
+  </div>
+}
+
 type SettingsTabsProps = {
   label: string
   value: string
@@ -136,6 +156,7 @@ export const settingsControls = {
   Input: SettingsInput,
   Button: SettingsButton,
   PluginButton,
+  StatusFilter,
   CloseButton: SettingsCloseButton,
   Tabs: SettingsTabs
 }

@@ -29,7 +29,7 @@ function memorySafeStorage(): SafeStorageCryptoAdapter {
 
 async function createService(
   fetchImpl: EnterpriseFetch = createEnterpriseFetch(globalThis.fetch),
-  options: Pick<EnterpriseServiceOptions, 'desktopVersion' | 'activateDesktop' | 'now' | 'startCallback'> = {}
+  options: Pick<EnterpriseServiceOptions, 'desktopVersion' | 'activateDesktop' | 'now' | 'startCallback' | 'configuredBase' | 'defaultBase'> = {}
 ) {
   const directory = await mkdtemp(join(tmpdir(), 'enterprise-service-'))
   const vault = new SecureEnterpriseCredentialVault(join(directory, ENTERPRISE_VAULT_FILENAME), memorySafeStorage())
@@ -77,6 +77,57 @@ async function waitFor(predicate: () => boolean, timeoutMs = 5_000): Promise<voi
 }
 
 describe('enterprise service login loop', () => {
+  it('locks login to the built-in origin and leaves an account from another origin dormant', async () => {
+    const platform = createMockEnterpriseServer({ port: 0 })
+    const origin = await platform.listen()
+    cleanups.push(async () => platform.close())
+    const fetchImpl = vi.fn(createEnterpriseFetch(globalThis.fetch))
+    const { service, vault, notes } = await createService(fetchImpl, { configuredBase: origin })
+    const previousBase = 'https://previous.example.test'
+    const expires = new Date(Date.now() + 300_000).toISOString()
+    const previous = await vault.replace(0, {
+      base: previousBase,
+      access_token: 'old-access',
+      refresh_token: 'old-refresh',
+      access_expires_at: expires,
+      refresh_expires_at: expires
+    })
+    await service.restore()
+    expect(service.snapshot()).toMatchObject({ connected: false, phase: 'idle', configuredBase: origin })
+    expect(service.snapshot().base).toBeUndefined()
+    expect(notes).toContain('restore_origin_mismatch')
+    expect(fetchImpl).not.toHaveBeenCalled()
+    expect(await vault.read()).toEqual(previous)
+
+    await expect(service.inspectBase(previousBase)).resolves.toEqual({ base: origin })
+    await completeBrowserLogin(origin, (await service.startLogin(previousBase)).authorizationUrl)
+    await waitFor(() => notes.includes('login_committed'))
+    expect(fetchImpl.mock.calls.every(([url]) => new URL(url).origin === origin)).toBe(true)
+    expect(service.snapshot()).toMatchObject({ connected: true, base: origin, configuredBase: origin })
+    expect((await vault.read()).session?.base).toBe(origin)
+  })
+
+  it('publishes a default without restricting authentication or persisted accounts to that address', async () => {
+    const platform = createMockEnterpriseServer({ port: 0 })
+    const selected = await platform.listen()
+    cleanups.push(async () => platform.close())
+    const fetchImpl = vi.fn(createEnterpriseFetch(globalThis.fetch))
+    const defaultBase = 'https://platform.example.test'
+    const { service, vault } = await createService(fetchImpl, { defaultBase })
+    expect(service.snapshot()).toMatchObject({ defaultBase, connected: false })
+    expect(service.snapshot().configuredBase).toBeUndefined()
+    await expect(service.inspectBase(selected)).resolves.toEqual({ base: selected })
+    await completeBrowserLogin(selected, (await service.startLogin(selected)).authorizationUrl)
+    await waitFor(() => service.snapshot().connected)
+    expect((await vault.read()).session?.base).toBe(selected)
+
+    const restarted = new EnterpriseService({ vault, fetchImpl, defaultBase, allowInsecureLoopback: true })
+    cleanups.push(async () => restarted.stop())
+    await restarted.restore()
+    expect(restarted.snapshot()).toMatchObject({ connected: true, base: selected, defaultBase })
+    expect(fetchImpl.mock.calls.every(([url]) => new URL(url).origin === selected)).toBe(true)
+  })
+
   it.each(['login', 'refresh'])('keeps the previously encrypted account when Keychain rejects a %s write', async action => {
     const platform = createMockEnterpriseServer({ port: 0 })
     const origin = await platform.listen()
@@ -407,7 +458,7 @@ describe('enterprise service login loop', () => {
       desktopVersion: '0.1.1-beta.2+build.7', activateDesktop
     })
     const started = await service.startLogin(origin)
-    expect(requests[0]).toMatchObject({ client_version: '0.1.1-beta.2+build.7', device_name: 'LUOKUI-AI' })
+    expect(requests[0]).toMatchObject({ client_version: '0.1.1-beta.2+build.7', device_name: 'TanTan-AI' })
     expect(activateDesktop).not.toHaveBeenCalled()
     await completeBrowserLogin(origin, started.authorizationUrl)
     await waitFor(() => activateDesktop.mock.calls.length === 1)
@@ -1062,5 +1113,43 @@ describe('enterprise Work MCP single sign-on', () => {
     await service.logout()
     await expect(service.workMcp(request)).rejects.toThrow('account changed')
     expect(calls).toBe(1)
+  })
+
+  it('does not block cold-boot restore on slow audit capability config fetches when backgroundAuditRefresh is set', async () => {
+    const platform = createMockEnterpriseServer({ port: 0 })
+    platform.state.auditContext = { fields: ['conversation_id', 'request_kind'] }
+    const origin = await platform.listen()
+    cleanups.push(async () => platform.close())
+    const { service, vault } = await createService()
+    const started = await service.startLogin(origin)
+    await completeBrowserLogin(origin, started.authorizationUrl)
+    await waitFor(() => service.snapshot().connected)
+    await service.stop()
+
+    let releaseConfig: (() => void) | undefined
+    const configGate = new Promise<void>(resolve => { releaseConfig = resolve })
+    const slowFetch: EnterpriseFetch = async (input, init) => {
+      if (input.includes('/api/v1/dsh/config')) await configGate
+      return globalThis.fetch(input, init)
+    }
+    const coldBoot = new EnterpriseService({
+      vault,
+      fetchImpl: createEnterpriseFetch(slowFetch),
+      allowInsecureLoopback: true
+    })
+    cleanups.push(async () => { releaseConfig?.(); await coldBoot.stop() })
+    await coldBoot.restore(undefined, { backgroundAuditRefresh: true })
+    expect(coldBoot.snapshot().connected).toBe(true)
+    expect(coldBoot.snapshot().phase).toBe('connected')
+    expect(coldBoot.snapshot().auditRefreshing).toBe(true)
+
+    const modelsPromise = coldBoot.refreshModels()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(coldBoot.snapshot().modelsAvailable).toBe(false)
+    releaseConfig?.()
+    const settled = await modelsPromise
+    expect(settled.modelsAvailable).toBe(true)
+    expect(settled.auditRefreshing).toBeUndefined()
+    expect(settled.audit_context?.fields.length).toBeGreaterThan(0)
   })
 })

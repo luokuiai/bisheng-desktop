@@ -202,3 +202,39 @@ it('runs preparation before tool providers and respects preparation failure and 
   await ctx.systemPrompt.assemble()
   expect(order).toEqual([])
 })
+
+it('synchronizes once across multiple steps of the same turn unless a refresh invalidates it', async () => {
+  const f = await fixture()
+  const turn = new AbortController()
+  const handle = await f.create()
+  const initialReads = f.reads()
+  await f.ctx.systemPrompt.assemble(assembleContextFor(handle.agent, turn.signal))
+  await f.ctx.systemPrompt.assemble(assembleContextFor(handle.agent, turn.signal))
+  await f.ctx.systemPrompt.assemble(assembleContextFor(handle.agent, turn.signal))
+  expect(f.reads()).toBe(initialReads + 1)
+
+  f.setEnabled(false)
+  await f.refresh()
+  const afterExplicitRefresh = f.reads()
+  const updated = await f.ctx.systemPrompt.assemble(assembleContextFor(handle.agent, turn.signal))
+  const cachedStep = await f.ctx.systemPrompt.assemble(assembleContextFor(handle.agent, turn.signal))
+  expect(updated.tools.map(item => item.name)).toEqual([])
+  expect(cachedStep.tools.map(item => item.name)).toEqual([])
+  expect(f.reads()).toBe(afterExplicitRefresh + 1)
+
+  const nextTurn = new AbortController()
+  f.setEnabled(true)
+  const nextTurnAssembly = await f.ctx.systemPrompt.assemble(assembleContextFor(handle.agent, nextTurn.signal))
+  expect(nextTurnAssembly.tools.map(item => item.name)).toContain(name)
+  expect(f.reads()).toBe(afterExplicitRefresh + 2)
+
+  // Queued follow-up turns in AgentLoop reuse the same AbortSignal while incrementing phase.turn.
+  f.setEnabled(false)
+  const followupAgent = Object.assign(Object.create(Object.getPrototypeOf(handle.agent)), handle.agent, {
+    phase: { kind: 'running', turn: 2 }
+  })
+  f.ctx.sessions.get = id => id === handle.agent.session.id ? handle.agent.session : undefined
+  const followupAssembly = await f.ctx.systemPrompt.assemble(assembleContextFor(followupAgent, nextTurn.signal))
+  expect(followupAssembly.tools.map(item => item.name)).toEqual([])
+  expect(f.reads()).toBe(afterExplicitRefresh + 3)
+})

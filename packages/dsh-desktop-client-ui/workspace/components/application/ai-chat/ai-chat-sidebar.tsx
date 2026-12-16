@@ -63,7 +63,7 @@ export interface AiChatRepo {
 
 const DEFAULT_REPOS: AiChatRepo[] = [
   {
-    label: "LUOKUI-AI",
+    label: "TanTan-AI",
     threads: [
       { label: "专业版标记改版", time: "2 小时前" },
       { label: "安装文档页面", time: "1 天前" },

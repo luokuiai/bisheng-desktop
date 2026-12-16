@@ -1,5 +1,5 @@
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-schedule/lib/client.js b/node_modules/@deepseek-ai/dsh-client-ui-schedule/lib/client.js
-index 16b8cc6..1c93141 100644
+index 16b8cc6..12d8432 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-schedule/lib/client.js
 +++ b/node_modules/@deepseek-ai/dsh-client-ui-schedule/lib/client.js
 @@ -8,6 +8,15 @@ window.__ModuleLoader__.load({
@@ -126,15 +126,16 @@ index 16b8cc6..1c93141 100644
  						className: TaskManagerPage_module_css_default.deleteButton,
  						disabled: busy,
  						onClick: confirmDelete,
-@@ -6642,6 +6655,7 @@ window.__ModuleLoader__.load({
+@@ -6642,6 +6655,8 @@ window.__ModuleLoader__.load({
  		*/
  		function TaskManagerPage(props) {
  			const { useCatalog, onNewTask, onRetry, t } = props;
-+			const FilterButton = (0, react.useContext)(ScheduleControls)?.PluginButton;
++			const StatusFilter = (0, react.useContext)(ScheduleControls)?.StatusFilter;
++			const statusOptions = ["all", "active", "inactive"].map((id) => ({ id, label: t(id === "all" ? "statusFilter.all" : `status.${id}`) }));
  			const catalog = useCatalog((snapshot) => snapshot);
  			const { records, status } = catalog;
  			const [search, setSearch] = (0, react.useState)("");
-@@ -6713,10 +6727,10 @@ window.__ModuleLoader__.load({
+@@ -6713,10 +6728,10 @@ window.__ModuleLoader__.load({
  										children: t("title")
  									}), (0, react_jsx_runtime.jsx)("div", {
  										className: TaskManagerPage_module_css_default.creationActions,
@@ -147,12 +148,27 @@ index 16b8cc6..1c93141 100644
  											icon: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconPlusOutlineRegular, { size: 13 }),
  											onClick: onNewTask,
  											children: t("new.action")
-@@ -6733,15 +6747,19 @@ window.__ModuleLoader__.load({
- 											"all",
- 											"active",
- 											"inactive"
+@@ -6725,23 +6740,22 @@ window.__ModuleLoader__.load({
+ 								}),
+ 								(0, react_jsx_runtime.jsx)("div", {
+ 									className: TaskManagerPage_module_css_default.filters,
+-									children: (0, react_jsx_runtime.jsx)("div", {
++									children: StatusFilter ? (0, react_jsx_runtime.jsx)(StatusFilter, {
++										label: t("statusFilter.label"),
++										value: statusFilter,
++										options: statusOptions,
++										onChange: setStatusFilter
++									}) : (0, react_jsx_runtime.jsx)("div", {
+ 										className: TaskManagerPage_module_css_default.filterTabs,
+ 										role: "group",
+ 										"aria-label": t("statusFilter.label"),
+-										children: [
+-											"all",
+-											"active",
+-											"inactive"
 -										].map((value) => (0, react_jsx_runtime.jsx)("button", {
--											type: "button",
++										children: statusOptions.map(({ id, label }) => (0, react_jsx_runtime.jsx)("button", {
+ 											type: "button",
 -											className: clsx(TaskManagerPage_module_css_default.filterTab, statusFilter === value && TaskManagerPage_module_css_default.filterTabActive),
 -											"aria-pressed": statusFilter === value,
 -											onClick: () => {
@@ -160,23 +176,15 @@ index 16b8cc6..1c93141 100644
 -											},
 -											children: t(value === "all" ? "statusFilter.all" : `status.${value}`)
 -										}, value))
-+										].map((value) => {
-+											const selected = statusFilter === value;
-+											const style = FilterButton
-+												? { size: "sm", variant: selected ? "outline" : "ghost" }
-+												: { className: clsx(TaskManagerPage_module_css_default.filterTab, selected && TaskManagerPage_module_css_default.filterTabActive) };
-+											return (0, react_jsx_runtime.jsx)(FilterButton ?? "button", {
-+												...style,
-+												type: "button",
-+												"aria-pressed": selected,
-+												onClick: () => setStatusFilter(value),
-+												children: t(value === "all" ? "statusFilter.all" : `status.${value}`)
-+											}, value);
-+										})
++											className: clsx(TaskManagerPage_module_css_default.filterTab, statusFilter === id && TaskManagerPage_module_css_default.filterTabActive),
++											"aria-pressed": statusFilter === id,
++											onClick: () => setStatusFilter(id),
++											children: label
++										}, id))
  									})
  								}),
  								(0, react_jsx_runtime.jsxs)("div", {
-@@ -6755,8 +6773,9 @@ window.__ModuleLoader__.load({
+@@ -6755,8 +6769,9 @@ window.__ModuleLoader__.load({
  										onChange: (event) => {
  											setSearch(event.target.value);
  										}
@@ -187,7 +195,7 @@ index 16b8cc6..1c93141 100644
  										className: TaskManagerPage_module_css_default.searchClear,
  										"aria-label": t("search.clear"),
  										onClick: () => {
-@@ -6783,7 +6802,7 @@ window.__ModuleLoader__.load({
+@@ -6783,7 +6798,7 @@ window.__ModuleLoader__.load({
  													className: TaskManagerPage_module_css_default.emptyGlyph
  												}),
  												(0, react_jsx_runtime.jsx)("h2", { children: t(emptyTitle) }),
@@ -196,7 +204,7 @@ index 16b8cc6..1c93141 100644
  													variant: "outline",
  													className: TaskManagerPage_module_css_default.emptyAction,
  													onClick: onNewTask,
-@@ -6860,6 +6879,13 @@ window.__ModuleLoader__.load({
+@@ -6860,6 +6875,13 @@ window.__ModuleLoader__.load({
  				})]
  			});
  		}
@@ -210,7 +218,7 @@ index 16b8cc6..1c93141 100644
  		//#endregion
  		//#region lib/types/client/TaskManagerIcon.js
  		/** Decorative occupant for the task-manager sidebar entry. */
-@@ -7474,13 +7500,16 @@ window.__ModuleLoader__.load({
+@@ -7474,13 +7496,16 @@ window.__ModuleLoader__.load({
  				name: "main",
  				key: PANEL_ID,
  				locale: MANAGER_NS,
@@ -228,39 +236,6 @@ index 16b8cc6..1c93141 100644
  			ctx.slots.inject("sidebar.panellist", () => ctx.slots.register({
  				name: "sidebar.panellist",
  				id: PANEL_ID,
-diff --git a/node_modules/@deepseek-ai/dsh-client-ui-schedule/lib/types/client/index.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-schedule/lib/types/client/index.d.ts
-index fc17ade..f13be3c 100644
---- a/node_modules/@deepseek-ai/dsh-client-ui-schedule/lib/types/client/index.d.ts
-+++ b/node_modules/@deepseek-ai/dsh-client-ui-schedule/lib/types/client/index.d.ts
-@@ -28,9 +28,21 @@
-  * per-Session source.
-  */
- import type { Context as ClientContext } from '@deepseek-ai/cordis';
-+import type { Button } from '@deepseek-ai/dsh-client-ui-primitives';
-+import type { ComponentProps, ComponentType, ReactNode } from 'react';
- import { type ScheduleCatalogKey } from './locales.ts';
- import { type TaskManagerKey } from './task-manager-locales.ts';
-+interface ScheduleControls {
-+    readonly PluginButton: ComponentType<ComponentProps<typeof Button> & { iconOnly?: boolean; danger?: boolean }>;
-+}
- declare module '@deepseek-ai/dsh-client-ui-slots' {
-+    interface SlotMap {
-+        'schedule.controls': {
-+            kind: 'single';
-+            scope: 'root';
-+            owner: { render: (controls?: ScheduleControls) => ReactNode };
-+        };
-+    }
-     interface LocaleNamespaceMap {
-         /** Active Schedule catalog copy. */
-         'schedule.catalog': ScheduleCatalogKey;
-@@ -47,4 +59,4 @@ export declare const inject: string[];
-  * @param ctx - browser services used by these contributions.
-  */
- export declare function apply(ctx: ClientContext): void;
--//# sourceMappingURL=index.d.ts.map
-\ No newline at end of file
-+//# sourceMappingURL=index.d.ts.map
 diff --git a/node_modules/@deepseek-ai/dsh-client-ui-schedule/lib/types/client/TaskManagerPage.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-schedule/lib/types/client/TaskManagerPage.d.ts
 index 801e9f1..6d3c291 100644
 --- a/node_modules/@deepseek-ai/dsh-client-ui-schedule/lib/types/client/TaskManagerPage.d.ts
@@ -275,7 +250,37 @@ index 801e9f1..6d3c291 100644
   * @returns the searchable task list beside the selected task's detail.
   */
  export declare function TaskManagerPage(props: TaskManagerPageProps): import("react").JSX.Element;
--//# sourceMappingURL=TaskManagerPage.d.ts.map
-\ No newline at end of file
 +export declare function TaskManagerWithControls(props: TaskManagerPageProps & PropsRenderSlots<'schedule.controls'>): import("react").ReactNode;
-+//# sourceMappingURL=TaskManagerPage.d.ts.map
+ //# sourceMappingURL=TaskManagerPage.d.ts.map
+diff --git a/node_modules/@deepseek-ai/dsh-client-ui-schedule/lib/types/client/index.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-schedule/lib/types/client/index.d.ts
+index fc17ade..f115b03 100644
+--- a/node_modules/@deepseek-ai/dsh-client-ui-schedule/lib/types/client/index.d.ts
++++ b/node_modules/@deepseek-ai/dsh-client-ui-schedule/lib/types/client/index.d.ts
+@@ -28,9 +28,27 @@
+  * per-Session source.
+  */
+ import type { Context as ClientContext } from '@deepseek-ai/cordis';
++import type { Button } from '@deepseek-ai/dsh-client-ui-primitives';
++import type { ComponentProps, ComponentType, ReactNode } from 'react';
+ import { type ScheduleCatalogKey } from './locales.ts';
+ import { type TaskManagerKey } from './task-manager-locales.ts';
++interface ScheduleControls {
++    readonly PluginButton: ComponentType<ComponentProps<typeof Button> & { iconOnly?: boolean; danger?: boolean }>;
++    readonly StatusFilter?: ComponentType<{
++        label: string;
++        value: string;
++        options: readonly { id: string; label: string }[];
++        onChange: (id: string) => void;
++    }>;
++}
+ declare module '@deepseek-ai/dsh-client-ui-slots' {
++    interface SlotMap {
++        'schedule.controls': {
++            kind: 'single';
++            scope: 'root';
++            owner: { render: (controls?: ScheduleControls) => ReactNode };
++        };
++    }
+     interface LocaleNamespaceMap {
+         /** Active Schedule catalog copy. */
+         'schedule.catalog': ScheduleCatalogKey;

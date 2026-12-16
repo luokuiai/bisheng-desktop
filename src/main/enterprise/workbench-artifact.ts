@@ -135,8 +135,13 @@ export async function verifyWorkbenchArtifactResponse(
     if (hash.digest('hex') !== expectedSha256) return failed('sha256', 'Workbench artifact digest does not match the published digest.')
     if (options.retain) {
       const kept = join(directory, `${randomUUID()}.tgz`)
-      await rename(path, kept)
       activeFiles.add(kept)
+      try {
+        await rename(path, kept)
+      } catch (error) {
+        activeFiles.delete(kept)
+        throw error
+      }
       return { ok: true, path: kept }
     }
     return { ok: true }

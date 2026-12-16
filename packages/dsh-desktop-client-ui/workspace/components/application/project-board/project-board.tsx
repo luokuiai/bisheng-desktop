@@ -392,7 +392,7 @@ function ProjectBoardHeader({
               className="lg:hidden"
             />
           ) : null}
-          <h1 className="px-1 text-title-2-medium whitespace-nowrap text-text-primary">LUOKUI-AI 设计任务</h1>
+          <h1 className="px-1 text-title-2-medium whitespace-nowrap text-text-primary">TanTan-AI 设计任务</h1>
         </div>
 
         <div className="flex w-full flex-wrap items-center justify-start gap-2.5 sm:w-auto sm:justify-end">

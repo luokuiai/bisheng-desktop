@@ -18,11 +18,17 @@ from signed_test_build import (
 )
 
 
-def verify_and_summarize(directory: Path, target: str, version: str, repo_id: str) -> None:
+def verify_and_summarize(
+    directory: Path,
+    target: str,
+    version: str,
+    repo_id: str,
+    include_mac_x64: bool = True,
+) -> None:
     if not TEST_VERSION_PATTERN.fullmatch(version):
         raise ValueError("signed_version must be a non-v semver")
     prefix = f"releases/test/{version}"
-    installers = installer_paths(directory, target)
+    installers = installer_paths(directory, target, include_mac_x64)
     for _, file in installers:
         verify_download(download_url(repo_id, prefix, file.name), file.stat().st_size)
 
@@ -37,7 +43,7 @@ def verify_and_summarize(directory: Path, target: str, version: str, repo_id: st
     except Exception as error:
         print(f"Could not generate test changes from git history: {error}")
     if not changes:
-        changes = "本次为测试安装包，macOS 使用 ad-hoc 签名，Windows 未签名，用于安装和功能验收，请手动下载安装。"
+        changes = "本次为测试安装包，macOS 使用 Developer ID 签名并公证，Windows 未签名，用于安装和功能验收，请手动下载安装。"
     write_summary(build_summary(version, installers, repo_id, prefix, run_url, changes))
 
 
@@ -47,7 +53,13 @@ def main() -> None:
     parser.add_argument("--target", choices=["all", "macos", "windows"], required=True)
     parser.add_argument("--version", required=True)
     args = parser.parse_args()
-    verify_and_summarize(args.directory, args.target, args.version, os.environ["MODELSCOPE_REPO_ID"])
+    verify_and_summarize(
+        args.directory,
+        args.target,
+        args.version,
+        os.environ["MODELSCOPE_REPO_ID"],
+        os.environ.get("MAC_X64_ENABLED", "true") != "false",
+    )
 
 
 if __name__ == "__main__":

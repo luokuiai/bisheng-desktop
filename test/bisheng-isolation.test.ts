@@ -7,13 +7,14 @@ import { resolveDesktopUserData } from '../src/main/desktop-user-data'
 
 const projectRoot = path.resolve(import.meta.dirname, '..')
 
-describe('LUOKUI-AI installation identity', () => {
-  it('clears the production session marker only from the production installer', async () => {
+describe('TanTan-AI installation identity', () => {
+  it('clears the shared session marker for installers using the production application ID', async () => {
     const installer = await readFile(path.join(projectRoot, 'build', 'installer.nsh'), 'utf8')
 
     expect(installer).not.toContain('$APPDATA\\dsh-desktop')
     expect(installer).not.toContain('$APPDATA\\bisheng')
-    expect(installer).toMatch(/!if "\$\{APP_ID\}" == "com\.luokuiai\.eai"\s+Delete "\$APPDATA\\luokuiai-eai\\desktop-service\\session\.json"\s+!endif/)
+    expect(installer).not.toContain('$APPDATA\\luokuiai-eai')
+    expect(installer).toMatch(/!if "\$\{APP_ID\}" == "com\.tantanai\.eai"\s+Delete "\$APPDATA\\tantanai\\desktop-service\\session\.json"\s+!endif/)
   })
 
   it('does not import an existing ~/.dsh home during startup', async () => {
@@ -23,7 +24,8 @@ describe('LUOKUI-AI installation identity', () => {
     expect(main).not.toContain('shouldOfferWebHomeImport')
     expect(main).toMatch(/app\.setPath\('userData', resolveDesktopUserData\(\s*app\.getPath\('appData'\),\s*developmentBuild,\s*process\.env\.BISHENG_DEV_USER_DATA\s*\)\)/)
     expect(main).not.toContain("join(app.getPath('appData'), 'dsh-desktop')")
-    expect(main).toContain("app.setName('LUOKUI-AI')")
+    expect(main).toContain("app.setName('TanTan-AI')")
+    expect(main).toContain('const developmentBuild = !app.isPackaged')
     expect(main).toContain('title: app.name')
     expect(main).toContain('window.setTitle(app.name)')
   })
@@ -34,15 +36,14 @@ describe('LUOKUI-AI installation identity', () => {
       'utf8'
     )
 
-    expect(workflow).toContain("&& 'luokuiai-eai' || 'luokuiai-dev'")
-    expect(workflow).not.toContain("&& 'dsh-desktop' || 'dsh-desktop-dev'")
+    expect(workflow).toContain('SMOKE_USERDATA: tantanai')
   })
 
   it('uses the new production directory even with old production data or a development override', async () => {
-    const appData = await mkdtemp(path.join(tmpdir(), 'luokuiai-production-profile-'))
+    const appData = await mkdtemp(path.join(tmpdir(), 'tantanai-production-profile-'))
     try {
-      const oldDirectory = path.join(appData, 'bisheng')
-      const current = path.join(appData, 'luokuiai-eai')
+      const oldDirectory = path.join(appData, 'luokuiai-eai')
+      const current = path.join(appData, 'tantanai')
       const oldSettings = path.join(oldDirectory, 'settings.json')
       await mkdir(oldDirectory)
       await writeFile(oldSettings, '{}')
@@ -54,20 +55,17 @@ describe('LUOKUI-AI installation identity', () => {
     }
   })
 
-  it('uses the new development directory for fresh installs and reuses an existing profile', async () => {
-    const appData = await mkdtemp(path.join(tmpdir(), 'luokuiai-dev-profile-'))
+  it('uses the new development directory even when older development profiles exist', async () => {
+    const appData = await mkdtemp(path.join(tmpdir(), 'tantanai-dev-profile-'))
     try {
-      const current = path.join(appData, 'luokuiai-dev')
-      const legacy = path.join(appData, 'bisheng-dev')
+      const current = path.join(appData, 'tantanai-dev')
       const custom = path.join(appData, 'isolated')
       expect(resolveDesktopUserData(appData, true)).toBe(current)
-      await mkdir(legacy)
-      await writeFile(path.join(legacy, 'settings.json'), '{}')
-      expect(resolveDesktopUserData(appData, true)).toBe(legacy)
-      await mkdir(current)
+      await mkdir(path.join(appData, 'bisheng-dev'))
+      expect(resolveDesktopUserData(appData, true)).toBe(current)
+      await mkdir(path.join(appData, 'luokuiai-dev'))
       expect(resolveDesktopUserData(appData, true)).toBe(current)
       expect(resolveDesktopUserData(appData, true, custom)).toBe(custom)
-      await expect(readFile(path.join(legacy, 'settings.json'), 'utf8')).resolves.toBe('{}')
     } finally {
       await rm(appData, { recursive: true, force: true })
     }

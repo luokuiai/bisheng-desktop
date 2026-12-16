@@ -174,7 +174,7 @@ describe('enterprise adapter without a Broker', () => {
   it('inspects a deep link locally and rejects login until the Broker exists', async () => {
     const routes = createPluginContext()
     const inspected = await invoke(routes, '/api/enterprise.deep-link.inspect', 'POST', {
-      url: 'luokuiai://login?server=https%3A%2F%2Fplatform.example.com'
+      url: 'tantanai://login?server=https%3A%2F%2Fplatform.example.com'
     })
     expect(inspected.status).toBe(200)
     await expect(inspected.json()).resolves.toEqual({ base: 'https://platform.example.com' })

@@ -1,4 +1,4 @@
-import { build } from 'esbuild'
+import { build, transform } from 'esbuild'
 import { lockWorkspacePublication, publishWorkspace } from './publish-workspace-assets.mjs'
 import { compile } from '@tailwindcss/node'
 import { Scanner } from '@tailwindcss/oxide'
@@ -87,6 +87,24 @@ async function buildWorkspace(outdir) {
   await writeFile(path.join(outdir, 'workspace.css'), css.toString())
 
   const chunks = await readdir(path.join(outdir, 'chunks'))
+  const jsFiles = [
+    ...(await readdir(outdir)).filter(file => file.endsWith('.js')),
+    ...chunks.filter(file => file.endsWith('.js')).map(file => path.join('chunks', file))
+  ]
+  await Promise.all(jsFiles.map(async file => {
+    const jsPath = path.join(outdir, file)
+    const sourceCode = await readFile(jsPath, 'utf8')
+    const minified = await transform(sourceCode, {
+      loader: 'js',
+      format: 'esm',
+      target: 'chrome140',
+      minifyIdentifiers: true,
+      minifySyntax: true,
+      minifyWhitespace: true,
+      legalComments: 'eof'
+    })
+    await writeFile(jsPath, minified.code)
+  }))
   const moduleSheets = ['pages.css', ...chunks.filter(file => file.endsWith('.css')).map(file => path.join('chunks', file))]
   for (const file of moduleSheets) {
     const modulesFile = path.join(outdir, file)

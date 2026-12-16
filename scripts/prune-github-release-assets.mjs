@@ -1,10 +1,7 @@
 import { execFileSync } from 'node:child_process'
+import { desktopInstallerNames } from './desktop-artifacts.cjs'
 
-const INSTALLERS = [
-  'luokui-ai-mac-arm64.dmg',
-  'luokui-ai-mac-x64.dmg',
-  'luokui-ai-windows-x64-setup.exe'
-]
+const INSTALLERS = Object.values(desktopInstallerNames())
 
 const [tag] = process.argv.slice(2)
 const repository = process.env.GITHUB_REPOSITORY

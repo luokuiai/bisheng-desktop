@@ -7,22 +7,26 @@ import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import type { UpdateStatus } from '../shared/contracts'
 import { setupDesktopStoragePersistence } from './desktop-storage'
 import { setupDesktopNotificationBridge } from './desktop-notification'
+import { createUpdateDownloadProgress, UPDATE_DOWNLOAD_PROGRESS_STYLES } from './update-download-progress'
 import {
   isUpdateDismissed,
+  isNewManualPresentation,
   shouldShowUpdate,
   updateHeadline,
   updateDownloadLabel,
+  updateInstallLabel,
   type UpdateLocale
 } from './update-view'
 import { isPluginLoadError } from './plugin-error-view'
 import { mountPluginErrorToast } from './plugin-error-toast'
 import { findBootFailureText } from './boot-failure'
-import { markWindowsTitlebar, mountWindowsTitlebarLayout } from './windows-titlebar'
+import { markWindowsTitlebar, mountWindowsTitlebarLayout, trackModals } from './windows-titlebar'
 import { mountMacosWindowTheme } from './macos-window-theme'
 import { mountMacosWindowChrome } from './macos-window-chrome'
 import { createHostPathsBridge, HOST_PATHS_BRIDGE } from './host-paths'
 import { createNativeLocaleBridge } from './native-locale'
 import { localeFromHtmlLang, NATIVE_LOCALE_BRIDGE, NATIVE_LOCALE_CHANGE, NATIVE_LOCALE_READ } from '../shared/native-locale'
+import { exposeWorkDeliverableSurfaceBridge } from './work-deliverable-surface'
 
 if (process.platform === 'darwin') {
   const dispose = mountMacosWindowChrome(document, listener => {
@@ -73,6 +77,7 @@ let aboutInfo: AboutInfo | null = null
 let receivedStatusEvent = false
 let phoneConnected = false
 let sidebarSettingsArea: HTMLElement | undefined
+let sidebarAccountLauncher: HTMLElement | undefined
 let sidebarRoot: HTMLElement | undefined
 /** The Safe Mode card; it lives in the sidebar just above the settings row. */
 let safeModeBannerHost: HTMLElement | undefined
@@ -98,6 +103,7 @@ ipcRenderer.on('enterprise:login-link', (_event, url: unknown) => {
 })
 
 function reportRendererHealthy(): void {
+  sidebarRoot = liveElement(sidebarRoot, '[data-dsh-sidebar-root]')
   if (rendererHealthReportInFlight || !sidebarRoot?.isConnected) return
   rendererHealthReportInFlight = true
   void ipcRenderer.invoke('harness:renderer-healthy').catch(() => undefined).finally(() => {
@@ -181,6 +187,7 @@ function runDomSync(): void {
   // sidebar appearing is that moment. Past it the selector can never match
   // again, so scanning on would walk the conversation tree every frame for a
   // guaranteed miss. The window error handlers stay as the real backstop.
+  sidebarRoot = liveElement(sidebarRoot, '[data-dsh-sidebar-root]')
   if (sidebarRoot?.isConnected) {
     bootScanSettled = true
     startRendererHealthHeartbeat()
@@ -246,8 +253,14 @@ function mountMobileButton(): void {
   if (!settingsArea) return
   // The optional account launcher owns this action in normal mode. Keep the
   // legacy button only for Safe Mode or compositions without that launcher.
-  if (settingsArea.querySelector('[data-dsh-account-launcher]')) {
-    mobileButton?.remove()
+  if (!sidebarAccountLauncher?.isConnected || !settingsArea.contains(sidebarAccountLauncher)) {
+    sidebarAccountLauncher = settingsArea.querySelector<HTMLElement>('[data-dsh-account-launcher]') ?? undefined
+  }
+  if (sidebarAccountLauncher) {
+    if (mobileButton) {
+      mobileButton.remove()
+      mobileButton = undefined
+    }
     document.getElementById(`${MOBILE_BUTTON_ID}-style`)?.remove()
     return
   }
@@ -444,7 +457,8 @@ ipcRenderer.on('mobile:status-changed', (_event, status: { connected?: boolean }
 function initializeUi(): void {
   if (process.platform === 'darwin') {
     const dispose = mountMacosWindowTheme(document, ipcRenderer)
-    window.addEventListener('unload', dispose, { once: true })
+    const disposeModals = trackModals(document)
+    window.addEventListener('unload', () => { dispose(); disposeModals() }, { once: true })
   }
   if (process.platform === 'win32') {
     mountWindowsTitlebarLayout({ document, ipcRenderer })
@@ -737,6 +751,8 @@ contextBridge.exposeInMainWorld(
   })
 )
 
+exposeWorkDeliverableSurfaceBridge()
+
 function mount(): void {
   if (document.getElementById(ROOT_ID)) return
 
@@ -761,7 +777,19 @@ function mount(): void {
   render()
 }
 
-function applyStatus(status: UpdateStatus): void {
+function applyStatus(status: UpdateStatus, delivery: 'event' | 'snapshot' = 'event'): void {
+  // A close dismisses one presentation. A new explicit check (including a
+  // cached offer) or a fresh login must not inherit that dismissal.
+  if (isNewManualPresentation(status, currentStatus, delivery) ||
+      (delivery === 'event' && status.source === 'startup' && status.phase === 'checking' &&
+       (currentStatus?.phase !== 'checking' || status.presentationId !== currentStatus.presentationId))) {
+    dismissedVersion = null
+    dismissedTransientPhase = null
+  }
+  if (status.phase === 'downloaded' && currentStatus?.phase === 'downloading') {
+    dismissedVersion = null
+    dismissedTransientPhase = null
+  }
   if (status.phase === 'error' && accepting) {
     dismissedVersion = null
     dismissedTransientPhase = null
@@ -791,7 +819,7 @@ function render(): void {
   const status = currentStatus
   const card = element('aside', 'card')
   card.setAttribute('aria-live', 'polite')
-  card.setAttribute('aria-label', locale === 'zh' ? 'LUOKUI-AI 更新' : 'LUOKUI-AI update')
+  card.setAttribute('aria-label', locale === 'zh' ? 'TanTan-AI 更新' : 'TanTan-AI update')
 
   const row = element('div', 'row')
   const badge = createAppIcon(document)
@@ -808,27 +836,34 @@ function render(): void {
 
   // The failure's own words beat ours, when it has any.
   const description = element('p', 'description')
-  description.textContent =
-    status.phase === 'error' && status.message ? status.message : headline.description
+  const actionError = (status.phase === 'error' || status.phase === 'downloaded') && status.message
+  description.textContent = actionError || headline.description
   if (description.textContent) body.appendChild(description)
 
-  if (status.phase === 'available' || status.phase === 'external-download') {
+  const canInstall = status.phase === 'downloaded'
+  if (canInstall || status.phase === 'available' || status.phase === 'external-download') {
     const actions = element('div', 'actions')
-    const accept = button(updateDownloadLabel(status, locale, accepting), 'primary')
+    const accept = button(canInstall ? updateInstallLabel(locale, accepting) : updateDownloadLabel(status, locale, accepting), 'primary')
     accept.disabled = accepting
     accept.addEventListener('click', () => {
       if (accepting) return
       accepting = true
       render()
-      void ipcRenderer.invoke('updates:open-download').catch((error: unknown) => {
-        applyStatus({ ...(currentStatus ?? status), phase: 'error', manual: true, message: error instanceof Error ? error.message : (locale === 'zh' ? '操作失败，请重试。' : 'The update action failed. Please try again.') })
-        console.error('[updater] unable to open update download', error)
+      const channel = canInstall ? 'updates:quit-and-install' : 'updates:open-download'
+      void ipcRenderer.invoke(channel).catch((error: unknown) => {
+        const phase = canInstall ? 'downloaded' : 'error'
+        if (canInstall) accepting = false
+        applyStatus({ ...(currentStatus ?? status), phase, manual: true, message: error instanceof Error ? error.message : (locale === 'zh' ? '操作失败，请重试。' : 'The update action failed. Please try again.') })
+        console.error('[updater] update action failed', error)
       }).finally(() => {
-        accepting = false
-        render()
+        if (!canInstall) {
+          accepting = false
+          render()
+        }
       })
     })
-    actions.append(accept, skipButton(status))
+    actions.appendChild(accept)
+    if (!canInstall) actions.appendChild(skipButton(status))
     body.appendChild(actions)
   }
 
@@ -840,6 +875,8 @@ function render(): void {
   row.appendChild(close)
 
   card.appendChild(row)
+  const progress = createUpdateDownloadProgress(document, status, locale)
+  if (progress) card.appendChild(progress)
   content.replaceChildren(card)
 }
 
@@ -914,13 +951,13 @@ function renderAbout(): void {
   const card = element('div', 'about-card')
   card.setAttribute('role', 'dialog')
   card.setAttribute('aria-modal', 'true')
-  card.setAttribute('aria-label', zh ? '关于 LUOKUI-AI' : 'About LUOKUI-AI')
+  card.setAttribute('aria-label', zh ? '关于 TanTan-AI' : 'About TanTan-AI')
 
   // Header row with Title and Close '×'
   const header = element('div', 'about-header')
   header.appendChild(createAppIcon(document))
   const title = element('h2', 'about-title')
-  title.textContent = zh ? '关于 LUOKUI-AI' : 'About LUOKUI-AI'
+  title.textContent = zh ? '关于 TanTan-AI' : 'About TanTan-AI'
   header.appendChild(title)
 
   const closeBtn = button('×', 'about-close')
@@ -935,7 +972,7 @@ function renderAbout(): void {
   // Body content matching user's screenshot
   const body = element('div', 'about-body')
   const line1 = element('p', 'about-line')
-  line1.textContent = `${zh ? 'LUOKUI-AI 版本： ' : 'LUOKUI-AI version: '}${info.desktopVersion}`
+  line1.textContent = `${zh ? 'TanTan-AI 版本： ' : 'TanTan-AI version: '}${info.desktopVersion}`
   body.appendChild(line1)
 
   const line2 = element('p', 'about-line')
@@ -943,7 +980,7 @@ function renderAbout(): void {
   body.appendChild(line2)
 
   const hint = element('p', 'about-hint')
-  hint.textContent = zh ? 'Harness 随 LUOKUI-AI 更新。' : 'Harness is updated with LUOKUI-AI.'
+  hint.textContent = zh ? 'Harness 随 TanTan-AI 更新。' : 'Harness is updated with TanTan-AI.'
   body.appendChild(hint)
   card.appendChild(body)
 
@@ -961,7 +998,7 @@ function dismissCurrent(): void {
 }
 
 function isBusy(status: UpdateStatus): boolean {
-  return status.phase === 'checking' || accepting
+  return status.phase === 'checking' || status.phase === 'downloading' || accepting
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -982,9 +1019,12 @@ function button(label: string, className: string): HTMLButtonElement {
 
 const styles = `
   ${APP_ICON_STYLES}
+  ${UPDATE_DOWNLOAD_PROGRESS_STYLES}
   :host { color-scheme: light dark; }
   * { box-sizing: border-box; }
   .card {
+    position: relative;
+    overflow: hidden;
     color: var(--dsw-alias-label-primary, #202124);
     background: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.98));
     border: 1px solid var(--dsw-alias-border-l2, rgba(32, 33, 36, 0.14));
@@ -1266,7 +1306,7 @@ window.addEventListener('keydown', (event) => {
 void ipcRenderer
   .invoke('updates:status')
   .then((status: UpdateStatus) => {
-    if (!receivedStatusEvent) applyStatus(status)
+    if (!receivedStatusEvent) applyStatus(status, 'snapshot')
   })
   .catch((error: unknown) => console.warn('[updater] unable to read update status', error))
 

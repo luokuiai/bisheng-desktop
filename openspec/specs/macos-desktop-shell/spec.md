@@ -35,4 +35,4 @@ macOS 桌面客户端 SHALL 在收起普通 Agent 左栏后移除其网格占位
 
 ### Requirement: 开发应用使用产品名称
 
-macOS 桌面客户端 SHALL 在开发启动和预览时使用 LUOKUI-AI 作为应用包的名称与显示名称。
+macOS 桌面客户端 SHALL 在开发启动和预览时使用 TanTan-AI 作为应用包的名称与显示名称。

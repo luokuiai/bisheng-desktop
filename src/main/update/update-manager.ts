@@ -1,10 +1,11 @@
 import { app, BrowserWindow, ipcMain, powerMonitor, type IpcMainInvokeEvent } from 'electron'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { BrowserUpdater } from './browser-updater'
+import type { MacUpdater } from './mac-updater'
+import type { WindowsUpdater } from './windows-updater'
 import type { UpdateStatus } from '../../shared/contracts'
+import { enterpriseUpdateFeed } from './enterprise-feed'
 import {
-  AUTO_INSTALL_ON_APP_QUIT,
   shouldCheckAfterResume,
   supportsAutoUpdates,
   UPDATE_CHECK_INTERVAL_MS,
@@ -24,7 +25,7 @@ import {
   writeSkippedVersion
 } from './skipped-version'
 
-let autoUpdater: BrowserUpdater
+let autoUpdater: MacUpdater | WindowsUpdater
 let updaterReady = Promise.resolve()
 const TRANSIENT_STATUS_MS = 8_000
 const UPDATES_UNAVAILABLE_MESSAGE = 'Online updates are unavailable in this build.'
@@ -35,6 +36,7 @@ let intervalTimer: NodeJS.Timeout | undefined
 let checkPromise: Promise<unknown> | undefined
 let lastCheckedAt = 0
 let openingDownload = false
+let installQuitRequested = false
 let started = false
 let handlersRegistered = false
 let updateLocale: (() => 'en' | 'zh') | undefined
@@ -42,10 +44,20 @@ let skippedVersion: string | undefined
 let skipLoaded = false
 let manualCheck = false
 let manualCheckRequested = false
+let presentationId = 0
 let packagedFeedEnabled: boolean | undefined
+let usesEnterpriseFeed = false
+let enterpriseBase: (() => string | undefined) | undefined
+let checkedFeed: string | undefined
+interface EnterpriseUpdateAccount {
+  snapshot(): { connected: boolean; base?: string }
+  subscribe(listener: (state: { connected: boolean; base?: string }) => void): () => void
+}
+let enterpriseAccount: EnterpriseUpdateAccount | undefined
+let unsubscribeEnterprise: (() => void) | undefined
 
 export function getUpdateStatus(): UpdateStatus {
-  return { ...status, locale: updateLocale?.() }
+  return { ...status, presentationId, locale: updateLocale?.(), downloadMode: 'in-app' }
 }
 
 export function registerUpdateHandlers(options: { locale?: () => 'en' | 'zh'; assertTrusted?: (event: IpcMainInvokeEvent) => void } = {}): void {
@@ -58,6 +70,18 @@ export function registerUpdateHandlers(options: { locale?: () => 'en' | 'zh'; as
     if (!options.assertTrusted) throw new Error('The update download handler requires a trusted main-window sender.')
     options.assertTrusted(event)
     return openUpdateDownload()
+  })
+  ipcMain.handle('updates:quit-and-install', event => {
+    if (!options.assertTrusted) throw new Error('The update install handler requires a trusted main-window sender.')
+    options.assertTrusted(event)
+    if (status.phase !== 'downloaded') throw new Error('No downloaded update is ready to install.')
+    assertCurrentFeed()
+    if (installQuitRequested) return
+    installQuitRequested = true
+    return autoUpdater.installDownloadedUpdate().catch(error => {
+      installQuitRequested = false
+      throw error
+    })
   })
   ipcMain.handle('updates:skip', (_event, version: unknown) => skipUpdate(version))
 }
@@ -81,7 +105,7 @@ function currentSkippedVersion(): string | undefined {
  * version they skipped.
  */
 export function skipUpdate(version: unknown): UpdateStatus {
-  if (openingDownload) return getUpdateStatus()
+  if (openingDownload || status.phase === 'downloaded') return getUpdateStatus()
   if (typeof version !== 'string' || !version) return getUpdateStatus()
   skippedVersion = version
   skipLoaded = true
@@ -90,8 +114,10 @@ export function skipUpdate(version: unknown): UpdateStatus {
   return getUpdateStatus()
 }
 
-export function startUpdateManager(): void {
+export function startUpdateManager(options: { enterpriseBase?: () => string | undefined; enterpriseAccount?: EnterpriseUpdateAccount } = {}): void {
   if (started) return
+  enterpriseAccount = options.enterpriseAccount
+  enterpriseBase = options.enterpriseBase ?? (() => enterpriseAccount?.snapshot().base)
   started = true
 
   if (!supportsUpdates()) {
@@ -103,19 +129,37 @@ export function startUpdateManager(): void {
   }
 
   updaterReady = (async () => {
-    const { BrowserUpdater } = await import('./browser-updater')
-    autoUpdater = new BrowserUpdater()
+    if (process.platform === 'win32') {
+      const { WindowsUpdater } = await import('./windows-updater')
+      autoUpdater = new WindowsUpdater()
+    } else {
+      const { MacUpdater } = await import('./mac-updater')
+      autoUpdater = new MacUpdater()
+    }
     configureUpdater()
   })().catch(error => transition({ type: 'error', message: errorMessage(error) }))
-  startupTimer = setTimeout(
-    () => void checkForUpdates(false, 'startup'),
-    UPDATE_STARTUP_DELAY_MS + Math.random() * UPDATE_STARTUP_JITTER_MS
-  )
+  if (usesEnterpriseFeed && enterpriseAccount) {
+    let connectedBase: string | undefined
+    const onAccountChange = (state: { connected: boolean; base?: string }): void => {
+      const nextBase = state.connected ? state.base : undefined
+      if (nextBase === connectedBase) return
+      connectedBase = nextBase
+      if (nextBase) void checkForUpdates(false, 'startup')
+    }
+    unsubscribeEnterprise = enterpriseAccount.subscribe(onAccountChange)
+    onAccountChange(enterpriseAccount.snapshot())
+  } else {
+    startupTimer = setTimeout(
+      () => void checkForUpdates(false, 'startup'),
+      UPDATE_STARTUP_DELAY_MS + Math.random() * UPDATE_STARTUP_JITTER_MS
+    )
+  }
   intervalTimer = setInterval(() => void checkForUpdates(), UPDATE_CHECK_INTERVAL_MS)
   powerMonitor.on('resume', checkAfterResume)
 }
 
 export async function checkForUpdates(manual = false, source: UpdateStatus['source'] = manual ? 'manual' : 'runtime'): Promise<UpdateStatus> {
+  if (manual || source === 'startup') presentationId += 1
   // Development builds never start this manager. Their menu/IPC entry points
   // must not initialize an updater against the production feed.
   if (!started || !supportsUpdates()) {
@@ -140,7 +184,26 @@ export async function checkForUpdates(manual = false, source: UpdateStatus['sour
     await checkPromise
     return getUpdateStatus()
   }
-  if (openingDownload || (!manual && status.phase === 'available')) {
+  // Wait for restored credentials or login before background checks. Manual
+  // checks remain available against the saved enterprise gateway address.
+  if (!manual && usesEnterpriseFeed && enterpriseAccount && !enterpriseAccount.snapshot().connected) {
+    return getUpdateStatus()
+  }
+  try {
+    if (usesEnterpriseFeed) {
+      const feed = enterpriseUpdateFeed(enterpriseBase?.())
+      if (feed !== checkedFeed) {
+        if (openingDownload) return getUpdateStatus()
+        autoUpdater.setFeedURL({ provider: 'generic', url: feed })
+        checkedFeed = feed
+        transition({ type: 'reset' })
+      }
+    }
+  } catch (error) {
+    transition({ type: 'error', message: errorMessage(error) }, manual)
+    return getUpdateStatus()
+  }
+  if (openingDownload || status.phase === 'downloaded' || (!manual && source !== 'startup' && status.phase === 'available')) {
     if (manual) {
       manualCheck = true
       transition({ type: 'present-manual' })
@@ -154,6 +217,7 @@ export async function checkForUpdates(manual = false, source: UpdateStatus['sour
   lastCheckedAt = Date.now()
   checkPromise = (async () => {
     await autoUpdater.checkForUpdates()
+    assertCurrentFeed()
   })()
   try {
     await checkPromise
@@ -166,17 +230,20 @@ export async function checkForUpdates(manual = false, source: UpdateStatus['sour
   return getUpdateStatus()
 }
 
-/** Open only the installer offered by the checked feed, after an explicit click. */
+/** Act only on the installer offered by the checked feed, after an explicit click. */
 export async function openUpdateDownload(): Promise<UpdateStatus> {
-  const canOpen = (): boolean => ['available', 'external-download'].includes(status.phase)
+  const canOpen = (): boolean => status.phase === 'available'
   if (!canOpen() || openingDownload) return getUpdateStatus()
   const expectedVersion = status.availableVersion
   if (checkPromise) await checkPromise
   if (!canOpen() || status.availableVersion !== expectedVersion || openingDownload) return getUpdateStatus()
   openingDownload = true
   try {
-    await autoUpdater.openDownload()
-    transition({ type: 'external-download' })
+    assertCurrentFeed()
+    transition({ type: 'downloading' })
+    await autoUpdater.downloadUpdate()
+    assertCurrentFeed()
+    transition({ type: 'downloaded' })
   } catch (error) {
     transition({ type: 'error', message: errorMessage(error) }, true)
   } finally {
@@ -186,6 +253,8 @@ export async function openUpdateDownload(): Promise<UpdateStatus> {
 }
 
 export function stopUpdateManager(): void {
+  unsubscribeEnterprise?.()
+  unsubscribeEnterprise = undefined
   if (startupTimer) clearTimeout(startupTimer)
   if (intervalTimer) clearInterval(intervalTimer)
   startupTimer = undefined
@@ -194,10 +263,9 @@ export function stopUpdateManager(): void {
 }
 
 function configureUpdater(): void {
-  // Feed checks never launch the browser or start an internal package download.
   autoUpdater.autoDownload = false
   autoUpdater.allowDowngrade = false
-  autoUpdater.autoInstallOnAppQuit = AUTO_INSTALL_ON_APP_QUIT
+  autoUpdater.autoInstallOnAppQuit = false
   autoUpdater.allowPrerelease = false
   autoUpdater.logger = {
     info: (...args: unknown[]) => console.info('[updater]', ...args),
@@ -215,14 +283,19 @@ function configureUpdater(): void {
       transition({ type: 'reset' })
       return
     }
-    // Offer metadata first; opening the browser requires an explicit user action.
     transition({ type: 'available', version: info.version, releaseNotes: normalizeReleaseNotes(info.releaseNotes) })
   })
   autoUpdater.on('update-not-available', () => {
     transition({ type: 'not-available' })
   })
+  autoUpdater.on('download-progress', (progress: unknown) => {
+    if (!openingDownload || status.phase !== 'downloading' || !progress || typeof progress !== 'object' ||
+        !('percent' in progress) || typeof progress.percent !== 'number' || !Number.isFinite(progress.percent)) return
+    transition({ type: 'download-progress', percent: progress.percent })
+  })
   autoUpdater.on('error', (error) => {
-    transition({ type: 'error', message: errorMessage(error) })
+    installQuitRequested = false
+    if (!openingDownload) transition({ type: 'error', message: errorMessage(error) })
   })
 }
 
@@ -247,12 +320,20 @@ function supportsUpdates(): boolean {
       const metadata: unknown = JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))
       packagedFeedEnabled = typeof metadata === 'object' && metadata !== null &&
         'dshDesktopUpdatesEnabled' in metadata && metadata.dshDesktopUpdatesEnabled === true
+      usesEnterpriseFeed = packagedFeedEnabled && typeof metadata === 'object' && metadata !== null &&
+        'dshDesktopUpdateSource' in metadata && metadata.dshDesktopUpdateSource === 'enterprise'
     } catch (error) {
       console.warn('[updater] Could not read packaged update policy; online updates disabled.', error)
       packagedFeedEnabled = false
     }
   }
   return packagedFeedEnabled
+}
+
+function assertCurrentFeed(): void {
+  if (usesEnterpriseFeed && enterpriseUpdateFeed(enterpriseBase?.()) !== checkedFeed) {
+    throw new Error('The enterprise login URL changed. Check for updates again before downloading or installing.')
+  }
 }
 
 function errorMessage(error: unknown): string {

@@ -48,20 +48,17 @@ async function icnsPngFrames(file: string) {
   return frames
 }
 
-describe('LUOKUI-AI brand assets', () => {
-  it('keeps the downloaded SVG artwork as the authoritative source', async () => {
-    const mark = await readFile(build('bisheng-logo-mark.svg'), 'utf8')
-    const horizontal = await readFile(build('bisheng-logo-horizontal.svg'), 'utf8')
+describe('TanTan-AI brand assets', () => {
+  it('keeps the supplied brand artwork as the authoritative source', async () => {
+    const mark = await readFile(build('brand-mark.svg'), 'utf8')
+    const inverse = await readFile(build('brand-mark-dark.svg'), 'utf8')
 
-    expect(mark).toContain('viewBox="0 0 2400 2400"')
-    expect(mark).toContain('<rect width="2400" height="2400" rx="360" fill="#000000"/>')
-    expect(mark).toContain('fill="#000000"')
-    expect(mark).not.toContain('#034FE5')
-    expect(mark.match(/<path /g)).toHaveLength(8)
-    expect(horizontal).toContain('viewBox="0 0 8220 2400"')
-    expect(horizontal).toContain('fill="#000000"')
-    expect(horizontal).not.toContain('#034FE5')
-    expect(await readFile(build('brand-mark.svg'), 'utf8')).toBe(mark)
+    expect(mark).toContain('<title>TanTan-AI</title>')
+    for (const stop of ['#009BC9', '#1375EE', '#184DCB', '#245BA7', '#102A56']) {
+      expect(mark).toContain(stop)
+    }
+    expect(inverse).toContain('<title>TanTan-AI</title>')
+    expect(inverse).toContain('<g fill="#FFFFFF">')
     expect(await readFile(build('logo-light.svg'), 'utf8')).toBe(mark)
   })
 
@@ -96,8 +93,9 @@ describe('LUOKUI-AI brand assets', () => {
 
   it('renders the supplied application artwork into the web and mobile icons', async () => {
     const source = await readFile(build('app-icon.svg'))
-    const darkSource = await readFile(build('app-icon-dark.svg'))
-    for (const [filename, size, artwork] of [['icon.png', 1024, source], ['logo-light.png', 240, source], ['logo-dark.png', 240, darkSource]] as const) {
+    const markLight = await readFile(build('brand-mark.svg'))
+    const markDark = await readFile(build('brand-mark-dark.svg'))
+    for (const [filename, size, artwork] of [['icon.png', 1024, source], ['logo-light.png', 240, markLight], ['logo-dark.png', 240, markDark]] as const) {
       const actual = await sharp(build(filename)).ensureAlpha().raw().toBuffer()
       const expected = await sharp(artwork).resize(size, size).ensureAlpha().raw().toBuffer()
       expect(actual.equals(expected)).toBe(true)
@@ -112,16 +110,16 @@ describe('LUOKUI-AI brand assets', () => {
 
   it('uses a macOS safe area without shrinking full-bleed web artwork', async () => {
     await expect(alphaBounds(build('app-icon.png'))).resolves.toEqual({
-      left: 106,
-      top: 106,
-      right: 917,
-      bottom: 917
+      left: 100,
+      top: 100,
+      right: 923,
+      bottom: 923
     })
     await expect(alphaBounds(build('icon.png'))).resolves.toEqual({
-      left: 8,
-      top: 8,
-      right: 1015,
-      bottom: 1015
+      left: 0,
+      top: 0,
+      right: 1023,
+      bottom: 1023
     })
   })
 
@@ -166,9 +164,9 @@ describe('LUOKUI-AI brand assets', () => {
   it('uses the bundled prototype mark and bilingual startup status', async () => {
     const splash = await readFile(build('splash.html'), 'utf8')
 
-    expect(splash).toContain('Starting LUOKUI-AI')
+    expect(splash).toContain('Starting TanTan-AI')
     expect(splash).toContain('First launch may take a moment.')
-    expect(splash).toContain('正在启动 LUOKUI-AI')
+    expect(splash).toContain('正在启动 TanTan-AI')
     expect(splash).toContain('首次启动可能需要一点时间。')
     expect(splash).toContain('data-platform="windows"')
     expect(splash).toContain("data-theme='dark'")

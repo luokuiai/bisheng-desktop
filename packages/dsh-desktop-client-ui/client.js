@@ -168,20 +168,6 @@ window.__ModuleLoader__.load({
       }) : fallback
     }
 
-    function subscribeWorkspaceToolbar(listener) {
-      document.addEventListener('luokui:workspace-right-sidebar-slot-ready', listener)
-      return () => document.removeEventListener('luokui:workspace-right-sidebar-slot-ready', listener)
-    }
-
-    function workspaceSessionToolbar() {
-      return document.querySelector('[data-workspace-session-toolbar]')
-    }
-
-    function WorkSessionToolbar({ row }) {
-      const toolbar = React.useSyncExternalStore(subscribeWorkspaceToolbar, workspaceSessionToolbar)
-      return toolbar ? require('react-dom').createPortal(row, toolbar) : row
-    }
-
     function ConversationBrandTitle({ navigation, services, t }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
       const showArt = state.workspacePath === '/chat' && state.mode === 'work' && !state.panelOpen && Boolean(services)
@@ -517,10 +503,10 @@ window.__ModuleLoader__.load({
     const MODES_COPY = {
       zh: { ...WORK_CONVERSATION_COPY.zh,  workspaceImagePrompt: '请生成图像：{prompt}', workspaceAgentsUnavailable: '请先在插件管理中启用 Bot。', workspaceLoading: '正在打开工作台…', workspaceFailed: '工作台页面加载失败。', workspaceRetry: '重新加载', welcomeMessage: '来一起创造', welcome: '欢迎来到', newConversation: '新建对话', navigation: '导航', moreNavigation: '更多', recent: '对话', projects: '工作区', all: '所有会话', results: '搜索结果', cloud: '云端聊天', local: '本地工作', recentEmpty: '暂无最近会话', recentSearchEmpty: '当前列表没有匹配的会话', chat: '聊天', work: '工作', label: '聊天与工作', loading: '正在连接企业聊天…', error: '企业聊天连接失败，请重试', retry: '重新连接', refresh: '刷新聊天记录', historyLoading: '正在加载聊天记录…', historyError: '加载失败，点击重试', empty: '暂无聊天记录', more: '加载更多', newChat: '新聊天', signIn: '登录企业账号', signInTitle: '登录后使用聊天', signInDescription: '聊天由企业平台提供。登录后，即可使用平台中的模型和对话记录。', continueWork: '继续使用工作', close: '关闭', justNow: '刚刚',
         reorderNavigation: '调整顺序', navigationOrderDescription: '拖动调整顺序，前 5 个显示在侧栏，其余放入“更多”。也可以使用上移、下移按钮。', navigationMoveUp: '上移', navigationMoveDown: '下移', navigationDirect: '侧栏', navigationOverflow: '更多', navigationOrderSave: '保存', navigationOrderCancel: '取消', navigationOrderError: '保存顺序失败，请重试。',
-        multiAgentCollaboration: 'Bot', botBack: '返回', botBackToAgent: '返回经典 Agent 界面', hostedAppBack: '返回应用中心', hostedAppBackToSquare: '返回应用广场', hostedAppLoading: '正在打开应用…', hostedAppError: '应用加载失败。', hostedAppActionError: '操作失败，请重试。', hostedAppRetry: '重试' },
+        multiAgentCollaboration: 'Bot', botBack: '返回', botBackToAgent: '返回经典 Agent 界面', hostedAppBack: '返回应用中心', hostedAppBackToSquare: '返回应用广场', hostedFileBack: '返回知识空间', hostedAppLoading: '正在打开应用…', hostedFileLoading: '正在打开文件…', hostedAppError: '应用加载失败。', hostedFileError: '文件加载失败。', hostedAppActionError: '操作失败，请重试。', hostedAppRetry: '重试' },
       en: { ...WORK_CONVERSATION_COPY.en,  workspaceImagePrompt: 'Generate an image: {prompt}', workspaceAgentsUnavailable: 'Enable Bot in Plugins first.', workspaceLoading: 'Opening workspace…', workspaceFailed: 'Could not load the workspace.', workspaceRetry: 'Reload', welcomeMessage: "Let's Create Together", welcome: 'Welcome', newConversation: 'New conversation', navigation: 'Navigation', moreNavigation: 'More', recent: 'Conversations', projects: 'Workspaces', all: 'All conversations', results: 'Search results', cloud: 'Cloud chat', local: 'Local work', recentEmpty: 'No recent conversations', recentSearchEmpty: 'No matches in the current list', chat: 'Chat', work: 'Work', label: 'Chat and Work', loading: 'Connecting to enterprise Chat…', error: 'Could not connect to enterprise Chat. Try again.', retry: 'Reconnect', refresh: 'Refresh Chat history', historyLoading: 'Loading history…', historyError: 'Loading failed. Retry', empty: 'No chats yet', more: 'Load more', newChat: 'New chat', signIn: 'Sign in to your enterprise account', signInTitle: 'Sign in to use Chat', signInDescription: 'Chat is provided by your enterprise platform. Sign in to use its models and conversations.', continueWork: 'Continue in Work', close: 'Close', justNow: 'Now',
         reorderNavigation: 'Reorder navigation', navigationOrderDescription: 'Drag to reorder. The first 5 appear in the sidebar; the rest appear under More. You can also use the Move up and Move down buttons.', navigationMoveUp: 'Move up', navigationMoveDown: 'Move down', navigationDirect: 'Sidebar', navigationOverflow: 'More', navigationOrderSave: 'Save', navigationOrderCancel: 'Cancel', navigationOrderError: 'Could not save the order. Try again.',
-        multiAgentCollaboration: 'Bot', botBack: 'Back', botBackToAgent: 'Back to classic Agent', hostedAppBack: 'Back to App Center', hostedAppBackToSquare: 'Back to Discover', hostedAppLoading: 'Opening app…', hostedAppError: 'Could not load the app.', hostedAppActionError: 'The action failed. Try again.', hostedAppRetry: 'Retry' }
+        multiAgentCollaboration: 'Bot', botBack: 'Back', botBackToAgent: 'Back to classic Agent', hostedAppBack: 'Back to App Center', hostedAppBackToSquare: 'Back to Discover', hostedFileBack: 'Back to knowledge space', hostedAppLoading: 'Opening app…', hostedFileLoading: 'Opening file…', hostedAppError: 'Could not load the app.', hostedFileError: 'Could not load the file.', hostedAppActionError: 'The action failed. Try again.', hostedAppRetry: 'Retry' }
     }
     /**
      * Host tokens the embedded enterprise document reuses. It cannot read the host's CSS, so the
@@ -647,7 +633,27 @@ window.__ModuleLoader__.load({
       let active = false, revision = 0, historyRequest = 0, historyDirty = false
       let pendingRemoteId
       let resumeChatAfterSignIn = false
-      const publish = (patch) => { value = { ...value, ...patch }; listeners.forEach(fn => fn()) }
+      const publish = (patch) => {
+        const keys = Object.keys(patch)
+        if (keys.length === 0 || keys.every(key => Object.is(value[key], patch[key]))) return
+        const next = { ...value, ...patch }
+        const routeChanged = next.mode !== value.mode || next.workspacePath !== value.workspacePath ||
+          next.remotePageId !== value.remotePageId || next.pageId !== value.pageId ||
+          next.panelOpen !== value.panelOpen || next.activePanelId !== value.activePanelId ||
+          next.conversationId !== value.conversationId || next.settingsOpen !== value.settingsOpen ||
+          next.signInPromptOpen !== value.signInPromptOpen || next.approvalsOpen !== value.approvalsOpen ||
+          next.accountDialogOpen !== value.accountDialogOpen ||
+          next.settingsSurface?.token !== value.settingsSurface?.token ||
+          next.hostedApp?.slug !== value.hostedApp?.slug
+        // Non-modal overlays are portaled to body and outlive the panel they
+        // belong to. Close them before a route or workspace switch hides the
+        // trigger, including switches driven by native menus or the embedded view.
+        if (routeChanged && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('luokui:close-transient-overlays', { detail: { source: 'desktop-navigation' } }))
+        }
+        value = next
+        listeners.forEach(fn => fn())
+      }
       const currentWorkSession = list => Object.values(list.byId).find(row => (row.retainedBy.mainView ?? 0) > 0)
       const isBlankWorkSession = (current, live) => live
         ? live.blank && live.pendingSubmissions.length === 0 && !live.running && !live.awaitingFirstTurn
@@ -1172,12 +1178,13 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           ? renderLocal(item)
           : React.createElement(CloudHistoryRow, { key: item.key, item, selected: state.mode === 'chat' && !state.pageId && state.conversationId === item.id, navigation, t, deleteText, workspace: state.workspacePath === '/chat' }))))
     }
+    const historyDateFormatter = new Intl.DateTimeFormat(undefined, { month: 'numeric', day: 'numeric' })
     function historyTime(date, t) {
       const time = new Date(date).getTime()
       if (!Number.isFinite(time)) return ''
       const elapsed = Date.now() - time
       if (elapsed >= 0 && elapsed < 60000) return t('justNow')
-      return new Date(time).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' })
+      return historyDateFormatter.format(time)
     }
     /**
      * Modal surfaces take over the content area. Sidebar menus and tooltips
@@ -1189,8 +1196,12 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       const botDialog = '.bt-pane > :is(.bt-newchat, .bt-create)[role="dialog"]'
       const dialogSelector = `[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"], dialog[open], ${botDialog}`
       // Some Harness builds bundle HoverCard before the marker patch is applied.
-      const hoverCard = ':is([data-dsh-hover-card], [style*="--dsh-hover-preview-fade:"])'
-      const floatingSelector = `body > :is([role="menu"], [role="tooltip"][data-portal], ${hoverCard}), :is([data-dsh-sidebar-root], .bt-leftcol) [role="tooltip"]`
+      const isBodyFloating = element => element.nodeType === 1 && element.id !== 'root' && !element.matches('.dshAccountMenu') && (
+        element.matches('[role="menu"], [role="tooltip"][data-portal], [data-dsh-hover-card]') ||
+        Boolean(element.style?.getPropertyValue('--dsh-hover-preview-fade'))
+      )
+      const sidebarTooltipSelector = ':is([data-dsh-sidebar-root], .bt-leftcol) [role="tooltip"]'
+      const overlayCandidateSelector = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal], [role="menu"], [role="tooltip"], [data-dsh-hover-card]'
       const offsetProperty = '--dsh-sidebar-overlay-offset'
       const verticalOffsetProperty = '--dsh-sidebar-overlay-offset-y'
       const offsets = new Map()
@@ -1205,7 +1216,11 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       const fit = () => {
         let right = bounds?.x ?? 0
         let railHint
-        const floating = bounds ? [...document.querySelectorAll(floatingSelector)] : []
+        // The account menu overlays the page instead of drawing beside it.
+        const floating = bounds ? [
+          ...[...document.body.children].filter(isBodyFloating),
+          ...document.querySelectorAll(sidebarTooltipSelector)
+        ] : []
         for (const element of offsets.keys()) {
           if (floating.includes(element)) continue
           element.style.removeProperty(offsetProperty)
@@ -1218,15 +1233,32 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           const previous = offsets.get(element) ?? { x: 0, y: 0 }
           // The global rail hint is painted above an overlapping native view.
           // Leave its anchor position and the document's viewport intact.
-          const label = element.querySelector('[data-workspace-rail-hint]')
-          if (label) {
-            offsets.set(element, previous)
+           const label = element.querySelector('[data-workspace-rail-hint]')
+            if (label) {
+             offsets.set(element, previous)
             if (element.checkVisibility({ checkVisibilityCSS: true })) {
               const rect = element.getBoundingClientRect()
               const text = label.textContent.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 120)
               if (text && rect.width > 0 && rect.width <= 512 && rect.height > 0 && rect.height <= 64 && rect.right > bounds.x &&
                   rect.bottom > bounds.y && rect.top < bounds.y + bounds.height) {
-                railHint = { text, bounds: { x: Math.max(0, rect.x), y: Math.max(0, rect.y), width: rect.width, height: rect.height } }
+                // The hint is painted by a native window above the embedded view.
+                // Give it the bar geometry beside the collapsed rail: a wide pill
+                // with small corners rather than the tooltip's text box.
+                const rail = document.querySelector('.dshWorkspaceRail:not([aria-hidden=true])')
+                const hovered = [...document.querySelectorAll('.dshWorkspaceRail [data-workspace-route]')]
+                  .find(entry => (entry.getAttribute('aria-label') || '').trim() === text)
+                const anchor = hovered ? hovered.getBoundingClientRect() : undefined
+                const railRight = rail ? rail.getBoundingClientRect().right : rect.x
+                const width = Math.min(240, Math.max(120, 32 + text.length * 14))
+                const height = 33
+                 railHint = {
+                   text,
+                   bounds: {
+                     x: Math.round(Math.min(Math.max(0, anchor ? anchor.right : railRight + 8), Math.max(0, innerWidth - width - 8))),
+                     y: Math.round(Math.min(Math.max(0, anchor ? anchor.top : rect.y + rect.height / 2 - height / 2), Math.max(0, innerHeight - height - 8))),
+                     width, height
+                   }
+                 }
               }
             }
             continue
@@ -1250,7 +1282,8 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
                   offset = Math.min(0, Math.max(12 - left, Math.floor(availableRight - end)))
                 }
                 const wideSidebar = bounds.wideSidebar
-                if (wideSidebar && element.matches(hoverCard) && left >= wideSidebar.right - 8 &&
+                const isHoverCard = element.hasAttribute('data-dsh-hover-card') || Boolean(element.style?.getPropertyValue('--dsh-hover-preview-fade'))
+                if (wideSidebar && isHoverCard && left >= wideSidebar.right - 8 &&
                     left <= wideSidebar.right + 32 && rect.width <= wideSidebar.width - 16) {
                   offset = Math.floor(wideSidebar.right - 8 - end)
                   // Moving a row preview below the anchor keeps the hovered row hittable.
@@ -1290,8 +1323,24 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           refresh()
         })
       }
+      const nodeAffectsOverlays = node => node?.nodeType === 1 && (
+        isBodyFloating(node) || node.matches(overlayCandidateSelector) || node.querySelector(overlayCandidateSelector) !== null
+      )
+      const recordAffectsOverlays = record => {
+        if (modals.length > 0 || offsets.size > 0) return true
+        if (record.target === document.body || record.target?.parentElement === document.body) return true
+        if (record.type === 'childList') {
+          for (const node of record.addedNodes) if (nodeAffectsOverlays(node)) return true
+          for (const node of record.removedNodes) if (nodeAffectsOverlays(node)) return true
+          return false
+        }
+        return nodeAffectsOverlays(record.target)
+      }
       const sizes = new ResizeObserver(schedule)
-      const body = new MutationObserver(schedule)
+      const body = new MutationObserver(records => {
+        if (document.hidden) return
+        if (records.some(recordAffectsOverlays)) schedule()
+      })
       body.observe(document.body, {
         childList: true,
         subtree: true,
@@ -1329,15 +1378,18 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         try { await action(); setCommand('idle') }
         catch { setCommand('error') }
       }
-      const backLabel = /^\/(?:square|apps\/explore)(?:\/|$)/u.test(sourcePath ?? '') ? 'hostedAppBackToSquare' : 'hostedAppBack'
+      const file = app.kind === 'knowledge-file'
+      const backLabel = file || /^\/knowledge\/space(?:\/|$)/u.test(sourcePath ?? '') ? 'hostedFileBack' : /^\/(?:square|apps\/explore)(?:\/|$)/u.test(sourcePath ?? '') ? 'hostedAppBackToSquare' : 'hostedAppBack'
       return React.createElement(React.Fragment, null,
         React.createElement('header', { className: 'dshHostedAppHeader' },
-          React.createElement(Button, { type: 'button', variant: 'outline', disabled: command === 'pending', onClick: () => { void run(() => window.dshEnterpriseChat.closeHostedApp()) } }, t(backLabel)),
+          React.createElement('button', { className: 'dshHostedAppBack', type: 'button', disabled: command === 'pending', onClick: () => { void run(() => window.dshEnterpriseChat.closeHostedApp()) } },
+            React.createElement(IconChevronLeftOutlineRegular, { size: 16, 'aria-hidden': true }),
+            React.createElement('span', null, t(backLabel))),
           command === 'error' && React.createElement('span', { role: 'alert' }, t('hostedAppActionError'))),
         React.createElement('div', { ref: seat, className: 'dshModeBody' },
-          app.phase === 'loading' && React.createElement('div', { className: 'dshChatStatus', role: 'status' }, t('hostedAppLoading')),
+          app.phase === 'loading' && React.createElement('div', { className: 'dshChatStatus', role: 'status' }, t(file ? 'hostedFileLoading' : 'hostedAppLoading')),
           app.phase === 'error' && React.createElement('div', { className: 'dshChatStatus' },
-            React.createElement('p', { role: 'alert' }, t('hostedAppError')),
+            React.createElement('p', { role: 'alert' }, t(file ? 'hostedFileError' : 'hostedAppError')),
             React.createElement(Button, { type: 'button', variant: 'outline', disabled: command === 'pending', onClick: () => { void run(() => window.dshEnterpriseChat.retryHostedApp()) } }, t('hostedAppRetry')))))
     }
 
@@ -1588,6 +1640,10 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           const chatVisible = nativeChat && !modalPresent && !safeModePageOpen && !hostOverlayOpen && botSidebarMode !== 'drawer'
           const remotePageVisible = remotePage && !modalPresent && !safeModePageOpen && !hostOverlayOpen && botSidebarMode !== 'drawer'
           const settingsVisible = remote && !hostOverlayOpen && state.connected && remote.bounds.width > 0 && remote.bounds.height > 0
+          // The account menu is host DOM above the native view. Capture the page
+          // under it instead of narrowing the viewport, which reflows the page.
+          const accountMenuOpen = state.phase === 'ready' && (nativeChat || remotePage) &&
+            [...document.querySelectorAll('body > .dshAccountMenu')].some(menu => menu.checkVisibility({ checkVisibilityCSS: true }))
           const wideSidebar = chatVisible && document.querySelector('[data-dsh-sidebar-root][data-dsh-sidebar-wide="true"]')?.getBoundingClientRect()
           const overlayBounds = settingsVisible ? remote.bounds
             : chatVisible ? { x: Math.max(baseX, previewRight), y, height, wideSidebar }
@@ -1608,6 +1664,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
               ? { showNavigationToggle: true } : {}),
             ...(railHint ? { railHint } : {}),
             ...(modalPresent && !safeModePageOpen && (nativeChat || remotePage) ? { backdrop: true } : {}),
+            ...(accountMenuOpen && !modalPresent && !safeModePageOpen ? { backdrop: true } : {}),
             ...(remote ? { settings: remote.section } : {}),
             ...(palette ? { palette } : {}),
             ...(workspaceCard ? { workspaceCard } : {}),
@@ -1674,12 +1731,19 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         }
         const railMount = new MutationObserver(records => {
           const affectsRail = node => node.nodeType === 1 && (node.matches(railSelector) || node.querySelector(railSelector))
-          if (records.some(record => [...record.addedNodes, ...record.removedNodes].some(affectsRail))) {
+          if (records.some(record => !workSeat.current?.contains(record.target) && [...record.addedNodes, ...record.removedNodes].some(affectsRail))) {
             syncRails()
             present()
           }
         })
         railMount.observe(document.body, { childList: true, subtree: true })
+        // The account menu portals on open and unmounts on close.
+        const accountMenuMount = new MutationObserver(records => {
+          const affectsMenu = node => node.nodeType === 1 &&
+            (node.matches('.dshAccountMenu') || node.querySelector('.dshAccountMenu') !== null)
+          if (records.some(record => [...record.addedNodes, ...record.removedNodes].some(affectsMenu))) present()
+        })
+        accountMenuMount.observe(document.body, { childList: true })
         syncRails()
         if (modes) resize.observe(modes)
         if (panel.current) resize.observe(panel.current)
@@ -1712,6 +1776,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         return () => {
           modes?.removeAttribute('data-workspace-narrow-dock')
           railMount.disconnect()
+          accountMenuMount.disconnect()
           sidebarPreviewColumn?.removeEventListener('transitionrun', onPreviewMotion)
           for (const rail of rails) observeRailMotion(rail, false)
           if (railFrame !== null) cancelAnimationFrame(railFrame)
@@ -2304,7 +2369,13 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           .dshChatSignInActions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
           .dshChatStatus{margin:auto;text-align:center;font-size:14px;color:var(--dsw-alias-label-secondary)}
           .dshChatStatus button{font:inherit;color:inherit;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:8px 16px;cursor:pointer}
-          .dshHostedAppHeader{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:8px 16px;padding-inline-start:calc(16px + var(--dsh-hosted-start-offset, 0px));border-bottom:1px solid var(--dsw-alias-border-l2)}
+          .dshHostedAppHeader{display:flex;align-items:center;flex-wrap:wrap;gap:12px;min-block-size:var(--dsh-workspace-bar);box-sizing:border-box;padding:8px 16px;padding-inline-start:calc(16px + var(--dsh-hosted-start-offset, 0px));border-bottom:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);-webkit-app-region:drag}
+          .dshHostedAppHeader > *{-webkit-app-region:no-drag}
+          .dshHostedAppBack{display:inline-flex;align-items:center;gap:4px;padding:4px 0;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:bold;font-size:var(--dsh-module-title);cursor:pointer}
+          .dshHostedAppBack:hover{color:var(--dsw-alias-label-primary)}
+          .dshHostedAppBack:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:3px;border-radius:4px}
+          .dshHostedAppBack:disabled{cursor:default;opacity:.6}
+          html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-nav-density=compact] .dshHostedAppHeader{padding-inline-start:calc(var(--dsh-workspace-compact-nav-width) - 28px)}
         `
         document.head.appendChild(style)
         return () => style.remove()
@@ -2325,9 +2396,6 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         name: 'conversation.input.model.picker', id: 'desktop-work-model-picker',
         inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS) })
       }, WorkModelPickerSeat))
-      ctx.slots.inject('conversation.session.header.toolbar', () => ctx.slots.register({
-        name: 'conversation.session.header.toolbar', id: 'desktop-work-session-toolbar'
-      }, WorkSessionToolbar))
       ctx.slots.inject('sidebar.workspaces.title', () => ctx.slots.register({ name: 'sidebar.workspaces.title', inject: () => ({ t: ctx.locale.bind(MODES_NS) }) }, ({ flat, t }) => t(flat ? 'all' : 'projects')))
       ctx.slots.inject('desktop.mode.content', () => ctx.slots.register({ name: 'desktop.mode.content', id: 'desktop-chat-work', inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS), locale: ctx.locale, slots: ctx.slots, shortcuts: ctx.get?.('shortcuts'), botSidebarText: ctx.locale.bind(BOT_SIDEBAR_NS) }) }, DesktopModeSeat))
       ctx.slots.inject('sidebar.workspaces.collection', () => ctx.slots.register({ name: 'sidebar.workspaces.collection', id: 'desktop-shared-collection', inject: () => ({ navigation, botNavigation, t: ctx.locale.bind(MODES_NS), deleteText: ctx.locale.bind(CLOUD_DELETE_NS) }) }, SharedCollection))
@@ -2736,6 +2804,933 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       })
     }
 
+    const DELIVERABLE_NS = 'desktop-work-deliverable-save'
+    const DELIVERABLE_COPY = {
+      zh: {
+        action: '保存到知识空间', title: '保存到知识空间', subtitle: '把本次 Work 任务中已交付的文件保存到企业知识空间。',
+        files: '待保存文件', filesCount: '{count} 个文件', checking: '正在检查保存能力…', preparing: '正在准备保存提案…',
+        toolPreparing: '正在准备保存提案…', toolReady: '保存提案已生成，请在确认弹窗中完成保存。', toolFailed: '无法准备保存提案。', invalidResult: '保存提案数据不完整，请重新发起。',
+        selectSpace: '目标知识空间', selectSpacePlaceholder: '请选择知识空间', searchPlaceholder: '搜索知识空间', search: '搜索', clearSearch: '清除搜索',
+        loadingSpaces: '正在加载可写知识空间…', noSpaces: '没有可用的可写知识空间。', spacesFailed: '知识空间加载失败。', retrySpaces: '重试加载',
+        rootNote: '文件将保存到所选空间的根目录。', renameNote: '遇到同名文件时会自动添加序号，不覆盖已有文件。',
+        orphanNote: '注册失败时，服务端可能保留临时上传文件。', hintMissing: '没有找到名称匹配的知识空间，请手动选择。',
+        hintAmbiguous: '有多个知识空间名称匹配，请手动选择。', spaceUnavailable: '目标知识空间已不可用，请重新选择。',
+        confirm: '确认保存', cancel: '取消', close: '关闭', retry: '重试', restart: '重新发起保存', cancelSave: '取消保存',
+        pending: '等待保存', uploading: '正在上传', registering: '正在注册', saved: '已保存', pendingApproval: '待审批',
+        failed: '保存失败', cancelled: '已取消', saving: '正在保存…', savedCount: '已保存 {count} 个文件',
+        parsePending: '待解析', parsing: '解析中', parsed: '解析完成', parseUnknown: '解析状态未知',
+        presentUnavailable: '当前 Work 会话没有提供交付物工具，无法保存文件。',
+        surfaceUnavailable: '请在此 Work 会话中打开保存入口后再试。',
+        accountUnavailable: '请先连接企业账号，再保存到知识空间。',
+        noFiles: '没有可保存的已交付文件。', spaceRequired: '请选择目标知识空间。',
+        stale: '此确认卡已被新的保存提案替换，请使用最新确认卡。', expired: '此保存提案已过期，请重新发起。',
+        changed: '文件在确认后发生变化，请重新发起保存。', busy: '此 Work 任务已有保存操作，请等待完成。',
+        duplicateName: '同名文件过多，请重命名后再保存。',
+        contentExists: '该文件内容已存在于知识空间，无需重复上传。',
+        leaseLost: 'Work 会话保存许可已失效，请重新打开后重试。',
+        resultIncomplete: '保存结果提前结束；未返回结果的文件不会显示为成功。',
+        dismissed: '已取消保存。', spaceLimit: '空间列表达到上限，请搜索缩小范围。'
+      },
+      en: {
+        action: 'Save to knowledge space', title: 'Save to knowledge space', subtitle: 'Save files delivered in this Work task to an enterprise knowledge space.',
+        files: 'Files to save', filesCount: '{count} files', checking: 'Checking save availability…', preparing: 'Preparing save proposal…',
+        toolPreparing: 'Preparing save proposal…', toolReady: 'The save proposal is ready. Finish saving in the confirmation dialog.', toolFailed: 'The save proposal could not be prepared.', invalidResult: 'The save proposal is incomplete. Start again.',
+        selectSpace: 'Target knowledge space', selectSpacePlaceholder: 'Choose a knowledge space', searchPlaceholder: 'Search knowledge spaces', search: 'Search', clearSearch: 'Clear search',
+        loadingSpaces: 'Loading writable knowledge spaces…', noSpaces: 'No writable knowledge spaces are available.', spacesFailed: 'Knowledge spaces could not be loaded.', retrySpaces: 'Retry',
+        rootNote: 'Files are saved to the root of the selected space.', renameNote: 'Same-name files get a numeric suffix; existing files are not overwritten.',
+        orphanNote: 'If registration fails, the service may keep temporary uploaded files.', hintMissing: 'No knowledge space matches that name. Choose one manually.',
+        hintAmbiguous: 'More than one knowledge space matches that name. Choose one manually.', spaceUnavailable: 'The target knowledge space is no longer available. Choose another.',
+        confirm: 'Save', cancel: 'Cancel', close: 'Close', retry: 'Retry', restart: 'Start a new save', cancelSave: 'Cancel save',
+        pending: 'Waiting', uploading: 'Uploading', registering: 'Registering', saved: 'Saved', pendingApproval: 'Pending approval',
+        failed: 'Save failed', cancelled: 'Cancelled', saving: 'Saving…', savedCount: '{count} files saved',
+        parsePending: 'Pending parsing', parsing: 'Parsing', parsed: 'Parsed', parseUnknown: 'Parse status unknown',
+        presentUnavailable: 'This Work task does not provide deliverable tools, so files cannot be saved.',
+        surfaceUnavailable: 'Open this save action from its Work task and try again.',
+        accountUnavailable: 'Connect your enterprise account before saving to a knowledge space.',
+        noFiles: 'There are no delivered files to save.', spaceRequired: 'Choose a target knowledge space.',
+        stale: 'A newer save proposal replaced this card. Use the newest confirmation card.', expired: 'This save proposal expired. Start again.',
+        changed: 'A file changed after confirmation. Start the save again.', busy: 'Another save is running in this Work task. Wait for it to finish.',
+        duplicateName: 'Too many files share this name. Rename the file and save again.',
+        contentExists: 'This file already exists in the knowledge space.',
+        leaseLost: 'The Work save permission expired. Reopen the task and try again.',
+        resultIncomplete: 'The save result ended early; files without a result are not shown as saved.',
+        dismissed: 'Save cancelled.', spaceLimit: 'The space list reached its limit. Search to narrow it down.'
+      }
+    }
+
+    function workDeliverableErrorCopy(code, fallback, t) {
+      switch (code) {
+        case 'SURFACE_REQUIRED':
+        case 'SURFACE_EXPIRED': return t('surfaceUnavailable')
+        case 'ACCOUNT_CHANGED': return t('accountUnavailable')
+        case 'PRESENT_UNAVAILABLE': return t('presentUnavailable')
+        case 'PROPOSAL_EXPIRED': return t('expired')
+        case 'PROPOSAL_REPLACED':
+        case 'PROPOSAL_NOT_FOUND': return t('stale')
+        case 'FILE_CHANGED': return t('changed')
+        case 'SPACE_NOT_FOUND':
+        case 'SPACE_NOT_WRITABLE': return t('spaceUnavailable')
+        case 'BUSY': return t('busy')
+        case 'DUPLICATE_NAME': return t('duplicateName')
+        case 'CONTENT_EXISTS': return t('contentExists')
+        case 'CANCELLED': return t('cancelled')
+        default: return fallback
+      }
+    }
+
+    function workDeliverableFailure(code, message) {
+      return Object.assign(new Error(message), { code })
+    }
+
+    function selectWorkDeliverableSurfaceSession({ navigation, sessionList, liveFor } = {}) {
+      if (navigation?.mode !== 'work') return undefined
+      if (navigation.workspacePath !== '/chat') return undefined
+      if (navigation.nativeWork !== true) return undefined
+      if (navigation.panelOpen !== false) return undefined
+      if (navigation.workspaceNative === true) return undefined
+      if (navigation.remotePageId) return undefined
+      if (navigation.hostedApp) return undefined
+      if (!navigation.connected) return undefined
+      const rows = Object.values(sessionList?.byId ?? {})
+      const mainViewSessions = rows.filter(row => (row?.retainedBy?.mainView ?? 0) > 0)
+      if (mainViewSessions.length !== 1) return undefined
+      const current = mainViewSessions[0]
+      if (typeof current?.id !== 'string' || !current.id) return undefined
+      const live = liveFor?.(current.id)
+      if (!live) return undefined
+      if (live.id !== undefined && live.id !== current.id) return undefined
+      const header = live.header ?? current.header
+      if ((header?.delegationDepth ?? 0) !== 0) return undefined
+      return current.id
+    }
+
+    function createWorkDeliverableSurface(navigation, sessions) {
+      const hasWindow = typeof window !== 'undefined'
+      const hasDocument = typeof document !== 'undefined'
+      const canListenWindow = hasWindow && typeof window.addEventListener === 'function'
+      const canListenDocument = hasDocument && typeof document.addEventListener === 'function'
+      const bridge = hasWindow ? window.dshWorkDeliverableSurface : undefined
+      const idle = { phase: 'idle', sessionId: undefined, token: undefined, leaseId: undefined, expiresAt: undefined, error: undefined }
+      let value = idle
+      const listeners = new Set()
+      let generation = 0
+      let retryTimer
+      let renewTimer
+      let disposed = false
+      const publish = patch => {
+        value = { ...value, ...patch }
+        for (const listener of listeners) listener()
+      }
+      const eligibleSession = () => {
+        if (typeof navigation?.snapshot !== 'function') return undefined
+        const sessionList = sessions?.list?.getSnapshot?.()
+        if (!sessionList) return undefined
+        return selectWorkDeliverableSurfaceSession({
+          navigation: navigation.snapshot(),
+          sessionList,
+          liveFor: id => sessions?.binding?.(id)?.session?.getSnapshot?.()
+        })
+      }
+      const detach = token => {
+        if (!token || !bridge?.detach) return
+        void bridge.detach(token).catch(() => undefined)
+      }
+      const clearTimers = () => {
+        clearTimeout(retryTimer)
+        clearTimeout(renewTimer)
+        retryTimer = undefined
+        renewTimer = undefined
+      }
+      const scheduleRenew = () => {
+        clearTimeout(renewTimer)
+        renewTimer = setTimeout(() => { void renew() }, 10 * 60 * 1000)
+      }
+      const renew = async () => {
+        clearTimeout(renewTimer)
+        if (disposed || value.phase !== 'active' || !value.token) return
+        const request = generation
+        try {
+          const lease = await bridge.renew(value.token, value.sessionId)
+          if (request !== generation) return
+          publish({ token: lease.token, leaseId: lease.leaseId, expiresAt: lease.expiresAt, error: undefined })
+          scheduleRenew()
+        } catch {
+          if (request !== generation) return
+          const old = value.token
+          const id = value.sessionId
+          publish({ phase: 'idle', sessionId: id, token: undefined, leaseId: undefined, expiresAt: undefined })
+          detach(old)
+          void reconcile()
+        }
+      }
+      const reconcile = async () => {
+        if (disposed) return
+        if (!bridge?.attach) {
+          publish({ phase: 'unavailable', token: undefined, leaseId: undefined, expiresAt: undefined, error: undefined })
+          return
+        }
+        const id = eligibleSession()
+        if (!id) {
+          const old = value.token
+          generation += 1
+          clearTimers()
+          if (old) detach(old)
+          publish({ ...idle })
+          return
+        }
+        if (value.sessionId === id && (value.phase === 'active' || value.phase === 'attaching')) return
+        const request = ++generation
+        const old = value.token
+        clearTimers()
+        if (old) detach(old)
+        publish({ phase: 'attaching', sessionId: id, token: undefined, leaseId: undefined, expiresAt: undefined, error: undefined })
+        try {
+          const lease = await bridge.attach(id)
+          if (request !== generation || eligibleSession() !== id) {
+            detach(lease.token)
+            return
+          }
+          publish({ phase: 'active', sessionId: id, token: lease.token, leaseId: lease.leaseId, expiresAt: lease.expiresAt, error: undefined })
+          scheduleRenew()
+        } catch (error) {
+          if (request !== generation) return
+          publish({ phase: 'error', sessionId: id, token: undefined, leaseId: undefined, expiresAt: undefined, error: error?.message })
+          clearTimeout(retryTimer)
+          retryTimer = setTimeout(() => { void reconcile() }, 30_000)
+        }
+      }
+      const onFocus = () => {
+        if (!hasDocument) return
+        if (document.visibilityState === 'hidden') return
+        if (value.phase === 'active') void renew()
+        else void reconcile()
+      }
+      const unsubscribeNavigation = typeof navigation?.subscribe === 'function'
+        ? navigation.subscribe(() => { void reconcile() })
+        : () => undefined
+      const unsubscribeSessions = typeof sessions?.list?.subscribe === 'function'
+        ? sessions.list.subscribe(() => { void reconcile() })
+        : () => undefined
+      if (canListenWindow) window.addEventListener('focus', onFocus)
+      if (canListenDocument) document.addEventListener('visibilitychange', onFocus)
+      void reconcile()
+      return {
+        snapshot: () => value,
+        subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener) },
+        tokenFor: sessionId => value.phase === 'active' && value.sessionId === sessionId ? value.token : undefined,
+        refresh: () => reconcile(),
+        dispose() {
+          disposed = true
+          generation += 1
+          clearTimers()
+          unsubscribeNavigation()
+          unsubscribeSessions()
+          if (canListenWindow) window.removeEventListener('focus', onFocus)
+          if (canListenDocument) document.removeEventListener('visibilitychange', onFocus)
+          const old = value.token
+          value = idle
+          detach(old)
+          listeners.clear()
+        }
+      }
+    }
+
+    function createWorkDeliverableProposalRegistry() {
+      const bySession = new Map()
+      const listeners = new Set()
+      const publish = () => { for (const listener of listeners) listener() }
+      return {
+        subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener) },
+        current: sessionId => bySession.get(sessionId),
+        claim(sessionId, proposalId) { bySession.set(sessionId, proposalId); publish() },
+        clear(sessionId, proposalId) {
+          if (bySession.get(sessionId) !== proposalId) return
+          bySession.delete(sessionId)
+          publish()
+        },
+        dispose() { bySession.clear(); listeners.clear() }
+      }
+    }
+
+    async function workDeliverableRequest(body, signal) {
+      const response = await fetch('/api/enterprise.work-deliverables', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        throw workDeliverableFailure(
+          typeof data.errorCode === 'string' ? data.errorCode : 'INTERNAL_ERROR',
+          typeof data.error === 'string' && data.error ? data.error : `Save request failed (${response.status}).`
+        )
+      }
+      return data
+    }
+
+    function readWorkDeliverableToolMeta(meta) {
+      if (!meta || typeof meta !== 'object' || Array.isArray(meta) || meta.kind !== 'work-deliverable-save') return undefined
+      if (!Array.isArray(meta.files) || meta.files.length === 0 || meta.files.length > 8) return undefined
+      const files = []
+      for (const row of meta.files) {
+        if (!row || typeof row !== 'object' || Array.isArray(row)) return undefined
+        if (!Number.isSafeInteger(row.seq) || row.seq < 0 || !Number.isSafeInteger(row.index) || row.index < 0 ||
+            typeof row.name !== 'string' || row.name.length === 0 ||
+            /[\u0000-\u001f\u007f/\\]/u.test(row.name) ||
+            !Number.isSafeInteger(row.turn) || row.turn < 0) return undefined
+        files.push({
+          seq: row.seq, index: row.index, name: row.name, turn: row.turn,
+          ...(typeof row.description === 'string' ? { description: row.description } : {}),
+          ...(Number.isSafeInteger(row.sizeBytes) ? { sizeBytes: row.sizeBytes } : {})
+        })
+      }
+      return {
+        files,
+        ...(typeof meta.spaceHint === 'string' && meta.spaceHint.length > 0 ? { spaceHint: meta.spaceHint } : {})
+      }
+    }
+
+    function workDeliverablePhaseLabel(phase, t) {
+      return phase === 'registering' ? t('registering') : phase === 'uploading' ? t('uploading') : t('pending')
+    }
+
+    function workDeliverableParseLabel(status, t) {
+      if (status === 'pending') return t('parsePending')
+      if (status === 'parsing') return t('parsing')
+      if (status === 'parsed') return t('parsed')
+      if (status === 'unknown') return t('parseUnknown')
+      return ''
+    }
+
+    function reduceWorkDeliverableSaveEvent(results, event, fileCount) {
+      if (!event || typeof event !== 'object' || Array.isArray(event)) return results
+      if (!Number.isSafeInteger(event.index) || event.index < 0 || event.index >= fileCount) return results
+      const previous = results[event.index] ?? {}
+      if (event.type === 'file-start') {
+        return {
+          ...results,
+          [event.index]: { ...previous, name: event.name, savedName: undefined, status: 'pending', phase: undefined, message: undefined }
+        }
+      }
+      if (event.type === 'file-phase') {
+        return {
+          ...results,
+          [event.index]: { ...previous, name: event.name, phase: event.phase === 'registering' ? 'registering' : 'uploading' }
+        }
+      }
+      if (event.type === 'file-result') {
+        const status = ['saved', 'pending_approval', 'failed', 'cancelled'].includes(event.status) ? event.status : 'failed'
+        return {
+          ...results,
+          [event.index]: {
+            name: event.name, status, phase: undefined,
+            ...(typeof event.fileName === 'string' && event.fileName ? { savedName: event.fileName } : {}),
+            ...(typeof event.parseStatus === 'string' ? { parseStatus: event.parseStatus } : {}),
+            ...(typeof event.message === 'string' && event.message ? { message: event.message } : {}),
+            ...(typeof event.errorCode === 'string' && event.errorCode ? { errorCode: event.errorCode } : {})
+          }
+        }
+      }
+      return results
+    }
+
+    function workDeliverableFileLabel(row, stage, t) {
+      if (!row) return stage === 'ready' ? t('pending') : ''
+      if (row.phase) return workDeliverablePhaseLabel(row.phase, t)
+      if (row.status === 'saved') return [t('saved'), workDeliverableParseLabel(row.parseStatus, t)].filter(Boolean).join(' · ')
+      if (row.status === 'pending_approval') return t('pendingApproval')
+      if (row.status === 'failed') return t('failed')
+      if (row.status === 'cancelled') return t('cancelled')
+      return stage === 'ready' ? t('pending') : ''
+    }
+
+    function workDeliverableSpaceOptions(spaces, suggested, selectedId, known) {
+      const rows = Array.isArray(spaces) ? [...spaces] : []
+      const selected = Number.isSafeInteger(selectedId)
+        ? known?.get?.(selectedId) ?? (suggested?.id === selectedId ? suggested : undefined)
+        : undefined
+      for (const space of [suggested, selected]) {
+        if (!space || !Number.isSafeInteger(space.id) || rows.some(row => row.id === space.id)) continue
+        const candidate = known?.get?.(space.id) ?? space
+        if (candidate && Number.isSafeInteger(candidate.id) && typeof candidate.name === 'string') rows.push(candidate)
+      }
+      return rows
+    }
+
+    function canConfirmWorkDeliverableSave({ proposal, spaceId, saving, stale, stage }) {
+      return Boolean(proposal && Number.isSafeInteger(spaceId) && spaceId > 0 && !saving && !stale && stage === 'ready')
+    }
+
+    function WorkDeliverableIcon({ kind = 'save' }) {
+      const path = kind === 'book'
+        ? React.createElement('path', { d: 'M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16.5H6.5A2.5 2.5 0 0 0 4 22V5.5Zm0 0A2.5 2.5 0 0 0 6.5 8H20M8 12h8M8 16h5' })
+        : React.createElement(React.Fragment, null,
+          React.createElement('path', { d: 'M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 0 4 23.5V5.5Z' }),
+          React.createElement('path', { d: 'M11 9h6M14 6v6M11 17h6' }))
+      return React.createElement('svg', {
+        width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+        strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true
+      }, path)
+    }
+
+    function WorkDeliverableSavePanel(props) {
+      const { surface, proposals, sessionId, initialFiles, variant, onClose, t } = props
+      const sourceRef = React.useRef(props.source)
+      sourceRef.current = props.source
+      const spaceHint = props.spaceHint
+      const sourceKey = props.source.actionUrl ?? (props.source.files ?? []).map(file => `${file.seq}:${file.index}`).join(',')
+      const surfaceState = React.useSyncExternalStore(surface.subscribe, surface.snapshot)
+      const token = surfaceState.phase === 'active' && surfaceState.sessionId === sessionId ? surfaceState.token : undefined
+      const currentProposal = React.useSyncExternalStore(proposals.subscribe, () => proposals.current(sessionId))
+      const [stage, setStage] = React.useState('idle')
+      const [proposal, setProposal] = React.useState(null)
+      const [spaces, setSpaces] = React.useState([])
+      const [spacesPhase, setSpacesPhase] = React.useState('idle')
+      const [spacesError, setSpacesError] = React.useState('')
+      const [spacesAttempt, retrySpaces] = React.useReducer(count => count + 1, 0)
+      const [keyword, setKeyword] = React.useState('')
+      const [query, setQuery] = React.useState('')
+      const [spaceId, setSpaceId] = React.useState(undefined)
+      const [results, setResults] = React.useState({})
+      const [error, setError] = React.useState('')
+      const [errorCode, setErrorCode] = React.useState('')
+      const [notice, setNotice] = React.useState('')
+      const [attempt, setAttempt] = React.useState(0)
+      const [dismissed, setDismissed] = React.useState(false)
+      const [saving, setSaving] = React.useState(false)
+      const [complete, setComplete] = React.useState(false)
+      const saveAbort = React.useRef()
+      const savingRef = React.useRef(false)
+      const knownSpaces = React.useRef(new Map())
+      const onCloseRef = React.useRef(onClose)
+      onCloseRef.current = onClose
+      const stale = Boolean(proposal && currentProposal && currentProposal !== proposal.proposalId)
+
+      React.useEffect(() => {
+        if (dismissed) return undefined
+        if (savingRef.current) return undefined
+        if (!token) {
+          setStage(surfaceState.phase === 'error' ? 'error' : 'unavailable')
+          setError(surfaceState.phase === 'error' && surfaceState.error ? surfaceState.error : '')
+          setErrorCode('')
+          return undefined
+        }
+        const abort = new AbortController()
+        let active = true
+        setStage('checking'); setError(''); setErrorCode(''); setNotice(''); setProposal(null)
+        setResults({}); setComplete(false); setSpaceId(undefined); setSpaces([]); setSpacesPhase('idle'); setSpacesError('')
+        setKeyword(''); setQuery(''); knownSpaces.current = new Map()
+        workDeliverableRequest({ operation: 'availability', token, sessionId }, abort.signal)
+          .then(result => {
+            if (!active) return undefined
+            if (!result?.connectionReady) throw workDeliverableFailure('ACCOUNT_CHANGED', t('accountUnavailable'))
+            if (!result.presentAvailable) throw workDeliverableFailure('PRESENT_UNAVAILABLE', t('presentUnavailable'))
+            if (!result.surfaceActive) throw workDeliverableFailure('SURFACE_REQUIRED', t('surfaceUnavailable'))
+            setStage('preparing')
+            const source = sourceRef.current
+            return workDeliverableRequest({
+              operation: 'prepare', token, sessionId,
+              ...(source.actionUrl ? { actionUrl: source.actionUrl } : { files: source.files }),
+              ...(spaceHint ? { spaceHint } : {})
+            }, abort.signal)
+          })
+          .then(result => {
+            if (!active || !result) return
+            if (typeof result.proposalId !== 'string' || !Array.isArray(result.files) || result.files.length === 0) {
+              throw workDeliverableFailure('INVALID_RESPONSE', t('invalidResult'))
+            }
+            proposals.claim(sessionId, result.proposalId)
+            knownSpaces.current = new Map()
+            if (result.suggestedSpace) knownSpaces.current.set(result.suggestedSpace.id, result.suggestedSpace)
+            setProposal(result)
+            setSpaceId(result.suggestedSpace?.id)
+            if (result.spaceHintStatus === 'missing') setNotice(t('hintMissing'))
+            else if (result.spaceHintStatus === 'ambiguous') setNotice(t('hintAmbiguous'))
+            setStage('ready')
+          })
+          .catch(reason => {
+            if (!active || abort.signal.aborted) return
+            setStage('error')
+            setError(reason?.message || t('toolFailed'))
+            setErrorCode(typeof reason?.code === 'string' ? reason.code : '')
+          })
+        return () => { active = false; abort.abort() }
+      }, [token, sessionId, attempt, dismissed, sourceKey, spaceHint, surfaceState.phase, surfaceState.error])
+
+      React.useEffect(() => {
+        if (!token || !proposal || stage !== 'ready') return undefined
+        const abort = new AbortController()
+        setSpacesPhase('loading'); setSpacesError('')
+        workDeliverableRequest({
+          operation: 'spaces', token, sessionId,
+          ...(query ? { keyword: query } : {})
+        }, abort.signal)
+          .then(result => {
+            if (abort.signal.aborted) return
+            const rows = Array.isArray(result?.spaces) ? result.spaces : []
+            for (const row of rows) {
+              if (row && Number.isSafeInteger(row.id)) knownSpaces.current.set(row.id, row)
+            }
+            setSpaces(rows)
+            setSpacesPhase('ready')
+          })
+          .catch(reason => {
+            if (!abort.signal.aborted) {
+              setSpacesPhase('error')
+              setSpacesError(reason?.message || t('spacesFailed'))
+            }
+          })
+        return () => abort.abort()
+      }, [token, sessionId, proposal, stage, query, spacesAttempt])
+
+      React.useEffect(() => {
+        if (!proposal || spacesPhase !== 'ready' || spaceId === undefined || query) return
+        if (spaces.some(space => space.id === spaceId) || proposal.suggestedSpace?.id === spaceId) return
+        setSpaceId(undefined)
+        setNotice(t('spaceUnavailable'))
+      }, [spaces, spacesPhase, spaceId, proposal, query])
+
+      React.useEffect(() => () => { saveAbort.current?.abort() }, [])
+
+      const options = React.useMemo(() => {
+        return workDeliverableSpaceOptions(
+          spaces,
+          proposal?.suggestedSpace,
+          spaceId,
+          knownSpaces.current
+        )
+      }, [spaces, proposal, spaceId])
+
+      const submitSearch = event => {
+        event?.preventDefault?.()
+        event?.stopPropagation?.()
+        setQuery(keyword.trim())
+      }
+      const clearSearch = () => { setKeyword(''); setQuery('') }
+
+      const markPending = (status, message) => {
+        setResults(previous => {
+          const next = { ...previous }
+          for (const [index, row] of Object.entries(next)) {
+            if (row.status !== 'pending' && row.status !== 'saved' && row.status !== 'pending_approval') continue
+            if (row.status === 'saved' || row.status === 'pending_approval') continue
+            next[index] = { ...row, status, phase: undefined, ...(message ? { message } : {}) }
+          }
+          return next
+        })
+      }
+
+      const startSave = async () => {
+        if (!token || !proposal || spaceId === undefined || savingRef.current) return
+        if (stale) { setError(t('stale')); setErrorCode('PROPOSAL_REPLACED'); return }
+        savingRef.current = true
+        setSaving(true); setComplete(false); setError(''); setErrorCode(''); setNotice('')
+        const initial = {}
+        for (let index = 0; index < proposal.files.length; index += 1) {
+          initial[index] = { name: proposal.files[index].name, status: 'pending' }
+        }
+        setResults(initial)
+        const abort = new AbortController()
+        saveAbort.current = abort
+        let sawDone = false
+        const applyEvent = event => {
+          if (!event || typeof event !== 'object') return
+          if (event.type === 'done') { sawDone = true; setComplete(true); return }
+          setResults(previous => reduceWorkDeliverableSaveEvent(previous, event, proposal.files.length))
+        }
+        try {
+          const response = await fetch('/api/enterprise.work-deliverables', {
+            method: 'POST', headers: { 'content-type': 'application/json' }, signal: abort.signal,
+            body: JSON.stringify({ operation: 'save', token, sessionId, proposalId: proposal.proposalId, spaceId })
+          })
+          if (!response.ok) {
+            const data = await response.json().catch(() => ({}))
+            throw workDeliverableFailure(
+              typeof data.errorCode === 'string' ? data.errorCode : 'INTERNAL_ERROR',
+              typeof data.error === 'string' && data.error ? data.error : t('failed')
+            )
+          }
+          if (!response.body) throw workDeliverableFailure('INVALID_RESPONSE', t('failed'))
+          const reader = response.body.getReader()
+          const decoder = new TextDecoder()
+          let buffer = ''
+          const consume = line => {
+            if (!line.trim()) return
+            try { applyEvent(JSON.parse(line)) } catch { /* One malformed result line must not hide completed files. */ }
+          }
+          while (true) {
+            const { value, done } = await reader.read()
+            if (done) break
+            buffer += decoder.decode(value, { stream: true })
+            let newline
+            while ((newline = buffer.indexOf('\n')) >= 0) {
+              consume(buffer.slice(0, newline))
+              buffer = buffer.slice(newline + 1)
+            }
+          }
+          buffer += decoder.decode()
+          consume(buffer)
+          if (!sawDone) {
+            setError(t('resultIncomplete'))
+            markPending('failed', t('resultIncomplete'))
+          }
+        } catch (reason) {
+          if (abort.signal.aborted) {
+            setResults(previous => {
+              const next = { ...previous }
+              for (const [index, row] of Object.entries(next)) {
+                if (row.status === 'pending' || row.status === 'uploading' || row.status === 'registering') {
+                  next[index] = { ...row, status: 'cancelled', phase: undefined }
+                }
+              }
+              return next
+            })
+          } else {
+            const code = typeof reason?.code === 'string' ? reason.code : 'INTERNAL_ERROR'
+            setError(reason?.message || t('failed'))
+            setErrorCode(code)
+            markPending('failed', reason?.message || t('failed'))
+          }
+        } finally {
+          if (saveAbort.current === abort) saveAbort.current = undefined
+          savingRef.current = false
+          setSaving(false)
+          setComplete(true)
+          proposals.clear(sessionId, proposal.proposalId)
+        }
+      }
+
+      const close = () => {
+        saveAbort.current?.abort()
+        onClose?.()
+      }
+      const restart = () => {
+        saveAbort.current?.abort()
+        setAttempt(count => count + 1)
+      }
+      const displayError = errorCode ? workDeliverableErrorCopy(errorCode, error, t) : error
+      const files = proposal?.files ?? initialFiles ?? []
+      const suggestionNotice = notice
+      const canConfirm = canConfirmWorkDeliverableSave({ proposal, spaceId, saving, stale, stage })
+      React.useEffect(() => {
+        if (variant !== 'modal' || !complete || saving) return undefined
+        const rows = Object.values(results)
+        if (rows.length === 0) return undefined
+        if (!rows.every(row => row.status === 'saved')) return undefined
+        // Let the success state paint once, then close so the modal does not
+        // block the Work task.
+        const timer = setTimeout(() => { onCloseRef.current?.() }, 800)
+        return () => clearTimeout(timer)
+      }, [complete, saving, results, variant])
+      const statusSummary = (() => {
+        const rows = Object.values(results)
+        const saved = rows.filter(row => row.status === 'saved').length
+        const pendingApproval = rows.filter(row => row.status === 'pending_approval').length
+        const failed = rows.filter(row => row.status === 'failed').length
+        const cancelled = rows.filter(row => row.status === 'cancelled').length
+        if (!rows.length) return ''
+        if (saved || pendingApproval) {
+          const parts = [t('savedCount', { count: saved })]
+          if (pendingApproval) parts.push(`${t('pendingApproval')}: ${pendingApproval}`)
+          if (failed) parts.push(`${t('failed')}: ${failed}`)
+          if (cancelled) parts.push(`${t('cancelled')}: ${cancelled}`)
+          return parts.join(' · ')
+        }
+        if (failed || cancelled) {
+          return [failed ? `${t('failed')}: ${failed}` : '', cancelled ? `${t('cancelled')}: ${cancelled}` : ''].filter(Boolean).join(' · ')
+        }
+        return ''
+      })()
+
+      if (variant === 'inline' && dismissed) {
+        return React.createElement('section', { className: 'dshWorkDeliverableCard dshWorkDeliverableCardDismissed' },
+          React.createElement('div', { className: 'dshWorkDeliverableHeader' },
+            React.createElement(WorkDeliverableIcon, { kind: 'save' }),
+            React.createElement('span', null, t('dismissed')),
+            React.createElement('button', { type: 'button', className: 'dshWorkDeliverableLink', onClick: () => { setDismissed(false); restart() } }, t('restart'))))
+      }
+
+      const heading = React.createElement('div', { className: 'dshWorkDeliverableHeading' },
+        React.createElement('div', { className: 'dshWorkDeliverableTitle' },
+          React.createElement(WorkDeliverableIcon, { kind: 'save' }),
+          React.createElement('h2', null, t('title')),
+          files.length > 0 && React.createElement('span', { className: 'dshWorkDeliverableBadge' }, t('filesCount', { count: files.length }))),
+        React.createElement('p', { className: 'dshWorkDeliverableSubtitle' }, t('subtitle')))
+
+      const body = React.createElement(React.Fragment, null,
+        // The modal header owns the heading so the dialog has one title, not a
+        // chrome title plus a duplicated in-body heading.
+        variant !== 'modal' && heading,
+        (stage === 'checking' || stage === 'preparing' || stage === 'unavailable') && React.createElement('div', { className: 'dshWorkDeliverableProgress', role: 'status' },
+          stage === 'unavailable' ? t('surfaceUnavailable') : stage === 'checking' ? t('checking') : t('preparing')),
+        stage === 'error' && React.createElement('div', { className: 'dshWorkDeliverableError', role: 'alert' },
+          React.createElement('span', null, displayError || t('toolFailed')),
+          React.createElement('button', { type: 'button', className: 'dshWorkDeliverableLink', onClick: () => setAttempt(count => count + 1) }, t('retry'))),
+        suggestionNotice && React.createElement('div', { className: 'dshWorkDeliverableNotice', role: 'status' }, suggestionNotice),
+        files.length > 0 && React.createElement('section', { className: 'dshWorkDeliverableFiles', 'aria-label': t('files') },
+          React.createElement('h3', null, t('files')),
+          React.createElement('ul', null, files.map((file, index) => {
+            const row = results[index]
+            const status = row?.status
+            const label = workDeliverableFileLabel(row, stage, t)
+            return React.createElement('li', {
+              key: `${file.seq}:${file.index}:${index}`, className: 'dshWorkDeliverableFile',
+              'data-status': status ?? undefined
+            },
+            React.createElement('span', { className: 'dshWorkDeliverableFileIcon' }, React.createElement(WorkDeliverableIcon, { kind: 'book' })),
+            React.createElement('div', { className: 'dshWorkDeliverableFileBody' },
+              React.createElement('span', {
+                className: 'dshWorkDeliverableFileName',
+                title: row?.savedName ? `${file.name} → ${row.savedName}` : file.name
+              }, row?.savedName ?? file.name),
+              row?.message && React.createElement('span', { className: 'dshWorkDeliverableFileMessage' },
+                row.errorCode ? workDeliverableErrorCopy(row.errorCode, row.message, t) : row.message)),
+            label && React.createElement('span', { className: 'dshWorkDeliverableFileStatus', 'aria-live': 'polite' }, label))
+          }))),
+        (stage === 'ready' || saving || complete) && React.createElement('section', { className: 'dshWorkDeliverableSpace' },
+          React.createElement('label', { className: 'dshWorkDeliverableLabel', htmlFor: 'dsh-work-deliverable-space' }, t('selectSpace')),
+          React.createElement('select', {
+            id: 'dsh-work-deliverable-space', className: 'dshWorkDeliverableSelect', value: spaceId ?? '',
+            disabled: saving || spacesPhase === 'loading' || stale,
+            onChange: event => setSpaceId(event.target.value ? Number(event.target.value) : undefined)
+          },
+          React.createElement('option', { value: '' }, t('selectSpacePlaceholder')),
+          options.map(space => React.createElement('option', { key: space.id, value: space.id }, space.name))),
+          spacesPhase === 'loading' && React.createElement('p', { className: 'dshWorkDeliverableNote', role: 'status' }, t('loadingSpaces')),
+          spacesPhase === 'error' && React.createElement('p', { className: 'dshWorkDeliverableNote dshWorkDeliverableNoteError', role: 'alert' },
+            spacesError || t('spacesFailed'),
+            React.createElement('button', { type: 'button', className: 'dshWorkDeliverableLink', onClick: retrySpaces }, t('retrySpaces'))),
+          spacesPhase === 'ready' && spaces.length === 0 && !proposal?.suggestedSpace &&
+            React.createElement('p', { className: 'dshWorkDeliverableNote' }, t('noSpaces')),
+          spaces.length >= 200 && React.createElement('p', { className: 'dshWorkDeliverableNote' }, t('spaceLimit')),
+          React.createElement('form', { className: 'dshWorkDeliverableSearch', onSubmit: submitSearch },
+            React.createElement('input', {
+              type: 'search', value: keyword, placeholder: t('searchPlaceholder'), 'aria-label': t('searchPlaceholder'),
+              disabled: saving, onChange: event => setKeyword(event.target.value)
+            }),
+            React.createElement('button', { type: 'submit', disabled: saving }, t('search')),
+            query && React.createElement('button', { type: 'button', disabled: saving, onClick: clearSearch }, t('clearSearch'))),
+          React.createElement('p', { className: 'dshWorkDeliverableNote' }, t('rootNote')),
+          React.createElement('p', { className: 'dshWorkDeliverableNote' }, t('renameNote')),
+          React.createElement('p', { className: 'dshWorkDeliverableNote dshWorkDeliverableNoteMuted' }, t('orphanNote'))),
+        (saving || complete) && statusSummary && React.createElement('p', { className: 'dshWorkDeliverableSummary', role: 'status' }, statusSummary),
+        complete && displayError && React.createElement('div', { className: 'dshWorkDeliverableError', role: 'alert' }, displayError),
+        React.createElement('footer', { className: 'dshWorkDeliverableFooter' },
+          React.createElement('span', { className: 'dshWorkDeliverableFooterNote', role: 'status' },
+            saving ? t('saving') : stale ? t('stale') : ''),
+          React.createElement('div', { className: 'dshWorkDeliverableFooterActions' },
+            saving
+              ? React.createElement(Button, { variant: 'outline', onClick: () => saveAbort.current?.abort() }, t('cancelSave'))
+              : React.createElement(Button, {
+                variant: 'outline',
+                onClick: () => { if (variant === 'modal') close(); else setDismissed(true) }
+              }, variant === 'modal' && complete ? t('close') : t('cancel')),
+            complete
+              ? React.createElement(Button, { variant: 'primary', onClick: restart }, t('restart'))
+              : React.createElement(Button, {
+                variant: 'primary', disabled: !canConfirm,
+                onClick: () => { void startSave() }
+              }, saving ? t('saving') : stage === 'ready' ? t('confirm') : stage === 'error' ? t('retry') : t('preparing')))))
+
+      if (variant === 'inline') {
+        return React.createElement('section', { className: 'dshWorkDeliverableCard', 'aria-label': t('title') }, body)
+      }
+      return React.createElement(React.Fragment, null,
+        React.createElement('header', { className: 'dshWorkDeliverableDialogHeader' },
+          heading,
+          React.createElement('button', { type: 'button', onClick: close, 'aria-label': t('close') }, '×')),
+        React.createElement('div', { className: 'dshWorkDeliverableDialogBody' }, body))
+    }
+
+    const WORK_DELIVERABLE_PROMPT_WINDOW_MS = 2 * 60 * 1000
+    function shouldPromptWorkDeliverable({ phase, meta, time, now = Date.now() }) {
+      if (phase !== 'result' || !meta || typeof time !== 'number') return false
+      const age = now - time
+      return age >= -60 * 1000 && age <= WORK_DELIVERABLE_PROMPT_WINDOW_MS
+    }
+
+    function WorkDeliverableToolView(props) {
+      const { block, phase, sessionId, prompt, t } = props
+      const meta = phase === 'result' && !block?.isError ? readWorkDeliverableToolMeta(block?.meta) : undefined
+      const callId = phase === 'result' && typeof block?.callId === 'string' ? block.callId : undefined
+      const resultTime = phase === 'result' && typeof block?.time === 'number' ? block.time : undefined
+      // Work collapses process tool rows to zero height, so the row itself
+      // cannot carry the confirmation. Surface the proposal globally instead.
+      React.useEffect(() => {
+        if (!meta || !callId || !sessionId) return
+        // Historical sessions restore their tool rows in bulk. Only a result
+        // produced during the current visit should claim the confirmation card.
+        if (!shouldPromptWorkDeliverable({ phase, meta, time: resultTime })) return
+        prompt.open({ sessionId, callId, files: meta.files, spaceHint: meta.spaceHint })
+      }, [meta, callId, sessionId, prompt, resultTime])
+      if (phase === 'preparing' || phase === 'start') {
+        return React.createElement('div', { className: 'dshWorkDeliverableToolStatus', role: 'status' },
+          React.createElement(WorkDeliverableIcon, { kind: 'save' }), t('toolPreparing'))
+      }
+      if (phase !== 'result') return null
+      if (block?.isError) {
+        const code = typeof block.error?.code === 'string' ? block.error.code : ''
+        const text = Array.isArray(block.content)
+          ? block.content.filter(item => item?.type === 'text' && typeof item.text === 'string').map(item => item.text).join(' ')
+          : ''
+        return React.createElement('div', { className: 'dshWorkDeliverableToolStatus', role: 'alert' },
+          React.createElement(WorkDeliverableIcon, { kind: 'save' }), workDeliverableErrorCopy(code, text || t('toolFailed'), t))
+      }
+      if (!meta) {
+        return React.createElement('div', { className: 'dshWorkDeliverableToolStatus', role: 'status' },
+          React.createElement(WorkDeliverableIcon, { kind: 'save' }), t('invalidResult'))
+      }
+      return React.createElement('div', { className: 'dshWorkDeliverableToolStatus', role: 'status' },
+        React.createElement(WorkDeliverableIcon, { kind: 'save' }), t('toolReady'))
+    }
+
+    function createWorkDeliverableProposalPrompt() {
+      let current
+      const seen = new Set()
+      const listeners = new Set()
+      const publish = () => { for (const listener of listeners) listener() }
+      return {
+        subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener) },
+        snapshot: () => current,
+        open(entry) {
+          if (!entry?.callId || seen.has(entry.callId)) return
+          seen.add(entry.callId)
+          current = entry
+          publish()
+        },
+        close(callId) {
+          if (current?.callId !== callId) return
+          current = undefined
+          publish()
+        },
+        dispose() {
+          current = undefined
+          seen.clear()
+          listeners.clear()
+        }
+      }
+    }
+
+    function WorkDeliverableProposalModal(props) {
+      const { surface, proposals, prompt, t } = props
+      const state = React.useSyncExternalStore(surface.subscribe, surface.snapshot)
+      const entry = React.useSyncExternalStore(prompt.subscribe, prompt.snapshot)
+      if (!entry) return null
+      if (state.sessionId && state.sessionId !== entry.sessionId) return null
+      const close = () => prompt.close(entry.callId)
+      return React.createElement(Modal, {
+        open: true, onClose: close, title: t('title'), headless: true, backdropBlur: false,
+        className: 'dshWorkDeliverableDialog'
+      }, React.createElement(WorkDeliverableSavePanel, {
+        surface, proposals, sessionId: entry.sessionId, t, variant: 'modal',
+        source: { files: entry.files.map(file => ({ seq: file.seq, index: file.index })) },
+        initialFiles: entry.files, spaceHint: entry.spaceHint, onClose: close
+      }))
+    }
+
+    function WorkDeliverableFileAction(props) {
+      const { sessionId, actionUrl, surface, proposals, t } = props
+      const state = React.useSyncExternalStore(surface.subscribe, surface.snapshot)
+      const [open, setOpen] = React.useState(false)
+      if (state.phase !== 'active' || state.sessionId !== sessionId) return null
+      return React.createElement(React.Fragment, null,
+        React.createElement('button', {
+          type: 'button', className: 'dshWorkDeliverableFileAction', title: t('action'), 'aria-label': t('action'),
+          onClick: () => setOpen(true)
+        }, React.createElement(WorkDeliverableIcon, { kind: 'save' })),
+        React.createElement(Modal, {
+          open, onClose: () => setOpen(false), title: t('title'), headless: true, backdropBlur: false,
+          className: 'dshWorkDeliverableDialog'
+        }, open && React.createElement(WorkDeliverableSavePanel, {
+          surface, proposals, sessionId, t, variant: 'modal',
+          source: { actionUrl }, onClose: () => setOpen(false)
+        })))
+    }
+
+    function installWorkDeliverableUI(ctx, surface) {
+      const proposals = createWorkDeliverableProposalRegistry()
+      const prompt = createWorkDeliverableProposalPrompt()
+      ctx.effect(() => () => proposals.dispose(), 'desktop work deliverable proposals')
+      ctx.effect(() => () => prompt.dispose(), 'desktop work deliverable prompt')
+      ctx.effect(() => ctx.locale.register(DELIVERABLE_NS, DELIVERABLE_COPY), 'desktop work deliverable locale')
+      const t = ctx.locale.bind(DELIVERABLE_NS)
+      ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
+        name: 'tool.call.toolview', id: 'desktop-work-deliverable-save', key: 'bisheng_knowledge_save', locale: DELIVERABLE_NS,
+        inject: () => ({ surface, proposals, prompt, t })
+      }, WorkDeliverableToolView))
+      ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+        name: 'shell.overlay', id: 'desktop-work-deliverable-confirm', locale: DELIVERABLE_NS,
+        inject: () => ({ surface, proposals, prompt, t })
+      }, WorkDeliverableProposalModal))
+      ctx.slots.inject('deliverables.file.actions', () => ctx.slots.register({
+        name: 'deliverables.file.actions', id: 'desktop-work-deliverable-save', order: 10, locale: DELIVERABLE_NS,
+        inject: () => ({ surface, proposals, t })
+      }, WorkDeliverableFileAction))
+      ctx.effect(() => {
+        if (document.getElementById('desktop-work-deliverable-save-style')) return
+        const style = document.createElement('style')
+        style.dataset.plugin = 'dsh-desktop-client-ui'
+        style.id = 'desktop-work-deliverable-save-style'
+        style.textContent = `
+          .dshWorkDeliverableCard{box-sizing:border-box;width:100%;max-width:720px;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:14px;line-height:20px;overflow:hidden}
+          .dshWorkDeliverableCardDismissed .dshWorkDeliverableHeader{display:flex;align-items:center;gap:8px;padding:12px 14px}
+          .dshWorkDeliverableHeader{display:flex;align-items:center;gap:8px}
+          .dshWorkDeliverableHeading{padding:16px 16px 0}
+          .dshWorkDeliverableTitle{display:flex;align-items:center;gap:8px}
+          .dshWorkDeliverableTitle h2{margin:0;font-size:15px;line-height:22px;font-weight:600}
+          .dshWorkDeliverableBadge{padding:1px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;white-space:nowrap}
+          .dshWorkDeliverableSubtitle{margin:6px 0 0;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:19px}
+          .dshWorkDeliverableProgress{padding:12px 16px;color:var(--dsw-alias-label-secondary);font-size:13px}
+          .dshWorkDeliverableError{display:flex;align-items:flex-start;gap:8px;margin:12px 16px 0;padding:10px 12px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 35%,transparent);border-radius:8px;color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);font-size:13px;line-height:19px}
+          .dshWorkDeliverableError span{flex:1;min-width:0;overflow-wrap:anywhere}
+          .dshWorkDeliverableNotice{margin:12px 16px 0;padding:8px 12px;border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}
+          .dshWorkDeliverableFiles{padding:16px 16px 0}
+          .dshWorkDeliverableFiles h3{margin:0 0 8px;font-size:12px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-tertiary)}
+          .dshWorkDeliverableFiles ul{list-style:none;margin:0;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;overflow:hidden}
+          .dshWorkDeliverableFile{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;min-width:0}
+          .dshWorkDeliverableFile+.dshWorkDeliverableFile{border-top:1px solid var(--dsw-alias-border-l2)}
+          .dshWorkDeliverableFileIcon{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary)}
+          .dshWorkDeliverableFileBody{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+          .dshWorkDeliverableFileName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+          .dshWorkDeliverableFileMessage{color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:17px;overflow-wrap:anywhere}
+          .dshWorkDeliverableFileStatus{flex:none;max-width:45%;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:20px;text-align:end}
+          .dshWorkDeliverableFile[data-status=saved] .dshWorkDeliverableFileStatus{color:var(--dsw-alias-state-success-primary)}
+          .dshWorkDeliverableFile[data-status=pending_approval] .dshWorkDeliverableFileStatus{color:var(--dsw-alias-state-warning-primary)}
+          .dshWorkDeliverableFile[data-status=failed] .dshWorkDeliverableFileStatus{color:var(--dsw-alias-state-error-primary)}
+          .dshWorkDeliverableSpace{padding:16px 16px 0}
+          .dshWorkDeliverableLabel{display:block;margin-bottom:6px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+          .dshWorkDeliverableSelect{box-sizing:border-box;width:100%;height:34px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit}
+          .dshWorkDeliverableText{box-sizing:border-box;width:100%;height:34px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit}
+          .dshWorkDeliverableNote{margin:6px 0 0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
+          .dshWorkDeliverableNoteError{color:var(--dsw-alias-state-error-primary)}
+          .dshWorkDeliverableNoteMuted{opacity:.85}
+          .dshWorkDeliverableSearch{display:flex;gap:6px;margin-top:8px}
+          .dshWorkDeliverableSearch input{box-sizing:border-box;flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px}
+          .dshWorkDeliverableSearch button{flex:none;height:32px;padding:0 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;cursor:pointer}
+          .dshWorkDeliverableSearch button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+          .dshWorkDeliverableSummary{margin:12px 16px 0;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}
+          .dshWorkDeliverableFooter{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 16px 16px}
+          .dshWorkDeliverableFooterNote{flex:1;min-width:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px;overflow-wrap:anywhere}
+          .dshWorkDeliverableFooterActions{display:flex;gap:8px;margin-left:auto}
+          .dshWorkDeliverableLink{border:0;background:transparent;color:var(--dsw-alias-state-business-primary);font:inherit;font-size:13px;cursor:pointer;padding:0 2px;white-space:nowrap}
+          .dshWorkDeliverableLink:hover{text-decoration:underline}
+          .dshWorkDeliverableDialog{width:min(640px,100%);max-height:100%;padding:0;gap:0;border:1px solid var(--dsw-alias-border-l2);border-radius:16px;background:var(--dsw-alias-bg-layer-2)}
+          .dshWorkDeliverableDialogHeader{display:flex;align-items:flex-start;gap:12px;flex:none;padding:14px 16px;border-bottom:1px solid var(--dsw-alias-border-l2);font-weight:600}
+          .dshWorkDeliverableDialogHeader .dshWorkDeliverableHeading{flex:1;min-width:0;padding:0}
+          .dshWorkDeliverableDialogHeader .dshWorkDeliverableTitle h2{font-size:16px;line-height:24px}
+          .dshWorkDeliverableDialogHeader button{display:grid;place-items:center;flex:none;width:28px;height:28px;margin-top:-2px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:20px;cursor:pointer}
+          .dshWorkDeliverableDialogHeader button:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+          .dshWorkDeliverableDialogBody{min-height:0;overflow:auto}
+          .dshWorkDeliverableDialog .dshWorkDeliverableCard{border:0;border-radius:0;background:transparent}
+          .dshWorkDeliverableFileAction{display:grid;place-items:center;box-sizing:border-box;flex:none;width:28px;height:28px;padding:6px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
+          .dshWorkDeliverableFileAction:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
+          .dshWorkDeliverableFileAction:focus-visible,.dshWorkDeliverableCard button:focus-visible,.dshWorkDeliverableCard select:focus-visible,.dshWorkDeliverableCard input:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
+          .dshWorkDeliverableToolStatus{display:flex;align-items:center;gap:8px;padding:8px 0;color:var(--dsw-alias-label-secondary);font-size:13px}
+          @media(max-width:575px){.dshWorkDeliverableFooter{align-items:stretch}.dshWorkDeliverableFooterActions{width:100%;justify-content:flex-end}.dshWorkDeliverableFileStatus{max-width:50%}}
+        `
+        document.head.appendChild(style)
+        return () => style.remove()
+      })
+    }
+
     /** Consume successful-turn facts independently of the selected conversation and animation frames. */
     function installWorkCompletionNotifications(ctx, navigation) {
       const bridge = window.dshDesktopNotifications
@@ -2952,11 +3947,11 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       .pI_x6G_frame[data-sidebar-collapsed] > .pI_x6G_sidebarCol {
         visibility: hidden;
       }
-      html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]
+      html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene])
       .pI_x6G_frame[data-sidebar-collapsed]:not([data-dsh-sidebar-preview]) > .pI_x6G_sidebarCol {
         visibility: hidden;
       }
-      html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]
+      html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene])
       .pI_x6G_frame[data-dsh-sidebar-preview] > .pI_x6G_sidebarCol {
         position: absolute;
         inset-block: 0;
@@ -2976,7 +3971,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"] .pI_x6G_frame[data-animating]:not([data-dragging]) {
           transition: grid-template-columns 150ms cubic-bezier(.25,.75,.25,1);
         }
-        html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]
+        html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene])
         .pI_x6G_frame[data-sidebar-collapsed]:not([data-dsh-sidebar-preview]) > .pI_x6G_sidebarCol {
           transition: visibility 0s linear 150ms;
           pointer-events: none;
@@ -2985,17 +3980,17 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           opacity: 1;
           transition: none;
         }
-        html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]
+        html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene])
         .pI_x6G_frame[data-dsh-sidebar-preview] > .pI_x6G_sidebarCol {
           translate: 0 0;
           transition: translate 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
         }
-        html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]
+        html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene])
         .pI_x6G_frame[data-sidebar-collapsed]:is(:not([data-dsh-sidebar-preview]), [data-dsh-sidebar-preview-closing]) > .pI_x6G_sidebarCol {
           translate: calc(-100% - 8px) 0;
         }
       }
-      html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]
+      html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene])
       .pI_x6G_frame[data-dsh-sidebar-preview] [data-dsh-sidebar-root] {
         max-inline-size: 100%;
         padding-block-start: 8px;
@@ -3451,6 +4446,9 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         getInput: scope => ctx.get?.('conversation')?.input.for(scope)
       }
       const navigation = installDesktopModes(ctx, services)
+      const workDeliverableSurface = createWorkDeliverableSurface(navigation, ctx.sessions)
+      ctx.effect(() => () => workDeliverableSurface.dispose(), 'desktop work deliverable surface lease')
+      installWorkDeliverableUI(ctx, workDeliverableSurface)
       installWorkCompletionNotifications(ctx, navigation)
       if (typeof ctx.inject === 'function') ctx.inject(['desktopWorkbenches'], scoped => {
         scoped.effect(() => navigation.bindWorkbench(scoped.desktopWorkbenches))
@@ -3505,7 +4503,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           body[data-dsh-desktop-ui="dsh"] .dshWorkContent .t-XoWW_pageHeading {
             padding-block-start: 0 !important;
           }
-          html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]
+          html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"]:not([data-dsh-workspace-scene])
           .pI_x6G_frame[data-sidebar-collapsed]:has(> [data-shell-leading]) .dshWorkContent :is(
             [data-plugin-panel] > header[data-window-drag], [data-testid="task-manager-page"] .t-XoWW_pageHeading, .dshWbMarketHeader, .workspace-template > header, .dig-head
           ) {
@@ -3624,6 +4622,16 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
     exports.createWorkKnowledgeComposer = createWorkKnowledgeComposer
     exports.skillReferenceSource = skillReferenceSource
     exports.toolReferenceSource = toolReferenceSource
+    exports.selectWorkDeliverableSurfaceSession = selectWorkDeliverableSurfaceSession
+    exports.createWorkDeliverableSurface = createWorkDeliverableSurface
+    exports.readWorkDeliverableToolMeta = readWorkDeliverableToolMeta
+    exports.shouldPromptWorkDeliverable = shouldPromptWorkDeliverable
+    exports.workDeliverableErrorCopy = workDeliverableErrorCopy
+    exports.reduceWorkDeliverableSaveEvent = reduceWorkDeliverableSaveEvent
+    exports.workDeliverableFileLabel = workDeliverableFileLabel
+    exports.workDeliverableSpaceOptions = workDeliverableSpaceOptions
+    exports.canConfirmWorkDeliverableSave = canConfirmWorkDeliverableSave
+    exports.createWorkDeliverableProposalRegistry = createWorkDeliverableProposalRegistry
     exports.apply = apply
     exports.installWorkCompletionNotifications = installWorkCompletionNotifications
     exports.inject = inject

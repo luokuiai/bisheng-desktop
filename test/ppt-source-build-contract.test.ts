@@ -30,15 +30,18 @@ describe('PPT source build contract', () => {
   it('runs one preparation pipeline before dev, build, test, and package consumers', async () => {
     const manifest = JSON.parse(await readFile(path.join(projectRoot, 'package.json'), 'utf8'))
     expect(manifest.scripts['ppt:build']).toBe('node scripts/prepare-ppt-runtime.mjs')
-    for (const name of ['dev', 'build', 'pretest', 'pretest:watch']) {
+    for (const name of ['dev', 'pretest', 'pretest:watch']) {
       const steps = manifest.scripts[name].split(' && ')
       expect(steps).toContain('npm run ppt:build')
-      if (name === 'dev' || name === 'build') {
+      if (name === 'dev') {
         expect(steps.indexOf('npm run ppt:build')).toBeLessThan(steps.length - 1)
       }
     }
+    expect(manifest.scripts.build).toBe('node scripts/desktop-build.mjs build')
+    const buildScript = await readFile(path.join(projectRoot, 'scripts/desktop-build.mjs'), 'utf8')
+    expect(buildScript).toContain("['workspace:prepare', 'reference-icons:prepare', 'office:prepare', 'ppt:build']")
     for (const name of Object.keys(manifest.scripts).filter(name => name.startsWith('package:'))) {
-      expect(manifest.scripts[name]).toContain('npm run build')
+      expect(manifest.scripts[name]).toMatch(/npm run build|node scripts\/desktop-build\.mjs package(?:-win)?/u)
     }
   })
 

@@ -4,6 +4,10 @@ import { createContentSafetyLocaleScope } from './content-safety-locale.js'
 import { applyEnterpriseSkills } from './work-skills.js'
 import { applyWorkResources } from './work-resources.js'
 import { applyWorkCapabilities } from './work-capabilities.js'
+import {
+  applyWorkDeliverables,
+  createWorkDeliverableBrokerUpload
+} from './work-deliverables.js'
 import { requestImageDimensions } from '@deepseek-ai/dsh-attachment'
 import { applyEnterpriseMarket } from './market.js'
 import { applyEnterpriseWorkbenchMarket } from './workbench-market.js'
@@ -205,6 +209,9 @@ async function requestBrokerJson(broker, path, body, signal) {
 export function apply(ctx) {
   const broker = brokerConfig()
   const brokerJson = (path, body, signal) => requestBrokerJson(broker, path, body, signal)
+  const brokerUpload = broker
+    ? createWorkDeliverableBrokerUpload({ origin: broker.origin, capability: broker.capability })
+    : undefined
   const connection = Reflect.get(ctx, 'connection')
   let market
   let workbenches
@@ -213,6 +220,7 @@ export function apply(ctx) {
   let workSkills
   let workResources
   let workCapabilities
+  let workDeliverables
   let ingestEnterpriseState = () => undefined
   let accountUpdate = Promise.resolve()
   const thirdPartyFlags = () => {
@@ -236,6 +244,7 @@ export function apply(ctx) {
         workResources?.clear()
         workSkills?.clear()
         workCapabilities?.clear()
+        workDeliverables?.clear()
       }
       account = state
       ingestEnterpriseState(state)
@@ -288,6 +297,23 @@ export function apply(ctx) {
     workCapabilities = applyWorkCapabilities(scoped, {
       state: () => account, refreshState: readBrokerState,
       request: (body, signal) => brokerJson('/v1/work-mcp', body, signal)
+    })
+  })
+  if (typeof ctx.inject === 'function') ctx.inject([
+    'connection',
+    'tools',
+    'sessions',
+    'agents',
+    'sessionQuery',
+    'sessionProjections',
+    'workspaceFiles',
+    'systemPrompt'
+  ], scoped => {
+    workDeliverables = applyWorkDeliverables(scoped, {
+      state: () => account,
+      refreshState: readBrokerState,
+      brokerJson,
+      brokerUpload
     })
   })
   const verifyWorkbenchArtifact = async (input) => {
@@ -394,7 +420,8 @@ export function apply(ctx) {
   registerJsonRoute(connection, LOCAL_PATHS.state, ['GET'], async () => readBrokerState())
   registerJsonRoute(connection, LOCAL_PATHS.inspectBase, ['POST'], async (request) => {
     const body = await readJson(request)
-    return inspectedBase(normalizeEnterpriseServerUrl(String(body?.base ?? ''), inspectUrlOptions()))
+    const state = broker && await brokerJson('/v1/state')
+    return inspectedBase(state?.configuredBase ?? normalizeEnterpriseServerUrl(String(body?.base ?? ''), inspectUrlOptions()))
   })
   registerJsonRoute(connection, LOCAL_PATHS.start, ['POST'], async (request) => {
     const body = await readJson(request)
@@ -411,7 +438,11 @@ export function apply(ctx) {
   })
   registerJsonRoute(connection, LOCAL_PATHS.inspectDeepLink, ['POST'], async (request) => {
     const body = await readJson(request)
-    const parsed = parseEnterpriseLoginDeepLink(String(body?.url ?? ''), inspectUrlOptions())
+    const state = broker && await brokerJson('/v1/state')
+    const parsed = parseEnterpriseLoginDeepLink(String(body?.url ?? ''), {
+      ...inspectUrlOptions(),
+      requiredServerUrl: state?.configuredBase
+    })
     return inspectedBase(parsed.serverUrl)
   })
   registerJsonRoute(connection, LOCAL_PATHS.confirmDeepLink, ['POST'], async (request) => {
@@ -559,7 +590,7 @@ function startEnterpriseLlm(ctx, llm, broker) {
     } catch {
       // Keep the last published catalog until the next local snapshot.
     }
-    const delay = ['authorizing', 'refreshing'].includes(latest.phase)
+    const delay = ['authorizing', 'refreshing'].includes(latest.phase) || (latest.connected && (!modelsAvailable || latest.auditRefreshing))
       ? 1_000
       : latest.connected
         ? 30_000

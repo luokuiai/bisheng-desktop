@@ -35,7 +35,7 @@ async function loadSharedModules() {
 it('shows the desktop wordmark and Chinese loading status before activating plugins', async () => {
   const { boot, close } = await loadSharedModules()
   try {
-    expect(boot).toEqual({ brand: 'LUOKUI-AI', status: '正在加载插件…' })
+    expect(boot).toEqual({ brand: 'TanTan-AI', status: '正在加载插件…' })
   } finally { close() }
 })
 
@@ -114,7 +114,7 @@ it('reproduces identical output and rejects upstream contract drift', () => {
   expect(prepareReferenceIcons(bundle, primitives)).toBe(bundle)
   expect(prepareMenuPresence(bundle)).toBe(bundle)
   expect(prepareModalClose(bundle.replace('"data-dsh-modal-close":"",', ''))).toBe(bundle)
-  expect(prepareBootCopy(bundle.replace('.wordmark,"LUOKUI-AI")', '.wordmark,"HARNESS")')
+  expect(prepareBootCopy(bundle.replace('.wordmark,"TanTan-AI")', '.wordmark,"HARNESS")')
     .replace('.hint,"正在加载插件…")', '.hint,"Loading plugins…")'))).toBe(bundle)
   expect(prepareBootCopy(bundle)).toBe(bundle)
   expect(() => prepareBootCopy(bundle.replace('正在加载插件…', 'Loading…'))).toThrow('expected one loading status')

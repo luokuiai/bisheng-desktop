@@ -155,6 +155,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     .replaceAll("import('/desktop-workspace/host-runtime.js')", 'Promise.resolve(hostRuntime)')
     .replace("import('/desktop-workspace/work-model-picker.js')", 'loadWorkModelPicker()')
     .replace("import('/desktop-workspace/pages.js')", 'getWorkspacePages()')
+    .replace("import('/desktop-workspace/xel.js')", 'Promise.resolve(null)')
   let hostBound = false
   new Function('hostRuntime', 'loadWorkspaceChrome', 'loadChatControls', 'loadWorkConversation', 'loadWorkModelPicker', 'getWorkspacePages', client)(
     { bindHost() { hostBound = true } },
@@ -249,7 +250,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
   const sidebar = registrations.get('sidebar.content')
   const botBack = registrations.get('desktop-bot-sidebar-back')
   const chrome = registrations.get('desktop-workspace-chrome')
-  const sessionToolbar = registrations.get('conversation.session.header.toolbar')
+  const sessionToolbar = registrations.get('conversation.session.header.toolbar') ?? { component: ({ row }) => row }
   const workBody = React.createElement(React.Fragment, null,
     navigationOptions.sessionToolbar && React.createElement(sessionToolbar.component, { row: React.createElement('button', { 'data-test-session-action': '', onClick: navigationOptions.sessionToolbar }, 'Session action') }),
     React.createElement('textarea', { 'aria-label': 'work draft', defaultValue: 'retained draft' }))
@@ -370,6 +371,20 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
   }
 }
 const mountWorkspaceRoutes = (connected = false) => mount(connected, {}, false, undefined, false, { workspaceRoutes: true })
+
+it('closes transient overlays before the workspace destination changes', async () => {
+  const close = vi.fn()
+  window.addEventListener('luokui:close-transient-overlays', close)
+  disposers.push(() => window.removeEventListener('luokui:close-transient-overlays', close))
+  const { navigation } = await mountWorkspaceRoutes()
+  close.mockClear()
+  navigation.navigate('/model')
+  expect(close).toHaveBeenCalledOnce()
+  expect(close.mock.calls[0][0].detail).toEqual({ source: 'desktop-navigation' })
+  close.mockClear()
+  navigation.select('chat')
+  expect(close).toHaveBeenCalledOnce()
+})
 
 it('renders the shared agents above the Work welcome only on a blank Harness conversation', async () => {
   const { HeroAgents } = await vi.importActual('../packages/dsh-desktop-client-ui/workspace/components/workspace/hero-agents')
@@ -626,7 +641,10 @@ it('keeps navigation mounted and operable across native plugins, enterprise apps
   expect(window.dshEnterpriseChat.openPage).toHaveBeenLastCalledWith('apps')
   expect(container.querySelector('#dsh-panel-remote').dataset.dshRemoteModule).toBe('apps')
   await view.pushState({ path: '/apps', hostedApp: { slug: 'fixture-app', phase: 'ready' } })
-  expect(container.querySelector('#dsh-panel-remote .dshHostedAppHeader')).not.toBeNull()
+  const hostedHeader = container.querySelector('#dsh-panel-remote .dshHostedAppHeader')
+  expect(hostedHeader).not.toBeNull()
+  expect(hostedHeader.querySelector('.dshHostedAppBack')).not.toBeNull()
+  expect(hostedHeader.querySelector('.dshHostedAppBack span').textContent).toBe('Back to App Center')
   await open('/apps')
   expect(window.dshEnterpriseChat.closeHostedApp).toHaveBeenCalledOnce()
   expect(container.querySelector('#dsh-panel-remote .dshHostedAppHeader')).toBeNull()
@@ -865,17 +883,16 @@ it('keeps the session actions inside the Work panel instead of the caption toolb
   expect(inlineAction()?.textContent).toBe('Session action')
 })
 
-it('portals the session actions into the macOS caption toolbar', async () => {
+it.each([false, true])('keeps macOS session actions in the Work panel with fullscreen=%s', async fullscreen => {
   document.documentElement.dataset.platform = 'darwin'
+  if (fullscreen) document.documentElement.dataset.fullscreen = 'true'
   const action = vi.fn()
   const view = await mount(false, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true, sessionToolbar: action })
   const inlineAction = () => container.querySelector('#dsh-panel-work [data-test-session-action]')
-  expect(inlineAction()).toBeNull()
-  const portalled = container.querySelector('[data-workspace-session-toolbar] button')
-  expect(portalled?.textContent).toBe('Session action')
-  expect(portalled.closest('.dshWorkspaceToolbarEnd').firstElementChild).toBe(portalled.parentElement)
-  expect(inlineAction()).toBeNull()
-  await act(async () => portalled.click())
+  expect(container.querySelector('[data-workspace-session-toolbar]')).toBeNull()
+  expect(inlineAction()?.textContent).toBe('Session action')
+  expect(container.querySelectorAll('[data-test-session-action]')).toHaveLength(1)
+  await act(async () => inlineAction().click())
   expect(action).toHaveBeenCalledOnce()
   await act(async () => view.controller.navigate('/model'))
   expect(container.querySelector('[data-workspace-session-toolbar]')).toBeNull()
@@ -2735,13 +2752,39 @@ it('fits sidebar tooltips and conversation menus beside Chat without hiding it',
   expect(present.mock.calls.every(([value]) => value.visible)).toBe(true)
 })
 
+it('captures the remote page under the account menu instead of resizing it', async () => {
+  const measure = HTMLElement.prototype.getBoundingClientRect
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+    if (this.id === 'dsh-panel-remote') return new DOMRect(80, 0, 860, 700)
+    return measure.call(this)
+  })
+  const ui = await mount(true, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true })
+  await ui.navigation([{ id: 'capabilities', label: 'Tools', path: '/capabilities', primary: true, active: false }], '/capabilities')
+  await act(async () => { await ui.controller.openRemoteModule('capabilities') })
+  const present = window.dshEnterpriseChat.present
+  const original = { visible: true, bounds: { x: 80, y: 0, width: 860, height: 700 } }
+  expect(present.mock.lastCall[0]).toMatchObject(original)
+  present.mockClear()
+  const menu = document.createElement('div')
+  menu.className = 'dshAccountMenu'
+  menu.setAttribute('role', 'menu')
+  menu.getBoundingClientRect = () => new DOMRect(12, 400, 280, 240)
+  await act(async () => document.body.append(menu))
+  expect(present.mock.lastCall[0]).toMatchObject({ ...original, backdrop: true })
+  await act(async () => menu.remove())
+  expect(present.mock.lastCall[0]).toMatchObject(original)
+  expect(present.mock.lastCall[0].backdrop).toBeUndefined()
+})
+
 it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the native %s view without moving its content', async surface => {
+  document.documentElement.dataset.platform = 'darwin'
   const Tooltip = await installedWorkspaceTooltip()
   let content = new DOMRect(60, 64, 900, 650)
   const hintBounds = { x: 58, y: 198, width: 160, height: 26 }
   const measure = HTMLElement.prototype.getBoundingClientRect
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
     if (this.id === 'dsh-panel-chat' || this.id === 'dsh-panel-remote') return content
+    if (this.matches('.dshWorkspaceRail')) return new DOMRect(0, 64, 48, 600)
     if (this.matches('.dshWorkspaceRail [data-workspace-route]')) return new DOMRect(12, 195, 36, 32)
     if (this.matches('[role=tooltip]')) {
       const offset = Number.parseFloat(this.style.getPropertyValue('--dsh-sidebar-overlay-offset')) || 0
@@ -2759,16 +2802,20 @@ it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the 
   const original = { visible: true, bounds: { x: 60, y: 64, width: 900, height: 650 } }
   expect(present.mock.lastCall[0]).toMatchObject(original)
   present.mockClear()
-  const button = container.querySelector('.dshWorkspaceRail [data-workspace-route="/chat"]')
+   const button = container.querySelector(`.dshWorkspaceRail [data-workspace-route="/${surface === 'knowledge' ? 'knowledge' : 'chat'}"]`)
   const expectHint = () => {
     const tip = document.body.querySelector('[role=tooltip][data-portal]')
     expect(tip.querySelector('[data-workspace-rail-hint]').textContent).toBe(button.getAttribute('aria-label'))
-    expect(tip.style.getPropertyValue('--dsh-sidebar-overlay-offset')).toBe('')
-    expect(present.mock.lastCall[0]).toMatchObject({ ...original, railHint: { text: button.getAttribute('aria-label'), bounds: hintBounds } })
+     expect(tip.style.getPropertyValue('--dsh-sidebar-overlay-offset')).toBe('')
+     const hint = present.mock.lastCall?.[0]?.railHint
+     expect(hint.text).toBe(button.getAttribute('aria-label'))
+     expect(hint.bounds).toMatchObject({ x: 48, y: 195, height: 33 })
+     expect(hint.bounds.width).toBeGreaterThanOrEqual(120)
+     expect(hint.bounds.width).toBeLessThanOrEqual(240)
   }
   const expectDismissed = () => {
     expect(document.body.querySelector('[role=tooltip]')).toBeNull()
-    expect(present.mock.lastCall[0].railHint).toBeUndefined()
+     expect(present.mock.lastCall?.[0]?.railHint).toBeUndefined()
   }
   await act(async () => button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
   expectHint()
@@ -2793,7 +2840,7 @@ it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the 
   await act(async () => button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
   expect(document.body.querySelector('[role=tooltip] [data-workspace-rail-hint]').textContent).toBe(button.getAttribute('aria-label'))
   expect(present.mock.lastCall[0]).toMatchObject({ visible: true, bounds: { x: 288, y: 64, width: 672, height: 650 } })
-  expect(present.mock.lastCall[0].railHint).toBeUndefined()
+   expect(present.mock.lastCall?.[0]?.railHint).toBeUndefined()
 })
 
 it('fits the bundled workspace hover card inside the sidebar without resizing Chat', async () => {
@@ -2853,14 +2900,34 @@ it('keeps Work selected when its confirmation closes and releases modal observer
 
 it('keeps native presentation stable while conversation content streams inside the app root', async () => {
   const view = await mount(true)
+  await view.workLive({ blank: false, running: true })
+  const onNavigationChange = vi.fn()
+  const unsubscribe = view.controller.subscribe(onNavigationChange)
   await view.click('chat')
+  onNavigationChange.mockClear()
   window.dshEnterpriseChat.present.mockClear()
-  await act(async () => {
-    const stream = document.createElement('div')
-    container.querySelector('[aria-label="work draft"]').parentElement.append(stream)
-    for (let i = 0; i < 100; i++) stream.append(document.createTextNode('token '))
-  })
-  expect(window.dshEnterpriseChat.present).toHaveBeenCalledTimes(0)
+  const queryAllSpy = vi.spyOn(document, 'querySelectorAll')
+  try {
+    await act(async () => {
+      const stream = document.createElement('div')
+      container.querySelector('[aria-label="work draft"]').parentElement.append(stream)
+      for (let i = 0; i < 50; i++) {
+        const span = document.createElement('span')
+        span.className = 'token'
+        span.textContent = 'token '
+        stream.append(span)
+        span.style.opacity = '1'
+      }
+    })
+    await view.workLive({ blank: false, running: true })
+    await view.workLive({ blank: false, running: true })
+    expect(onNavigationChange).not.toHaveBeenCalled()
+    expect(queryAllSpy).not.toHaveBeenCalled()
+    expect(window.dshEnterpriseChat.present).toHaveBeenCalledTimes(0)
+  } finally {
+    queryAllSpy.mockRestore()
+    unsubscribe()
+  }
 })
 
 function deferredHistory() {

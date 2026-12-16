@@ -7,6 +7,7 @@ import subprocess
 from dataclasses import dataclass
 
 STABLE_TAG_PATTERN = re.compile(r"^v\d+\.\d+\.\d+$")
+DTT_STABLE_TAG_PATTERN = re.compile(r"^dtt-v\d+\.\d+\.\d+$")
 MAX_COMMIT_DETAILS_LENGTH = 24_000
 MAX_CODE_DIFF_LENGTH = 48_000
 
@@ -38,9 +39,10 @@ def resolve_release_ref(release_tag: str) -> str:
 
 
 def find_previous_stable_tag(release_tag: str, ref: str) -> str:
+    tag_pattern = DTT_STABLE_TAG_PATTERN if DTT_STABLE_TAG_PATTERN.fullmatch(release_tag) else STABLE_TAG_PATTERN
     for sort in ("-creatordate", "-version:refname"):
         for tag in git_output("tag", "--merged", ref, f"--sort={sort}").splitlines():
-            if tag != release_tag and STABLE_TAG_PATTERN.fullmatch(tag):
+            if tag != release_tag and tag_pattern.fullmatch(tag):
                 return tag
     return ""
 

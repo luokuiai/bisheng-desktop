@@ -99,8 +99,8 @@ export function mountPluginErrorToast(
 
 function isPluginErrorBar(element: Element): boolean {
   if (!(element instanceof HTMLElement)) return false
-  if (element.dataset.dshErrorToast !== undefined) return false
-  const position = element.style.position.toLowerCase()
+  if (element.id === 'root' || element.dataset.dshErrorToast !== undefined) return false
+  if (element.style.position.toLowerCase() !== 'fixed') return false
   const message = element.textContent?.trim() ?? ''
-  return position === 'fixed' && PLUGIN_ERROR_PATTERN.test(message)
+  return PLUGIN_ERROR_PATTERN.test(message)
 }

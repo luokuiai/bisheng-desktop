@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   listeners: new Map<string, (...args: unknown[]) => void>(),
   userData: '',
   supported: true,
-  openDownload: vi.fn(async () => {}),
+  createMacUpdater: vi.fn(),
   defaultUpdaterAccess: vi.fn(),
   quit: vi.fn(),
   updater: {
@@ -17,15 +17,19 @@ const mocks = vi.hoisted(() => ({
     allowPrerelease: true,
     autoInstallOnAppQuit: true,
     checkForUpdates: vi.fn(),
+    setFeedURL: vi.fn(),
     downloadUpdate: vi.fn(),
-    quitAndInstall: vi.fn(),
+    installDownloadedUpdate: vi.fn(),
     on: vi.fn()
   }
 }))
 
 vi.mock('electron-updater', () => ({ default: { get autoUpdater() { mocks.defaultUpdaterAccess(); return mocks.updater } } }))
-vi.mock('../src/main/update/browser-updater', () => ({
-  BrowserUpdater: class { constructor() { return Object.assign(mocks.updater, { openDownload: mocks.openDownload }) } }
+vi.mock('../src/main/update/mac-updater', () => ({
+  MacUpdater: class { constructor() { mocks.createMacUpdater(); return mocks.updater } }
+}))
+vi.mock('../src/main/update/windows-updater', () => ({
+  WindowsUpdater: class { constructor() { return mocks.updater } }
 }))
 vi.mock('electron', () => ({
   app: {
@@ -72,6 +76,7 @@ beforeEach(async () => {
   mocks.updater.on.mockImplementation((event: string, listener: (...args: unknown[]) => void) => {
     mocks.listeners.set(event, listener)
   })
+  mocks.updater.installDownloadedUpdate.mockResolvedValue(undefined)
   mocks.updater.checkForUpdates.mockImplementation(async () => {
     emit('checking-for-update')
     emit('update-not-available')
@@ -96,6 +101,165 @@ it('checks the stable feed on manual request and reports the current version', a
   expect(mocks.updater).toMatchObject({
     autoDownload: false, allowDowngrade: false, allowPrerelease: false, autoInstallOnAppQuit: false
   })
+})
+
+it.each(['win32', 'darwin'])('uses the enterprise login URL on %s and follows a changed base', async platform => {
+  Object.defineProperty(process, 'platform', { value: platform })
+  await writeFile(join(mocks.userData, 'package.json'), JSON.stringify({ dshDesktopUpdatesEnabled: true, dshDesktopUpdateSource: 'enterprise' }))
+  let base: string | undefined
+  manager.startUpdateManager({ enterpriseBase: () => base })
+  await manager.checkForUpdates(true)
+  expect(mocks.updater.checkForUpdates).not.toHaveBeenCalled()
+  expect(manager.getUpdateStatus()).toMatchObject({ phase: 'error', manual: true })
+  base = 'https://enterprise.example.com/platform'
+  await manager.checkForUpdates(true)
+  expect(mocks.updater.setFeedURL).toHaveBeenLastCalledWith({ provider: 'generic', url: 'https://enterprise.example.com/gateway/desktop-updates/' })
+  mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.2' }))
+  await manager.checkForUpdates(true)
+  base = 'https://another.example.com'
+  await manager.openUpdateDownload()
+  expect(mocks.updater.downloadUpdate).not.toHaveBeenCalled()
+  await manager.checkForUpdates(true)
+  expect(mocks.updater.setFeedURL).toHaveBeenLastCalledWith({ provider: 'generic', url: `${base}/gateway/desktop-updates/` })
+  await manager.openUpdateDownload()
+  expect(mocks.updater.downloadUpdate).toHaveBeenCalledOnce()
+})
+
+it('rejects an enterprise offer when the URL changes during the check', async () => {
+  await writeFile(join(mocks.userData, 'package.json'), JSON.stringify({ dshDesktopUpdatesEnabled: true, dshDesktopUpdateSource: 'enterprise' }))
+  let base = 'https://enterprise.example.com/'
+  manager.startUpdateManager({ enterpriseBase: () => base })
+  mocks.updater.checkForUpdates.mockImplementation(async () => {
+    base = 'https://another.example.com/'
+    emit('update-available', { version: '1.0.2' })
+  })
+  await manager.checkForUpdates(true)
+  expect(manager.getUpdateStatus().phase).toBe('error')
+  await manager.openUpdateDownload()
+  expect(mocks.updater.downloadUpdate).not.toHaveBeenCalled()
+})
+
+function enterpriseAccount(connected: boolean) {
+  let state = { connected, base: 'https://enterprise.example.com/' }
+  type AccountState = typeof state
+  let listener: ((state: AccountState) => void) | undefined
+  const unsubscribe = vi.fn(() => { listener = undefined })
+  return {
+    snapshot: () => state,
+    subscribe(callback: (state: AccountState) => void) { listener = callback; return unsubscribe },
+    emit(connected: boolean) { state = { ...state, connected }; listener?.(state) },
+    unsubscribe
+  }
+}
+
+it.each(['win32', 'darwin'])('checks immediately when entering %s with a connected enterprise account', async platform => {
+  Object.defineProperty(process, 'platform', { value: platform })
+  await writeFile(join(mocks.userData, 'package.json'), JSON.stringify({ dshDesktopUpdatesEnabled: true, dshDesktopUpdateSource: 'enterprise' }))
+  const account = enterpriseAccount(true)
+  mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.2' }))
+  manager.startUpdateManager({ enterpriseAccount: account })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
+  expect(manager.getUpdateStatus()).toMatchObject({ phase: 'available', manual: false, source: 'startup', availableVersion: '1.0.2' })
+  expect(mocks.updater.downloadUpdate).not.toHaveBeenCalled()
+  account.emit(true)
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
+})
+
+it('waits for login, checks on connection, pauses background checks on logout and unsubscribes on stop', async () => {
+  await writeFile(join(mocks.userData, 'package.json'), JSON.stringify({ dshDesktopUpdatesEnabled: true, dshDesktopUpdateSource: 'enterprise' }))
+  const account = enterpriseAccount(false)
+  manager.startUpdateManager({ enterpriseAccount: account })
+  await vi.advanceTimersByTimeAsync(6 * 60 * 60 * 1_000)
+  expect(mocks.updater.checkForUpdates).not.toHaveBeenCalled()
+  account.emit(true)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
+  account.emit(true)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
+  account.emit(false)
+  await vi.advanceTimersByTimeAsync(6 * 60 * 60 * 1_000)
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
+  account.emit(true)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledTimes(2)
+  manager.stopUpdateManager()
+  expect(account.unsubscribe).toHaveBeenCalledOnce()
+  account.emit(true)
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledTimes(2)
+})
+
+it('rejects installation from a previously configured enterprise URL', async () => {
+  await writeFile(join(mocks.userData, 'package.json'), JSON.stringify({ dshDesktopUpdatesEnabled: true, dshDesktopUpdateSource: 'enterprise' }))
+  let base = 'https://enterprise.example.com/'
+  manager.registerUpdateHandlers({ assertTrusted: () => {} })
+  manager.startUpdateManager({ enterpriseBase: () => base })
+  mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.2' }))
+  await manager.checkForUpdates(true)
+  await manager.openUpdateDownload()
+  expect(manager.getUpdateStatus().phase).toBe('downloaded')
+  base = 'https://another.example.com/'
+  expect(() => mocks.ipc.get('updates:quit-and-install')?.({})).toThrow('URL changed')
+  expect(mocks.updater.installDownloadedUpdate).not.toHaveBeenCalled()
+})
+
+it('checks again after reconnecting even when the previous login found an update', async () => {
+  await writeFile(join(mocks.userData, 'package.json'), JSON.stringify({ dshDesktopUpdatesEnabled: true, dshDesktopUpdateSource: 'enterprise' }))
+  const account = enterpriseAccount(true)
+  mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.2' }))
+  manager.startUpdateManager({ enterpriseAccount: account })
+  await vi.advanceTimersByTimeAsync(0)
+  const first = manager.getUpdateStatus().presentationId
+  account.emit(false)
+  account.emit(true)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledTimes(2)
+  expect(manager.getUpdateStatus()).toMatchObject({ phase: 'available', manual: false, source: 'startup' })
+  expect(manager.getUpdateStatus().presentationId).not.toBe(first)
+})
+
+it('gives repeated manual requests distinct presentation IDs, including a cached downloaded update', async () => {
+  start()
+  mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.2' }))
+  await manager.checkForUpdates(true)
+  await manager.openUpdateDownload()
+  const first = await manager.checkForUpdates(true)
+  const second = await manager.checkForUpdates(true)
+  expect(first.phase).toBe('downloaded')
+  expect(second.phase).toBe('downloaded')
+  expect(second.presentationId).not.toBe(first.presentationId)
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
+})
+
+it('forwards real updater progress only for an active download and resets it on failure and retry', async () => {
+  start()
+  mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.2.0' }))
+  await manager.checkForUpdates(true)
+  emit('download-progress', { percent: 12 })
+  expect(manager.getUpdateStatus().downloadPercent).toBeUndefined()
+  mocks.updater.downloadUpdate.mockImplementationOnce(async () => {
+    expect(manager.getUpdateStatus().downloadPercent).toBeUndefined()
+    emit('download-progress', { percent: 42.5 })
+    expect(manager.getUpdateStatus()).toMatchObject({ phase: 'downloading', downloadPercent: 42.5 })
+    for (const invalid of [null, {}, { percent: '80' }, { percent: Infinity }, { percent: NaN }]) emit('download-progress', invalid)
+    expect(manager.getUpdateStatus().downloadPercent).toBe(42.5)
+    throw new Error('Disconnected')
+  })
+  await manager.openUpdateDownload()
+  expect(manager.getUpdateStatus()).toMatchObject({ phase: 'error' })
+  expect(manager.getUpdateStatus().downloadPercent).toBeUndefined()
+  await manager.checkForUpdates(true)
+  mocks.updater.downloadUpdate.mockImplementationOnce(async () => {
+    expect(manager.getUpdateStatus().downloadPercent).toBeUndefined()
+    emit('download-progress', { percent: 100 })
+    expect(manager.getUpdateStatus().downloadPercent).toBe(100)
+  })
+  await manager.openUpdateDownload()
+  emit('download-progress', { percent: 10 })
+  expect(manager.getUpdateStatus()).toMatchObject({ phase: 'downloaded', downloadPercent: 100 })
 })
 
 it('checks automatically on startup and at the periodic interval', async () => {
@@ -127,7 +291,6 @@ it('keeps unsupported platforms and unpackaged builds disabled', async () => {
 it.each(['win32', 'darwin'])('does not initialize or check updates on %s when the packaged feed is disabled', async platform => {
   Object.defineProperty(process, 'platform', { value: platform })
   await writeFile(join(mocks.userData, 'package.json'), JSON.stringify({ dshDesktopUpdatesEnabled: false }))
-  vi.stubEnv('BISHENG_UPDATE_URL', 'https://updates.example.com/should-not-enable/')
   start()
   manager.registerUpdateHandlers()
   await mocks.ipc.get('updates:check')?.()
@@ -135,12 +298,12 @@ it.each(['win32', 'darwin'])('does not initialize or check updates on %s when th
   expect(manager.getUpdateStatus().phase).toBe('unsupported')
   expect(vi.getTimerCount()).toBe(0)
   expect(mocks.defaultUpdaterAccess).not.toHaveBeenCalled()
+  expect(mocks.createMacUpdater).not.toHaveBeenCalled()
   expect(mocks.updater.on).not.toHaveBeenCalled()
   expect(mocks.updater.checkForUpdates).not.toHaveBeenCalled()
   await manager.openUpdateDownload()
   expect(mocks.updater.downloadUpdate).not.toHaveBeenCalled()
-  expect(mocks.openDownload).not.toHaveBeenCalled()
-  expect(mocks.updater.quitAndInstall).not.toHaveBeenCalled()
+  expect(mocks.updater.installDownloadedUpdate).not.toHaveBeenCalled()
 })
 
 it('keeps packages without an explicit update policy disabled', async () => {
@@ -152,57 +315,10 @@ it('keeps packages without an explicit update policy disabled', async () => {
   expect(mocks.updater.checkForUpdates).not.toHaveBeenCalled()
 })
 
-it.each(['darwin', 'win32'])('opens the browser on %s only after a trusted explicit click and permits reopening', async platform => {
-  Object.defineProperty(process, 'platform', { value: platform })
-  start()
-  mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.2' }))
-  await manager.checkForUpdates(true)
-  expect(manager.getUpdateStatus()).toMatchObject({ phase: 'available', availableVersion: '1.0.2' })
-  expect(mocks.openDownload).not.toHaveBeenCalled()
-  const trusted: unknown = { sender: 'main', senderFrame: 'main-frame' }
-  manager.registerUpdateHandlers({ assertTrusted: event => {
-    if (event !== trusted) throw new Error('Untrusted update sender')
-  } })
-  const open = mocks.ipc.get('updates:open-download')
-  expect(() => open?.({ sender: 'foreign' })).toThrow('Untrusted update sender')
-  expect(mocks.openDownload).not.toHaveBeenCalled()
-  let finishOpening: (() => void) | undefined
-  mocks.openDownload.mockImplementationOnce(() => new Promise<void>(resolve => { finishOpening = resolve }))
-  const opening = open?.(trusted)
-  expect(mocks.openDownload).toHaveBeenCalledOnce()
-  await open?.(trusted)
-  expect(mocks.openDownload).toHaveBeenCalledOnce()
-  await manager.checkForUpdates(true)
-  expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
-  finishOpening?.()
-  await opening
-  expect(manager.getUpdateStatus().phase).toBe('external-download')
-  await open?.(trusted)
-  expect(mocks.openDownload).toHaveBeenCalledTimes(2)
-  expect(mocks.defaultUpdaterAccess).not.toHaveBeenCalled()
-  expect(mocks.updater.downloadUpdate).not.toHaveBeenCalled()
-  expect(mocks.updater.quitAndInstall).not.toHaveBeenCalled()
-  expect(mocks.quit).not.toHaveBeenCalled()
-})
-
-it('does not allow the browser action without trusted sender validation', () => {
+it('does not allow the download action without trusted sender validation', () => {
   manager.registerUpdateHandlers()
   expect(() => mocks.ipc.get('updates:open-download')?.({})).toThrow('trusted main-window sender')
-  expect(mocks.openDownload).not.toHaveBeenCalled()
-})
-
-it('continues periodic version checks after handing the download to the browser', async () => {
-  start()
-  await vi.advanceTimersByTimeAsync(30_000)
-  mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.2' }))
-  await manager.checkForUpdates(true)
-  await manager.openUpdateDownload()
-  expect(manager.getUpdateStatus().phase).toBe('external-download')
-  mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.3' }))
-  await vi.advanceTimersByTimeAsync(6 * 60 * 60 * 1_000)
-  expect(mocks.updater.checkForUpdates).toHaveBeenCalledTimes(3)
-  expect(manager.getUpdateStatus()).toMatchObject({ phase: 'available', availableVersion: '1.0.3' })
-  expect(mocks.openDownload).toHaveBeenCalledOnce()
+  expect(mocks.updater.downloadUpdate).not.toHaveBeenCalled()
 })
 
 it('does not open a changed offer while an earlier consent waits for a manual check', async () => {
@@ -221,7 +337,7 @@ it('does not open a changed offer while an earlier consent waits for a manual ch
   finishCheck?.()
   await checking
   await opening
-  expect(mocks.openDownload).not.toHaveBeenCalled()
+  expect(mocks.updater.downloadUpdate).not.toHaveBeenCalled()
 })
 
 it('preserves a failed check and allows a manual retry', async () => {
@@ -233,15 +349,71 @@ it('preserves a failed check and allows a manual retry', async () => {
   expect(manager.getUpdateStatus().phase).toBe('up-to-date')
 })
 
-it('preserves a browser launch error and permits checking again', async () => {
+it.each(['win32', 'darwin'])('downloads on %s after a trusted click and only installs a staged update', async platform => {
+  Object.defineProperty(process, 'platform', { value: platform })
+  const sender = {}
+  manager.registerUpdateHandlers({ assertTrusted: event => {
+    if (event !== sender) throw new Error('Untrusted update sender')
+  } })
   start()
   mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.2' }))
   await manager.checkForUpdates(true)
-  mocks.openDownload.mockRejectedValueOnce(new Error('browser failed'))
-  await manager.openUpdateDownload()
-  expect(manager.getUpdateStatus()).toMatchObject({ phase: 'error', message: 'browser failed' })
+  expect(mocks.createMacUpdater).toHaveBeenCalledTimes(platform === 'darwin' ? 1 : 0)
+  expect(mocks.updater.downloadUpdate).not.toHaveBeenCalled()
+  const action = mocks.ipc.get('updates:open-download')
+  const install = mocks.ipc.get('updates:quit-and-install')
+  expect(install).toBeDefined()
+  expect(() => action?.({})).toThrow('Untrusted update sender')
+  expect(() => install?.(sender)).toThrow('No downloaded update')
+  let finish: (() => void) | undefined
+  mocks.updater.downloadUpdate.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve }))
+  const download = action?.(sender)
+  expect(manager.getUpdateStatus()).toMatchObject({ phase: 'downloading', downloadMode: 'in-app', availableVersion: '1.0.2' })
+  expect(() => install?.(sender)).toThrow('No downloaded update')
+  await action?.(sender)
   await manager.checkForUpdates(true)
-  expect(manager.getUpdateStatus().phase).toBe('available')
+  expect(mocks.updater.downloadUpdate).toHaveBeenCalledOnce()
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
+  finish?.()
+  await download
+  expect(manager.getUpdateStatus()).toMatchObject({ phase: 'downloaded', availableVersion: '1.0.2' })
+  await manager.checkForUpdates(true)
+  await action?.(sender)
+  expect(manager.skipUpdate('1.0.2').phase).toBe('downloaded')
+  expect(mocks.updater.checkForUpdates).toHaveBeenCalledOnce()
+  expect(mocks.updater.downloadUpdate).toHaveBeenCalledOnce()
+  expect(mocks.updater.autoInstallOnAppQuit).toBe(false)
+  expect(mocks.quit).not.toHaveBeenCalled()
+  expect(mocks.updater.installDownloadedUpdate).not.toHaveBeenCalled()
+  expect(() => install?.({})).toThrow('Untrusted update sender')
+  expect(mocks.quit).not.toHaveBeenCalled()
+  mocks.updater.installDownloadedUpdate.mockRejectedValueOnce(new Error('Installation path is not writable'))
+  const attempt = install?.(sender)
+  expect(install?.(sender)).toBeUndefined()
+  await expect(attempt).rejects.toThrow('Installation path is not writable')
+  expect(manager.getUpdateStatus().phase).toBe('downloaded')
+  await install?.(sender)
+  expect(install?.(sender)).toBeUndefined()
+  expect(mocks.updater.installDownloadedUpdate).toHaveBeenCalledTimes(2)
+})
+
+it.each(['win32', 'darwin'])('reports download failures on %s and supports retry after checking', async platform => {
+  Object.defineProperty(process, 'platform', { value: platform })
+  start()
+  mocks.updater.checkForUpdates.mockImplementation(async () => emit('update-available', { version: '1.0.2' }))
+  await manager.checkForUpdates()
+  mocks.updater.downloadUpdate.mockImplementationOnce(async () => {
+    const error = new Error('Package hash mismatch')
+    emit('error', error)
+    throw error
+  })
+  await manager.openUpdateDownload()
+  expect(manager.getUpdateStatus()).toMatchObject({ phase: 'error', manual: true, message: 'Package hash mismatch' })
+  await manager.checkForUpdates(true)
+  mocks.updater.downloadUpdate.mockResolvedValueOnce(['installer.exe'])
+  await manager.openUpdateDownload()
+  expect(manager.getUpdateStatus().phase).toBe('downloaded')
+  expect(mocks.quit).not.toHaveBeenCalled()
 })
 
 it('honors a skipped version in the background and offers it again on manual request', async () => {
@@ -260,5 +432,5 @@ it('does not expose the removed version-list and rollback handlers', () => {
   expect(mocks.ipc.has('updates:install-version')).toBe(false)
   expect(mocks.ipc.has('updates:install')).toBe(false)
   expect(mocks.ipc.has('updates:download')).toBe(false)
-  expect(mocks.updater.quitAndInstall).not.toHaveBeenCalled()
+  expect(mocks.updater.installDownloadedUpdate).not.toHaveBeenCalled()
 })

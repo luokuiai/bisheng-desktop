@@ -5,19 +5,6 @@ window.__ModuleLoader__.load({
     const { Service } = require('@deepseek-ai/cordis')
     const { Switch, Toast } = require('@deepseek-ai/dsh-client-ui-primitives')
     const h = React.createElement
-    const SETTINGS_NS = 'dsh-desktop-workbenches.settings'
-    const settingsCopy = {
-      zh: {
-        title: '工作台',
-        showInSidebar: '在左侧显示工作台',
-        enableHint: '开启后，可以在左侧会话旁进入工作台。'
-      },
-      en: {
-        title: 'Workbenches',
-        showInSidebar: 'Show workbenches in the sidebar',
-        enableHint: 'Turn this on to access workbenches next to Sessions in the sidebar.'
-      }
-    }
     const DOWNLOAD_NS = 'dsh-desktop-workbenches.download'
     const downloadCopy = {
       zh: { download_failed: '无法下载工作台安装包', download_interrupted: '工作台安装包下载中断', invalid_download_url: '工作台下载地址无效。', unsafe_download_url: '工作台下载地址必须使用 HTTPS，且不能包含凭据或自定义端口。' },
@@ -1596,6 +1583,11 @@ window.__ModuleLoader__.load({
       .dshWbDetailLightbox img{max-width:92vw;max-height:92vh;object-fit:contain;border-radius:6px}.dshWbLightboxClose{position:fixed;right:22px;top:22px;width:36px;height:36px;border:0;border-radius:50%;corner-shape:round;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:20px;line-height:1}
       .dshWbModalBackdrop{position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;background:rgba(16,16,18,.52);padding:24px;overflow:auto;animation:dshWbFade .16s ease-out}
       .dshWbModal{background:var(--dsw-alias-bg-layer-1);border-radius:14px;max-width:880px;width:100%;max-height:85vh;overflow:auto;padding:24px;box-shadow:0 18px 52px rgba(0,0,0,.24);animation:dshWbRise .2s cubic-bezier(.2,.8,.2,1)}
+      dialog.dshWbModal{margin:auto;color:var(--dsw-alias-text-primary);border:0;width:calc(100% - 48px)}
+      dialog.dshWbModal::backdrop{background:rgba(16,16,18,.52)}
+      dialog.dshWbModal[open]{display:block}
+      dialog.dshWbModal:modal{overscroll-behavior:contain}
+      dialog.dshWbModal .dshWbDialogFooter{display:flex;justify-content:flex-end;gap:8px;margin-top:24px;padding-top:16px;border-top:1px solid var(--dsw-alias-border-l2)}
       .dshWbModal h2{margin:0}.dshWbModal p{font-size:14px;line-height:22px;margin:12px 0 0}.dshWbConfirm{max-width:430px}.dshWbModal .dshWbMeta{margin-top:14px}.dshWbConfirmIcon{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:var(--dsw-alias-bg-module-platform);margin-bottom:18px}.dshWbConfirm .dshWbActions{justify-content:flex-end;margin-top:24px}.dshWbDanger{color:#b42318}.dshWbDanger:hover:not(:disabled){background:rgba(180,35,24,.08)!important}
       @keyframes dshWbFade{from{opacity:0}to{opacity:1}}@keyframes dshWbRise{from{opacity:.75;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
       .dshWbDisabledHint{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:48px 24px;text-align:center;color:var(--dsw-alias-label-secondary);gap:8px}
@@ -1647,7 +1639,7 @@ window.__ModuleLoader__.load({
       @container workbench-market (max-width:760px){.dshWbGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
       @container workbench-market (max-width:520px){.dshWbGrid{grid-template-columns:1fr}}
       @media(max-width:900px){.dshWbMarket{padding-bottom:40px;--dsh-wb-page-gutter:24px}.dshWbBusiness{min-width:180px}}
-      @media(max-width:640px){.dshWbMarket{padding-bottom:40px;--dsh-wb-page-gutter:16px}.dshWbMarketHeader{flex-direction:column;margin:0;padding:20px 16px 22px}.dshWbMarketHeaderActions{width:100%;justify-content:flex-start}.dshWbCreate{flex:1;justify-content:center}.dshWbTabs{min-width:0}.dshWbTabs [role=tablist]{width:100%}.dshWbBody{flex-direction:column}.dshWbBusiness,.dshWbBusiness[data-side=left]{order:2;width:100%;max-width:none;min-width:0;max-height:35%;border-left:0;border-top:1px solid var(--dsw-alias-border-l2)}.dshWbBusiness textarea{min-height:100px}.dshWbGrid{grid-template-columns:1fr}.dshWbBrowseTools,.dshWbSearch{width:100%}.dshWbCategories{width:100%}.dshWbSteps{grid-template-columns:1fr}.dshWbConfirm .dshWbActions{flex-direction:column;align-items:stretch}.dshWbConfirm .dshWbActions .dshWbBtn{width:100%}}
+      @media(max-width:640px){.dshWbMarket{padding-bottom:40px;--dsh-wb-page-gutter:16px}.dshWbMarketHeader{flex-direction:column;margin:0;padding:20px 16px 22px}.dshWbMarketHeaderActions{width:100%;justify-content:flex-start}.dshWbCreate{flex:1;justify-content:center}.dshWbTabs{min-width:0}.dshWbTabs [role=tablist]{width:100%}.dshWbBody{flex-direction:column}.dshWbBusiness,.dshWbBusiness[data-side=left]{order:2;width:100%;max-width:none;min-width:0;max-height:35%;border-left:0;border-top:1px solid var(--dsw-alias-border-l2)}.dshWbBusiness textarea{min-height:100px}.dshWbGrid{grid-template-columns:1fr}.dshWbBrowseTools,.dshWbSearch{width:100%}.dshWbCategories{width:100%}.dshWbSteps{grid-template-columns:1fr}.dshWbConfirm .dshWbActions{flex-direction:column;align-items:stretch}.dshWbConfirm .dshWbActions .dshWbBtn{width:100%}.dshWbDialogFooter{flex-direction:column;align-items:stretch}.dshWbDialogFooter .dshWbBtn{width:100%}}
     `
     function ensureStyles() {
       const existing = document.querySelector('style[data-plugin-css="dsh-desktop-workbenches"]')
@@ -2003,8 +1995,10 @@ window.__ModuleLoader__.load({
         }
       }, [open, dialogRef])
     }
-    function DetailModal({ entry, service, onClose }) {
+    function DetailModal({ entry, service, canUninstall = false, onClose, onUninstall }) {
       const dialogRef = React.useRef(null)
+      const closeRef = React.useRef(onClose)
+      closeRef.current = onClose
       const snapshot = useWorkbench(service || { subscribe: () => () => {}, getSnapshot: () => ({}) })
       const verification = snapshot.enterpriseVerify || { status: 'idle', id: '', error: '' }
       const detail = entry?.enterprise && snapshot.enterpriseDetail?.id === entry.id ? snapshot.enterpriseDetail : null
@@ -2012,14 +2006,29 @@ window.__ModuleLoader__.load({
       const enterpriseBundle = entry?.packageName && snapshot.native?.bundles?.[entry.packageName]
       const enterpriseInstalled = !enterpriseRestart && !!enterpriseBundle && enterpriseBundle.installed !== false && enterpriseBundle.version === entry.version
       const metadata = detail?.packageMetadata
-      useDialogFocus(!!entry, onClose, dialogRef)
+      React.useEffect(() => {
+        const dialog = dialogRef.current
+        if (!entry || !dialog) return undefined
+        const close = () => closeRef.current()
+        dialog.addEventListener('close', close)
+        if (!dialog.open) {
+          if (typeof dialog.showModal === 'function') dialog.showModal()
+          else dialog.setAttribute('open', '')
+        }
+        return () => {
+          dialog.removeEventListener('close', close)
+          if (dialog.open) {
+            if (typeof dialog.close === 'function') dialog.close()
+            else dialog.removeAttribute('open')
+          }
+        }
+      }, [entry])
       if (!entry) return null
       return require('react-dom').createPortal(
-        h('div', { className: 'dshWbModalBackdrop', onClick: onClose },
-          h('div', { ref: dialogRef, className: 'dshWbModal', role: 'dialog', 'aria-modal': 'true', 'aria-label': both(`${entry.title || tr('工作台')} 详情`, `${entry.title || tr('工作台')} details`), tabIndex: -1, onClick: (event) => event.stopPropagation() },
+        h('dialog', { ref: dialogRef, className: 'dshWbModal', 'aria-labelledby': `dsh-workbench-detail-title-${entry.id}`, onClick: (event) => { if (event.target === event.currentTarget) typeof event.currentTarget.close === 'function' ? event.currentTarget.close() : event.currentTarget.removeAttribute('open') } },
             h('div', { className: 'dshWbActions', style: { marginBottom: 14 } },
-              h('h2', { style: { fontSize: 18, lineHeight: '26px', flex: 1, display: 'flex', alignItems: 'center', gap: 8 } }, h('span', { className: 'dshWbCardIcon', 'aria-hidden': true }, h(WorkbenchIcon, { entry, size: 16 })), h(EntryTitle, { entry })),
-              h(Button, { autoFocus: true, onClick: onClose }, tr('关闭'))
+              h('h1', { id: `dsh-workbench-detail-title-${entry.id}`, style: { fontSize: 18, lineHeight: '26px', flex: 1, display: 'flex', alignItems: 'center', gap: 8 } }, h('span', { className: 'dshWbCardIcon', 'aria-hidden': true }, h(WorkbenchIcon, { entry, size: 16 })), h(EntryTitle, { entry })),
+              h(Button, { autoFocus: true, onClick: () => { const dialog = dialogRef.current; if (dialog) typeof dialog.close === 'function' ? dialog.close() : dialog.removeAttribute('open') } }, tr('关闭'))
             ),
             entry.enterprise ? h(React.Fragment, null,
               !detail && h('p', { role: 'status' }, enterpriseText(service.ctx, 'detailLoading')),
@@ -2030,15 +2039,17 @@ window.__ModuleLoader__.load({
                 ['repositoryUrl', 'patchEntryId', 'serverEntry', 'clientEntry', 'bundlePatch', 'license', 'nodeEngine'].filter(key => metadata[key]).map(key => h('div', { key }, h('dt', null, key), h('dd', null, metadata[key])))),
               enterpriseRestart ? h('p', { role: 'status' }, enterpriseText(service.ctx, 'restart')) : enterpriseInstalled ? h('p', { role: 'status' }, enterpriseText(service.ctx, 'installed')) : detail?.verifiable && h(Button, { primary: true, disabled: snapshot.installing === entry.id, onClick: () => service.run(service.installEnterpriseWorkbench(entry.id)) }, snapshot.installing === entry.id ? enterpriseText(service.ctx, 'installing') : enterpriseText(service.ctx, 'install')),
               detail?.verifiable && h(Button, { disabled: verification.status === 'busy' && verification.id === entry.id, onClick: () => service.run(service.verifyEnterpriseWorkbench(entry.id)) }, verification.status === 'busy' && verification.id === entry.id ? enterpriseText(service.ctx, 'verifying') : enterpriseText(service.ctx, 'verify')),
-              verification.id === entry.id && verification.status === 'ok' && h('p', { role: 'status' }, enterpriseText(service.ctx, 'verified')),
-              verification.id === entry.id && verification.status === 'error' && h('p', { role: 'alert' }, verification.error)
-            ) : h(React.Fragment, null,
+               verification.id === entry.id && verification.status === 'ok' && h('p', { role: 'status' }, enterpriseText(service.ctx, 'verified')),
+               verification.id === entry.id && verification.status === 'error' && h('p', { role: 'alert' }, verification.error)
+             ) : h(React.Fragment, null,
               h(ScreenshotGallery, { entry }),
               entry.description && h('p', null, entry.description),
               h(EntryMeta, { entry }),
-              h('p', { className: 'dshWbMuted' }, both(`适用人群：${entry.audience || tr('暂无')}。${entry.requirements || ''}`, `Audience: ${entry.audienceEn || entry.audience || tr('暂无')}. ${entry.requirementsEn || entry.requirements || ''}`))
-            )
-          )
+               h('p', { className: 'dshWbMuted' }, both(`适用人群：${entry.audience || tr('暂无')}。${entry.requirements || ''}`, `Audience: ${entry.audienceEn || entry.audience || tr('暂无')}. ${entry.requirementsEn || entry.requirements || ''}`))
+             ),
+             canUninstall && h('div', { className: 'dshWbDialogFooter' },
+               h(Button, { onClick: () => { const dialog = dialogRef.current; if (dialog) typeof dialog.close === 'function' ? dialog.close() : dialog.removeAttribute('open') } }, tr('取消')),
+               h(Button, { className: 'dshWbBtn dshWbDanger', onClick: () => { const dialog = dialogRef.current; if (dialog) typeof dialog.close === 'function' ? dialog.close() : dialog.removeAttribute('open'); onUninstall?.() } }, tr('卸载')))
         ),
         document.body
       )
@@ -2092,7 +2103,7 @@ ${DEVELOPMENT_GUIDE_READING}先复用我在当前对话中明确提供的需求�
 
 开发执行（由 Agent 处理）：需求明确后，确定最小业务流程，不要覆盖已有的未提交更改。按规范第 4 节明确选择标准分栏或 customFrame，并设计首次无会话时的入口：不要把常驻会话区当作默认产品设计。内容审核、装修管理、报表、看板等优先建议业务整页；用户主动请求 AI 协助时才创建或恢复会话并显示会话区。对话主导或紧凑伴随工具适合标准分栏。主任务不明确时，先给用户布局建议并确认。标准分栏要检查宿主通用引导与业务面板并列的状态；customFrame 要自行提供首次使用入口，并在需要时放置宿主的 conversation 节点。再按规范第 3 节完成包格式（package.json 的 dsh 字段、cordis.patch.yml、服务端和客户端入口），实现工作台功能和界面，运行相关测试与构建；若存在 scripts/check-workbench-package.mjs，用它校验工作台包。业务区按自身容器宽度重排，不只依赖整窗断点。分别检查首次无会话、已关联会话、侧栏展开/收起及较窄窗口，用真实长度的中英文内容确认没有单字竖排、控件裁切或整页横向溢出，并保留宿主公共入口。
 
-完成后，按当前可用的插件安装方式把工作台装到我这台 LUOKUI-AI，不要让我重新填写项目信息。若你正运行在这台需要重启的 LUOKUI-AI 会话内，不要自行关闭或重启 LUOKUI-AI、Harness，也不要用 ps、pgrep 等进程探测来尝试管理重启；完整退出并重新打开 LUOKUI-AI 后，给用户两条可选路径：① 直接试用：展开左侧栏，点击左上角「工作台」右侧的当前工作台名称／切换区域，选择新工作台；若未显示，进入工作台市场的「已安装」检查条目和运行状态，加载或启用成功后再切换。新本地工作台加载后会自动加入切换菜单，不存在单独的「添加」按钮。② 继续 Agent 验收：回到原开发对话告诉 Agent「重启好了」，由 Agent 按第 8 节继续检查加载、已安装列表、切换入口和真实业务界面。用户可自行试用，不必返回对话；Agent 尚未实测的项目仍标为待验证，安装成功不能表述为全部验收通过。按规范第 8 节“本地自测清单”分别记录「已安装的工作台」、左侧入口和界面证据。若你运行在目标应用之外，可按正常重启流程操作。
+完成后，按当前可用的插件安装方式把工作台装到我这台 TanTan-AI，不要让我重新填写项目信息。若你正运行在这台需要重启的 TanTan-AI 会话内，不要自行关闭或重启 TanTan-AI、Harness，也不要用 ps、pgrep 等进程探测来尝试管理重启；完整退出并重新打开 TanTan-AI 后，给用户两条可选路径：① 直接试用：展开左侧栏，点击左上角「工作台」右侧的当前工作台名称／切换区域，选择新工作台；若未显示，进入工作台市场的「已安装」检查条目和运行状态，加载或启用成功后再切换。新本地工作台加载后会自动加入切换菜单，不存在单独的「添加」按钮。② 继续 Agent 验收：回到原开发对话告诉 Agent「重启好了」，由 Agent 按第 8 节继续检查加载、已安装列表、切换入口和真实业务界面。用户可自行试用，不必返回对话；Agent 尚未实测的项目仍标为待验证，安装成功不能表述为全部验收通过。按规范第 8 节“本地自测清单”分别记录「已安装的工作台」、左侧入口和界面证据。若你运行在目标应用之外，可按正常重启流程操作。
 
 若当前版本没有可用的本地安装方式，或你不能操作这台 DSH Desktop，请保留经过校验的包，准确说明缺少的步骤，不要声称已加载。最后告诉我修改的文件、自测结果、实际加载状态和未验证的项目。`
     }
@@ -2429,7 +2440,7 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
             h(Button, { className: 'dshWbBtn dshWbMore', onClick: () => setVisibleCount((current) => current + PAGE_SIZE) }, tr('加载更多')),
             h('p', { className: 'dshWbMoreCount' }, isEnglish() ? `Showing ${displayedEntries.length} of ${entries.length}` : `已显示 ${displayedEntries.length} / 共 ${entries.length} 个工作台`))),
         replacing && h(ConfirmMarketUpdate, { entry: replacing.entry, risk: replacing.risk, disabled: !!installing, onCancel: () => setReplacing(null), onConfirm: () => { service.run(service.installFromMarket(replacing.entry.catalogId || replacing.entry.id, { confirmedReplacement: true })); setReplacing(null) } }),
-        detail != null && h(DetailModal, { entry: selected, service, onClose: () => setDetail(null) }),
+        detail != null && h(DetailModal, { entry: selected, service, canUninstall: selected ? (selected.listed !== true && service.localRemovalStatus(selected)?.removable === true) || !!service.marketInstallFor(selected.id) || (native?.status === NATIVE_STATUS.ready && !!native?.bundles?.[service.pluginFor(selected)] && native.bundles[service.pluginFor(selected)].installed !== false && native.bundles[service.pluginFor(selected)].removable === true) : false, onClose: () => setDetail(null), onUninstall: () => { if (selected) setRemoving(selected.id) } }),
         removing != null && h(ConfirmRemoveModal, { entry: removingEntry, disabled: disabled || !!installing || !!removingPlugin, onCancel: () => setRemoving(null), uninstall: !removingStale && !removingEntry?.unavailable && !!service.marketInstallFor(removing), nativeUninstall: !removingStale && !removingEntry?.unavailable && !service.marketInstallFor(removing), recordOnly: !!removingStale || !!removingEntry?.unavailable, onConfirm: () => service.run((removingEntry?.unavailable ? service.clearUnavailableRecord(removing) : removingStale ? service.removeStaleWorkbenchRecord(removing) : service.removeWorkbench(removing)).then(() => setRemoving(null))) }))
     }
     function Notebook({ service, entry }) {
@@ -2521,46 +2532,64 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
         const caption = frame.querySelector(':scope > .dshWbCaptionRow')
         const separateRow = caption && getComputedStyle(caption).display !== 'none'
         let parts = []
+        let band = null
         if (html.dataset.platform === 'darwin' && html.dataset.fullscreen !== 'true' && !separateRow) {
           const height = parseFloat(getComputedStyle(frame).getPropertyValue('--dsh-frame-top-clearance')) || 48
-          const band = intersect(bounds, { left: 0, top: 0, right: window.innerWidth, bottom: Math.min(window.innerHeight, bounds.top + height) })
-          if (valid(band)) parts = [band]
-          if (collapsed) {
+          const candidate = intersect(bounds, { left: 0, top: 0, right: window.innerWidth, bottom: Math.min(window.innerHeight, bounds.top + height) })
+          if (valid(candidate)) {
+            band = candidate
+            parts = [candidate]
+          }
+          if (collapsed && parts.length) {
             const leading = parseFloat(getComputedStyle(frame).getPropertyValue('--dsh-frame-leading-clearance')) || 160
             parts = parts.flatMap((r) => subtract(r, { left: bounds.left, top: bounds.top, right: bounds.left + leading, bottom: bounds.top + height }))
           }
         }
         const targets = new Set([frame])
-        for (const element of frame.querySelectorAll(controls)) {
-          if (layer.contains(element)) continue
-          targets.add(element)
-          // Include transformed fragments, then clip to visible scroll ancestors.
-          for (const rect of element.getClientRects()) {
-            let visible = intersect({ left: rect.left - 1, top: rect.top - 1, right: rect.right + 1, bottom: rect.bottom + 1 }, bounds)
-            for (let ancestor = element.parentElement; valid(visible) && ancestor && ancestor !== frame; ancestor = ancestor.parentElement) {
-              const style = getComputedStyle(ancestor)
-              const box = ancestor.getBoundingClientRect()
-              if (/(hidden|clip|scroll|auto)/.test(style.overflowX)) visible = { ...visible, left: Math.max(visible.left, box.left), right: Math.min(visible.right, box.right) }
-              if (/(hidden|clip|scroll|auto)/.test(style.overflowY)) visible = { ...visible, top: Math.max(visible.top, box.top), bottom: Math.min(visible.bottom, box.bottom) }
+        if (band && parts.length) {
+          const ancestorCache = new Map()
+          const readAncestor = (ancestor) => {
+            let cached = ancestorCache.get(ancestor)
+            if (!cached) {
+              cached = { style: getComputedStyle(ancestor), box: ancestor.getBoundingClientRect() }
+              ancestorCache.set(ancestor, cached)
             }
-            if (valid(visible)) parts = parts.flatMap((r) => subtract(r, visible))
-            // Fail closed for pathological fragmented control layouts.
+            return cached
+          }
+          for (const element of frame.querySelectorAll(controls)) {
+            if (!parts.length || layer.contains(element)) continue
+            let touchesBand = false
+            // Include transformed fragments, then clip to visible scroll ancestors.
+            for (const rect of element.getClientRects()) {
+              let visible = intersect({ left: rect.left - 1, top: rect.top - 1, right: rect.right + 1, bottom: rect.bottom + 1 }, band)
+              if (!valid(visible)) continue
+              touchesBand = true
+              for (let ancestor = element.parentElement; valid(visible) && ancestor && ancestor !== frame; ancestor = ancestor.parentElement) {
+                const { style, box } = readAncestor(ancestor)
+                if (/(hidden|clip|scroll|auto)/.test(style.overflowX)) visible = { ...visible, left: Math.max(visible.left, box.left), right: Math.min(visible.right, box.right) }
+                if (/(hidden|clip|scroll|auto)/.test(style.overflowY)) visible = { ...visible, top: Math.max(visible.top, box.top), bottom: Math.min(visible.bottom, box.bottom) }
+              }
+              if (valid(visible)) parts = parts.flatMap((r) => subtract(r, visible))
+              // Fail closed for pathological fragmented control layouts.
+              if (parts.length > 256) parts = []
+            }
+            if (touchesBand) targets.add(element)
+          }
+          // A scroll gutter is an interaction surface even without semantic roles.
+          for (const element of frame.querySelectorAll('*')) {
+            if (!parts.length || layer.contains(element)) continue
+            if (!(element.offsetWidth > element.clientWidth || element.offsetHeight > element.clientHeight)) continue
+            const rect = element.getBoundingClientRect()
+            if (!parts.some((part) => valid(intersect(part, rect)))) continue
+            const style = getComputedStyle(element)
+            if (!/(auto|scroll)/.test(style.overflowX + style.overflowY)) continue
+            targets.add(element)
+            const vertical = Math.max(0, element.offsetWidth - element.clientWidth - parseFloat(style.borderLeftWidth || '0') - parseFloat(style.borderRightWidth || '0'))
+            const horizontal = Math.max(0, element.offsetHeight - element.clientHeight - parseFloat(style.borderTopWidth || '0') - parseFloat(style.borderBottomWidth || '0'))
+            if (vertical) parts = parts.flatMap((part) => subtract(part, style.direction === 'rtl' ? { left: rect.left, right: rect.left + vertical + 1, top: rect.top, bottom: rect.bottom } : { left: rect.right - vertical - 1, right: rect.right, top: rect.top, bottom: rect.bottom }))
+            if (horizontal) parts = parts.flatMap((part) => subtract(part, { left: rect.left, right: rect.right, top: rect.bottom - horizontal - 1, bottom: rect.bottom }))
             if (parts.length > 256) parts = []
           }
-        }
-        // A scroll gutter is an interaction surface even without semantic roles.
-        for (const element of frame.querySelectorAll('*')) {
-          if (!parts.length || layer.contains(element)) continue
-          const rect = element.getBoundingClientRect()
-          if (!parts.some((part) => valid(intersect(part, rect)))) continue
-          const style = getComputedStyle(element)
-          if (!/(auto|scroll)/.test(style.overflowX + style.overflowY)) continue
-          targets.add(element)
-          const vertical = Math.max(0, element.offsetWidth - element.clientWidth - parseFloat(style.borderLeftWidth || '0') - parseFloat(style.borderRightWidth || '0'))
-          const horizontal = Math.max(0, element.offsetHeight - element.clientHeight - parseFloat(style.borderTopWidth || '0') - parseFloat(style.borderBottomWidth || '0'))
-          if (vertical) parts = parts.flatMap((part) => subtract(part, style.direction === 'rtl' ? { left: rect.left, right: rect.left + vertical + 1, top: rect.top, bottom: rect.bottom } : { left: rect.right - vertical - 1, right: rect.right, top: rect.top, bottom: rect.bottom }))
-          if (horizontal) parts = parts.flatMap((part) => subtract(part, { left: rect.left, right: rect.right, top: rect.bottom - horizontal - 1, bottom: rect.bottom }))
-          if (parts.length > 256) parts = []
         }
         for (const element of observed) if (!targets.has(element)) { resize.unobserve(element); observed.delete(element) }
         for (const element of targets) if (!observed.has(element)) { resize.observe(element); observed.add(element) }
@@ -2600,7 +2629,10 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
       const workspaces = React.useSyncExternalStore(React.useCallback((listener) => service.ctx.workspaces.list.subscribe(listener), [service]), () => service.ctx.workspaces.list.getSnapshot())
       const [workspaceId, setWorkspaceId] = React.useState('')
       const frameRef = React.useRef(null)
-      React.useLayoutEffect(() => frameRef.current ? mountNativeDragRegions(frameRef.current) : undefined, [workbenchEnabled])
+      const entry = workbenchEnabled && state.active ? catalog.find((item) => item.id === state.active) : null
+      const runtimeEntry = typeof entry?.Component === 'function' ? entry : null
+      const activeWorkbench = Boolean(entry)
+      React.useLayoutEffect(() => workbenchEnabled && activeWorkbench && frameRef.current ? mountNativeDragRegions(frameRef.current) : undefined, [workbenchEnabled, activeWorkbench])
       const [conversationContainer] = React.useState(() => {
         const node = document.createElement('div')
         Object.assign(node.style, { display: 'flex', flexDirection: 'column', flex: '1', minHeight: '0', minWidth: '0', height: '100%' })
@@ -2609,13 +2641,11 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
       // Disabling Workbench restores the untouched native conversation instead
       // of leaving a disabled Workbench frame in the main area.
       if (!workbenchEnabled) return conversation
-      const entry = state.active && catalog.find((item) => item.id === state.active)
       // Catalog-only entries can remain pinned after their runtime package is
       // removed or while an install is waiting for restart. Never pass their
       // missing Component to React: one unavailable workbench must not blank
       // the native conversation or every other installed workbench.
       const loaded = catalog.filter((item) => state.added.includes(item.id) && typeof item.Component === 'function')
-      const runtimeEntry = typeof entry?.Component === 'function' ? entry : null
       const id = runtimeEntry?.id
       const customFrame = runtimeEntry?.customFrame === true
       const conversationMount = h(ConversationMount, { container: conversationContainer })
@@ -2644,30 +2674,9 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
             h('div', { style: { display: entry && !hasCurrentSession ? 'none' : 'contents' } }, !customFrame && conversationMount)),
           ...loaded.filter((item) => !item.customFrame).map((item) => h(HeaderHost, { as: 'aside', entry: item, key: item.id, className: 'dshWbBusiness', 'data-side': item.layout?.businessSide, 'data-embedded': item.embedded === true, hidden: id !== item.id, 'aria-label': item.panelTitle }, h(PanelBoundary, { service }, h(item.Component, { service, entry: item }))))))
     }
-    function WorkbenchSettingsTab({ controls } = {}) {
-      useHostLocale()
-      const t = hostLocale.bind(SETTINGS_NS)
-      const enabled = React.useSyncExternalStore(workbenchPreference.subscribe.bind(workbenchPreference), workbenchPreference.getSnapshot.bind(workbenchPreference))
-      const enterprise = React.useSyncExternalStore(enterpriseCapability.subscribe.bind(enterpriseCapability), enterpriseCapability.getSnapshot.bind(enterpriseCapability))
-      return h('section', { className: 'dshWb dshWbSettings' },
-        h('h2', null, t('title')),
-        h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: '8px' } },
-          h('span', null, t('showInSidebar')),
-          h(controls?.Switch ?? Switch, {
-            checked: enabled,
-            label: t('showInSidebar'),
-            onChange: workbenchPreference.set.bind(workbenchPreference)
-          })),
-        h('p', { className: 'dshWbMuted' }, !enabled
-          ? t('enableHint')
-          : enterprise.allowThirdPartyWorkbenches
-            ? enterpriseText(undefined, 'settingsOpen')
-            : enterpriseText(undefined, 'settingsClosed')))
-    }
     function apply(ctx) {
       workbenchLocaleCtx = ctx
       hostLocale = ctx.locale
-      ctx.effect(() => ctx.locale.register(SETTINGS_NS, settingsCopy), 'workbenches: settings dictionaries')
       ctx.effect(() => ctx.locale.register(DOWNLOAD_NS, downloadCopy), 'workbenches: download dictionaries')
       const service = new Workbenches(ctx)
       ctx.effect(() => ctx.reflect.provide('desktopWorkbenches', service), 'workbenches: service')
@@ -2685,9 +2694,10 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
       ctx.slots.inject('desktop.workbench.frame', () => ctx.slots.register({ name: 'desktop.workbench.frame', inject: () => ({ service }) }, Frame))
       ctx.effect(() => {
         let disposed = false, revision = 0, expiryTimer, expiresAt = 0
+        let pendingForceCatalog = false
         let nativeIdentity
-        let disposeTab
-        const sync = async () => {
+        const sync = async (forceCatalog = true) => {
+          if (forceCatalog) pendingForceCatalog = true
           const request = ++revision
           let account
           try {
@@ -2699,13 +2709,16 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
             account = { connected: false }
           }
           if (disposed || request !== revision) return
+          const shouldForceCatalog = pendingForceCatalog
+          pendingForceCatalog = false
           expiresAt = Date.parse(account?.sessionExpiresAt) || 0
           const connected = account?.connected === true && expiresAt > Date.now()
           clearTimeout(expiryTimer)
-          if (connected) expiryTimer = setTimeout(() => { void sync() }, Math.min(expiresAt - Date.now() + 1, 2_147_483_647))
+          if (connected) expiryTimer = setTimeout(() => { void sync(true) }, Math.min(expiresAt - Date.now() + 1, 2_147_483_647))
           const previousConnected = enterpriseCapability.getSnapshot().connected
           const previousKey = service.enterpriseAccountKey
-          if (!connected || (previousKey && account.connectionKey && account.connectionKey !== previousKey)) {
+          const accountSwitched = Boolean(previousKey && account.connectionKey && account.connectionKey !== previousKey)
+          if (!connected || accountSwitched) {
             service.enterpriseTicket += 1
             service.enterpriseCatalog = []
             service.enterpriseDetail = null
@@ -2722,30 +2735,27 @@ ${ACCEPTANCE_READING}先确认要公开的仓库和内容，不得公开密钥�
           service.networkMarketAllowed = marketAllowed
           if (!marketAllowed) service.closePublicMarket()
           service.publish()
-          if (connected) service.run(service.refreshEnterpriseCatalog())
+          const catalogSettledOrInFlight = service.enterpriseCatalogStatus === 'ready'
+            || service.enterpriseCatalogStatus === 'empty'
+            || service.enterpriseCatalogStatus === 'unavailable'
+            || service.enterpriseCatalogStatus === 'loading'
+          if (connected && (shouldForceCatalog || !previousConnected || accountSwitched || service.marketOpen || !catalogSettledOrInFlight)) {
+            service.run(service.refreshEnterpriseCatalog())
+          }
         }
-        const syncTab = () => {
-          disposeTab?.()
-          disposeTab = undefined
-          if (!enterpriseCapability.getSnapshot().connected) return
-          disposeTab = ctx.slots.inject('settings.plugins.tab', () => ctx.slots.register({
-            name: 'settings.plugins.tab', id: 'desktop-workbenches', order: 40, label: () => ctx.locale.bind(SETTINGS_NS)('title')
-          }, WorkbenchSettingsTab))
-        }
-        const onAccountChanged = () => { void sync() }
+        const onAccountChanged = () => { void sync(true) }
+        const onWindowFocus = () => { void sync(false) }
         const onNativeChanged = state => {
           const identity = `${state?.connected === true}:${state?.epoch ?? ''}`
           if (identity === nativeIdentity) return
           nativeIdentity = identity
-          void sync()
+          void sync(true)
         }
         window.addEventListener('dsh-desktop:enterprise-account-changed', onAccountChanged)
-        window.addEventListener('focus', onAccountChanged)
+        window.addEventListener('focus', onWindowFocus)
         const unsubscribeNative = window.dshEnterpriseChat?.subscribe?.(onNativeChanged)
-        const unsubscribe = enterpriseCapability.subscribe(syncTab)
-        void sync()
-        syncTab()
-        return () => { disposed = true; revision++; clearTimeout(expiryTimer); disposeTab?.(); unsubscribe(); unsubscribeNative?.(); window.removeEventListener('focus', onAccountChanged); window.removeEventListener('dsh-desktop:enterprise-account-changed', onAccountChanged) }
+        void sync(true)
+        return () => { disposed = true; revision++; clearTimeout(expiryTimer); unsubscribeNative?.(); window.removeEventListener('focus', onWindowFocus); window.removeEventListener('dsh-desktop:enterprise-account-changed', onAccountChanged) }
       }, 'workbenches: enterprise capability')
       ctx.effect(() => ctx.locale?.register?.('workbench.enterprise', {
         zh: {

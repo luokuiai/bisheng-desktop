@@ -130,7 +130,7 @@ export function prepareModalClose(bundle) {
 
 export function prepareBootCopy(bundle) {
   const copy = [
-    { pattern: /\.wordmark,"(?:HARNESS|LUOKUI-AI)"\)/g, replacement: '.wordmark,"LUOKUI-AI")', label: 'wordmark' },
+    { pattern: /\.wordmark,"(?:HARNESS|LUOKUI-AI|TanTan-AI)"\)/g, replacement: '.wordmark,"TanTan-AI")', label: 'wordmark' },
     { pattern: /\.hint,"(?:Loading plugins…|正在加载插件…)"\)/g, replacement: '.hint,"正在加载插件…")', label: 'loading status' }
   ]
   for (const { pattern, replacement, label } of copy) {

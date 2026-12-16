@@ -2728,11 +2728,11 @@ describe('workbench market screenshot and metadata display', () => {
     // The market panel sets container-type, which makes it the containing block
     // for fixed-position descendants and clips them with its own overflow.
     const modal = fullSource.slice(fullSource.indexOf('function DetailModal'), fullSource.indexOf('function ConfirmRemoveModal'))
-    const focusHook = fullSource.slice(fullSource.indexOf('function useDialogFocus'), fullSource.indexOf('function DetailModal'))
     expect(modal).toContain("require('react-dom').createPortal")
     expect(modal).toContain('document.body')
-    expect(modal.indexOf('useDialogFocus')).toBeLessThan(modal.indexOf('if (!entry) return null'))
-    expect(focusHook).toContain('React.useEffect')
+    expect(modal).toContain("h('dialog'")
+    expect(modal).toContain('dialog.showModal')
+    expect(modal).toContain("'aria-labelledby'")
   })
 
   it('card screenshot uses dedicated card-level CSS class', () => {

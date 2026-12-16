@@ -23,7 +23,7 @@ npm run dev
 
 The application icon sources are `build/app-icon.svg` (light/default) and `build/app-icon-dark.svg` (dark). After changing either, run `npm run icons:generate` manually and include the updated PNG, macOS ICNS, and Windows ICO files in the change. These icon files remain checked in as packaging inputs; ordinary builds consume them directly. Generation works on all build platforms without `iconutil`. The sidebar and default conversation mark select the installed light/dark icons through the Harness theme service. About and update dialogs follow the resolved `documentElement.style.colorScheme` published by the Harness layout presenter; no image theme token is provided for these preload-owned surfaces. Packaged desktop icons retain the default artwork. The wordmark remains a separate branding input.
 
-Development builds use the application name `LUOKUI-AI` and the login protocol `luokuiai-dev://login`. Fresh development profiles default to `luokuiai-dev`. If that directory is absent, the app reuses an existing development profile from the previous default path. Development installers use the same `luokui-ai-<platform>-<arch>` filename prefix as release installers, with output under `dist-dev`.
+All installers, including `package:dev:*`, `package:test:*` and branch CI builds, use the application name `TanTan-AI`, application ID `com.tantanai.eai`, login protocol `tantanai://login`, and `tantanai` in the OS application-data directory. Installers share the release installation identity and Profile. Packaged development and test builds enable online updates through the enterprise address; unpackaged `npm run dev` remains unsupported for online updates and uses `tantanai-dev://login` with the isolated `tantanai-dev` data directory.
 
 To run another worktree concurrently, set `BISHENG_DEV_USER_DATA` to a distinct profile path and use `BISHENG_DEV_PORT_OFFSET` to select a free port pair. For example, on macOS:
 
@@ -58,7 +58,7 @@ Run the core checks before submitting a change:
 ```bash
 npm test
 npm run typecheck
-npm run build
+npm run build -- --mode development
 ```
 
 Static checks are not a substitute for runtime verification. Changes that affect startup, profiles, plugins, native dialogs, updates, mobile access, or packaging should also be exercised through the corresponding real application flow.
@@ -108,7 +108,29 @@ When upgrading Harness:
 
 Harness includes architecture-specific native dependencies. Build each installer on the operating system and architecture where it will run.
 
-To enable updates in a production package, set `BISHENG_UPDATE_URL` to the public HTTP(S) update directory containing `latest-mac.yml`, `latest.yml`, and their referenced packages. On macOS use `export BISHENG_UPDATE_URL="https://updates.example.com/desktop/"`; on Windows PowerShell use `$env:BISHENG_UPDATE_URL = "https://updates.example.com/desktop/"`. The URL is embedded in `resources/app-update.yml` during packaging. Missing, empty, or whitespace-only values allow packaging but disable online checks, with no upstream fallback. Nonempty invalid URLs fail packaging. Release YAML is still generated when the URL is blank; its existence does not enable updates in that build. `package:dev:*` commands require no update URL and keep online updates disabled. For GitHub builds, set the repository Actions variable of the same name; see the [release runbook](release-runbook.md).
+### Enterprise login configuration
+
+Pass `--ENTERPRISE_PLATFORM_ORIGIN` and `--DESKTOP_TEST` after npm's `--`. For example, this command builds a Windows installer whose sign-in page initially displays an editable address.
+
+```bash
+npm run package:win -- --ENTERPRISE_PLATFORM_ORIGIN=https://platform.example.com/ --DESKTOP_TEST=true
+```
+
+| Build arguments | Enterprise sign-in |
+| --- | --- |
+| Origin omitted or blank | The address field is editable and starts empty on a fresh Profile. |
+| Origin supplied, `DESKTOP_TEST=true` | The origin prefills an editable field on first sign-in. Existing manual address history and accounts take precedence. Browser authorization and one-time codes use the address accepted when starting sign-in. Use **Sign in again** after changing the address during an authorization. |
+| Origin supplied, `DESKTOP_TEST=false`, blank, or omitted | The origin is displayed and locked. Browser authorization, one-time codes and login links use that origin. A saved account from another origin stays signed out until new authentication succeeds. |
+
+The build accepts HTTPS or HTTP on a supported private IP address, with an optional port and trailing slash. Private HTTP keeps the trusted-source confirmation. Credentials, paths, query strings, fragments and values other than lowercase `true` or `false` for `DESKTOP_TEST` fail the build. Each build uses its own arguments. The packaged app has no launch-time setup step. To migrate from `enterprise-login.config.json` or the JSON formerly stored as `BISHENG_ENTERPRISE_LOGIN_CONFIG`, pass its `platformOrigin` as `--ENTERPRISE_PLATFORM_ORIGIN`. Retire those inputs and the previous `BISHENG_ENTERPRISE_PLATFORM_ORIGIN` environment setting.
+
+The GitHub packaging workflows read the repository Actions variable `ENTERPRISE_PLATFORM_ORIGIN` and pass it to the application build. Leave it unset to keep the editable sign-in address. A nonempty value is validated by the same build-argument rules and fails the build when invalid.
+
+For macOS Apple Silicon and Intel, use `package:mac:arm64` and `package:mac:x64` with the same arguments. The Windows and macOS `package:test:*` commands also accept both arguments. `DESKTOP_TEST` sets address editability only. The original package commands select the artifact name, channel and updater policy. Existing builder arguments still work and follow npm's `--`, for example `--config.directories.output=dist-customer`. `npm run dev` keeps the editable sign-in form and the independent local web override above.
+
+### Release and delivery-test builds
+
+Packaged builds use the locked enterprise login origin or the active enterprise account's HTTPS origin and request `/gateway/desktop-updates/`. Set `DTT_UPDATE_URL` only when a build must use an explicit public HTTPS update directory instead. The URL is embedded in `resources/app-update.yml` during packaging. Missing, empty, or whitespace-only `DTT_UPDATE_URL` values enable the enterprise update source. Nonempty invalid URLs fail packaging. `package:dev:*` and `package:test:*` commands require no update URL. For GitHub builds, set the repository Actions variable `DTT_UPDATE_URL` only for an explicit public feed; see the [release runbook](release-runbook.md).
 
 ```bash
 # macOS Apple Silicon, on an Apple Silicon Mac or runner
@@ -121,13 +143,21 @@ npm run package:mac:x64
 npm run package:win
 ```
 
+For a delivery-test installer, run the matching native command. These commands produce `*-delivery-test-*` artifacts in `dist-test` and disable the local enterprise web override; packaged builds still use the enterprise update source. Leave the origin unset for a blank editable address, or supply an origin with `--DESKTOP_TEST=true` to prefill it.
+
+```bash
+npm run package:test:mac:arm64
+npm run package:test:mac:x64
+npm run package:test:win
+```
+
 Do not invoke `electron-builder --win` from macOS or Linux for a distributable Windows package. The target verification scripts intentionally reject host/target mismatches.
 
-For local development packages, use the corresponding `package:dev:*` command. Production packages use app ID `com.luokuiai.eai`. Development packages use `com.luokuiai.eai.dev`. Both use ad-hoc signing on macOS and unsigned NSIS installers on Windows. Windows resource editing remains enabled so the icon and product metadata are included. Apple certificate, notarization, and Windows UKey credentials are not required.
+For local branch packages, use the corresponding `package:dev:*` command. All installers use app ID `com.tantanai.eai`; local macOS packages use ad-hoc signing and Windows NSIS installers are unsigned unless `DESKTOP_WINDOWS_SIGNING=certum` is set. CI branch packages use Developer ID signing and notarization on macOS, and every Windows package built from a branch push, tag or manual dispatch signs through Certum SimplySign and verifies the Authenticode signature. Pull-request builds stay unsigned and never receive the signing secrets. Windows resource editing remains enabled so the icon and product metadata are included. Apple certificate, notarization, and Windows UKey credentials are not required for local builds.
 
 Packages run Harness and package commands through the packaged Electron runtime (a utility process and the Helper in Node mode on macOS, the executable in Node mode on Windows); no standalone `node_modules/node` may be present under `app.asar.unpacked`. Verify the packaged native-module, pnpm and Harness smokes, then the final installer's separate installed-app smoke before handoff. Office preparation is included in dev, build and test: it fetches hash-locked native Python and wheels into `.build/office-runtime`, outside ASAR, and ships no second Node runtime. See [Office runtime](office-runtime.md). The locked Electron 43.0.0 must remain compatible with the native loader: `scripts/verify-target.mjs` fails packaging when Electron in Node mode cannot load it, and changing Electron still requires a new Windows package qualification. Before packaging, `node scripts/probe-electron-node-runtime.mjs` boots Harness from the repository through Electron Node mode with a disposable `DSH_HOME` and checks an authenticated HTTP response; the Windows CI job runs it on every build.
 
-Formal release artifacts are built and published by the tag workflow using the same signing policy. A local build or pull-request check is not formal release evidence.
+DTT macOS releases and pushes to `dtt-develop` or `dtt` use the CI signing policy in the [release runbook](release-runbook.md). A local build or pull-request check is not formal release evidence.
 
 ## Contribution hygiene
 

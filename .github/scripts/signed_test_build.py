@@ -17,20 +17,31 @@ from test_change_summary import summarize_changes
 
 TEST_VERSION_PATTERN = re.compile(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
 
+
+def artifact_prefix() -> str:
+    return "tantan-ai" if os.environ.get("DESKTOP_ARTIFACT_PREFIX", "").startswith("tantan-ai") else "luokui-ai"
+
+
+def product_name() -> str:
+    return "TanTan-AI" if artifact_prefix() == "tantan-ai" else "LUOKUI-AI"
+
+
 INSTALLERS = {
     "macos": [
-        ("macOS Apple Silicon", "luokui-ai-mac-arm64.dmg"),
-        ("macOS Intel", "luokui-ai-mac-x64.dmg"),
+        ("macOS Apple Silicon", f"{artifact_prefix()}-mac-arm64.dmg"),
+        ("macOS Intel", f"{artifact_prefix()}-mac-x64.dmg"),
     ],
-    "windows": [("Windows x64", "luokui-ai-windows-x64-setup.exe")],
+    "windows": [("Windows x64", f"{artifact_prefix()}-windows-x64-setup.exe")],
 }
 
 
-def installer_paths(directory: Path, target: str) -> list[tuple[str, Path]]:
+def installer_paths(directory: Path, target: str, include_mac_x64: bool = True) -> list[tuple[str, Path]]:
     if target not in ("all", *INSTALLERS):
         raise ValueError("Invalid test target")
     platforms = ["macos", "windows"] if target == "all" else [target]
     installers = [(label, directory / name) for platform in platforms for label, name in INSTALLERS[platform]]
+    if not include_mac_x64:
+        installers = [(label, file) for label, file in installers if "mac-x64" not in file.name]
     for _, file in installers:
         if not file.is_file() or file.stat().st_size == 0:
             raise ValueError(f"Missing or empty signed installer: {file.name}")
@@ -116,7 +127,7 @@ def build_summary(version: str, installers: list[tuple[str, Path]], repo_id: str
     details = f"\n\n{changes}" if changes else ""
     run_link = f"\n\n[查看 CI 构建详情]({run_url})" if run_url else ""
     return (
-        f"**LUOKUI-AI {version} 测试打包完成**\n\n"
+        f"**{product_name()} {version} 测试打包完成**\n\n"
         f"**ModelScope 下载地址**\n{links}"
         + details
         + f"\n\n{TEST_SUGGESTIONS}"
@@ -145,11 +156,15 @@ def main() -> None:
     token = os.environ["MODELSCOPE_TOKEN"]
     if not token:
         raise ValueError("ModelScope token is required for signed test builds")
-    installers = installer_paths(args.directory, args.target)
+    installers = installer_paths(
+        args.directory,
+        args.target,
+        os.environ.get("MAC_X64_ENABLED", "true") != "false",
+    )
     repository_url = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}"
     changes = build_test_changes(repository_url)
     changes_file = args.directory / "test-changes.md"
-    changes_file.write_text(f"# LUOKUI-AI {args.version} 提测说明\n\n{changes}\n", encoding="utf-8")
+    changes_file.write_text(f"# {product_name()} {args.version} 提测说明\n\n{changes}\n", encoding="utf-8")
     # Import the SDK only for uploads so download verification can run without it.
     from modelscope.hub.api import HubApi
 

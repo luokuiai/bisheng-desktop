@@ -67,6 +67,49 @@ function withoutDisabledInsertions(source: string, disabled: readonly string[]):
   return changed ? String(document) : source
 }
 
+/**
+ * A development checkout may share `node_modules` with another checkout (for
+ * example a junction to the primary clone). Resolve from this checkout's own
+ * `packages/` first so edited host plugins run instead of the linked copy.
+ * Packaged installations have no `packages/` directory beside app.asar, so
+ * they keep resolving from the installation anchor.
+ */
+async function localPackageEntry(root: string, name: string): Promise<string | undefined> {
+  const directory = join(root, 'packages', name)
+  let manifestText: string
+  try {
+    manifestText = await readFile(join(directory, 'package.json'), 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    throw error
+  }
+  let manifest: unknown
+  try {
+    manifest = JSON.parse(manifestText)
+  } catch (cause) {
+    throw new Error(`Desktop host plugin manifest is not valid JSON: ${join(directory, 'package.json')}`, { cause })
+  }
+  if (typeof manifest !== 'object' || manifest === null) return undefined
+  const record = manifest as Record<string, unknown>
+  if (record.name !== name) return undefined
+  let entry = 'index.js'
+  const exported = record.exports
+  if (typeof exported === 'string') {
+    entry = exported
+  } else if (typeof exported === 'object' && exported !== null) {
+    const rootExport = (exported as Record<string, unknown>)['.']
+    if (typeof rootExport === 'string') {
+      entry = rootExport
+    } else if (typeof rootExport === 'object' && rootExport !== null) {
+      const defaultExport = (rootExport as Record<string, unknown>).default
+      if (typeof defaultExport === 'string') entry = defaultExport
+    }
+  } else if (typeof record.main === 'string') {
+    entry = record.main
+  }
+  return pathToFileURL(join(directory, entry)).href
+}
+
 /** Resolve Desktop insertions from this installation, even when a Profile
  * contains a market package with the same name. Loader overrides cannot
  * change a row's source after insertion; the client graph uses this URL too.
@@ -74,7 +117,8 @@ function withoutDisabledInsertions(source: string, disabled: readonly string[]):
 export async function prepareHostPluginSourcesPatch(
   dshHome: string,
   desktopPatchPath: string,
-  hostModuleAnchor: string
+  hostModuleAnchor: string,
+  localPackageRoot?: string
 ): Promise<string> {
   const original = await readFile(desktopPatchPath, 'utf8')
   const source = withoutDisabledInsertions(
@@ -90,7 +134,8 @@ export async function prepareHostPluginSourcesPatch(
   for (const { name, start, end } of names.reverse()) {
     let sourceUrl: string
     try {
-      sourceUrl = pathToFileURL(resolveHost(name)).href
+      sourceUrl = (localPackageRoot ? await localPackageEntry(localPackageRoot, name) : undefined) ??
+        pathToFileURL(resolveHost(name)).href
     } catch (cause) {
       const detail = cause instanceof Error ? cause.message : String(cause)
       throw new Error(`Desktop host plugin source resolution failed for ${name} from ${hostModuleAnchor}: ${detail}`, { cause })

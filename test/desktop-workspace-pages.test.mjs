@@ -277,3 +277,82 @@ it.each(['program', 'fragment shader'])('keeps the settings artwork visible when
     context.mockRestore()
   }
 })
+
+it('coalesces composer multiline checks and avoids toggling multiline attributes while already wrapped', async () => {
+  const { ChatComposerLoader } = await import('../packages/dsh-desktop-client-ui/workspace/chat-controls')
+  vi.useFakeTimers()
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  try {
+    let inputHeight = 36
+    let removedCount = 0
+    function Harness({ running }) {
+      return React.createElement('div', { 'data-composer-card': '' },
+        React.createElement('div', { className: 'uV2eYG_promptRow' },
+          React.createElement('div', { className: 'uV2eYG_input' }, 'hello'),
+          React.createElement(ChatComposerLoader, { running })))
+    }
+    if (!document.fonts) {
+      Object.defineProperty(document, 'fonts', { configurable: true, value: new EventTarget() })
+    }
+    await mount(Harness, { running: false })
+    await act(async () => { vi.advanceTimersByTime(500) })
+    // Inactive ComposerLoader unmounts its feGaussianBlur GPU filters and CSS animations after fade-out while preserving SVG geometry.
+    expect(container.querySelector('.dshWorkComposerLoader svg')).not.toBeNull()
+    expect(container.querySelectorAll('.dshWorkComposerLoader feGaussianBlur')).toHaveLength(0)
+
+    const prompt = container.querySelector('.uV2eYG_promptRow')
+    const input = container.querySelector('.uV2eYG_input')
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(() => ({
+      lineHeight: '24px', paddingTop: '6px', paddingBottom: '6px', overflowY: 'visible'
+    }))
+    input.getBoundingClientRect = () => ({ height: inputHeight, width: 400, top: 0, bottom: inputHeight, left: 0, right: 400 })
+    const origRemove = prompt.removeAttribute.bind(prompt)
+    prompt.removeAttribute = name => {
+      if (name === 'data-dsh-multiline') removedCount += 1
+      return origRemove(name)
+    }
+
+    inputHeight = 60
+    await act(async () => {
+      input.textContent = 'first wrapped line\nsecond wrapped line'
+      await Promise.resolve()
+      vi.runAllTimers()
+    })
+    expect(prompt.hasAttribute('data-dsh-multiline')).toBe(true)
+    removedCount = 0
+
+    await act(async () => {
+      input.textContent = 'first wrapped line\nsecond wrapped line with more text'
+      await Promise.resolve()
+      vi.runAllTimers()
+    })
+    expect(prompt.hasAttribute('data-dsh-multiline')).toBe(true)
+    expect(removedCount).toBe(0)
+
+    inputHeight = 36
+    await act(async () => {
+      input.textContent = 'short'
+      await Promise.resolve()
+      vi.runAllTimers()
+    })
+    expect(prompt.hasAttribute('data-dsh-multiline')).toBe(false)
+
+    // Scene switch away from 'chat' clears multiline without poisoning cached single-line metrics.
+    document.body.dataset.dshWorkspaceScene = 'workspace'
+    await act(async () => {
+      await Promise.resolve()
+      vi.runAllTimers()
+    })
+    expect(prompt.hasAttribute('data-dsh-multiline')).toBe(false)
+    document.body.dataset.dshWorkspaceScene = 'chat'
+    await act(async () => {
+      await Promise.resolve()
+      vi.runAllTimers()
+    })
+    expect(prompt.hasAttribute('data-dsh-multiline')).toBe(false)
+  } finally {
+    delete document.body.dataset.dshWorkspaceScene
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  }
+})

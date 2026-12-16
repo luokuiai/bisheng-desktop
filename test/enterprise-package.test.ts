@@ -216,7 +216,7 @@ it('keeps sign-in focused and shows unified credits without model quotas', async
     expect(client).toContain('@media (prefers-reduced-motion: reduce)')
     expect(client).toContain("h('span', { 'aria-hidden': 'true' }, '↻')")
     expect(client).toContain('.dshEnterpriseButton.login {')
-    expect(client).toContain('disabled: busy || !base.trim()')
+    expect(client).toContain('disabled: !state || busy || !base.trim()')
     expect(client).toContain("const inspected = await api('/api/enterprise.base.inspect', { base })")
     expect(client).toContain('inspected.insecurePrivateHttp')
     expect(client).toContain('confirmInsecurePrivateHttp: true')

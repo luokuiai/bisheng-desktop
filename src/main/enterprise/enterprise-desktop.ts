@@ -4,10 +4,12 @@ import { parseThirdPartyPolicy } from 'dsh-desktop-enterprise/contract'
 import { sweepWorkbenchVerifyDirectory } from './workbench-artifact'
 import {
   startEnterpriseCredentialBroker,
-  type EnterpriseCredentialBroker
+  type EnterpriseCredentialBroker,
+  type WorkDeliverableSurfaceGate
 } from './credential-broker'
 import { EnterpriseService, type EnterprisePublicState } from './enterprise-service'
 import type { EnterpriseFetch } from './platform-fetch'
+import type { EnterpriseUpload } from './platform-upload'
 import {
   ENTERPRISE_VAULT_FILENAME,
   type MacKeychainCrypto,
@@ -27,16 +29,21 @@ export interface EnterpriseDesktopRuntime {
 
 export async function startEnterpriseDesktop(options: {
   desktopVersion?: string
+  configuredBase?: string
+  defaultBase?: string
   activateDesktop?: () => Promise<void> | void
   userDataPath: string
   safeStorage: SafeStorageCryptoAdapter
   macKeychain?: MacKeychainCrypto
   beforeKeychainAccess?: () => Promise<void>
   fetchImpl: EnterpriseFetch
+  uploadImpl?: EnterpriseUpload
   allowInsecureLoopback: boolean
+  workDeliverableSurface?: WorkDeliverableSurfaceGate
   note?: (line: string) => void
 }): Promise<EnterpriseDesktopRuntime> {
-  await sweepWorkbenchVerifyDirectory().catch(() => undefined)
+  // Stale temp artifact cleanup is best-effort and must not delay or fail startup.
+  void sweepWorkbenchVerifyDirectory().catch(() => options.note?.('[enterprise] workbench_verify_sweep_failed'))
   const vault = new SecureEnterpriseCredentialVault(
     join(options.userDataPath, ENTERPRISE_VAULT_FILENAME),
     options.safeStorage,
@@ -51,13 +58,17 @@ export async function startEnterpriseDesktop(options: {
       }
     },
     desktopVersion: options.desktopVersion,
+    configuredBase: options.configuredBase,
+    defaultBase: options.defaultBase,
     activateDesktop: options.activateDesktop,
     vault,
     fetchImpl: options.fetchImpl,
+    uploadImpl: options.uploadImpl,
     allowInsecureLoopback: options.allowInsecureLoopback,
     note: (entry) => {
       const parts = [`[enterprise] ${entry.event}`]
       if (entry.status) parts.push(`status=${entry.status}`)
+      if (entry.code) parts.push(`code=${entry.code}`)
       if (entry.requestId) parts.push(`requestId=${entry.requestId}`)
       if (entry.originHash) parts.push(`origin=${entry.originHash}`)
       if (entry.pluginId) parts.push(`plugin=${JSON.stringify(entry.pluginId)}`)
@@ -66,12 +77,16 @@ export async function startEnterpriseDesktop(options: {
       options.note?.(parts.join(' '))
     }
   })
-  await service.restore(options.beforeKeychainAccess)
+  await service.restore(options.beforeKeychainAccess, { backgroundAuditRefresh: true })
 
   let broker: EnterpriseCredentialBroker | undefined
   try {
     broker = await startEnterpriseCredentialBroker(service, {
-      allowInsecureLoopback: options.allowInsecureLoopback
+      allowInsecureLoopback: options.allowInsecureLoopback,
+      note: options.note,
+      ...(options.workDeliverableSurface === undefined
+        ? {}
+        : { workDeliverableSurface: options.workDeliverableSurface })
     })
   } catch {
     options.note?.('[enterprise] broker_start_failed')

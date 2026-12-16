@@ -2,8 +2,30 @@ import { createHash } from 'node:crypto'
 import { parseWorkSkillRequest, readSkillBytes } from './work-skills'
 import { parseWorkResourceRequest, readResourceJson } from './work-resources'
 import { parseWorkMcpRequest, sendWorkMcp } from './work-mcp'
+import {
+  createWorkDeliverableMultipart,
+  parseWorkDeliverableChildNames,
+  parseWorkDeliverableInfoBody,
+  parseWorkDeliverableProbeRequest,
+  parseWorkDeliverableRegistrationResponse,
+  parseWorkDeliverableRegisterRequest,
+  parseWorkDeliverableSpacesRequest,
+  parseWorkDeliverableSpacesResponse,
+  parseWorkDeliverableTenantHeader,
+  parseWorkDeliverableUploadRequest,
+  parseWorkDeliverableUploadResponse,
+  readWorkDeliverableResponseText,
+  WORK_DELIVERABLE_PROBE_PAGE_SIZE
+} from './work-deliverables'
+import {
+  WorkDeliverableError,
+  type WorkDeliverableRegistrationRecord,
+  type WorkDeliverableSpace,
+  type WorkDeliverableUploadResult
+} from '../../shared/work-deliverables'
 import { parseWebSession, type EnterpriseWebSession } from './web-session'
 import { parseMarketRequest } from './enterprise-market'
+import type { EnterpriseUpload, EnterpriseUploadResult } from './platform-upload'
 import { parseEnterpriseResponsesPayload } from './enterprise-responses'
 import { discardWorkbenchArtifact, rememberWorkbenchArtifact, releaseWorkbenchArtifact as releaseRetainedWorkbenchArtifact, verifyWorkbenchArtifactResponse, WORKBENCH_ARTIFACT_LIMIT } from './workbench-artifact'
 import { randomUUID } from 'node:crypto'
@@ -98,6 +120,8 @@ export interface EnterprisePublicState {
   models: EnterprisePublicModel[]
   modelsAvailable: boolean
   base?: string
+  configuredBase?: string
+  defaultBase?: string
   user?: EnterprisePublicIdentity
   tenant?: EnterprisePublicIdentity
   usage?: EnterprisePublicUsage
@@ -112,6 +136,7 @@ export interface EnterprisePublicState {
   audit_context?: { fields: AuditContextField[] }
   audit_conversation_title?: { version: 1 }
   auditTitleEpoch?: number
+  auditRefreshing?: boolean
 }
 
 export interface EnterpriseLoginStartResult {
@@ -123,6 +148,7 @@ export interface EnterpriseLoginStartResult {
 export interface EnterpriseServiceNote {
   event: string
   status?: number
+  code?: string
   requestId?: string
   originHash?: string
   pluginId?: string
@@ -132,9 +158,13 @@ export interface EnterpriseServiceNote {
 
 export interface EnterpriseServiceOptions {
   desktopVersion?: string
+  configuredBase?: string
+  defaultBase?: string
   activateDesktop?: () => Promise<void> | void
   vault: SecureEnterpriseCredentialVault
   fetchImpl: EnterpriseFetch
+  /** Streams the multipart body; Chromium's fetch cannot send a stream. */
+  uploadImpl?: EnterpriseUpload
   allowInsecureLoopback: boolean
   note?: (entry: EnterpriseServiceNote) => void
   onStateChange?: (state: EnterprisePublicState) => void
@@ -182,6 +212,7 @@ export class EnterpriseService {
   private authEnabled = false
   private auditFields: AuditContextField[] = []
   private auditRefreshGeneration = 0
+  private auditRefreshPromise: Promise<void> | undefined
   private auditTitleAvailable = false
   private auditTitleInFlight = false
 
@@ -203,6 +234,7 @@ export class EnterpriseService {
       connected,
       ...(connected && this.auditFields.length ? { audit_context: { fields: [...this.auditFields] } } : {}),
       ...(connected && this.auditTitleAvailable ? { audit_conversation_title: { version: 1 as const }, auditTitleEpoch: this.epoch } : {}),
+      ...(connected && this.auditRefreshPromise ? { auditRefreshing: true } : {}),
       ...(this.options.vault.available === undefined ? {} : { secureStorageAvailable: this.options.vault.available }),
       phase: this.phase,
       revision: this.revision,
@@ -217,6 +249,8 @@ export class EnterpriseService {
       })),
       modelsAvailable: this.modelsAvailable && (this.phase === 'connected' || this.phase === 'refreshing'),
       ...(this.session?.base ? { base: this.session.base } : {}),
+      ...(this.options.configuredBase ? { configuredBase: this.options.configuredBase } : {}),
+      ...(this.options.defaultBase ? { defaultBase: this.options.defaultBase } : {}),
       ...(publicIdentity(this.session?.user) ? { user: publicIdentity(this.session?.user) } : {}),
       ...(publicIdentity(this.session?.tenant) ? { tenant: publicIdentity(this.session?.tenant) } : {}),
       ...(this.usage ? { usage: { ...this.usage } } : {}),
@@ -230,20 +264,36 @@ export class EnterpriseService {
     }
   }
 
-  async restore(beforeKeychainAccess?: () => Promise<void>): Promise<void> {
+  async restore(
+    beforeKeychainAccess?: () => Promise<void>,
+    options?: { backgroundAuditRefresh?: boolean }
+  ): Promise<void> {
     if (this.options.vault.available === false) return
     try {
       const stored = await this.options.vault.read(beforeKeychainAccess)
       this.vaultGeneration = stored.generation
       if (!stored.session) return
+      if (this.options.configuredBase && stored.session.base !== this.options.configuredBase) {
+        // Keep the previous vault generation until authentication at the configured origin succeeds.
+        this.note('restore_origin_mismatch')
+        return
+      }
       this.session = stored.session
       this.authEnabled = true
       const { isInsecurePrivateHttpOrigin } = await import('dsh-desktop-enterprise/deep-link')
       this.allowPrivateHttpForSession = isInsecurePrivateHttpOrigin(stored.session.base ?? '')
       this.phase = 'connected'
-      await this.refreshAuditCapability()
       this.clearError()
-      this.publish()
+      if (options?.backgroundAuditRefresh) {
+        this.auditFields = []
+        this.auditTitleAvailable = false
+        this.publish()
+        void this.refreshAuditCapability()
+      } else {
+        await this.refreshAuditCapability()
+        this.clearError()
+        this.publish()
+      }
       void this.refreshModels(true)
     } catch (error) {
       this.vaultGeneration = undefined
@@ -262,7 +312,7 @@ export class EnterpriseService {
     const { isInsecurePrivateHttpOrigin, normalizeEnterpriseServerUrl } = await import(
       'dsh-desktop-enterprise/deep-link'
     )
-    const base = normalizeEnterpriseServerUrl(baseValue, {
+    const base = normalizeEnterpriseServerUrl(this.options.configuredBase ?? baseValue, {
       ...this.platformRequestOptions(),
       allowInsecurePrivateHttp: true
     })
@@ -287,26 +337,16 @@ export class EnterpriseService {
           status: 503
         })
       }
-      const { isInsecurePrivateHttpOrigin, normalizeEnterpriseServerUrl } = await import(
-        'dsh-desktop-enterprise/deep-link'
-      )
-      const preview = normalizeEnterpriseServerUrl(baseValue, {
-        ...this.platformRequestOptions(),
-        allowInsecurePrivateHttp: true
-      })
-      if (isInsecurePrivateHttpOrigin(preview) && options.confirmInsecurePrivateHttp !== true) {
+      const { base, insecurePrivateHttp } = await this.inspectBase(baseValue)
+      if (insecurePrivateHttp && options.confirmInsecurePrivateHttp !== true) {
         throw Object.assign(new Error('HTTP intranet addresses require explicit confirmation.'), {
           status: 400
         })
       }
-      const base = normalizeEnterpriseServerUrl(baseValue, {
-        ...this.platformRequestOptions(),
-        allowInsecurePrivateHttp: options.confirmInsecurePrivateHttp === true
-      })
       // A rejected startup unlock leaves the saved generation unknown. Capture it
       // before requesting new tokens so the eventual write has a meaningful CAS.
       if (this.vaultGeneration === undefined) this.vaultGeneration = (await this.options.vault.read()).generation
-      this.allowPrivateHttpForSession = isInsecurePrivateHttpOrigin(base)
+      this.allowPrivateHttpForSession = insecurePrivateHttp === true
       const contract = await loadEnterpriseContract()
       await this.cancelPendingLogin()
       this.epoch += 1
@@ -345,7 +385,7 @@ export class EnterpriseService {
                 code_challenge: pkce.codeChallenge,
                 code_challenge_method: 'S256',
                 state: pkce.state,
-                device_name: 'LUOKUI-AI',
+                device_name: 'TanTan-AI',
                 ...(this.options.desktopVersion ? { client_version: this.options.desktopVersion } : {})
               }
             })
@@ -692,6 +732,10 @@ export class EnterpriseService {
       )
       if (this.epoch !== expectedEpoch) return
       const parsedModels = contract.parseModelsLenient(modelsResult.body)
+      if (this.auditRefreshPromise) {
+        await this.auditRefreshPromise
+        if (this.epoch !== expectedEpoch) return
+      }
       this.models = parsedModels.map((model) => ({
         id: model.id,
         display_name: model.display_name,
@@ -742,6 +786,10 @@ export class EnterpriseService {
       )
       if (this.epoch !== epoch) return
       const parsedModels = contract.parseModelsLenient(modelsResult.body)
+      if (this.auditRefreshPromise) {
+        await this.auditRefreshPromise
+        if (this.epoch !== epoch) return
+      }
       this.models = parsedModels.map((model) => ({
         id: model.id,
         display_name: model.display_name,
@@ -1110,6 +1158,275 @@ export class EnterpriseService {
     return { spaces: available }
   }
 
+  async workDeliverableSpaces(
+    input: unknown,
+    signal?: AbortSignal
+  ): Promise<{ spaces: WorkDeliverableSpace[] }> {
+    const request = parseWorkDeliverableSpacesRequest(input)
+    const epoch = this.epoch
+    const assertCurrent = () => {
+      signal?.throwIfAborted()
+      if (!this.snapshot().connected || this.connectionKey() !== request.connectionKey || this.epoch !== epoch) {
+        throw new WorkDeliverableError(
+          'ACCOUNT_CHANGED',
+          'The enterprise account changed. Select the knowledge space again.',
+          409
+        )
+      }
+    }
+    assertCurrent()
+    try {
+      const credential = await this.webSession(request.connectionKey)
+      assertCurrent()
+      const query = request.keyword === undefined ? '' : `?keyword=${encodeURIComponent(request.keyword)}`
+      const { endpoint } = await resolveEnterpriseEndpoint(
+        credential.base,
+        `/api/v1/knowledge/space/uploadable${query}`,
+        this.options.allowInsecureLoopback,
+        this.platformRequestOptions().allowInsecurePrivateHttp
+      )
+      assertCurrent()
+      const response = await createEnterpriseFetch(this.options.fetchImpl)(endpoint.toString(), {
+        method: 'GET',
+        signal: this.workDeliverableSignal(signal, 60_000),
+        headers: { cookie: this.workDeliverableCookie(credential), accept: 'application/json' }
+      })
+      assertCurrent()
+      const data = await readWorkDeliverableJson(response)
+      assertCurrent()
+      const result = parseWorkDeliverableSpacesResponse(data)
+      this.options.note?.({ event: 'work_deliverable_spaces', status: 200 })
+      return result
+    } catch (error) {
+      const failure = workDeliverableFailure(error, 'spaces', signal)
+      this.options.note?.({ event: 'work_deliverable_failed', path: 'spaces', status: failure.status, code: failure.code })
+      throw failure
+    }
+  }
+
+  async workDeliverableProbe(input: unknown, signal?: AbortSignal): Promise<{ exists: boolean }> {
+    const request = parseWorkDeliverableProbeRequest(input)
+    const epoch = this.epoch
+    const assertCurrent = () => {
+      signal?.throwIfAborted()
+      if (!this.snapshot().connected || this.connectionKey() !== request.connectionKey || this.epoch !== epoch) {
+        throw new WorkDeliverableError(
+          'ACCOUNT_CHANGED',
+          'The enterprise account changed. Select the knowledge space again.',
+          409
+        )
+      }
+    }
+    assertCurrent()
+    try {
+      const credential = await this.webSession(request.connectionKey)
+      assertCurrent()
+      const { endpoint } = await resolveEnterpriseEndpoint(
+        credential.base,
+        // FastAPI parses an empty `parent_id` as an invalid integer (422), so the
+        // root listing omits it. `file_type=1` keeps folders from shadowing a
+        // file name the platform would otherwise accept.
+        `/api/v1/knowledge/space/${request.spaceId}/children?file_type=1&page_size=${WORK_DELIVERABLE_PROBE_PAGE_SIZE}`,
+        this.options.allowInsecureLoopback,
+        this.platformRequestOptions().allowInsecurePrivateHttp
+      )
+      assertCurrent()
+      const response = await createEnterpriseFetch(this.options.fetchImpl)(endpoint.toString(), {
+        method: 'GET',
+        signal: this.workDeliverableSignal(signal, 30_000),
+        headers: { cookie: this.workDeliverableCookie(credential), accept: 'application/json' }
+      })
+      assertCurrent()
+      const data = await readWorkDeliverableJson(response)
+      assertCurrent()
+      const exists = parseWorkDeliverableChildNames(data).includes(request.name)
+      this.options.note?.({ event: 'work_deliverable_probe', status: 200 })
+      return { exists }
+    } catch (error) {
+      if (signal?.aborted) throw workDeliverableFailure(error, 'probe', signal)
+      // Probe is advisory: browsing permission or a stale platform response must
+      // not block the upload, whose `repeat` flag remains authoritative.
+      assertCurrent()
+      const failure = workDeliverableFailure(error, 'probe', signal)
+      if (failure.code === 'ACCOUNT_CHANGED' || failure.code === 'CANCELLED') throw failure
+      this.options.note?.({ event: 'work_deliverable_probe_unavailable', status: failure.status, code: failure.code })
+      return { exists: false }
+    }
+  }
+
+  async workDeliverableRegister(
+    input: unknown,
+    signal?: AbortSignal
+  ): Promise<{ records: WorkDeliverableRegistrationRecord[] }> {
+    const request = parseWorkDeliverableRegisterRequest(input)
+    const epoch = this.epoch
+    const assertCurrent = () => {
+      signal?.throwIfAborted()
+      if (!this.snapshot().connected || this.connectionKey() !== request.connectionKey || this.epoch !== epoch) {
+        throw new WorkDeliverableError(
+          'ACCOUNT_CHANGED',
+          'The enterprise account changed. Select the knowledge space again.',
+          409
+        )
+      }
+    }
+    assertCurrent()
+    try {
+      const credential = await this.webSession(request.connectionKey)
+      assertCurrent()
+      const tenant = await this.workDeliverableTenant(credential, request.spaceId, assertCurrent, signal)
+      const { endpoint } = await resolveEnterpriseEndpoint(
+        credential.base,
+        `/api/v1/knowledge/space/${request.spaceId}/files`,
+        this.options.allowInsecureLoopback,
+        this.platformRequestOptions().allowInsecurePrivateHttp
+      )
+      assertCurrent()
+      const response = await createEnterpriseFetch(this.options.fetchImpl)(endpoint.toString(), {
+        method: 'POST',
+        signal: this.workDeliverableSignal(signal, 60_000),
+        headers: {
+          cookie: this.workDeliverableCookie(credential),
+          'content-type': 'application/json',
+          accept: 'application/json',
+          ...(tenant === undefined ? {} : { 'x-management-tenant': tenant })
+        },
+        body: JSON.stringify({ file_path: [request.filePath], parent_id: null })
+      })
+      assertCurrent()
+      const data = await readWorkDeliverableJson(response)
+      assertCurrent()
+      const result = parseWorkDeliverableRegistrationResponse(data)
+      this.options.note?.({ event: 'work_deliverable_registered', status: 200 })
+      return result
+    } catch (error) {
+      const failure = workDeliverableFailure(error, 'register', signal)
+      this.options.note?.({ event: 'work_deliverable_failed', path: 'register', status: failure.status, code: failure.code })
+      throw failure
+    }
+  }
+
+  async workDeliverableUpload(
+    input: unknown,
+    body: AsyncIterable<Uint8Array>,
+    signal?: AbortSignal
+  ): Promise<{ upload: WorkDeliverableUploadResult }> {
+    const request = parseWorkDeliverableUploadRequest(input)
+    if (!body || typeof body[Symbol.asyncIterator] !== 'function') {
+      throw new WorkDeliverableError('INVALID_REQUEST', 'The upload stream is invalid.')
+    }
+    const epoch = this.epoch
+    const controller = new AbortController()
+    this.authenticatedControllers.add(controller)
+    const combined = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal
+    const assertCurrent = () => {
+      combined.throwIfAborted()
+      if (!this.snapshot().connected || this.connectionKey() !== request.connectionKey || this.epoch !== epoch) {
+        throw new WorkDeliverableError(
+          'ACCOUNT_CHANGED',
+          'The enterprise account changed. Select the knowledge space again.',
+          409
+        )
+      }
+    }
+    try {
+      assertCurrent()
+      const credential = await this.webSession(request.connectionKey)
+      assertCurrent()
+      const tenant = await this.workDeliverableTenant(credential, request.spaceId, assertCurrent, combined)
+      const multipart = createWorkDeliverableMultipart({
+        fileName: request.fileName,
+        sizeBytes: request.sizeBytes,
+        body,
+        signal: combined
+      })
+      const { endpoint } = await resolveEnterpriseEndpoint(
+        credential.base,
+        `/api/v1/knowledge/upload/${request.spaceId}`,
+        this.options.allowInsecureLoopback,
+        this.platformRequestOptions().allowInsecurePrivateHttp
+      )
+      assertCurrent()
+      const requestSignal = AbortSignal.any([combined, AbortSignal.timeout(30 * 60_000)])
+      const headers: Record<string, string> = {
+        cookie: this.workDeliverableCookie(credential),
+        accept: 'application/json',
+        'content-type': multipart.contentType,
+        ...(tenant === undefined ? {} : { 'x-management-tenant': tenant })
+      }
+      let data: unknown
+      if (this.options.uploadImpl) {
+        data = readWorkDeliverableStreamUpload(await this.options.uploadImpl(endpoint.toString(), {
+          headers,
+          body: multipart.body,
+          signal: requestSignal
+        }))
+      } else {
+        const init: RequestInit & { duplex: 'half' } = {
+          method: 'POST',
+          signal: requestSignal,
+          duplex: 'half',
+          headers: { ...headers, 'content-length': String(multipart.contentLength) },
+          body: workDeliverableWebStream(multipart.body)
+        }
+        const response = await createEnterpriseFetch(this.options.fetchImpl)(endpoint.toString(), init)
+        data = await readWorkDeliverableJson(response)
+      }
+      assertCurrent()
+      const result = parseWorkDeliverableUploadResponse(data)
+      this.options.note?.({ event: 'work_deliverable_uploaded', status: 200 })
+      return result
+    } catch (error) {
+      const failure = workDeliverableFailure(error, 'upload', signal)
+      this.options.note?.({ event: 'work_deliverable_failed', path: 'upload', status: failure.status, code: failure.code })
+      throw failure
+    } finally {
+      this.authenticatedControllers.delete(controller)
+    }
+  }
+
+  private workDeliverableCookie(credential: EnterpriseWebSession): string {
+    return `${credential.cookieName}=${credential.cookie}`
+  }
+
+  private workDeliverableSignal(signal: AbortSignal | undefined, timeoutMs: number): AbortSignal {
+    const timeout = AbortSignal.timeout(timeoutMs)
+    return signal ? AbortSignal.any([signal, timeout]) : timeout
+  }
+
+  private async workDeliverableTenant(
+    credential: EnterpriseWebSession,
+    spaceId: number,
+    assertCurrent: () => void,
+    signal: AbortSignal | undefined
+  ): Promise<string | undefined> {
+    const { endpoint } = await resolveEnterpriseEndpoint(
+      credential.base,
+      `/api/v1/knowledge/space/${spaceId}/info`,
+      this.options.allowInsecureLoopback,
+      this.platformRequestOptions().allowInsecurePrivateHttp
+    )
+    assertCurrent()
+    const response = await createEnterpriseFetch(this.options.fetchImpl)(endpoint.toString(), {
+      method: 'GET',
+      signal: this.workDeliverableSignal(signal, 30_000),
+      headers: { cookie: this.workDeliverableCookie(credential), accept: 'application/json' }
+    })
+    assertCurrent()
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined)
+      throw Object.assign(
+        new Error(`The knowledge space information request failed (${response.status}).`),
+        { status: response.status }
+      )
+    }
+    const text = await readWorkDeliverableResponseText(response)
+    assertCurrent()
+    parseWorkDeliverableInfoBody(text)
+    assertCurrent()
+    return parseWorkDeliverableTenantHeader(response.headers.get('x-management-tenant'))
+  }
+
   /** Host-only exchange. Credentials never cross the renderer or Harness Broker. */
   async webSession(connectionKey: string): Promise<EnterpriseWebSession> {
     const epoch = this.epoch
@@ -1463,27 +1780,39 @@ export class EnterpriseService {
 
   async refreshAuditCapability(): Promise<void> {
     const generation = ++this.auditRefreshGeneration
+    const epoch = this.epoch
     this.auditFields = []
     this.auditTitleAvailable = false
-    this.publish()
-    const epoch = this.epoch
     const base = this.session?.base
     const connectionKey = this.connectionKey()
-    if (!base || !this.session?.access_token) return
-    try {
-      const contract = await loadEnterpriseContract()
-      const config = contract.parseConfig((await requestEnterpriseJson(
-        this.options.fetchImpl, base, contract.API_PATHS.config, this.platformRequestOptions()
-      )).body)
-      if (generation !== this.auditRefreshGeneration || epoch !== this.epoch ||
-          base !== this.session?.base || connectionKey !== this.connectionKey()) return
-      this.auditFields = config.enabled ? config.audit_context?.fields ?? [] : []
-      this.auditTitleAvailable = config.enabled && config.audit_conversation_title?.version === 1
-    } catch {
-      // Only optional audit capability is lost; do not replay or reject model calls.
-      if (generation === this.auditRefreshGeneration && epoch === this.epoch) this.note('audit_capability_unavailable')
+    if (!base || !this.session?.access_token) {
+      this.auditRefreshPromise = undefined
+      this.publish()
+      return
     }
-    if (generation === this.auditRefreshGeneration && epoch === this.epoch) this.publish()
+    const run = (async () => {
+      try {
+        const contract = await loadEnterpriseContract()
+        const config = contract.parseConfig((await requestEnterpriseJson(
+          this.options.fetchImpl, base, contract.API_PATHS.config, this.platformRequestOptions()
+        )).body)
+        if (generation !== this.auditRefreshGeneration || epoch !== this.epoch ||
+            base !== this.session?.base || connectionKey !== this.connectionKey()) return
+        this.auditFields = config.enabled ? config.audit_context?.fields ?? [] : []
+        this.auditTitleAvailable = config.enabled && config.audit_conversation_title?.version === 1
+      } catch {
+        // Only optional audit capability is lost; do not replay or reject model calls.
+        if (generation === this.auditRefreshGeneration && epoch === this.epoch) this.note('audit_capability_unavailable')
+      }
+    })()
+    this.auditRefreshPromise = run
+    this.publish()
+    try {
+      await run
+    } finally {
+      if (this.auditRefreshPromise === run) this.auditRefreshPromise = undefined
+      if (generation === this.auditRefreshGeneration && epoch === this.epoch) this.publish()
+    }
   }
 
   private scheduleLoginExpiry(epoch: number): void {
@@ -1592,6 +1921,126 @@ async function readMarketErrorCode(response: Response): Promise<string | undefin
   } catch {
     return undefined
   }
+}
+
+async function readWorkDeliverableJson(response: Response): Promise<unknown> {
+  try {
+    return await readResourceJson(response)
+  } catch (error) {
+    if (readErrorStatus(error) !== undefined || isAbortLike(error)) throw error
+    throw new WorkDeliverableError('INVALID_RESPONSE', 'The knowledge service returned an invalid response.', 502)
+  }
+}
+
+function readWorkDeliverableStreamUpload(result: EnterpriseUploadResult): unknown {
+  if (result.status < 200 || result.status >= 300) {
+    throw Object.assign(new Error(`Knowledge request failed (${result.status}).`), { status: result.status })
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(result.text)
+  } catch {
+    throw new WorkDeliverableError('INVALID_RESPONSE', 'The knowledge service returned an invalid response.', 502)
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new WorkDeliverableError('INVALID_RESPONSE', 'The knowledge service returned an invalid response.', 502)
+  }
+  const envelope = parsed as Record<string, unknown>
+  if (envelope.status_code !== 200 || envelope.data === undefined) {
+    throw new WorkDeliverableError('INVALID_RESPONSE', 'The knowledge service returned an invalid response.', 502)
+  }
+  return envelope.data
+}
+
+function workDeliverableFailure(
+  error: unknown,
+  phase: 'spaces' | 'probe' | 'register' | 'upload',
+  signal?: AbortSignal
+): WorkDeliverableError {
+  if (error instanceof WorkDeliverableError) return error
+  const status = readErrorStatus(error)
+  if (status === 409) {
+    return new WorkDeliverableError(
+      'ACCOUNT_CHANGED',
+      'The enterprise account changed. Select the knowledge space again.',
+      409
+    )
+  }
+  if (status === 404) {
+    return new WorkDeliverableError('SPACE_NOT_FOUND', 'The knowledge space was not found.', 404)
+  }
+  if (status === 413) {
+    return new WorkDeliverableError('BODY_TOO_LARGE', 'The file is too large to upload.', 413)
+  }
+  const rejectedCode = phase === 'register'
+    ? 'REGISTRATION_FAILED'
+    : phase === 'upload' || phase === 'probe'
+      ? 'UPLOAD_FAILED'
+      : 'SPACE_NOT_WRITABLE'
+  if (status === 401 || status === 403) {
+    const permissionCode = phase === 'spaces' || phase === 'register'
+      ? 'SPACE_NOT_WRITABLE'
+      : rejectedCode
+    return new WorkDeliverableError(
+      permissionCode,
+      phase === 'register' || phase === 'upload'
+        ? 'The knowledge space rejected the file.'
+        : 'The knowledge space is not available for this account.',
+      status
+    )
+  }
+  if (status !== undefined) {
+    return new WorkDeliverableError(
+      rejectedCode,
+      'The knowledge request was rejected.',
+      status
+    )
+  }
+  if (isAbortLike(error)) {
+    if (signal?.aborted) {
+      return new WorkDeliverableError('CANCELLED', 'The save request was cancelled.', 499)
+    }
+    return new WorkDeliverableError(rejectedCode, 'The knowledge service timed out.', 504)
+  }
+  if (error instanceof TypeError) {
+    return new WorkDeliverableError(rejectedCode, 'Could not reach the knowledge service.', 502)
+  }
+  return new WorkDeliverableError('INVALID_RESPONSE', 'The knowledge service returned an invalid response.', 502)
+}
+
+function readErrorStatus(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null) return undefined
+  const status = (error as { status?: unknown }).status
+  return typeof status === 'number' && Number.isInteger(status) && status >= 400 && status <= 599
+    ? status
+    : undefined
+}
+
+function isAbortLike(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'name' in error &&
+    (error.name === 'AbortError' || error.name === 'TimeoutError')
+}
+
+function workDeliverableWebStream(source: AsyncIterable<Uint8Array>): ReadableStream<Uint8Array> {
+  const iterator = source[Symbol.asyncIterator]()
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const next = await iterator.next()
+        if (next.done) controller.close()
+        else controller.enqueue(next.value)
+      } catch (error) {
+        controller.error(error)
+      }
+    },
+    async cancel() {
+      try {
+        await iterator.return?.()
+      } catch {
+        // Cancellation is cleanup only; the abort signal carries the diagnostic.
+      }
+    }
+  }, { highWaterMark: 0 })
 }
 
 function publicIdentity(value?: EnterprisePublicIdentity): EnterprisePublicIdentity | undefined {

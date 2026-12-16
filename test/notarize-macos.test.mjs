@@ -73,7 +73,7 @@ describe('macOS app notarization', () => {
     }
   })
 
-  it('keeps commercial notarization disconnected from packaged builds', async () => {
+  it('keeps notarization opt-in for local builds and does not install a global hook', async () => {
     const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
     expect(pkg.build.mac.notarize).toBe(false)
     expect(pkg.build.afterSign).toBeUndefined()

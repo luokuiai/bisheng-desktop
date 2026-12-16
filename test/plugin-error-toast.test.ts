@@ -99,4 +99,31 @@ describe('desktop plugin error toast', () => {
     expect(unrelated.isConnected).toBe(true)
     expect(document.querySelector('[data-dsh-error-toast]')).toBeNull()
   })
+
+  it('skips textContent serialization on #root and non-fixed body children during streaming sync', () => {
+    const document = createDocument()
+    const root = document.createElement('div')
+    root.id = 'root'
+    root.style.position = 'fixed'
+    const nonFixed = document.createElement('div')
+    let textReads = 0
+    for (const element of [root, nonFixed]) {
+      Object.defineProperty(element, 'textContent', {
+        configurable: true,
+        get() {
+          textReads += 1
+          return '[example.plugin] synthetic error: should not be read'
+        }
+      })
+      document.body.appendChild(element)
+    }
+    appendPluginError(document, '[example.plugin] activation error: failed')
+    const toast = mountPluginErrorToast(document, 'en')
+
+    toast.relocate(document)
+
+    expect(textReads).toBe(0)
+    expect(document.querySelector('[data-dsh-error-toast-message]')?.textContent).toContain('activation error: failed')
+    toast.dispose()
+  })
 })

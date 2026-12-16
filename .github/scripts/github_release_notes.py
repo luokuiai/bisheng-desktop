@@ -8,7 +8,7 @@ import re
 import sys
 from pathlib import Path
 
-from release_evidence import collect_release_evidence
+from release_evidence import DTT_STABLE_TAG_PATTERN, collect_release_evidence
 
 LINK_PATTERN = re.compile(r"https?://|\[[^\]]+\]\([^)]+\)")
 
@@ -25,7 +25,8 @@ ITEM_PATTERN = re.compile(r"^\s*-\s+.+$", re.MULTILINE)
 
 
 def title_prefix(tag: str) -> str:
-    return f"# DSH Desktop {tag} — "
+    product = "TANTAN-AI" if DTT_STABLE_TAG_PATTERN.fullmatch(tag) else "DSH Desktop"
+    return f"# {product} {tag} — "
 
 
 PROMPT_TEMPLATE = """\
@@ -168,7 +169,9 @@ def generate_fallback(tag: str) -> str:
         "",
         "## 说明",
         "",
-        "- 可在客户端内直接检查更新并安装该版本。",
+        "- 可从本次发布下载对应系统的安装包。"
+        if DTT_STABLE_TAG_PATTERN.fullmatch(tag)
+        else "- 可在客户端内直接检查更新并安装该版本。",
     ]
     return "\n".join(sections).rstrip() + "\n"
 

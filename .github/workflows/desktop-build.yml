@@ -2,21 +2,33 @@ name: Build desktop installers
 
 on:
   pull_request:
-    branches: [develop]
+    branches: [develop, 'dtt**']
   push:
-    branches: [develop]
+    branches: [develop, 'dtt**']
+  workflow_dispatch:
+    inputs:
+      build_mac_x64:
+        description: Build the Intel macOS package
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
 env:
-  BISHENG_UPDATE_URL: ${{ vars.BISHENG_UPDATE_URL }}
+  DESKTOP_ARTIFACT_PREFIX: ${{ (startsWith(github.base_ref, 'dtt') || startsWith(github.ref, 'refs/heads/dtt')) && 'tantan-ai' || 'luokui-ai' }}
+  DTT_UPDATE_URL: ${{ vars.DTT_UPDATE_URL }}
+  ENTERPRISE_PLATFORM_ORIGIN: ${{ vars.ENTERPRISE_PLATFORM_ORIGIN }}
 
 jobs:
   build:
     name: Build ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
     strategy:
       fail-fast: false
       matrix:
@@ -24,19 +36,12 @@ jobs:
           - target: mac-arm64
             runner: macos-15
             arch: arm64
-            script: package:dev:mac:arm64
-            installer: luokui-ai-mac-arm64.dmg
-          - target: mac-x64
-            runner: macos-15-intel
-            arch: x64
-            script: package:dev:mac:x64
-            installer: luokui-ai-mac-x64.dmg
+            installer: mac-arm64.dmg
           - target: windows-x64
             runner: windows-2022
             arch: x64
-            script: package:dev:win
-            installer: luokui-ai-windows-x64-setup.exe
-    steps:
+            installer: windows-x64-setup.exe
+    steps: &desktop-build-steps
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -47,25 +52,89 @@ jobs:
           cache: npm
       - run: npm ci --prefer-offline
       - run: npm run typecheck
-      - run: npm run ${{ matrix.script }}
+      - name: Install ssign for Windows signing
+        if: runner.os == 'Windows' && github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $version = '0.1.12'
+          $zip = Join-Path $env:RUNNER_TEMP 'ssign.zip'
+          $url = "https://github.com/Le-Syl21/ssign/releases/download/v$version/ssign-windows-x86_64.zip"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          $expected = '3f0b435fc705d3ab9009633abb7ea08f8975decafcf36d704c0f0a12efc461e7'
+          $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "ssign checksum mismatch: $actual" }
+          $directory = Join-Path $env:RUNNER_TEMP 'ssign'
+          Expand-Archive -LiteralPath $zip -DestinationPath $directory -Force
+          $executable = Get-ChildItem -LiteralPath $directory -Filter ssign.exe -Recurse | Select-Object -First 1
+          if (-not $executable) { throw 'ssign.exe was not found in the release archive.' }
+          Unblock-File -LiteralPath $executable.FullName -ErrorAction SilentlyContinue
+          "SSIGN_PATH=$($executable.FullName)" >> $env:GITHUB_ENV
+      - name: Build macOS application
+        if: runner.os == 'macOS'
+        run: npm run build -- --mode development --ENTERPRISE_PLATFORM_ORIGIN="$ENTERPRISE_PLATFORM_ORIGIN"
+      - name: Build signed macOS package
+        if: runner.os == 'macOS'
         env:
-          CSC_FOR_PULL_REQUEST: ${{ runner.os == 'macOS' && github.event_name == 'pull_request' && 'true' || 'false' }}
+          CSC_FOR_PULL_REQUEST: 'true'
+          CSC_LINK: ${{ secrets.DTT_MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.DTT_MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.DTT_APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.DTT_APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.DTT_APPLE_TEAM_ID }}
+        run: bash scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.dev.cjs dist-dev
+      - name: Build Windows application
+        if: runner.os == 'Windows'
+        run: >-
+          node scripts/verify-target.mjs win32 x64 &&
+          npm run build -- --mode development
+          --ENTERPRISE_PLATFORM_ORIGIN="$env:ENTERPRISE_PLATFORM_ORIGIN"
+      - name: Build Windows package
+        if: runner.os == 'Windows'
+        env:
+          DESKTOP_WINDOWS_SIGNING: ${{ github.event_name != 'pull_request' && 'certum' || '' }}
+          CERTUM_EMAIL: ${{ github.event_name != 'pull_request' && secrets.CERTUM_EMAIL || '' }}
+          CERTUM_OTP: ${{ github.event_name != 'pull_request' && secrets.CERTUM_OTP || '' }}
+          WINDOWS_PUBLISHER_NAME: ${{ github.event_name != 'pull_request' && vars.WINDOWS_PUBLISHER_NAME || '' }}
+        run: node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs
+      - name: Verify Windows Authenticode signatures
+        if: runner.os == 'Windows' && github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          WINDOWS_PUBLISHER_NAME: ${{ vars.WINDOWS_PUBLISHER_NAME }}
+        run: |
+          $files = @(
+            (Join-Path 'dist-dev\win-unpacked' 'TanTan-AI.exe'),
+            (Join-Path 'dist-dev' "$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe")
+          )
+          foreach ($file in $files) {
+            if (-not (Test-Path -LiteralPath $file)) { throw "Missing signed Windows artifact: $file" }
+            $signature = Get-AuthenticodeSignature -LiteralPath $file
+            if ($signature.Status -ne 'Valid') {
+              throw "$file is not validly signed: $($signature.Status) $($signature.StatusMessage)"
+            }
+            if ($null -eq $signature.TimeStamperCertificate) { throw "$file is not timestamped." }
+            if ($env:WINDOWS_PUBLISHER_NAME -and $signature.SignerCertificate.Subject -notlike "*$env:WINDOWS_PUBLISHER_NAME*") {
+              throw "$file signer subject does not match WINDOWS_PUBLISHER_NAME: $($signature.SignerCertificate.Subject)"
+            }
+            Write-Host "$file signed by $($signature.SignerCertificate.Subject)"
+          }
       - name: Prepare development update metadata
         id: updates
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        if: github.event_name == 'push'
         run: node scripts/prepare-development-update-assets.mjs ${{ matrix.target }}
       - name: Upload development installer
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.installer }}
-          path: dist-dev/${{ matrix.installer }}
+          name: ${{ env.DESKTOP_ARTIFACT_PREFIX }}-${{ matrix.installer }}
+          path: dist-dev/${{ env.DESKTOP_ARTIFACT_PREFIX }}-${{ matrix.installer }}
           if-no-files-found: error
           retention-days: 1
           archive: false
           overwrite: true
       - name: Upload development update metadata
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.updates.outputs.metadata }}
@@ -74,3 +143,22 @@ jobs:
           retention-days: 1
           archive: false
           overwrite: true
+
+  build-mac-x64:
+    name: Build mac-x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    if: >-
+      (github.event_name != 'pull_request' ||
+        github.event.pull_request.head.repo.full_name == github.repository) &&
+      ((github.event_name == 'workflow_dispatch' && inputs.build_mac_x64 == true) ||
+        vars.DESKTOP_BUILD_MAC_X64 == 'true')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: mac-x64
+            runner: macos-15-intel
+            arch: x64
+            installer: mac-x64.dmg
+    steps: *desktop-build-steps

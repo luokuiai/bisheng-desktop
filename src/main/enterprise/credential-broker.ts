@@ -3,10 +3,28 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { SlidingWindowLimiter } from './enterprise-rate-limit'
 import type { EnterpriseService } from './enterprise-service'
 import { createEnterpriseAuthBroker } from './enterprise-auth-broker'
+import {
+  WorkDeliverableError,
+  parseSurfaceStatusRequest,
+  parseSurfaceVerifyRequest,
+  parseWorkDeliverableSurfaceToken,
+  type SurfaceLeaseView,
+  type SurfaceStatusRequest,
+  type SurfaceVerifyRequest
+} from '../../shared/work-deliverables'
+import {
+  WORK_DELIVERABLE_MAX_UPLOAD_BYTES,
+  parseWorkDeliverableProbeRequest,
+  parseWorkDeliverableRegisterRequest,
+  parseWorkDeliverableSpacesRequest,
+  parseWorkDeliverableUploadQuery,
+  type WorkDeliverableUploadQuery
+} from './work-deliverables'
 
 export const ENTERPRISE_BROKER_HOST = '127.0.0.1'
 export const ENTERPRISE_BROKER_JSON_LIMIT = 256 * 1024
 export const ENTERPRISE_BROKER_CHAT_LIMIT = 32 * 1024 * 1024
+export const ENTERPRISE_BROKER_WORK_DELIVERABLE_LIMIT = WORK_DELIVERABLE_MAX_UPLOAD_BYTES
 export const ENTERPRISE_BROKER_URL_ENV = 'DSH_DESKTOP_ENTERPRISE_BROKER_URL'
 export const ENTERPRISE_BROKER_CAPABILITY_ENV = 'DSH_DESKTOP_ENTERPRISE_BROKER_CAPABILITY'
 export const ENTERPRISE_ALLOW_INSECURE_LOOPBACK_ENV = 'DSH_DESKTOP_ENTERPRISE_ALLOW_INSECURE_LOOPBACK'
@@ -27,8 +45,35 @@ const JSON_ROUTES = new Map<string, 'GET' | 'POST'>([
   ['/v1/workbench/release', 'POST'],
   ['/v1/work-resources', 'POST'],
   ['/v1/work-skills', 'POST'],
-  ['/v1/work-mcp', 'POST']
+  ['/v1/work-mcp', 'POST'],
+  ['/v1/work-deliverables/surface/verify', 'POST'],
+  ['/v1/work-deliverables/surface/status', 'POST'],
+  ['/v1/work-deliverables/spaces', 'POST'],
+  ['/v1/work-deliverables/probe', 'POST'],
+  ['/v1/work-deliverables/register', 'POST']
 ])
+
+export interface WorkDeliverableSurfaceStatusResponse {
+  active: boolean
+  expiresAt?: string
+}
+
+/**
+ * Host-owned Work surface leases. The broker never mints or inspects tokens
+ * itself; it only asks this gate and then binds the result to the upload query.
+ */
+export interface WorkDeliverableSurfaceGate {
+  verify(request: SurfaceVerifyRequest): SurfaceLeaseView | Promise<SurfaceLeaseView>
+  status(
+    request: SurfaceStatusRequest
+  ): WorkDeliverableSurfaceStatusResponse | Promise<WorkDeliverableSurfaceStatusResponse>
+}
+
+export interface EnterpriseCredentialBrokerOptions {
+  allowInsecureLoopback?: boolean
+  workDeliverableSurface?: WorkDeliverableSurfaceGate
+  note?: (line: string) => void
+}
 
 export interface EnterpriseCredentialBroker {
   readonly url: string
@@ -40,13 +85,28 @@ export interface EnterpriseCredentialBroker {
 
 export async function startEnterpriseCredentialBroker(
   service: EnterpriseService,
-  options: { allowInsecureLoopback: boolean } = { allowInsecureLoopback: false }
+  options: EnterpriseCredentialBrokerOptions = {}
 ): Promise<EnterpriseCredentialBroker> {
   let capability = createCapability()
   const authBroker = createEnterpriseAuthBroker(service, readJsonBody, sendJson)
+  const workDeliverableSurface = options.workDeliverableSurface
   const loginLimit = new SlidingWindowLimiter(10, 60_000)
   const refreshLimit = new SlidingWindowLimiter(30, 60_000)
   const logoutLimit = new SlidingWindowLimiter(20, 60_000)
+  // The broker is the last layer before the renderer sees a Work deliverable
+  // failure. Keep a sanitized trace here: upstream errors below the service
+  // never reach its notes, and a bare 500 would otherwise be unattributable.
+  const failWorkDeliverable = (response: ServerResponse, error: unknown): void => {
+    const status = error instanceof WorkDeliverableError ? error.status : readBrokerErrorStatus(error)
+    if (status === 499) return
+    const code = error instanceof WorkDeliverableError
+      ? error.code
+      : error instanceof SyntaxError
+        ? 'INVALID_REQUEST'
+        : 'INTERNAL_ERROR'
+    options.note?.(`[enterprise] work_deliverable_broker_failed code=${code} status=${status ?? 'none'}`)
+    sendWorkDeliverableFailure(response, error)
+  }
   const server = createServer((request, response) => {
     void handleBrokerRequest(request, response)
   })
@@ -68,6 +128,149 @@ export async function startEnterpriseCredentialBroker(
   const url = `http://${ENTERPRISE_BROKER_HOST}:${port}`
   const expectedHost = `${ENTERPRISE_BROKER_HOST}:${port}`
 
+  function requireWorkDeliverableSurface(): WorkDeliverableSurfaceGate {
+    if (!workDeliverableSurface) {
+      throw new WorkDeliverableError('UNSUPPORTED', 'Work file saving is unavailable.', 503)
+    }
+    return workDeliverableSurface
+  }
+
+  async function handleWorkDeliverableJson(
+    request: IncomingMessage,
+    response: ServerResponse,
+    path: string,
+    body: unknown
+  ): Promise<void> {
+    const surface = requireWorkDeliverableSurface()
+    if (path === '/v1/work-deliverables/surface/verify') {
+      const parsed = parseSurfaceVerifyRequest(body)
+      const lease = await surface.verify(parsed)
+      if (!isWorkDeliverableLease(lease)) {
+        throw new WorkDeliverableError('INTERNAL_ERROR', 'The Work surface lease is unavailable.', 500)
+      }
+      sendJson(response, 200, {
+        leaseId: lease.leaseId,
+        sessionId: lease.sessionId,
+        connectionKey: lease.connectionKey,
+        expiresAt: lease.expiresAt
+      })
+      return
+    }
+    if (path === '/v1/work-deliverables/surface/status') {
+      const parsed = parseSurfaceStatusRequest(body)
+      const status = await surface.status(parsed)
+      if (!isWorkDeliverableSurfaceStatus(status)) {
+        throw new WorkDeliverableError('INTERNAL_ERROR', 'The Work surface status is unavailable.', 500)
+      }
+      sendJson(response, 200, {
+        active: status.active,
+        ...(status.expiresAt === undefined ? {} : { expiresAt: status.expiresAt })
+      })
+      return
+    }
+    await withWorkDeliverableAbort(request, response, async (signal) => {
+      if (path === '/v1/work-deliverables/spaces') {
+        sendJson(response, 200, await service.workDeliverableSpaces(parseWorkDeliverableSpacesRequest(body), signal))
+        return
+      }
+      if (path === '/v1/work-deliverables/probe') {
+        sendJson(response, 200, await service.workDeliverableProbe(parseWorkDeliverableProbeRequest(body), signal))
+        return
+      }
+      if (path === '/v1/work-deliverables/register') {
+        sendJson(response, 200, await service.workDeliverableRegister(parseWorkDeliverableRegisterRequest(body), signal))
+        return
+      }
+      throw new WorkDeliverableError('INVALID_REQUEST', 'The Work deliverable request is invalid.')
+    })
+  }
+
+  async function handleWorkDeliverableUpload(
+    request: IncomingMessage,
+    response: ServerResponse,
+    brokerUrl: string
+  ): Promise<void> {
+    const surface = requireWorkDeliverableSurface()
+    if (!isOctetStreamContentType(request.headers['content-type'])) {
+      sendJson(response, 415, { error: 'A binary upload body is required.' })
+      drainRequest(request)
+      return
+    }
+    let declared: number
+    try {
+      declared = parseWorkDeliverableContentLength(request)
+    } catch (error) {
+      failWorkDeliverable(response, error)
+      drainRequest(request)
+      return
+    }
+    let query: WorkDeliverableUploadQuery
+    try {
+      query = parseWorkDeliverableUploadQuery(new URL(request.url ?? '/', brokerUrl).searchParams)
+    } catch (error) {
+      failWorkDeliverable(response, error)
+      drainRequest(request)
+      return
+    }
+    const controller = new AbortController()
+    const abort = () => {
+      if (!response.writableFinished) {
+        controller.abort(new WorkDeliverableError('CANCELLED', 'The save request was cancelled.', 499))
+      }
+    }
+    request.once('aborted', abort)
+    response.once('close', abort)
+    try {
+      const tokenHeader = request.headers['x-dsh-work-deliverable-surface']
+      if (typeof tokenHeader !== 'string') {
+        throw new WorkDeliverableError('SURFACE_REQUIRED', 'Reopen this Work task before saving files.', 403)
+      }
+      const lease = await surface.verify({
+        token: parseWorkDeliverableSurfaceToken(tokenHeader),
+        sessionId: query.sessionId
+      })
+      assertWorkDeliverableLease(lease, query)
+      const result = await service.workDeliverableUpload(
+        {
+          connectionKey: query.connectionKey,
+          spaceId: query.spaceId,
+          fileName: query.fileName,
+          sizeBytes: declared
+        },
+        incomingWorkDeliverableBody(request, declared, controller.signal),
+        controller.signal
+      )
+      sendJson(response, 200, result)
+    } catch (error) {
+      failWorkDeliverable(response, error)
+    } finally {
+      request.off('aborted', abort)
+      response.off('close', abort)
+      drainRequest(request)
+    }
+  }
+
+  async function withWorkDeliverableAbort<T>(
+    request: IncomingMessage,
+    response: ServerResponse,
+    work: (signal: AbortSignal) => Promise<T>
+  ): Promise<T> {
+    const controller = new AbortController()
+    const abort = () => {
+      if (!response.writableFinished) {
+        controller.abort(new WorkDeliverableError('CANCELLED', 'The save request was cancelled.', 499))
+      }
+    }
+    request.once('aborted', abort)
+    response.once('close', abort)
+    try {
+      return await work(controller.signal)
+    } finally {
+      request.off('aborted', abort)
+      response.off('close', abort)
+    }
+  }
+
   async function handleBrokerRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
     if (hasBrowserHeaders(request) || request.headers.host !== expectedHost || !isLoopbackAddress(request.socket.remoteAddress)) {
       sendJson(response, 403, { error: 'Forbidden.' })
@@ -82,6 +285,22 @@ export async function startEnterpriseCredentialBroker(
     }
     if (path.startsWith('/v1/auth/')) {
       await authBroker.handle(request, response, path, authorize(request, capability))
+      return
+    }
+    if (path === '/v1/work-deliverables/upload') {
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { error: 'Method not allowed.' })
+        return
+      }
+      if (!authorize(request, capability)) {
+        sendJson(response, 401, { error: 'Unauthorized.' })
+        return
+      }
+      try {
+        await handleWorkDeliverableUpload(request, response, url)
+      } catch (error) {
+        failWorkDeliverable(response, error)
+      }
       return
     }
     const allowedMethod = JSON_ROUTES.get(path)
@@ -143,6 +362,10 @@ export async function startEnterpriseCredentialBroker(
           response.writeHead(200, { 'content-type': result.binary ? 'application/zip' : 'application/json', 'cache-control': 'no-store' })
           response.end(result.bytes)
         } finally { request.off('aborted', abort); response.off('close', abort) }
+        return
+      }
+      if (path.startsWith('/v1/work-deliverables/')) {
+        await handleWorkDeliverableJson(request, response, path, body)
         return
       }
       if (path === '/v1/work-resources' || path === '/v1/work-mcp') {
@@ -240,6 +463,10 @@ export async function startEnterpriseCredentialBroker(
         return
       }
     } catch (error) {
+      if (path.startsWith('/v1/work-deliverables/')) {
+        failWorkDeliverable(response, error)
+        return
+      }
       const status = Number((error as { status?: number }).status)
       const code = (error as { code?: unknown }).code
       sendJson(response, Number.isInteger(status) && status >= 400 && status < 600 ? status : 400, {
@@ -295,6 +522,118 @@ function hasBrowserHeaders(request: IncomingMessage): boolean {
 function isJsonContentType(value?: string | string[]): boolean {
   const header = Array.isArray(value) ? value[0] : value
   return typeof header === 'string' && header.split(';')[0]?.trim().toLowerCase() === 'application/json'
+}
+
+function isOctetStreamContentType(value?: string | string[]): boolean {
+  const header = Array.isArray(value) ? value[0] : value
+  return typeof header === 'string' && header.split(';')[0]?.trim().toLowerCase() === 'application/octet-stream'
+}
+
+function parseWorkDeliverableContentLength(request: IncomingMessage): number {
+  const header = request.headers['content-length']
+  if (typeof header !== 'string' || !/^(?:0|[1-9]\d*)$/u.test(header)) {
+    throw new WorkDeliverableError('INVALID_REQUEST', 'A Content-Length header is required.', 411)
+  }
+  const declared = Number(header)
+  if (!Number.isSafeInteger(declared) || declared > ENTERPRISE_BROKER_WORK_DELIVERABLE_LIMIT) {
+    throw new WorkDeliverableError('BODY_TOO_LARGE', 'The upload exceeds the allowed size.', 413)
+  }
+  return declared
+}
+
+function incomingWorkDeliverableBody(
+  request: IncomingMessage,
+  declared: number,
+  signal: AbortSignal
+): AsyncIterable<Uint8Array> {
+  return {
+    async *[Symbol.asyncIterator]() {
+      let received = 0
+      for await (const chunk of request) {
+        signal.throwIfAborted()
+        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array)
+        if (bytes.byteLength === 0) continue
+        received += bytes.byteLength
+        if (received > declared) {
+          throw new WorkDeliverableError('BODY_TOO_LARGE', 'The upload exceeds its declared size.', 413)
+        }
+        yield bytes
+      }
+      signal.throwIfAborted()
+      if (received !== declared) {
+        throw new WorkDeliverableError('INVALID_REQUEST', 'The upload ended before its declared size.')
+      }
+    }
+  }
+}
+
+function assertWorkDeliverableLease(lease: SurfaceLeaseView, query: WorkDeliverableUploadQuery): void {
+  const expiresAt = Date.parse(lease.expiresAt)
+  if (
+    typeof lease.leaseId !== 'string' ||
+    !Number.isFinite(expiresAt) ||
+    expiresAt <= Date.now() ||
+    lease.sessionId !== query.sessionId ||
+    lease.connectionKey !== query.connectionKey
+  ) {
+    throw new WorkDeliverableError('SURFACE_REQUIRED', 'Reopen this Work task before saving files.', 403)
+  }
+}
+
+function isWorkDeliverableLease(value: unknown): value is SurfaceLeaseView {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const lease = value as Record<string, unknown>
+  return typeof lease.leaseId === 'string' &&
+    typeof lease.sessionId === 'string' &&
+    typeof lease.connectionKey === 'string' &&
+    typeof lease.expiresAt === 'string' &&
+    Number.isFinite(Date.parse(lease.expiresAt))
+}
+
+function isWorkDeliverableSurfaceStatus(value: unknown): value is WorkDeliverableSurfaceStatusResponse {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const status = value as Record<string, unknown>
+  return typeof status.active === 'boolean' &&
+    (status.expiresAt === undefined || typeof status.expiresAt === 'string')
+}
+
+function sendWorkDeliverableFailure(response: ServerResponse, error: unknown): void {
+  if (response.destroyed || response.writableEnded) return
+  if (error instanceof WorkDeliverableError) {
+    const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 600
+      ? error.status
+      : 400
+    sendJson(response, status, { error: error.message, errorCode: error.code })
+    return
+  }
+  const status = readBrokerErrorStatus(error)
+  if (status === 409) {
+    sendJson(response, 409, { error: 'The enterprise account changed.', errorCode: 'ACCOUNT_CHANGED' })
+    return
+  }
+  if (status === 413) {
+    sendJson(response, 413, { error: 'The upload exceeds the allowed size.', errorCode: 'BODY_TOO_LARGE' })
+    return
+  }
+  if (status === 499) return
+  if (error instanceof SyntaxError) {
+    sendJson(response, 400, { error: 'The request body is invalid.', errorCode: 'INVALID_REQUEST' })
+    return
+  }
+  // Never forward an arbitrary upstream error: it can contain paths or headers.
+  sendJson(response, 500, { error: 'The knowledge operation failed.', errorCode: 'INTERNAL_ERROR' })
+}
+
+function readBrokerErrorStatus(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null) return undefined
+  const status = (error as { status?: unknown }).status
+  return typeof status === 'number' && Number.isInteger(status) && status >= 400 && status < 600
+    ? status
+    : undefined
+}
+
+function drainRequest(request: IncomingMessage): void {
+  if (!request.complete && !request.destroyed) request.resume()
 }
 
 function isLoopbackAddress(address?: string): boolean {

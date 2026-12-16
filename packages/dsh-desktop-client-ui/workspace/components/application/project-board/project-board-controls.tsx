@@ -62,7 +62,7 @@ export function ProjectBoardControls({ sort, onSort, priority, onPriority, proje
             <span className="flex-1">{value === "all" ? "所有优先级" : priorityLabels[value]}</span>{priority === value && <RiCheckLine className="size-4" aria-hidden />}
           </DropdownItem>)}
         <p className="px-2 pt-2 pb-1 text-body-2-medium text-text-tertiary">项目</p>
-        {["all", "vibl", "firstview", "LUOKUI-AI"].map(value =>
+        {["all", "vibl", "firstview", "TanTan-AI"].map(value =>
           <DropdownItem key={value} selected={project === value} className={ROW} onSelect={() => onProject(value)}>
             <span className="flex-1">{value === "all" ? "所有项目" : displayProjectName(value)}</span>{project === value && <RiCheckLine className="size-4" aria-hidden />}
           </DropdownItem>)}

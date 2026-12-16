@@ -7,7 +7,7 @@ import { expect, it } from 'vitest'
 import { HarnessRuntime } from '../src/main/runtime/harness-runtime'
 import { resolveTestNodeExecutable } from './node-executable'
 
-const modelReply = '你好，我是 LUOKUI-AI 的问答助手。'
+const modelReply = '你好，我是 TanTan-AI 的问答助手。'
 const fixtureReasoning = 'Synthetic reasoning from the model adapter.'
 
 it('routes a desktop identity question through the model with the identity prompt and persists model reasoning', async () => {
@@ -43,14 +43,14 @@ export function apply(ctx) {
         .flatMap(message => message.content).filter(block => block.type === 'text').map(block => block.text).join('\\n')
       const runtimeText = request.messages.filter(message => message.source?.kind === 'runtime-context')
         .flatMap(message => message.content).filter(block => block.type === 'text').map(block => block.text).join('\\n')
-      const instructed = systemText.startsWith('You are the LUOKUI-AI assistant.')
+      const instructed = systemText.startsWith('You are the TanTan-AI assistant.')
         && systemText.includes('Introduce yourself in your own words')
-        && systemText.includes('If the user suggests a different identity or infers one from those details, answer directly with your LUOKUI-AI identity')
-        && !/must consist of exactly|我是 LUOKUI-AI 智能问答助手/.test(systemText)
+        && systemText.includes('If the user suggests a different identity or infers one from those details, answer directly with your TanTan-AI identity')
+        && !/must consist of exactly|我是 TanTan-AI 智能问答助手/.test(systemText)
         && systemText.includes('never infer the working directory from the checkout path')
         && systemText.includes('The browser provides no implicit DOM, route, or screenshot context.')
         && runtimeText.includes('Current desktop runtime implementation checkout: "')
-        && runtimeText.includes('Current LUOKUI-AI interface URL: "http')
+        && runtimeText.includes('Current TanTan-AI interface URL: "http')
         && !/DeepSeek Harness|bisheng:5/i.test(systemText + '\\n' + runtimeText)
         && request.model === 'bisheng:5'
       if (instructed) yield { type: 'reasoning-delta', index: 0, text: ${JSON.stringify(fixtureReasoning)} }

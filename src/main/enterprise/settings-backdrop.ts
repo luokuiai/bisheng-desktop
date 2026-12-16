@@ -23,7 +23,7 @@ export class SettingsBackdrop {
 
   get pending(): boolean { return this.active?.pending === true }
 
-  ensure(owner: BrowserWindow, view: WebContentsView | undefined, radius: number, changed: () => void): void {
+  ensure(owner: BrowserWindow, view: WebContentsView | undefined, radius: number, changed: () => void, opaque = true): void {
     if (this.active) return
     const active = { owner, pending: false, delivered: false, timer: undefined as NodeJS.Timeout | undefined }
     this.active = active
@@ -54,6 +54,15 @@ export class SettingsBackdrop {
       if (!isCurrent()) return
       if (!image) { finish('empty'); return }
       active.delivered = true
+      const size = typeof image.getSize === 'function' ? image.getSize() : undefined
+      const scaled = size && size.width === width && size.height === height
+        ? image
+        : image.resize({ width, height })
+      // JPEG skips full-resolution PNG compression when the captured surface is
+      // guaranteed opaque; transparent overlays keep PNG alpha so host chrome stays visible.
+      const dataUrl = opaque && typeof scaled.toJPEG === 'function'
+        ? `data:image/jpeg;base64,${scaled.toJPEG(85).toString('base64')}`
+        : scaled.toDataURL()
       const rendered: unknown = await contents.executeJavaScriptInIsolatedWorld(BACKDROP_WORLD, [{ code: `
         (async () => {
           if (location.origin !== ${JSON.stringify(origin)}) return false
@@ -65,7 +74,7 @@ export class SettingsBackdrop {
           const image = new Image()
           image.alt = ''
           image.style.cssText = 'display:block;width:100%;height:100%'
-          image.src = ${JSON.stringify(image.resize({ width, height }).toDataURL())}
+          image.src = ${JSON.stringify(dataUrl)}
           await image.decode()
           if (globalThis.__dshSettingsBackdrop !== backdrop) return false
           backdrop.attachShadow({ mode: 'closed' }).append(image)

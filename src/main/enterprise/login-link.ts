@@ -1,30 +1,16 @@
-import { readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { app } from 'electron'
 import {
   ENTERPRISE_LOGIN_DEV_PROTOCOL,
   ENTERPRISE_LOGIN_PROTOCOL
 } from 'dsh-desktop-enterprise/deep-link'
 import { sameHarnessOrigin } from './harness-origin'
+import { builtInEnterprisePlatformOrigin } from './login-policy'
 
 export { sameHarnessOrigin }
 
-function packagedDevelopmentChannel(): boolean {
-  if (!app.isPackaged) return false
-  try {
-    const metadata = JSON.parse(
-      readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')
-    ) as { dshDesktopChannel?: unknown }
-    return metadata.dshDesktopChannel === 'development'
-  } catch {
-    return false
-  }
-}
-
 export function enterpriseLoginProtocol(): string {
-  // A packaged development build must not claim the production scheme, or it
-  // would take enterprise login links away from the installed LUOKUI-AI app.
-  return app.isPackaged && !packagedDevelopmentChannel()
+  return app.isPackaged
     ? ENTERPRISE_LOGIN_PROTOCOL
     : ENTERPRISE_LOGIN_DEV_PROTOCOL
 }
@@ -47,7 +33,8 @@ export async function parseEnterpriseLoginLink(value: string) {
   const { parseEnterpriseLoginDeepLink } = await import('dsh-desktop-enterprise/deep-link')
   return parseEnterpriseLoginDeepLink(value, {
     allowInsecureLoopback: allowInsecureEnterpriseLoopback(),
-    allowInsecurePrivateHttp: true
+    allowInsecurePrivateHttp: true,
+    requiredServerUrl: builtInEnterprisePlatformOrigin()
   })
 }
 
@@ -55,6 +42,7 @@ export async function enterpriseLoginFromArgv(argv: readonly string[]) {
   const { enterpriseLoginDeepLinkFromArgv } = await import('dsh-desktop-enterprise/deep-link')
   return enterpriseLoginDeepLinkFromArgv(argv, {
     allowInsecureLoopback: allowInsecureEnterpriseLoopback(),
-    allowInsecurePrivateHttp: true
+    allowInsecurePrivateHttp: true,
+    requiredServerUrl: builtInEnterprisePlatformOrigin()
   })
 }

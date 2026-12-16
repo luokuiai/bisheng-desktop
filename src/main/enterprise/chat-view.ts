@@ -1,10 +1,11 @@
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { app, session, shell, WebContentsView, type BrowserWindow, type Session } from 'electron'
+import { app, session, shell, WebContentsView, type BrowserWindow, type Session, type WebContents } from 'electron'
 import { parseEnterpriseNavigation, parseChatPage, parseChatId, parseChatPresentation, type EnterpriseChatHistory, type EnterpriseChatPresentation, type EnterpriseChatViewState, type EnterpriseViewBounds } from '../../shared/enterprise-chat-view'
 import type { EnterpriseDesktopRuntime } from './enterprise-desktop'
 import { MODULE_ROUTE_PATTERN, MODULE_THEME_CSS, moduleThemeScript } from './chat-module-theme'
 import { chatDialogViewportScript } from './chat-dialog-viewport'
+import { closeTransientOverlaysScript } from './dismiss-overlays'
 import { chatLocaleScript } from './chat-locale'
 import { chatLayoutCss } from './chat-layout'
 import { parseUsageSummary, parseUsageStorage, type EnterpriseUsage, type UsageSection } from '../../shared/enterprise-usage'
@@ -85,6 +86,9 @@ function windowBounds(bounds: EnterpriseViewBounds, zoom: number, width: number,
 export class EnterpriseChatView {
   private modalOpen = false
   private dialogViewport?: string
+  private viewportVisible = false
+  /** Set while a hide waits for the embedded exit animations to settle. */
+  private hidingForOverlays = false
   private landing?: boolean
   private workspaceDockPath?: string
   private navigation?: ReturnType<typeof parseEnterpriseNavigation>
@@ -118,6 +122,10 @@ export class EnterpriseChatView {
   private removeHintListeners?: () => void
   private backgroundRadius = 0
   private appearance?: string
+  private deliveredThemeScript?: string
+  private deliveredLocale?: string
+  private deliveredNavigationToggle?: string | null
+  private navigatingMainFrame = false
   private webCredential?: EnterpriseWebSession
   private hostedApp: HostedAppView
 
@@ -409,11 +417,15 @@ export class EnterpriseChatView {
     const request = ++this.navigationRequest
     if (current.pathname + current.search === route) return
     this.dismissRailHint()
+    await this.closeTransientOverlays(view.webContents)
     const accepted = await view.webContents.executeJavaScript(`(() => {
       const event = new CustomEvent('dsh:navigate', { detail: { path: ${JSON.stringify(route.slice('/workspace'.length))} }, cancelable: true });
       window.dispatchEvent(event);
       return event.defaultPrevented;
     })()`)
+    // The route re-render can unmount the composer after the dismissal above.
+    // Sweep once more so a layer that exits late cannot stay behind.
+    void this.closeTransientOverlays(view.webContents)
     if (request !== this.navigationRequest || epoch !== this.generation || this.view !== view || accepted === true) return
     this.state = { phase: 'loading' }
     this.layout()
@@ -438,15 +450,45 @@ export class EnterpriseChatView {
     this.railTooltip.hide()
   }
 
+  /**
+   * Remote Chat owns its composer overlays. Close them before the native view
+   * is hidden or the host changes its in-document route; the embedded build
+   * cannot observe clicks that land on the desktop rail.
+   */
+  private async closeTransientOverlays(contents?: WebContents): Promise<void> {
+    const target = contents ?? this.view?.webContents
+    if (!target || target.isDestroyed()) return
+    await target.executeJavaScript(closeTransientOverlaysScript()).catch(() => false)
+  }
+
   private layout(): void {
     if (!this.view || !this.owner || this.owner.isDestroyed() || !this.presentation) return
     const { bounds, visible, theme, hostedAppBounds, coveredLeft, settings, backdrop } = this.presentation
+    // An open composer overlay must finish its exit animation while the view
+    // still paints: hiding first drops the animation and strands the layer.
+    if (this.viewportVisible && !visible) {
+      if (this.hidingForOverlays) return
+      this.hidingForOverlays = true
+      void this.closeTransientOverlays()
+        .catch(() => this.note('[enterprise-chat] dismiss_overlays_failed'))
+        .finally(() => {
+          this.hidingForOverlays = false
+          this.viewportVisible = false
+          this.layout()
+          // A view that no longer paints cannot finish its exit animations;
+          // this second pass masks whatever the first one could not settle.
+          void this.closeTransientOverlays()
+        })
+      return
+    }
+    this.viewportVisible = visible
     const zoom = this.owner.webContents.getZoomFactor()
     const [width = 0, height = 0] = this.owner.getContentSize()
     if (settings || backdrop || !visible || this.modalOpen) this.dismissRailHint()
     if (backdrop && this.enterprise.snapshot().connected) {
       const hostedView = this.hostedApp.visibleView()
-      this.backdrop.ensure(this.owner, hostedView ?? this.view, hostedView ? 0 : this.backgroundRadius, () => this.layout())
+      const opaqueSurface = hostedView ? true : !this.modalOpen && !(coveredLeft && coveredLeft > 0)
+      this.backdrop.ensure(this.owner, hostedView ?? this.view, hostedView ? 0 : this.backgroundRadius, () => this.layout(), opaqueSurface)
       if (this.backdrop.pending) return
     }
     if (settings || backdrop || !visible) {
@@ -466,7 +508,12 @@ export class EnterpriseChatView {
     // card's size, and the card clips the extra pixel.
     const contentBounds = windowBounds(bounds, zoom, width, height, Math.ceil)
     const { x, y } = contentBounds
-    const windowDialog = this.modalOpen
+    const pathname = new URL(this.view.webContents.getURL() || 'about:blank').pathname
+    // Catalog details already have a modal backdrop. Keep the catalog in the
+    // same native viewport on every platform while that backdrop enters and
+    // exits, so the page never reflows or flashes.
+    const catalogPane = /^\/workspace\/(?:capabilities|skills|square)(?:\/|$)/u.test(pathname)
+    const windowDialog = this.modalOpen && !catalogPane
     const crop = !windowDialog && coveredLeft
       ? Math.min(contentBounds.width, Math.max(0, Math.round((bounds.x + coveredLeft) * zoom) - x))
       : 0
@@ -492,22 +539,24 @@ export class EnterpriseChatView {
       x: (windowDialog ? x : -crop) / viewZoom, y: windowDialog ? y / viewZoom : 0,
       width: contentBounds.width / viewZoom, height: contentBounds.height / viewZoom
     } : undefined, crop ? { radius: radius / viewZoom } : undefined)
-    if (this.state.phase === 'ready' && viewportScript !== this.dialogViewport) {
+    if (this.state.phase === 'ready' && !this.navigatingMainFrame && viewportScript !== this.dialogViewport) {
       this.dialogViewport = viewportScript
       void this.view.webContents.executeJavaScript(viewportScript).catch(() => {
         if (this.dialogViewport === viewportScript) this.dialogViewport = undefined
         this.note('[enterprise-chat] dialog_viewport_failed')
       })
     }
-    const pathname = new URL(this.view.webContents.getURL() || 'about:blank').pathname
-    this.view.webContents.send('enterprise-chat:navigation-toggle',
-      this.canExpandWorkspaceNavigation(pathname) ? this.presentation.locale ?? 'en' : null)
+    const navigationToggle = this.canExpandWorkspaceNavigation(pathname) ? this.presentation.locale ?? 'en' : null
+    if (!this.navigatingMainFrame && navigationToggle !== this.deliveredNavigationToggle) {
+      this.deliveredNavigationToggle = navigationToggle
+      this.view.webContents.send('enterprise-chat:navigation-toggle', navigationToggle)
+    }
     const surface = new RegExp(MODULE_ROUTE_PATTERN, 'u').test(pathname)
       ? this.presentation.palette?.surface
       : this.workspaceChatSurface(pathname)
     this.view.setBackgroundColor(windowDialog || crop ? '#00000000' : surface ? `#${surface.map((channel) => channel.toString(16).padStart(2, '0')).join('')}` : theme === 'dark' ? '#141416' : '#ffffff')
     if (this.state.phase === 'ready') this.applyTheme()
-    if (!hosted && !windowDialog && this.state.phase === 'ready') this.playWorkspaceArrival(pathname)
+    if (!hosted && !this.modalOpen && this.state.phase === 'ready') this.playWorkspaceArrival(pathname)
     this.backdrop.clear()
   }
 
@@ -543,16 +592,22 @@ export class EnterpriseChatView {
   /** Theme reaches the document on every presentation, load and in-page route change. */
   private applyTheme(): void {
     const theme = this.presentation?.theme
-    if (!this.view || !theme) return
+    if (!this.view || !theme || this.navigatingMainFrame) return
     const palette = this.presentation?.palette
     const pathname = new URL(this.view.webContents.getURL() || 'about:blank').pathname
     const surface = this.workspaceChatSurface(pathname)
-    void this.view.webContents.executeJavaScript(moduleThemeScript(theme, palette, surface)).then((result: unknown) => {
+    const script = moduleThemeScript(theme, palette, surface, process.platform)
+    if (script === this.deliveredThemeScript) return
+    this.deliveredThemeScript = script
+    void this.view.webContents.executeJavaScript(script).then((result: unknown) => {
       const summary = `theme=${theme} palette=${palette ? palette.surface.join(' ') : 'absent'} ${typeof result === 'string' ? result : 'unreported'}`
       if (summary === this.appearance) return
       this.appearance = summary
       this.note(`[enterprise-chat] appearance ${summary}`)
-    }).catch(() => this.note('[enterprise-chat] appearance_delivery_failed'))
+    }).catch(() => {
+      if (this.deliveredThemeScript === script) this.deliveredThemeScript = undefined
+      this.note('[enterprise-chat] appearance_delivery_failed')
+    })
   }
 
   private entryURL(path: string, base: string): string {
@@ -565,8 +620,13 @@ export class EnterpriseChatView {
 
   private applyLocale(): void {
     const locale = this.presentation?.locale
-    if (!this.view || !locale) return
-    void this.view.webContents.executeJavaScript(chatLocaleScript(locale)).catch(() => this.note('[enterprise-chat] locale_delivery_failed'))
+    if (!this.view || !locale || this.navigatingMainFrame) return
+    if (locale === this.deliveredLocale) return
+    this.deliveredLocale = locale
+    void this.view.webContents.executeJavaScript(chatLocaleScript(locale)).catch(() => {
+      if (this.deliveredLocale === locale) this.deliveredLocale = undefined
+      this.note('[enterprise-chat] locale_delivery_failed')
+    })
   }
 
   private connect(): Promise<void> {
@@ -675,28 +735,58 @@ export class EnterpriseChatView {
           this.landing = url.pathname === '/workspace/c/new' && report.landing
           this.notify()
         })
+        const resetDeliveredState = () => {
+          this.dialogViewport = undefined
+          this.deliveredThemeScript = undefined
+          this.deliveredLocale = undefined
+          this.deliveredNavigationToggle = undefined
+        }
         view.webContents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
           if (isMainFrame && !isInPlace && generation === this.generation && this.view === view) {
+            this.navigatingMainFrame = true
             this.dismissRailHint()
             this.modalOpen = false
             this.workspaceDockPath = undefined
-            this.dialogViewport = undefined
+            resetDeliveredState()
             this.layout()
+          }
+        })
+        view.webContents.on('did-navigate', (_event, _url) => {
+          if (generation === this.generation && this.view === view) {
+            this.navigatingMainFrame = false
+            resetDeliveredState()
+          }
+        })
+        view.webContents.on('dom-ready', () => {
+          if (generation === this.generation && this.view === view) {
+            this.navigatingMainFrame = false
+            resetDeliveredState()
+            if (this.state.phase === 'ready' && this.onWorkspace()) this.layout()
+          }
+        })
+        view.webContents.on('did-fail-load', (_event, _code, _desc, _url, isMainFrame) => {
+          if (isMainFrame && generation === this.generation && this.view === view) {
+            this.navigatingMainFrame = false
+            resetDeliveredState()
           }
         })
         view.webContents.on('did-navigate-in-page', (_event, _url, isMainFrame) => {
           if (isMainFrame && generation === this.generation && this.view === view) {
+            this.navigatingMainFrame = false
             this.dismissRailHint()
             if (!this.onWorkspace()) {
               this.noteDocumentLeftWorkspace()
               return
             }
             this.modalOpen = false
+            this.deliveredThemeScript = undefined
+            this.deliveredNavigationToggle = undefined
             view.webContents.send('enterprise-chat:sync-modal')
             this.landing = undefined
             if (this.workspaceDockPath !== new URL(this.view.webContents.getURL()).pathname) this.workspaceDockPath = undefined
             this.layout()
             if (this.state.phase === 'ready') this.applyTheme()
+            this.deliveredLocale = undefined
             if (this.state.phase === 'ready') this.applyLocale()
             this.notify()
           }
@@ -710,6 +800,8 @@ export class EnterpriseChatView {
         })
         view.webContents.on('did-finish-load', () => {
           if (generation !== this.generation) return
+          this.navigatingMainFrame = false
+          resetDeliveredState()
           if (new URL(view.webContents.getURL()).pathname.startsWith('/workspace')) {
             // Host-owned module styles live in this document until the next full load replaces it.
             void view.webContents.insertCSS(`${MODULE_THEME_CSS}\n${chatLayoutCss(process.platform)}`).catch(() => this.note('[enterprise-chat] module_style_failed'))
@@ -899,7 +991,11 @@ export class EnterpriseChatView {
     this.settingsView = undefined
     this.hostedApp.close()
     this.modalOpen = false
+    this.navigatingMainFrame = false
     this.dialogViewport = undefined
+    this.deliveredThemeScript = undefined
+    this.deliveredLocale = undefined
+    this.deliveredNavigationToggle = undefined
     this.landing = undefined
     this.workspaceDockPath = undefined
     this.navigation = undefined

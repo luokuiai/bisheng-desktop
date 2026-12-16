@@ -2,6 +2,10 @@
 
 适用于 DSH Desktop 对 Harness 的宿主定制，以及为这些定制维护的第三方补丁。本文是跨目录规则的唯一维护位置；包加载和补丁重放的具体要求分别见 `packages/AGENTS.md`、`patches/AGENTS.md`。preload 能否直接改页面 DOM 的判定见 `src/preload/AGENTS.md`，不在本文重复。
 
+### Work 用户询问面板的标题边距
+
+会话标题对齐仅匹配 `.wSkVaW_header`，不能按 `header[class*="_header"]` 扩大到询问面板。询问面板通过上游 `data-question-key` 标记限定局部样式，标题左右留 20px，右上角操作间隔 8px，关闭按钮使用 28px 圆形触达区域。沿用 Harness 的问题、草稿、折叠、回答和关闭流程。回归见 `test/workspace-conversation.test.mjs`；`scripts/verify-work-question-panel.mjs` 用实际 QuestionFlow 验证深浅色、窄窗口及选择、提交、折叠和关闭。
+
 ### Chat 登录前说明（2026-10-26）
 
 `createChatNavigation` 管理未登录的 Chat 选择意图，以 `signInPromptOpen` 呈现原生 Harness Modal；显式登录操作打开既有 `enterprise-account` 设置区，关闭操作保留当前 Work。连接状态通过轮询或宿主订阅变为已登录时，清除提示；登录成功导航沿用既有账号状态同步。弹窗使用原生焦点、Esc 与遮罩行为，说明和按钮通过 `desktop.chatWork` 的中英文词典提供。账号页继续由企业插件拥有，新增说明随登录前/授权中/登录后状态切换。
@@ -26,6 +30,8 @@ Harness 0.2.0-rc.2 的 `dsh-client-ui-input-trigger` 将 pointer hover 与 keybo
 
 Work 输入框从 52px 起随草稿增长。草稿手动换行或在单行布局下自动折行时，编辑区铺开，添加和发送按钮移到框内底部的独立一行。通过添加按钮打开的菜单及其子页跟随按钮，优先向下展开，按实际可用空间限制菜单高度。已有对话的输入框与消息列同宽。编辑区超过 8 个显示行时内部滚动。输入框和流光轨迹均使用固定 24px 圆角，宿主在装饰子树覆盖 Harness 的圆角形状变量，使裁剪轮廓和 Board UI 的 SVG 轨迹一致。`scripts/verify-composer-menu-bounds.mjs` 使用实际主题样式验证长草稿的滚动、菜单与按钮的距离和流光边界。
 
+Work 已有会话的普通对话输入区以会话正文为定位基准，不再跟随消息滚动区的 sticky 布局。消息区使用 Harness 已发布的 `--dsh-composer-height` 保留等高空间，输入区仍在原 DOM 层级，待办投影、滚动策略和菜单保持原有归属。新会话、轨迹和询问覆盖层沿用原布局。`scripts/verify-work-composer-dock.mjs` 在 Electron 中验证旧待办、长消息、新待办、回到底部和布局切换。
+
 Word、Excel 和 PPT 通过 `conversation.input.accessory` 显示已选模板。插件标记缩略图边框，Work 胶囊将该边框宽度限制为 56px，使 16:9 预览能放进输入区的 36px 内容高度。Electron 回归覆盖选中、移除和多行输入。
 
 `conversation.input.model.picker` 是会话作用域的单占用插槽。Work 从宿主已有 `/desktop-workspace` 资源加载 `luokuiai/luokuiai-ui` 的 `main` 提交 `602bde4` 中移植的 Board UI `ModelPicker`，使用原组件的服务商图标栏、模型单选列表、搜索和推理等级弹层。弹层标题使用本地化的「模型选择」，含当前模型的辅助说明用于触发按钮。模型目录和推理等级由原生 `ModelSelect` 注入，推理滑块在操作结束时提交所选等级。企业模型沿用账号页的 `服务商 / 模型` 展示约定，在第一个带空格的分隔符处分组，保留模型名内部的路径。无服务商前缀的条目归入「企业模型」。Work 按 Agent Team 的 `local-` 路由前缀与 `default` / `CLI default` 目录条目识别并隐藏 CLI 代理路由。选择动作提交原生目录的路由和模型 ID。其他界面使用上游选择器。Work 仅在原目录没有 CLI 代理路由时允许使用上游选择器作为回退。上游提供等价的选择器接缝后移除此处 slot 补丁。行为回归见 `test/workspace-conversation.test.mjs`。
@@ -40,7 +46,7 @@ Word、Excel 和 PPT 通过 `conversation.input.accessory` 显示已选模板。
 
 ### Work 助手身份
 
-`dsh-desktop-client-ui` 的服务端入口通过 `system-prompt/assemble` 将 Work 会话的默认身份段落替换为 LUOKUI-AI 的身份与能力说明。身份提示要求模型用自己的措辞直接说明产品身份，即使用户根据工具、技能或知识库的前缀追问身份也是如此。标准预设中包含模型 ID 的默认开场替换为能力描述。开发说明中的框架与界面名称替换为桌面运行时及 LUOKUI-AI 界面，保留实际路径、URL 和操作说明。对应的上下文快照使用宿主名称，使 `refreshContext` 在发送时继续使用本步骤组装的内容。普通 Profile 和 Safe Mode 共用该宿主入口。企业「聊天」的身份由网页后端管理。回归见 `test/assistant-identity.test.mjs` 和 `test/assistant-identity-runtime.test.ts`，覆盖身份提示的组装以及模型推理和答复的持久化。
+`dsh-desktop-client-ui` 的服务端入口通过 `system-prompt/assemble` 将 Work 会话的默认身份段落替换为 TanTan-AI 的身份与能力说明。身份提示要求模型用自己的措辞直接说明产品身份，即使用户根据工具、技能或知识库的前缀追问身份也是如此。标准预设中包含模型 ID 的默认开场替换为能力描述。开发说明中的框架与界面名称替换为桌面运行时及 TanTan-AI 界面，保留实际路径、URL 和操作说明。对应的上下文快照使用宿主名称，使 `refreshContext` 在发送时继续使用本步骤组装的内容。普通 Profile 和 Safe Mode 共用该宿主入口。企业「聊天」的身份由网页后端管理。回归见 `test/assistant-identity.test.mjs` 和 `test/assistant-identity-runtime.test.ts`，覆盖身份提示的组装以及模型推理和答复的持久化。
 
 ### Work 工具消息的名称与模型身份（Harness 0.2.1-rc.2，2026-10-27）
 
@@ -65,6 +71,8 @@ macOS 上，桌面 UI 读取 ds-bot 0.3.10 在 `sidebar.workspaces` 当前贡献
 窄栏通过插件已有的 `.bt-rail-top` 按「返回、新建、搜索」排列顶部操作，新建和搜索调用同一贡献项中的 `openNewChat` 和 `openPalette`。顶部操作实际挂载后隐藏底部重复的新建按钮。工作区行菜单的对齐由 `dsh-client-ui-workspace@0.2.1-rc.2` 的补丁设为末端，使菜单从触发按钮向侧栏内部展开。该版本没有用于配置工作区行菜单对齐的 slot。上游提供相同对齐行为后可移除该补丁段。
 
 新版工作区的标题栏按钮及侧栏快捷键在 Bot 路由上继续切换桌面主导航的图标栏和完整目录。Team 会话栏仍由插件管理。macOS 上的标题栏浮层高于 Team 侧栏延伸到标题栏的背景。
+
+macOS 小窗口下的旧版外壳规则原本会隐藏 Harness 会话列，并把页面标题的左侧留给标题栏开关。工作区路由使用自己的会话栏和固定标题栏，这些规则只保留给经典 Agent 界面，避免窄卡片里出现空白列和标题偏移。折叠导航只放大图标和品牌标记，按钮尺寸与展开目录的文字行宽保持不变。嵌入式应用目录在窄视口仍保持标题与搜索同一行，不套用移动端的上下堆叠。工作区账号菜单属于宿主 DOM，打开时用当前企业页面快照作为遮罩，不再收窄原生视图，关闭后恢复原视图。
 
 ### Bot 的主菜单入口
 
@@ -200,15 +208,19 @@ PR #357 展示了两种应区别处理的变化：
 
 BoardUI 的设置原型、桌面设置与消息共用 `CloseButton`，用显式 `corner-shape: round` 覆盖 Harness 的全局超椭圆形状。Harness 内置 Modal 由预打包的前端共享模块提供，不开放独立的关闭按钮 slot。`scripts/prepare-reference-icons.mjs` 在固定版本的共享模块中给默认关闭按钮补 `data-dsh-modal-close`，由桌面 `host.css` 应用圆形样式。构建只增加样式标记，保留原有事件和焦点管理。回归见 `test/frontend-reference-icons.test.mjs`，上游提供稳定标记后移除这段投影。
 
-`settings.controls` 是可选的 single/root slot。设置外壳把组件传给当前分区、常规设置项和插件页签，每个功能仍持有选项、校验和写入动作。桌面通过同源 `/desktop-workspace/settings-controls.js` 加载 BoardUI 的下拉框、开关、输入框和按钮。下拉浮层留在设置弹框的焦点边界内，可以越过弹框边缘展开。导航和内容列各自保留圆角与滚动边界。企业账号、模型目录、企业插件市场、工作台设置和 Agent 预设工具栏按需消费同一组控件。Harness 侧接缝由 `0.2.1-rc.2` 版本补丁重放。组件资源随现有工作台资产构建并装入安装包，缺失时使用原控件。这里改的是客户端渲染，不改变普通 Profile 和 Safe Mode 的包解析规则。Harness 提供等价组件覆盖接口后移除对应补丁。回归见 `test/desktop-settings-view.test.mjs`、`test/enterprise-insecure-confirm-view.test.mjs`、`test/model-settings-render.test.mjs`、`test/enterprise-market-view.test.mjs`、`test/workbench-settings-locale.test.mjs` 和 `test/preset-toolbar.test.mjs`。
+`settings.controls` 是可选的 single/root slot。设置外壳把组件传给当前分区、常规设置项和插件页签，每个功能仍持有选项、校验和写入动作。桌面通过同源 `/desktop-workspace/settings-controls.js` 加载 BoardUI 的下拉框、开关、输入框和按钮。下拉浮层留在设置弹框的焦点边界内，可以越过弹框边缘展开。导航和内容列各自保留圆角与滚动边界。企业账号、模型目录、企业插件市场和 Agent 预设工具栏按需消费同一组控件。Harness 侧接缝由 `0.2.1-rc.2` 版本补丁重放。组件资源随现有工作台资产构建并装入安装包，缺失时使用原控件。这里改的是客户端渲染，不改变普通 Profile 和 Safe Mode 的包解析规则。Harness 提供等价组件覆盖接口后移除对应补丁。回归见 `test/desktop-settings-view.test.mjs`、`test/enterprise-insecure-confirm-view.test.mjs`、`test/model-settings-render.test.mjs`、`test/enterprise-market-view.test.mjs` 和 `test/preset-toolbar.test.mjs`。
+
+内置插件设置不再注册「工作台」页签。此调整仅移除设置入口与对应开关，不改写已有工作台偏好或会话数据；账号连接状态变化后也不重新注册。行为回归见 `test/workbench-settings-visibility.test.mjs`。
 
 插件页签、添加模型和 Agent 预设指南复用 BoardUI Tabs。页签容器保留已访问插件的状态和原有禁用条件。内置生图和插件安装管理使用同一组按钮及开关，生图保留原表单的保存行为，回归见 `test/image-generation-settings-ui.test.mjs`。
 
 独立的插件管理页通过 `dsh-client-ui-plugin-manager@0.2.1-rc.2` 的 `plugins.controls` slot 复用同一套 BoardUI 控件。添加插件及其菜单触发器、刷新和详情操作沿用原有回调、键盘交互及禁用条件，插件包和条目开关继续由管理页维护状态。资源不可用时回退到 Harness 控件。上游开放等价的组件覆盖接口后移除该接缝，行为回归见 `test/plugin-manager-controls.test.mjs`。
 
+工作区内的插件管理页保持页头与列表的自然高度，长列表不压缩页头；标题使用自身行高，按钮保留控件自身高度，不继承页头的百分比高度。标题、刷新和添加操作通过原有 `data-plugin-panel` 与 `data-window-drag` 标记吸附在滚动区域顶部，并使用主题底色遮住下方滚动卡片。这是宿主样式调整，不改变插件管理、安装或加载协议。`node scripts/verify-plugin-manager-scroll.mjs` 使用已安装的页面与生产样式，在隔离 Electron Profile 中验证空列表、长列表、深浅主题、窄窗口、标题位置、按钮点击和实验性插件返回操作，同时覆盖 Board UI 与回退控件；Windows 样式分支在 macOS Chromium 中覆盖，Windows 原生窗口仍需单独验收。
+
 插件详情页的标题区在 macOS 可拖动窗口。Board UI 开关在可见的外层标签上使用 Harness 的 `data-window-drag-recall`，让整个开关轨道都能接收点击。详情页回归覆盖开关的拖拽排除标记、企业插件启停回调与受控状态更新。
 
-自动化任务管理页通过 `dsh-client-ui-schedule@0.2.1-rc.2` 声明的 `schedule.controls` 单占用根插槽，复用桌面 Board UI 按钮。页头和空态新建、状态筛选、重试及详情操作继续调用原有逻辑。缺少桌面控件时由 Harness 渲染原按钮。接缝限于任务管理页的客户端渲染，沿用现有资源和插件加载路径。上游提供等价覆盖接口后可移除此补丁。回归见 `test/schedule-controls.test.mjs`。
+自动化任务管理页通过 `dsh-client-ui-schedule@0.2.1-rc.2` 声明的 `schedule.controls` 单占用根插槽，复用桌面 Board UI 按钮和单选分段控件。状态筛选由 Harness 管理，插槽接收本地化选项、当前值和变更回调。Windows 和 macOS 共用知识空间样式的分段控件。页头和空态新建、重试及详情操作继续调用原有逻辑。缺少桌面控件时由 Harness 渲染原按钮。接缝限于任务管理页的客户端渲染，沿用现有资源和插件加载路径。上游提供等价覆盖接口后可移除此补丁。回归见 `test/schedule-controls.test.mjs`。
 
 设置与消息在进场和退场使用 BoardUI 的 300ms 缩放、淡入淡出与模糊曲线，遵循减少动态效果偏好。退场期间保留当前分区和焦点边界，停止弹窗内容交互并撤回原生视图，动画结束后才恢复背景。AI 接入和消息的原生视图在进场动画结束或取消后读取实际坐标。常规页隐藏 `current-version`，复用 Harness 外观卡片及其主题偏好，桌面通过常规项标记约束卡片的列宽和高度。回归见 `test/desktop-settings-view.test.mjs`。Harness 提供等价生命周期接缝后移除对应补丁。
 
@@ -383,7 +395,7 @@ upstream V0.13.0 本身没有企业授权层，合并不会自动替代此接缝
 
 实际加载补充：Harness web-frontend 把 primitives 预编译进共享模块，插件 require 与原生引用消费的是该共享模块。`scripts/prepare-reference-icons.mjs` 在安装、开发、构建和测试前从上述唯一图标定义生成对应分支；按公开 `ReferenceIconRegular` 导出定位实现，发现压缩符号并保留内置 session/file/folder 分支，生成区域可重复覆盖。版本或结构变化时构建失败，入口带内容摘要刷新缓存。生成内容留在依赖分发目录，Git 维护生成器和原定义。上游共享前端支持这些类型后一起移除生成步骤。
 
-`dsh-web-frontend@0.2.1-rc.2` 的加载页在语言插件初始化前显示。桌面使用同一构建步骤把启动字标和加载提示改为「LUOKUI-AI」与「正在加载插件…」。该投影只改宿主安装目录中共享入口的两条文案，沿用原脚本与加载顺序。普通 Profile 和 Safe Mode 共用此资源。版本或文案接缝不匹配时构建报告失败。上游提供启动字标和语言配置后移除投影。回归见 `test/frontend-reference-icons.test.mjs`。
+`dsh-web-frontend@0.2.1-rc.2` 的加载页在语言插件初始化前显示。桌面使用同一构建步骤把启动字标和加载提示改为「TanTan-AI」与「正在加载插件…」。该投影只改宿主安装目录中共享入口的两条文案，沿用原脚本与加载顺序。普通 Profile 和 Safe Mode 共用此资源。版本或文案接缝不匹配时构建报告失败。上游提供启动字标和语言配置后移除投影。回归见 `test/frontend-reference-icons.test.mjs`。
 
 `test/frontend-reference-icons.test.mjs` 执行完整前端入口及 vendor 依赖，捕获传给 Harness loader 的真实 staticModules，并用其中的 React 与 ReferenceIconRegular 渲染五类图标，覆盖实际运行包与库文件不同步的回归。
 
@@ -439,7 +451,7 @@ The desktop client UI host registers `desktopWorkCompletion` through the public 
 
 The desktop client subscribes to the public session store and consumes `projectionsBySession` independently of catalog phase, row membership, conversation selection and animation frames. Control projections can arrive while catalog metadata is loading, fails to load, or has yet to include the session. An initial projection establishes the historical baseline; a completion timestamp at or after subscription also admits a fast task that finishes before its first control delivery. Later count advances include work completed during a transport interruption. A coalesced advance produces one notification summarizing the number of completed turns. Client lifetime state and the main process's per-session sequence watermark consume repeated snapshots once. Desktop HMR installs one owned subscription and click listener, and releases both on disposal.
 
-The preload exposes `dshDesktopNotifications.completed` and `onClicked` using contextBridge. Main validates the sending WebContents, main frame and scalar payload, then uses native visibility, focus and minimized state to decide delivery. A focused visible window consumes the completion silently; a background, hidden or minimized window requests the Electron notification with the packaged app icon. Clicking shows/restores/focuses the window and opens the corresponding Work session through `uiWorkspace.openSession`. Before readiness and notification registration, Windows sets the Application User Model ID to `com.luokuiai.eai` for production or `com.luokuiai.eai.dev` for development. The browser Notification API retains its native implementation and permission state.
+The preload exposes `dshDesktopNotifications.completed` and `onClicked` using contextBridge. Main validates the sending WebContents, main frame and scalar payload, then uses native visibility, focus and minimized state to decide delivery. A focused visible window consumes the completion silently; a background, hidden or minimized window requests the Electron notification with the packaged app icon. Clicking shows/restores/focuses the window and opens the corresponding Work session through `uiWorkspace.openSession`. Before readiness and notification registration, Windows sets the Application User Model ID to `com.tantanai.eai` for production or `com.tantanai.eai.dev` for development. The browser Notification API retains its native implementation and permission state.
 
 Notification audit records go to the existing `harness.log` with `[desktop-notification]`: rejected, foreground, unsupported, requested, shown, failed and clicked. `shown` records Electron's callback; Windows visual acceptance remains a separate gate. Failures retain bounded system error detail with URL and credential-value redaction. Audit facts contain session identifiers and completion metadata only.
 

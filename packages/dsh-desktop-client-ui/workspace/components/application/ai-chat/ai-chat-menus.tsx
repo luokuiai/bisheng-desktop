@@ -75,7 +75,7 @@ interface LocalFolder {
 const LOCAL_FOLDERS: LocalFolder[] = [
   { prefix: "users/mertcan/", name: "海洋项目" },
   { prefix: "users/desktop/", name: "vibl" },
-  { prefix: "用户／文档／", name: "LUOKUI-AI" },
+  { prefix: "用户／文档／", name: "TanTan-AI" },
 ];
 
 /** Status-bar trigger + "Local Folders" popover (Figma node 4035:6313). */

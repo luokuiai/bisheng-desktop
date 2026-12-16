@@ -12,7 +12,9 @@ it('prepares only the PPT runtime before focused Windows regressions', async () 
 
   expect(packageJson.scripts['pretest:windows']).toBe('npm run ppt:build')
   expect(packageJson.scripts.pretest).toBe('npm run workspace:prepare && npm run reference-icons:prepare && npm run office:prepare && npm run ppt:build')
-  expect(packageJson.scripts.build).toContain('npm run office:prepare')
+  expect(packageJson.scripts.build).toBe('node scripts/desktop-build.mjs build')
+  const buildScript = await readFile(path.join(projectRoot, 'scripts/desktop-build.mjs'), 'utf8')
+  expect(buildScript).toContain("['workspace:prepare', 'reference-icons:prepare', 'office:prepare', 'ppt:build']")
 })
 
 it('defaults Windows to focused regressions and makes recovery UI an explicit dispatch check', async () => {
@@ -59,17 +61,19 @@ it('builds Windows only for release tags or an explicit manual platform selectio
   expect(workflow.on.pull_request).toBeUndefined()
   expect(workflow.on.workflow_dispatch.inputs.target.default).toBe('macos')
   const evaluate = new Function('github', 'inputs', 'startsWith', `return (${workflow.jobs['windows-x64']?.if})`) as
-    (github: { event_name: string; ref: string }, inputs: { target: string },
+    (github: { event_name: string; ref_type: string }, inputs: { target: string },
      startsWith: (value: string, prefix: string) => boolean) => boolean
   for (const [event, ref, target, expected] of [
     ['pull_request', 'refs/pull/1/merge', 'all', false],
     ['push', 'refs/heads/main', 'all', false],
     ['push', 'refs/tags/v1.0.2', '', true],
+    ['push', 'refs/tags/dtt-v1.0.2', '', true],
     ['workflow_dispatch', 'refs/heads/main', 'macos', false],
     ['workflow_dispatch', 'refs/heads/main', 'windows', true],
     ['workflow_dispatch', 'refs/heads/main', 'all', true]
   ] as const) {
-    expect(evaluate({ event_name: event, ref }, { target }, (value, prefix) => value.startsWith(prefix))).toBe(expected)
+    const refType = ref.startsWith('refs/tags/') ? 'tag' : 'branch'
+    expect(evaluate({ event_name: event, ref_type: refType }, { target }, (value, prefix) => value.startsWith(prefix))).toBe(expected)
   }
 })
 
@@ -356,16 +360,16 @@ describe('GitHub release contract', () => {
     )
 
     expect(packageJson.dependencies['electron-updater']).toBeTruthy()
-    expect(packageJson.build.appId).toBe('com.luokuiai.eai')
-    expect(packageJson.build.productName).toBe('LUOKUI-AI')
-    expect(packageJson.build.win.executableName).toBe('LUOKUI-AI')
+    expect(packageJson.build.appId).toBe('com.tantanai.eai')
+    expect(packageJson.build.productName).toBe('TanTan-AI')
+    expect(packageJson.build.win.executableName).toBe('TanTan-AI')
     expect(packageJson.build.protocols).toEqual([
-      { name: 'LUOKUI-AI Enterprise Login', schemes: ['luokuiai'] }
+      { name: 'TanTan-AI Enterprise Login', schemes: ['tantanai'] }
     ])
     expect(packageJson.build.publish).toEqual([
       {
         provider: 'generic',
-        url: '${env.BISHENG_UPDATE_URL}'
+        url: ''
       }
     ])
     expect(packageJson.build.win.verifyUpdateCodeSignature).toBe(false)
@@ -386,16 +390,24 @@ describe('GitHub release contract', () => {
     expect(workflow).toContain('Verify release assets before publication')
     expect(workflow).toContain('verify-release-assets.mjs release-assets')
     expect(workflow).toContain('Configure isolated macOS output')
+    expect(workflow).toContain('ENTERPRISE_PLATFORM_ORIGIN: ${{ vars.ENTERPRISE_PLATFORM_ORIGIN }}')
+    expect(workflow).toContain('--ENTERPRISE_PLATFORM_ORIGIN="$ENTERPRISE_PLATFORM_ORIGIN"')
+    expect(workflow).toContain('--ENTERPRISE_PLATFORM_ORIGIN="$env:ENTERPRISE_PLATFORM_ORIGIN"')
     expect(workflow).toContain(
       'MACOS_OUTPUT_DIR=$RUNNER_TEMP/luokui-ai-macos-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-${{ matrix.arch }}'
     )
-    expect(workflow).toContain('--config.directories.output="$MACOS_OUTPUT_DIR"')
+    expect(workflow).toContain(
+      'scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.release.cjs "$MACOS_OUTPUT_DIR"'
+    )
+    expect(workflow).toContain(
+      'scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.dev.cjs "$MACOS_OUTPUT_DIR"'
+    )
     expect(workflow).toContain(
       'stage-development-assets.mjs ${{ matrix.arch }} "$MACOS_OUTPUT_DIR"'
     )
     expect(workflow).not.toContain('dist/${{ matrix.app-directory }}/BISHENG.app')
-    expect(workflow).toContain('dist\\win-unpacked\\LUOKUI-AI.exe')
-    expect(workflow).toContain('--title "LUOKUI-AI $release_tag"')
+    expect(workflow).toContain('dist\\win-unpacked\\TanTan-AI.exe')
+    expect(workflow).toContain('--title "$release_title $release_tag"')
   })
 
   it('keeps builder jobs from attempting implicit tag publishing', async () => {
@@ -416,7 +428,7 @@ describe('GitHub release contract', () => {
     }
   })
 
-  it('packages an isolated development channel from the current workspace', async () => {
+  it('packages branch builds with the production installation identity', async () => {
     const packageJson = JSON.parse(
       await readFile(path.join(projectRoot, 'package.json'), 'utf8')
     ) as { scripts: Record<string, string> }
@@ -425,7 +437,7 @@ describe('GitHub release contract', () => {
       productName: string
       protocols: Array<{ name: string; schemes: string[] }>
       directories: { output: string }
-      extraMetadata: { productName: string; dshDesktopChannel: string }
+      extraMetadata: { productName: string; name?: string; dshDesktopChannel?: string }
       artifactName: string
       nsis: { artifactName: string }
     }
@@ -439,14 +451,15 @@ describe('GitHub release contract', () => {
     expect(packageJson.scripts['package:dev:win']).toContain('verify-target.mjs win32 x64')
     expect(packageJson.scripts['package:dev:win']).toContain('electron-builder.dev.cjs')
     expect(packageJson.scripts['package:dev:win']).toContain('--publish never')
-    expect(developmentConfig.appId).toBe('com.luokuiai.eai.dev')
-    expect(developmentConfig.productName).toBe('LUOKUI-AI')
-    expect(developmentConfig.extraMetadata.productName).toBe('LUOKUI-AI')
+    expect(developmentConfig.appId).toBe('com.tantanai.eai')
+    expect(developmentConfig.productName).toBe('TanTan-AI')
+    expect(developmentConfig.extraMetadata.productName).toBe('TanTan-AI')
     expect(developmentConfig.protocols).toEqual([
-      { name: 'LUOKUI-AI Enterprise Login', schemes: ['luokuiai-dev'] }
+      { name: 'TanTan-AI Enterprise Login', schemes: ['tantanai'] }
     ])
     expect(developmentConfig.directories.output).toBe('dist-dev')
-    expect(developmentConfig.extraMetadata.dshDesktopChannel).toBe('development')
+    expect(developmentConfig.extraMetadata.name).toBeUndefined()
+    expect(developmentConfig.extraMetadata.dshDesktopChannel).toBeUndefined()
     expect(developmentConfig.artifactName).toBe('luokui-ai-${os}-${arch}.${ext}')
     expect(developmentConfig.nsis.artifactName).toBe('luokui-ai-windows-${arch}-setup.${ext}')
   })
@@ -469,7 +482,7 @@ describe('GitHub release contract', () => {
     expect(workflow).toContain('$executable = Join-Path $isolatedApp $sourceExecutable.Name')
     expect(workflow).toContain('-WorkingDirectory $isolatedApp')
     expect(workflow).toContain('Packaged koffi native binding failed (exit code')
-    expect(workflow).toContain("'dist-dev\\win-unpacked\\LUOKUI-AI.exe'")
+    expect(workflow).toContain("'dist-dev\\win-unpacked\\TanTan-AI.exe'")
     expect(workflow).toContain('if (-not [string]::IsNullOrEmpty($log))')
     expect(workflow).toContain("dsh web: (http://127\\.0\\.0\\.1:\\d+/\\?token=[^\\s]+)")
     expect(workflow).toContain('-SessionVariable harnessSession')
@@ -491,46 +504,91 @@ describe('GitHub release contract', () => {
     for (const asset of releaseAssets) expect(workflow).toContain(asset)
     expect(
       workflow.match(
-        /npm version --no-git-tag-version --allow-same-version "\$\{\{ github\.ref_name \}\}"/g
+        /npm version --no-git-tag-version --allow-same-version "\$\{GITHUB_REF_NAME#dtt-\}"/g
       )
     ).toHaveLength(2)
   })
 
-  it('uses ad-hoc macOS signing without certificate, notarization or signature-verification jobs', async () => {
+  it('requires Developer ID signing for every macOS release and development package', async () => {
     const packageJson = JSON.parse(await readFile(path.join(projectRoot, 'package.json'), 'utf8')) as {
       build: { mac: { identity: string; forceCodeSigning: boolean; notarize: boolean }; afterSign?: string }
     }
     expect(packageJson.build.mac).toMatchObject({ identity: '-', forceCodeSigning: true, notarize: false })
     expect(packageJson.build.afterSign).toBeUndefined()
-    const workflow = await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')
-    expect(workflow).toContain('Build ad-hoc ${{ matrix.label }} release package')
-    expect(workflow).not.toMatch(/codesign\s+--(?:verify|display)|Signature=adhoc/)
-    expect(workflow).not.toMatch(/secrets\.DESKTOP_(CSC|APPLE)|notarytool|stapler|signing_keychain/)
+    const { jobs } = createRequire(import.meta.url)('js-yaml').load(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')) as {
+      jobs: { macos: { steps: Array<{ name?: string; if?: string; run?: string; env?: Record<string, string> }> } }
+    }
+    const { steps } = jobs.macos
+    const signIndex = steps.findIndex(step => step.name === 'Build signed ${{ matrix.label }} release package')
+    const sign = steps[signIndex]
+    const developmentIndex = steps.findIndex(step => step.name === 'Build signed ${{ matrix.label }} development package')
+    const development = steps[developmentIndex]
+    const stageIndex = steps.findIndex(step => step.name === 'Stage ${{ matrix.label }} assets in draft release')
+    expect(signIndex).toBeGreaterThanOrEqual(0)
+    expect(developmentIndex).toBeGreaterThanOrEqual(0)
+    expect(stageIndex).toBeGreaterThan(signIndex)
+    expect(sign?.run).toContain('scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.release.cjs "$MACOS_OUTPUT_DIR"')
+    expect(development?.run).toContain('scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.dev.cjs "$MACOS_OUTPUT_DIR"')
+    const signingEnv = {
+      CSC_LINK: '${{ secrets.DTT_MAC_CSC_LINK }}',
+      CSC_KEY_PASSWORD: '${{ secrets.DTT_MAC_CSC_KEY_PASSWORD }}',
+      APPLE_ID: '${{ secrets.DTT_APPLE_ID }}',
+      APPLE_APP_SPECIFIC_PASSWORD: '${{ secrets.DTT_APPLE_APP_SPECIFIC_PASSWORD }}',
+      APPLE_TEAM_ID: '${{ secrets.DTT_APPLE_TEAM_ID }}'
+    }
+    expect(sign?.env).toEqual(signingEnv)
+    expect(development?.env).toEqual(signingEnv)
+    expect(steps.filter(step => Object.values(step.env ?? {}).some(value => /\bsecrets\.DTT_(?:MAC|APPLE)_/.test(value)))).toEqual([sign, development])
+    const evaluate = (expression: string | undefined) => new Function('github', 'inputs', `return (${expression})`)
+    const shouldSign = evaluate(sign?.if)
+    const shouldBuildDevelopment = evaluate(development?.if)
+    const shouldStage = evaluate(steps[stageIndex]?.if)
+    for (const [ref, mode, signed, developmentBuild] of [
+      ['refs/tags/dtt-v1.2.3', '', true, false],
+      ['refs/tags/v1.2.3', '', true, false],
+      ['refs/heads/dtt', 'signed', true, false],
+      ['refs/heads/dtt-develop', 'prerelease', true, false],
+      ['refs/heads/develop', 'signed', true, false],
+      ['refs/heads/main', 'prerelease', true, false],
+      ['refs/heads/dtt-develop', 'development', false, true]
+    ] as const) {
+      const github = { ref, ref_type: mode ? 'branch' : 'tag', event_name: mode ? 'workflow_dispatch' : 'push' }
+      expect(shouldSign(github, { mode }), ref).toBe(signed)
+      expect(shouldBuildDevelopment(github, { mode }), ref).toBe(developmentBuild)
+      expect(shouldStage(github, { mode }), ref).toBe(signed)
+    }
   })
 
-  it('stages unsigned Windows installers directly before publication', async () => {
+  it('signs and stages Windows installers directly before publication', async () => {
     const workflow = await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')
-    expect(workflow).toContain('Stage unsigned Windows assets in draft release')
-    expect(workflow).toContain('dist/luokui-ai-windows-x64-setup.exe')
-    expect(workflow).toContain('dist/luokui-ai-windows-x64-setup.exe.blockmap')
+    expect(workflow).toContain('Stage Windows assets in draft release')
+    expect(workflow).toContain('Install ssign for Windows signing')
+    expect(workflow).toContain('ssign-windows-x86_64.zip')
+    expect(workflow).toContain('DESKTOP_WINDOWS_SIGNING: certum')
+    expect(workflow).toContain('CERTUM_OTP: ${{ secrets.CERTUM_OTP }}')
+    expect(workflow).toContain('Verify Windows Authenticode signatures')
+    expect(workflow).toContain('Get-AuthenticodeSignature')
+    expect(workflow).toContain('dist/$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe')
+    expect(workflow).toContain('dist/$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe.blockmap')
     expect(workflow).toContain('dist/latest.yml')
     expect(workflow).not.toMatch(/sign-windows:|DESKTOP_WINDOWS_SIGNING_PIN|JSIGN_JAR|win-unpacked\.tar\.gz/)
     expect(workflow).toContain('verify-release-staging.mjs')
     expect(workflow).toContain("if (Test-Path $packagedNode) { throw 'Standalone Windows node.exe must not be packaged.' }")
   })
 
-  it('gates publication on both native platform builds', async () => {
+  it('gates publication on ARM64 and Windows, with Intel optional', async () => {
     const { jobs } = createRequire(import.meta.url)('js-yaml').load(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')) as {
       jobs: Record<string, { needs?: string | string[]; if?: string; steps?: Array<{ run?: string }> }>
     }
     expect(jobs['sign-windows']).toBeUndefined()
     for (const name of ['publish', 'publish-prerelease', 'publish-signed']) {
-      expect(jobs[name]?.needs).toEqual(['macos', 'windows-x64'])
+      expect(jobs[name]?.needs).toEqual(['macos', 'macos-x64', 'windows-x64'])
       expect(jobs[name]?.if).toContain("needs.windows-x64.result == 'success'")
+      expect(jobs[name]?.if).toContain("needs.macos-x64.result == 'skipped'")
     }
     for (const name of ['publish', 'publish-prerelease']) {
       const download = jobs[name]?.steps?.find((step) => step.run?.includes('gh release download'))
-      expect(download?.run).toContain("--pattern 'luokui-ai-*'")
+      expect(download?.run).toContain(name === 'publish' ? '--pattern "$DESKTOP_ARTIFACT_PREFIX-*"' : "--pattern 'luokui-ai-*'")
     }
     expect(jobs['windows-x64']?.needs).toBe('windows-preflight')
     expect(jobs['windows-preflight']?.if).not.toContain('needs.macos')
@@ -598,7 +656,7 @@ describe('prerelease parity workflow', () => {
     expect(windowsIf).toContain("inputs.target == 'all' || inputs.target == 'windows'")
     expect(windowsIf).not.toContain('prerelease_tag')
     expect(yml).not.toContain('  sign-windows:')
-    expect(publishJob).toContain("startsWith(github.ref, 'refs/tags/v')")
+    expect(publishJob).toContain("github.ref_type == 'tag'")
     expect(publishJob).toContain("inputs.prerelease_tag == ''")
     expect(publishPrerelease).toContain("inputs.mode == 'prerelease'")
     expect(publishPrerelease).toContain("inputs.target == 'all'")
@@ -658,7 +716,7 @@ describe('prerelease parity workflow', () => {
   })
 })
 
-describe('LUOKUI-AI release publication', () => {
+describe('TanTan-AI release publication', () => {
   it('does not configure the DSH version index or rollout', async () => {
     const yml = await readFile(
       path.join(projectRoot, '.github/workflows/release.yml'),

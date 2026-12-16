@@ -51,11 +51,15 @@ it('keeps release handoff on draft Releases', async () => {
 it.each([
   ['mac-arm64', ['luokui-ai-mac-arm64.dmg', 'luokui-ai-mac-arm64.zip'], 'latest-mac-arm64.yml', 'zip'],
   ['mac-x64', ['luokui-ai-mac-x64.dmg', 'luokui-ai-mac-x64.zip'], 'latest-mac-x64.yml', 'zip'],
-  ['windows-x64', ['luokui-ai-windows-x64-setup.exe'], 'latest.yml', 'exe']
+  ['windows-x64', ['luokui-ai-windows-x64-setup.exe'], 'latest.yml', 'exe'],
+  ['mac-arm64', ['tantan-ai-mac-arm64.dmg', 'tantan-ai-mac-arm64.zip'], 'latest-mac-arm64.yml', 'zip'],
+  ['mac-x64', ['tantan-ai-mac-x64.dmg', 'tantan-ai-mac-x64.zip'], 'latest-mac-x64.yml', 'zip'],
+  ['windows-x64', ['tantan-ai-windows-x64-setup.exe'], 'latest.yml', 'exe']
 ])('exports %s metadata matching the actual updater package', async (target, names, metadataName, extension) => {
   const directory = await temporaryDirectory()
   for (const name of names) await writeFile(path.join(directory, name), `package bytes for ${name}`)
-  const assets = await prepareDevelopmentUpdateAssets(directory, target, '1.2.3-dev.7')
+  const prefix = names[0].startsWith('tantan-ai-') ? 'tantan-ai' : 'luokui-ai'
+  const assets = await prepareDevelopmentUpdateAssets(directory, target, '1.2.3-dev.7', prefix)
   const updatePackage = names.at(-1)
   const bytes = await readFile(path.join(directory, updatePackage))
   const digest = createHash('sha512').update(bytes).digest('base64')
@@ -71,7 +75,7 @@ it.each([
   })
   expect(Number.isNaN(Date.parse(info.releaseDate))).toBe(false)
   expect(findFile(resolveFiles(info, baseUrl), extension).url.href).toBe(new URL(updatePackage, baseUrl).href)
-  await prepareDevelopmentUpdateAssets(directory, target, '1.2.3-dev.7')
+  await prepareDevelopmentUpdateAssets(directory, target, '1.2.3-dev.7', prefix)
   expect(await readFile(assets.metadata, 'utf8')).toBe(contents)
 })
 
@@ -108,33 +112,54 @@ it.each([undefined, '', '  ', 'test-cert.p12'])('uses ad-hoc macOS signing regar
   expect(module.exports.afterSign).toBeUndefined()
 })
 
-it('packages PRs and develop pushes, and uploads original-format assets only on develop pushes', async () => {
+it('packages PRs and pushes on the standard and DTT branches', async () => {
   const source = await readFile(path.resolve(import.meta.dirname, '../.github/workflows/desktop-build.yml'), 'utf8')
   const workflow = YAML.parse(source)
-  expect(workflow.on).toEqual({
-    pull_request: { branches: ['develop'] },
-    push: { branches: ['develop'] }
+  expect(workflow.on.pull_request).toEqual({ branches: ['develop', 'dtt**'] })
+  expect(workflow.on.push).toEqual({ branches: ['develop', 'dtt**'] })
+  expect(workflow.env.ENTERPRISE_PLATFORM_ORIGIN).toBe('${{ vars.ENTERPRISE_PLATFORM_ORIGIN }}')
+  expect(workflow.on.workflow_dispatch.inputs.build_mac_x64).toMatchObject({
+    required: false,
+    default: false,
+    type: 'boolean'
   })
+  const resolvePrefix = new Function('github', 'startsWith', `return (${workflow.env.DESKTOP_ARTIFACT_PREFIX.slice(3, -2)})`)
+  for (const [ref, baseRef, expected] of [
+    ['refs/heads/develop', '', 'luokui-ai'],
+    ['refs/heads/dtt', '', 'tantan-ai'],
+    ['refs/heads/dtt-develop', '', 'tantan-ai'],
+    ['refs/heads/dtt/feature', '', 'tantan-ai'],
+    ['refs/pull/42/merge', 'dtt', 'tantan-ai'],
+    ['refs/pull/42/merge', 'dtt-develop', 'tantan-ai'],
+    ['refs/pull/42/merge', 'develop', 'luokui-ai']
+  ]) {
+    expect(resolvePrefix({ ref, base_ref: baseRef }, (value, prefix) => value.startsWith(prefix))).toBe(expected)
+  }
   const build = workflow.jobs.build
-  expect(build.strategy.matrix.include.map(({ script, installer }) => [script, installer])).toEqual([
-    ['package:dev:mac:arm64', 'luokui-ai-mac-arm64.dmg'],
-    ['package:dev:mac:x64', 'luokui-ai-mac-x64.dmg'],
-    ['package:dev:win', 'luokui-ai-windows-x64-setup.exe']
+  expect(build.strategy.matrix.include.map(({ target, installer }) => [target, installer])).toEqual([
+    ['mac-arm64', 'mac-arm64.dmg'],
+    ['windows-x64', 'windows-x64-setup.exe']
   ])
-  const packageStep = build.steps.findIndex(step => step.run === 'npm run ${{ matrix.script }}')
+  const windowsBuild = build.steps.find(step => step.name === 'Build Windows application')
+  const packageStep = build.steps.findIndex(step => step.name === 'Build Windows package')
   const artifactStep = build.steps.findIndex(step => step.uses?.startsWith('actions/upload-artifact@'))
+  expect(windowsBuild.run).toBe('node scripts/verify-target.mjs win32 x64 && npm run build -- --mode development --ENTERPRISE_PLATFORM_ORIGIN="$env:ENTERPRISE_PLATFORM_ORIGIN"')
   expect(packageStep).toBeGreaterThanOrEqual(0)
-  expect(build.steps[packageStep].if).toBeUndefined()
+  expect(build.steps[packageStep].if).toBe("runner.os == 'Windows'")
   expect(build.steps[packageStep].env).toEqual({
-    CSC_FOR_PULL_REQUEST: "${{ runner.os == 'macOS' && github.event_name == 'pull_request' && 'true' || 'false' }}"
+    DESKTOP_WINDOWS_SIGNING: "${{ github.event_name != 'pull_request' && 'certum' || '' }}",
+    CERTUM_EMAIL: "${{ github.event_name != 'pull_request' && secrets.CERTUM_EMAIL || '' }}",
+    CERTUM_OTP: "${{ github.event_name != 'pull_request' && secrets.CERTUM_OTP || '' }}",
+    WINDOWS_PUBLISHER_NAME: "${{ github.event_name != 'pull_request' && vars.WINDOWS_PUBLISHER_NAME || '' }}"
   })
+  expect(build.steps[packageStep].run).toBe('node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs')
   expect(source).not.toMatch(/codesign\s+--(?:verify|display)|Signature=adhoc/)
   expect(artifactStep).toBeGreaterThan(packageStep)
   const upload = build.steps[artifactStep]
   expect(upload.uses).toBe('actions/upload-artifact@v7')
   expect(upload.with).toMatchObject({
-    name: '${{ matrix.installer }}',
-    path: 'dist-dev/${{ matrix.installer }}',
+    name: '${{ env.DESKTOP_ARTIFACT_PREFIX }}-${{ matrix.installer }}',
+    path: 'dist-dev/${{ env.DESKTOP_ARTIFACT_PREFIX }}-${{ matrix.installer }}',
     archive: false,
     overwrite: true,
     'retention-days': 1,
@@ -143,7 +168,34 @@ it('packages PRs and develop pushes, and uploads original-format assets only on 
   const shouldUpload = new Function('github', `return (${upload.if})`)
   expect(shouldUpload({ event_name: 'pull_request', ref: 'refs/pull/1/merge' })).toBe(false)
   expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/develop' })).toBe(true)
-  expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/main' })).toBe(false)
+  expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/dtt' })).toBe(true)
+})
+
+it('skips Intel macOS by default and builds it only when explicitly enabled', async () => {
+  const { jobs } = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/desktop-build.yml'), 'utf8'))
+  const build = jobs.build
+  const intel = jobs['build-mac-x64']
+  expect(intel.steps).toEqual(build.steps)
+  expect(intel.strategy.matrix.include).toEqual([{
+    target: 'mac-x64',
+    runner: 'macos-15-intel',
+    arch: 'x64',
+    installer: 'mac-x64.dmg'
+  }])
+
+  const shouldBuild = new Function('github', 'inputs', 'vars', `return (${intel.if})`)
+  const push = { event_name: 'push' }
+  const dispatch = { event_name: 'workflow_dispatch' }
+
+  expect(shouldBuild(push, {}, {})).toBe(false)
+  expect(shouldBuild({
+    event_name: 'pull_request',
+    event: { pull_request: { head: { repo: { full_name: 'someone/fork' } } } }
+  }, {}, {})).toBe(false)
+  expect(shouldBuild(dispatch, { build_mac_x64: true }, {})).toBe(true)
+  expect(shouldBuild(dispatch, { build_mac_x64: false }, {})).toBe(false)
+  expect(shouldBuild(push, {}, { DESKTOP_BUILD_MAC_X64: 'true' })).toBe(true)
+  expect(shouldBuild(push, {}, { DESKTOP_BUILD_MAC_X64: 'false' })).toBe(false)
 })
 
 it('only adds update YAML artifacts with the installer retention rules', async () => {
@@ -153,7 +205,7 @@ it('only adds update YAML artifacts with the installer retention rules', async (
   const shouldPrepare = new Function('github', `return (${prepare.if})`)
   expect(shouldPrepare({ event_name: 'pull_request', ref: 'refs/pull/1/merge' })).toBe(false)
   expect(shouldPrepare({ event_name: 'push', ref: 'refs/heads/develop' })).toBe(true)
-  expect(shouldPrepare({ event_name: 'push', ref: 'refs/heads/main' })).toBe(false)
+  expect(shouldPrepare({ event_name: 'push', ref: 'refs/heads/dtt' })).toBe(true)
   expect(steps.indexOf(prepare)).toBeGreaterThan(steps.findIndex(step => step.run === 'npm run ${{ matrix.script }}'))
   const uploads = steps.filter(step => step.uses === 'actions/upload-artifact@v7')
   expect(uploads).toHaveLength(2)
@@ -163,27 +215,63 @@ it('only adds update YAML artifacts with the installer retention rules', async (
     const shouldUpload = new Function('github', `return (${upload.if})`)
     expect(shouldUpload({ event_name: 'pull_request', ref: 'refs/pull/1/merge' })).toBe(false)
     expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/develop' })).toBe(true)
-    expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/main' })).toBe(false)
+    expect(shouldUpload({ event_name: 'push', ref: 'refs/heads/dtt-develop' })).toBe(true)
   }
   const metadata = steps.find(step => step.name === 'Upload development update metadata')
   expect(metadata.with).toMatchObject({ name: '${{ steps.updates.outputs.metadata }}', path: 'dist-dev/${{ steps.updates.outputs.metadata }}', 'if-no-files-found': 'error' })
-  expect(uploads.map(step => step.with.path)).toEqual(['dist-dev/${{ matrix.installer }}', 'dist-dev/${{ steps.updates.outputs.metadata }}'])
+  expect(uploads.map(step => step.with.path)).toEqual([
+    'dist-dev/${{ env.DESKTOP_ARTIFACT_PREFIX }}-${{ matrix.installer }}',
+    'dist-dev/${{ steps.updates.outputs.metadata }}'
+  ])
 })
 
-it('does not expose commercial signing secrets to PR or develop packaging', async () => {
+it('signs every macOS package and skips fork pull requests', async () => {
   const source = await readFile(path.resolve(import.meta.dirname, '../.github/workflows/desktop-build.yml'), 'utf8')
-  const { steps } = YAML.parse(source).jobs.build
-  const env = steps.find(step => step.run === 'npm run ${{ matrix.script }}').env
-  expect(env.CSC_LINK).toBeUndefined()
-  expect(env.CSC_KEY_PASSWORD).toBeUndefined()
-  expect(source).not.toMatch(/secrets\.DESKTOP_(CSC|APPLE|WINDOWS_SIGNING)/)
+  const { jobs } = YAML.parse(source)
+  const { steps } = jobs.build
+  const build = steps.find(step => step.name === 'Build macOS application')
+  const signedPackage = steps.find(step => step.name === 'Build signed macOS package')
+  expect(build.if).toBe("runner.os == 'macOS'")
+  expect(build.run).toBe('npm run build -- --mode development --ENTERPRISE_PLATFORM_ORIGIN="$ENTERPRISE_PLATFORM_ORIGIN"')
+  expect(signedPackage.if).toBe("runner.os == 'macOS'")
+  expect(signedPackage.run).toBe('bash scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.dev.cjs dist-dev')
+  expect(signedPackage.env).toEqual({
+    CSC_FOR_PULL_REQUEST: 'true',
+    CSC_LINK: '${{ secrets.DTT_MAC_CSC_LINK }}',
+    CSC_KEY_PASSWORD: '${{ secrets.DTT_MAC_CSC_KEY_PASSWORD }}',
+    APPLE_ID: '${{ secrets.DTT_APPLE_ID }}',
+    APPLE_APP_SPECIFIC_PASSWORD: '${{ secrets.DTT_APPLE_APP_SPECIFIC_PASSWORD }}',
+    APPLE_TEAM_ID: '${{ secrets.DTT_APPLE_TEAM_ID }}'
+  })
+  expect(steps.filter(step => Object.values(step.env ?? {}).some(value => /secrets\.DTT_(?:MAC|APPLE)_/.test(value))))
+    .toEqual([signedPackage])
+  expect(steps.indexOf(signedPackage)).toBeGreaterThan(steps.indexOf(build))
+  expect(steps.indexOf(signedPackage)).toBeLessThan(steps.findIndex(step => step.id === 'updates'))
+
+  const shouldBuild = new Function('github', `return (${jobs.build.if})`)
+  expect(shouldBuild({ event_name: 'push' })).toBe(true)
+  expect(shouldBuild({ event_name: 'workflow_dispatch' })).toBe(true)
+  expect(shouldBuild({
+    event_name: 'pull_request',
+    repository: 'owner/repo',
+    event: { pull_request: { head: { repo: { full_name: 'someone/fork' } } } }
+  })).toBe(false)
+  expect(shouldBuild({
+    event_name: 'pull_request',
+    repository: 'owner/repo',
+    event: { pull_request: { head: { repo: { full_name: 'owner/repo' } } } }
+  })).toBe(true)
+  expect(signedPackage.env.CSC_FOR_PULL_REQUEST).toBe('true')
 })
 
 it.skipIf(process.platform === 'win32').each([
   ['development', 'refs/heads/main', 'dev-123-2'],
   ['signed', 'refs/heads/main', '1.0.3-test.1'],
   ['prerelease', 'refs/heads/main', '1.0.3-rc.1'],
-  ['prerelease', 'refs/tags/v1.0.3', 'v1.0.3']
+  ['prerelease', 'refs/tags/v1.0.3', 'v1.0.3'],
+  ['', 'refs/tags/dtt-v1.0.3', 'dtt-v1.0.3'],
+  ['signed', 'refs/heads/dtt', 'dtt-1.0.3-test.1'],
+  ['prerelease', 'refs/heads/dtt-develop', 'dtt-1.0.3-rc.1']
 ])('prepares the correct draft for %s at %s and rejects published releases', async (mode, ref, expectedTag) => {
   const directory = await temporaryDirectory()
   const workflow = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/release.yml'), 'utf8'))
@@ -207,6 +295,8 @@ if (args[1] === 'view') {
   const env = {
     ...process.env, PATH: `${directory}${path.delimiter}${process.env.PATH}`, CALLS: calls,
     MODE: mode, GITHUB_REF: ref, GITHUB_REF_NAME: ref.split('/').at(-1),
+    DESKTOP_ARTIFACT_PREFIX: ref.startsWith('refs/tags/dtt-') || ref.startsWith('refs/heads/dtt') ? 'tantan-ai' : 'luokui-ai',
+    DTT_DRAFT_TAG_PREFIX: ref.startsWith('refs/heads/dtt') ? 'dtt-' : '',
     SIGNED_VERSION: '1.0.3-test.1', PRERELEASE_TAG: '1.0.3-rc.1', DEV_RELEASE_TAG: 'dev-123-2',
     GITHUB_REPOSITORY: 'example/desktop', GITHUB_SHA: 'example-sha', GITHUB_RUN_ID: '123',
     GITHUB_SERVER_URL: 'https://github.com', GITHUB_STEP_SUMMARY: path.join(directory, 'summary'), PUBLISHED: 'false'
@@ -221,7 +311,7 @@ if (args[1] === 'view') {
     .toThrow()
 })
 
-it('stages every signed and prerelease target before Windows signing', async () => {
+it('stages every signed and prerelease target for the requested platforms', async () => {
   const workflow = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/release.yml'), 'utf8'))
   const jobs = workflow.jobs
   const evaluate = (expression, mode, target) => new Function('github', 'inputs', 'startsWith', `return (${expression})`)(
@@ -232,8 +322,8 @@ it('stages every signed and prerelease target before Windows signing', async () 
       const prepare = jobs['validate-dispatch'].steps.find(step => step.name === 'Prepare draft release for verified publication')
       expect(evaluate(prepare.if, mode, target)).toBe(true)
       for (const [job, name] of [
-        ['windows-x64', 'Stage unsigned Windows assets in draft release'],
-        ['macos', 'Stage ad-hoc ${{ matrix.label }} assets in draft release']
+        ['windows-x64', 'Stage Windows assets in draft release'],
+        ['macos', 'Stage ${{ matrix.label }} assets in draft release']
       ]) {
         expect(evaluate(jobs[job].steps.find(step => step.name === name).if, mode, target)).toBe(mode !== 'development')
       }

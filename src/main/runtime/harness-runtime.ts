@@ -16,6 +16,8 @@ import { inspectStartupConfiguration, repairStartupConfig, validModelEndpoint } 
 
 export interface HarnessRuntimeOptions {
   dshEntryPath: string
+  /** Development checkout root; its `packages/` wins over a shared node_modules. */
+  hostPackageRoot?: string
   nodeExecutablePath: string
   nodeEntryPath: string
   dshPatchPath: string
@@ -614,7 +616,7 @@ export class HarnessRuntime {
       ? this.options.dshSafePatchPath
       : this.options.dshPatchPath
     if (!existsSync(sourcePatchPath)) {
-      this.setState('failed', `LUOKUI-AI patch was not found: ${sourcePatchPath}`)
+      this.setState('failed', `TanTan-AI patch was not found: ${sourcePatchPath}`)
       return
     }
     await mkdir(this.options.dshHome, { recursive: true })
@@ -652,7 +654,12 @@ export class HarnessRuntime {
     }
     const patchPath = profile === SAFE_MODE_PROFILE
       ? sourcePatchPath
-      : await prepareHostPluginSourcesPatch(this.options.dshHome, sourcePatchPath, this.options.dshEntryPath)
+      : await prepareHostPluginSourcesPatch(
+        this.options.dshHome,
+        sourcePatchPath,
+        this.options.dshEntryPath,
+        this.options.hostPackageRoot
+      )
     const marketPatchPath = this.options.dshMarketPatchPath
     const patchPaths = profile !== SAFE_MODE_PROFILE &&
       marketPatchPath !== undefined &&

@@ -160,31 +160,68 @@ export function ChatComposerLoader({ running }: { running: boolean }) {
     const card = prompt.closest<HTMLElement>('[data-composer-card]')
     const disposeMenu = card && observeWorkComposerMenu(card)
     let width = -1
+    let frame = 0
+    let cachedSingleLine = 0
     const measure = () => {
+      frame = 0
+      if (document.body.hasAttribute('data-dsh-workspace-scene') && document.body.dataset.dshWorkspaceScene !== 'chat') {
+        prompt.removeAttribute('data-dsh-multiline')
+        return
+      }
       const input = prompt.querySelector<HTMLElement>('.uV2eYG_input')
       if (!input) return
+      if (!cachedSingleLine) {
+        const style = getComputedStyle(input)
+        const singleLine = parseFloat(style.lineHeight) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+        if (!Number.isFinite(singleLine) || singleLine <= 0) return
+        cachedSingleLine = singleLine
+      }
+      const threshold = cachedSingleLine + 1
+      if (!prompt.hasAttribute('data-dsh-multiline')) {
+        if (input.getBoundingClientRect().height > threshold) {
+          prompt.setAttribute('data-dsh-multiline', '')
+        }
+        return
+      }
+      // If it still exceeds one line at the wider multiline width, narrowing cannot fit on one line either.
+      if (input.getBoundingClientRect().height > threshold) return
       // Measure at the one-row width so widening the editor cannot undo the switch.
       prompt.removeAttribute('data-dsh-multiline')
-      const style = getComputedStyle(input)
-      const singleLine = parseFloat(style.lineHeight) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
-      prompt.toggleAttribute('data-dsh-multiline', input.getBoundingClientRect().height > singleLine + 1)
+      if (input.getBoundingClientRect().height > threshold) {
+        prompt.setAttribute('data-dsh-multiline', '')
+      }
+    }
+    const scheduleMeasure = () => {
+      if (!frame) frame = requestAnimationFrame(measure)
+    }
+    const remeasureWithFontMetrics = () => {
+      cachedSingleLine = 0
+      measure()
     }
     const resize = new ResizeObserver(([entry]) => {
       const nextWidth = entry?.borderBoxSize[0]?.inlineSize
       if (nextWidth === undefined || nextWidth === width) return
       width = nextWidth
-      measure()
+      remeasureWithFontMetrics()
     })
     resize.observe(prompt, { box: 'border-box' })
-    const mutations = new MutationObserver(measure)
+    const mutations = new MutationObserver(scheduleMeasure)
     mutations.observe(prompt, { childList: true, characterData: true, subtree: true })
-    document.fonts.addEventListener('loadingdone', measure)
+    const sceneObserver = new MutationObserver(remeasureWithFontMetrics)
+    sceneObserver.observe(document.body, { attributes: true, attributeFilter: ['data-dsh-workspace-scene'] })
+    window.addEventListener('resize', remeasureWithFontMetrics)
+    window.visualViewport?.addEventListener('resize', remeasureWithFontMetrics)
+    document.fonts.addEventListener('loadingdone', remeasureWithFontMetrics)
     measure()
     return () => {
+      cancelAnimationFrame(frame)
       disposeMenu?.()
       resize.disconnect()
       mutations.disconnect()
-      document.fonts.removeEventListener('loadingdone', measure)
+      sceneObserver.disconnect()
+      window.removeEventListener('resize', remeasureWithFontMetrics)
+      window.visualViewport?.removeEventListener('resize', remeasureWithFontMetrics)
+      document.fonts.removeEventListener('loadingdone', remeasureWithFontMetrics)
       prompt.removeAttribute('data-dsh-multiline')
     }
   }, [])

@@ -36,6 +36,17 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+it('bounds fixed navigation, account and sidebar fill above the shared bottom slot', async () => {
+  const css = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+  expect(css).toMatch(/\[data-shell-bottom\]\s*\{\s*anchor-name:\s*--dsh-workspace-bottom;/)
+  const navigation = css.match(/\.dshWorkspaceRail,\.dshWorkspaceDirectory\s*\{([^}]+)\}/)?.[1]
+  expect(navigation).toContain('inset-block-end: anchor(--dsh-workspace-bottom top, 0px)')
+  const account = css.match(/\.dshWorkspaceAccount\[data-workspace-account-slot\]\s*\{([^}]+)\}/)?.[1]
+  expect(account).toContain('inset-block-end: calc(anchor(--dsh-workspace-bottom top, 0px) + var(--dsh-workspace-account-bottom-inset))')
+  expect(css).toContain('grid-area: 1 / navigation / 2 / content-start')
+  expect(css).not.toContain('grid-area: 1 / navigation / -1 / content-start')
+})
+
 it('starts each workspace compact and retains manual changes while navigating in the same window', async () => {
   window.localStorage.setItem('dsh-desktop:workspace:compact', 'false')
   const snapshot = { mode: 'work', nativeWork: true, workspaceEntries: [pluginEntry] }
@@ -70,7 +81,7 @@ it('starts each workspace compact and retains manual changes while navigating in
   chat.click()
   expect(navigation.navigate).toHaveBeenLastCalledWith('/chat')
   await render('/chat')
-  expect(toolbar.querySelector('[data-workspace-session-toolbar]')).not.toBeNull()
+  expect(toolbar.querySelector('[data-workspace-session-toolbar]')).toBeNull()
   expect(toolbar.querySelector('[data-workspace-actions-slot]')).toBe(actions)
   expect(toolbar.querySelector('[data-workspace-right-sidebar-slot]')).toBe(right)
   toolbar.querySelector('[data-workspace-actions-slot] button').click()
@@ -131,7 +142,7 @@ it('shows the brand without a home action and keeps native and enterprise destin
     const brand = visible.querySelector('.dshWorkspaceNavBrand')
     expect(brand.closest('button, a, [role=button], [tabindex]')).toBeNull()
     expect(brand.querySelector('img').getAttribute('src')).toBe('/desktop-workspace/luokui-ai-logo.png')
-    expect(brand.textContent).toBe(compact ? '' : 'LUOKUI-AI')
+    expect(brand.textContent).toBe(compact ? '' : 'TanTan-AI')
     expect(visible.querySelector('[data-workspace-route="/"]')).toBeNull()
     brand.click()
     expect(navigate).not.toHaveBeenCalled()
@@ -139,8 +150,9 @@ it('shows the brand without a home action and keeps native and enterprise destin
   }
 })
 
-it('shows full localized compact route names on hover and keyboard focus outside the scroll rail', async () => {
+it('keeps compact routes as icon-only controls', async () => {
   const Tooltip = await installedWorkspaceTooltip()
+  const css = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
   const Chrome = createWorkspaceChrome(React, { Tooltip })
   const plugin = { ...pluginEntry, label: '代码审查与团队协作工作台' }
   const snapshot = { connected: true, workspaceEntries: [plugin],
@@ -150,30 +162,24 @@ it('shows full localized compact route names on hover and keyboard focus outside
     path: '/chat', navigation, t: key => key === 'chat' ? 'AI 对话' : key
   })))
   const rail = container.querySelector('.dshWorkspaceRail')
-  const tip = () => document.body.querySelector(':scope > [role=tooltip][data-portal]')
+  expect(css).not.toContain('.dshWorkspaceRail .dshWorkspaceRoute:hover::after')
+  expect(css).not.toContain('anchor-name: --dsh-rail-item')
   for (const [path, label] of [['/chat', 'AI 对话'], ['/plugins', plugin.label], ['/apps', '企业应用与项目管理中心']]) {
     const button = rail.querySelector(`[data-workspace-route="${path}"]`)
     expect(button.getAttribute('aria-label')).toBe(label)
     expect(button.hasAttribute('title')).toBe(false)
     await act(async () => button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
-    expect(tip()?.querySelector('[data-workspace-rail-hint]')?.textContent).toBe(label)
-    expect(tip().dataset.side).toBe('right')
-    expect(document.body.querySelectorAll('[role=tooltip]')).toHaveLength(1)
-    expect(tip().style.visibility).toBe('visible')
     await act(async () => button.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })))
-    expect(tip()).toBeNull()
   }
-  const button = rail.querySelector('[data-workspace-route="/plugins"]')
+  const button = rail.querySelector('[data-workspace-route="/apps"]')
   await act(async () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
     button.focus()
   })
-  expect(tip()?.querySelector('[data-workspace-rail-hint]')?.textContent).toBe(plugin.label)
   await act(async () => button.blur())
-  expect(tip()).toBeNull()
   await act(async () => button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
+  expect(document.body.querySelector('[data-workspace-rail-hint]')).not.toBeNull()
   await act(async () => container.querySelector('[data-workspace-sidebar-toggle]').click())
-  expect(tip()).toBeNull()
   expect(container.querySelector('.dshWorkspaceDirectory [data-workspace-route="/plugins"]').title).toBe(plugin.label)
 })
 
@@ -186,7 +192,10 @@ it('keeps the divider aligned with the tightly inset brand and account and retai
     const css = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
     // jsdom does not expose pseudo-element computed styles. Apply those same
     // selectors to a probe child so their actual declarations can cascade.
+    // This fixture has no bottom panel; jsdom cannot resolve CSS anchors.
+    // Native bottom-panel verification covers the live row and its resizing.
     const cssForProbes = css.replaceAll('::after', ' > [data-test-after]')
+      .replaceAll('anchor(--dsh-workspace-bottom top, 0px)', '0px')
     sheet.textContent = cssForProbes
     const entries = [
       { id: 'apps', path: '/apps', label: '企业应用与团队项目管理工作空间' },
@@ -236,7 +245,8 @@ it('keeps the divider aligned with the tightly inset brand and account and retai
       expect(top).toBe('4px')
       expect(bottom).toBe('8px')
       expect(top).toBe(edge.paddingTop)
-      expect(bottom).toBe(account.insetBlockEnd)
+      // jsdom retains a redundant calc() after resolving the zero-height slot.
+      expect(bottom).toBe(account.insetBlockEnd.replace(/^calc\(([\d.]+px)\)$/u, '$1'))
       if (compact) {
         const list = getComputedStyle(nav.querySelector('nav'))
         expect(edge.overflow).toBe('hidden')
@@ -591,6 +601,56 @@ it('keeps the Team conversation and window canvas on the current theme when the 
   }
 })
 
+it('gives the Windows workspace list fade the desktop sidebar surface', async () => {
+  const style = document.head.appendChild(document.createElement('style'))
+  const fixture = document.body.appendChild(document.createElement('div'))
+  const root = document.documentElement
+  try {
+    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    document.body.dataset.dshWorkspaceScene = 'chat'
+    fixture.innerHTML = `
+      <div class="dshChatWorkspaceList"><span class="bhn1Oq_fade"></span></div>
+      <span class="bhn1Oq_fade"></span>`
+    const fill = element => getComputedStyle(element).getPropertyValue('--dsw-specific-sidebar-fill')
+    const fade = fixture.querySelector('.dshChatWorkspaceList .bhn1Oq_fade')
+    root.setAttribute('data-windows-titlebar', '')
+    expect(fill(fade)).toBe('var(--dsh-workspace-sidebar-surface)')
+    expect(fill(fixture.lastElementChild)).toBe('')
+    root.removeAttribute('data-windows-titlebar')
+    expect(fill(fade)).toBe('')
+  } finally {
+    root.removeAttribute('data-windows-titlebar')
+    delete document.body.dataset.dshWorkspaceScene
+    fixture.remove()
+    style.remove()
+  }
+})
+
+it('normalizes thin outline icons only inside workspace routes', async () => {
+  const style = document.head.appendChild(document.createElement('style'))
+  const fixture = document.body.appendChild(document.createElement('div'))
+  try {
+    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    fixture.innerHTML = `
+      <button class="dshWorkspaceRoute">
+        <svg id="outline" viewBox="0 0 16 16" fill="none" stroke-width="1"></svg>
+        <svg id="filled" viewBox="0 0 16 16" fill="currentColor" stroke-width="1"></svg>
+      </button>
+      <div class="dshWorkspaceRail"><button class="dshWorkspaceRoute"><span>
+        <svg id="wrapped" viewBox="0 0 16 16" fill="none" stroke-width="1"></svg>
+      </span></button></div>
+      <svg id="outside" viewBox="0 0 16 16" fill="none" stroke-width="1"></svg>`
+    const stroke = id => getComputedStyle(fixture.querySelector(id)).getPropertyValue('stroke-width')
+    expect(stroke('#outline')).toBe('1.1')
+    expect(stroke('#wrapped')).toBe('1.36')
+    expect(stroke('#filled')).not.toBe('1.1')
+    expect(stroke('#outside')).not.toBe('1.1')
+  } finally {
+    fixture.remove()
+    style.remove()
+  }
+})
+
 it('removes redundant toolbar titles and keeps template parent navigation', async () => {
   const Chrome = createWorkspaceChrome(React, vi.fn())
   const navigate = vi.fn()
@@ -689,31 +749,6 @@ it('hides the header identity on desktop workspace pages while leaving the foote
     expect(getComputedStyle(container.querySelector('[data-account=footer]')).display).not.toBe('none')
     await render('/templates/finance')
     expect(getComputedStyle(container.querySelector('[data-account=top]')).display).not.toBe('none')
-  } finally {
-    sheet.remove()
-  }
-})
-
-it('reserves the toolbar end for the native right sidebar button only while it is present', async () => {
-  const sheet = document.head.appendChild(document.createElement('style'))
-  try {
-    sheet.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
-    container.innerHTML = `
-      <header class="dshWorkspaceToolbar">
-        <div class="dshWorkspaceToolbarEnd">
-          <div data-workspace-session-toolbar>
-            <div data-conversation-header-corner><button data-sidebar-right-expand></button></div>
-          </div>
-          <div class="dshWorkspaceTools"></div>
-        </div>
-      </header>`
-    const corner = container.querySelector('[data-conversation-header-corner]')
-    const tools = container.querySelector('.dshWorkspaceTools')
-    expect(getComputedStyle(corner).position).toBe('absolute')
-    expect(getComputedStyle(tools).marginInlineEnd).toBe('36px')
-    corner.firstElementChild.remove()
-    expect(getComputedStyle(corner).position).not.toBe('absolute')
-    expect(getComputedStyle(tools).marginInlineEnd).not.toBe('36px')
   } finally {
     sheet.remove()
   }

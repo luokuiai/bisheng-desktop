@@ -42,4 +42,12 @@ describe('pinned NSIS directory transaction', () => {
     expect(() => directoryInstallSection('!include installer.nsh'))
       .toThrow('electron-builder NSIS template changed')
   })
+
+  it('uses noninteractive defaults for directory transaction failures in NSIS silent mode', async () => {
+    const source = await readFile(new URL('../build/installer-directories.nsh', import.meta.url), 'utf8')
+    const dialogs = source.match(/^\s*MessageBox .*$/gmu) ?? []
+    expect(dialogs).toHaveLength(5)
+    expect(dialogs.filter(line => line.includes('MB_RETRYCANCEL')).every(line => line.includes('/SD IDCANCEL'))).toBe(true)
+    expect(dialogs.filter(line => line.includes('MB_ICONSTOP'))).toEqual([expect.stringContaining('/SD IDOK')])
+  })
 })

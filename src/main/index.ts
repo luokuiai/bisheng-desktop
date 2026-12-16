@@ -96,6 +96,12 @@ import {
 } from './gpu-fallback'
 import { secureWindow } from './security'
 import { startEnterpriseDesktop, type EnterpriseDesktopRuntime } from './enterprise/enterprise-desktop'
+import { builtInEnterprisePlatformOrigin, enterpriseLoginBuild } from './enterprise/login-policy'
+import {
+  createWorkDeliverableSurfaceStore,
+  registerWorkDeliverableSurfaceHandlers,
+  type WorkDeliverableSurfaceStore
+} from './enterprise/work-deliverable-surface'
 import { migrateLegacyEnterpriseSettings } from './enterprise/legacy-settings-migration'
 import {
   allowInsecureEnterpriseLoopback,
@@ -105,6 +111,7 @@ import {
   sameHarnessOrigin
 } from './enterprise/login-link'
 import { createElectronEnterpriseFetch } from './enterprise/platform-fetch'
+import { createElectronEnterpriseUpload } from './enterprise/platform-upload'
 import { SafeModeFrame } from './safe-mode-frame'
 import { desktopResourceUrl, installDesktopProtocol, registerDesktopScheme, SAFE_MODE_PAGE } from './desktop-protocol'
 import { ensureLaunchRoot } from './state/launch-root'
@@ -249,6 +256,8 @@ let tray: Tray | undefined
 let runtime: HarnessRuntime
 let enterpriseDesktop: EnterpriseDesktopRuntime | undefined
 let enterpriseChat: EnterpriseChatView | undefined
+let workDeliverableSurface: WorkDeliverableSurfaceStore | undefined
+let disposeWorkDeliverableSurfaceAccount: (() => void) | undefined
 let localWorkbenchCapability: string | undefined
 
 async function liveThirdPartyPluginsAllowed(): Promise<boolean> {
@@ -422,20 +431,7 @@ function appendPluginRecoveryDetectionLog(plugins: readonly string[]): void {
   }
 }
 
-function isDevelopmentBuild(): boolean {
-  if (!app.isPackaged) return true
-
-  try {
-    const metadata = JSON.parse(
-      readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')
-    ) as { dshDesktopChannel?: unknown }
-    return metadata.dshDesktopChannel === 'development'
-  } catch {
-    return false
-  }
-}
-
-const developmentBuild = isDevelopmentBuild()
+const developmentBuild = !app.isPackaged
 
 /**
  * Record a renderer/GPU process loss in the harness log so the cause survives
@@ -486,6 +482,7 @@ function reloadMainWindowAfterRendererLoss(window: BrowserWindow): void {
 function installMainWindowRendererRecovery(window: BrowserWindow): void {
   const webContents = window.webContents
   webContents.on('render-process-gone', (event, details) => {
+    workDeliverableSurface?.revokeAll()
     if (quitting || gpuFallbackRelaunching || window.isDestroyed() || details.reason === 'clean-exit') return
     clearProfileBootConfirmation()
     // Take control: by default the window stays drawn but blank, which is
@@ -542,7 +539,10 @@ function installMainWindowRendererRecovery(window: BrowserWindow): void {
     runtime.note('[desktop] main window webContents became responsive again')
   })
   webContents.on('did-start-navigation', (_event, _url, _isInPlace, isMainFrame) => {
-    if (isMainFrame) clearProfileBootConfirmation()
+    if (isMainFrame) {
+      workDeliverableSurface?.revokeAll()
+      clearProfileBootConfirmation()
+    }
   })
 }
 
@@ -565,7 +565,7 @@ function applyWindowChromeTheme(window: BrowserWindow, isDark: boolean): void {
 
 function configureAppIdentity(): void {
   configureNotificationIdentity(app, process.platform, developmentBuild)
-  app.setName('LUOKUI-AI')
+  app.setName('TanTan-AI')
   // Keep this directory explicit. Harness stores workspaces, sessions,
   // credentials, and custom presets below userData, so deriving the path from
   // app.getName() would make a later display-name change look like a fresh install.
@@ -1030,10 +1030,10 @@ function ensureTray(): void {
 
   const locale = harnessLocale()
   tray = new Tray(desktopIconPath())
-  tray.setToolTip('LUOKUI-AI')
+  tray.setToolTip('TanTan-AI')
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: locale === 'zh' ? '显示 LUOKUI-AI' : 'Show LUOKUI-AI', click: restoreMainWindow },
+      { label: locale === 'zh' ? '显示 TanTan-AI' : 'Show TanTan-AI', click: restoreMainWindow },
       { type: 'separator' },
       { label: locale === 'zh' ? '退出' : 'Exit', click: () => app.quit() }
     ])
@@ -1127,6 +1127,7 @@ function createWindow(): BrowserWindow {
   installContextMenu(window, harnessLocale)
   installMainWindowRendererRecovery(window)
   window.on('closed', () => {
+    workDeliverableSurface?.revokeAll()
     if (mainWindow === window) mainWindow = undefined
     resolvePluginRecoveryAction('quit')
     resolveWebImportAction('skip')
@@ -1706,6 +1707,13 @@ async function uninstallMarketAndRestart(): Promise<{ ok: boolean }> {
 function registerHarnessHandlers(): void {
   const disposeNotifications = registerDesktopNotificationBridge(() => mainWindow, desktopIconPath, harnessLocale)
   app.once('will-quit', disposeNotifications)
+  if (workDeliverableSurface) {
+    const disposeWorkDeliverableSurface = registerWorkDeliverableSurfaceHandlers({
+      surface: workDeliverableSurface,
+      assertTrusted: assertTrustedMainWindowEvent
+    })
+    app.once('will-quit', disposeWorkDeliverableSurface)
+  }
   ipcMain.removeAllListeners('dsh:storage-load-sync')
   ipcMain.on('dsh:storage-load-sync', (event) => {
     event.returnValue = desktopStorageManager?.getAll() ?? {}
@@ -1773,7 +1781,7 @@ function registerHarnessHandlers(): void {
   ipcMain.removeHandler('harness:restart')
   ipcMain.handle('harness:restart', async (event) => {
     if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) {
-      throw new Error('Harness restart is only available from the LUOKUI-AI window.')
+      throw new Error('Harness restart is only available from the TanTan-AI window.')
     }
     if (runtime.snapshot().phase !== 'ready') {
       throw new Error('Harness is not ready to restart.')
@@ -1849,7 +1857,7 @@ function registerHarnessHandlers(): void {
   ipcMain.handle('desktop-titlebar:set-theme', (event, isDark: unknown) => {
     assertTrustedMainWindowEvent(event)
     if (typeof isDark !== 'boolean') {
-      throw new Error('The LUOKUI-AI titlebar theme must be a boolean.')
+      throw new Error('The TanTan-AI titlebar theme must be a boolean.')
     }
     if (mainWindow) {
       applyWindowChromeTheme(mainWindow, isDark)
@@ -1885,7 +1893,7 @@ function assertTrustedMainWindowEvent(event: IpcMainInvokeEvent): void {
     event.sender !== mainWindow.webContents ||
     event.senderFrame !== mainWindow.webContents.mainFrame
   ) {
-    throw new Error('This action is only available from the main LUOKUI-AI window.')
+    throw new Error('This action is only available from the main TanTan-AI window.')
   }
 }
 
@@ -1923,8 +1931,8 @@ async function showAbout(window: BrowserWindow): Promise<void> {
   const checkForUpdatesLabel = locale === 'zh' ? '检查更新' : 'Check for Updates'
   const result = await dialog.showMessageBox(window, {
     type: 'info',
-    title: 'LUOKUI-AI',
-    message: locale === 'zh' ? '关于 LUOKUI-AI' : 'About LUOKUI-AI',
+    title: 'TanTan-AI',
+    message: locale === 'zh' ? '关于 TanTan-AI' : 'About TanTan-AI',
     detail: aboutDetail(
       app.getVersion(),
       bundledHarnessVersion(bundledRuntimeRoot()),
@@ -2076,7 +2084,7 @@ function showUnexpectedError(error: unknown): void {
   void (async () => {
     while (!quitting && !gpuFallbackRelaunching) {
       const { response } = await dialog.showMessageBox({
-        type: 'error', title: 'LUOKUI-AI',
+        type: 'error', title: 'TanTan-AI',
         message: zh ? '应用窗口无法继续加载' : 'The application window could not load',
         detail: message, buttons: zh ? ['退出', '重新启动', '恢复配置'] : ['Quit', 'Restart', 'Recover Configuration'],
         defaultId: 0, cancelId: 0, noLink: true
@@ -2091,7 +2099,7 @@ function showUnexpectedError(error: unknown): void {
     }
   })().catch((failure: unknown) => {
     console.error('[desktop] native recovery failed', failure)
-    dialog.showErrorBox('LUOKUI-AI', message)
+    dialog.showErrorBox('TanTan-AI', message)
   }).finally(() => { nativeRecoveryActive = false })
 }
 
@@ -3275,7 +3283,7 @@ function installMenu(): void {
           label: app.name,
           submenu: [
             {
-              label: isChinese ? '关于 LUOKUI-AI' : 'About LUOKUI-AI',
+              label: isChinese ? '关于 TanTan-AI' : 'About TanTan-AI',
               click: () => {
                 if (mainWindow && !mainWindow.isDestroyed()) {
                   void showAbout(mainWindow).catch(showUnexpectedError)
@@ -3384,7 +3392,7 @@ async function showMobilePairing(): Promise<void> {
     const options: MessageBoxOptions = {
       type: 'info',
       message: zh ? 'Harness 仍在启动。' : 'Harness is still starting.',
-      detail: zh ? '请等待 LUOKUI-AI 就绪后再连接手机。' : 'Wait until LUOKUI-AI is ready, then connect your phone again.',
+      detail: zh ? '请等待 TanTan-AI 就绪后再连接手机。' : 'Wait until TanTan-AI is ready, then connect your phone again.',
       buttons: [zh ? '确定' : 'OK']
     }
     await (mainWindow ? dialog.showMessageBox(mainWindow, options) : dialog.showMessageBox(options))
@@ -3467,6 +3475,7 @@ async function bootstrap(): Promise<void> {
     // A packaged app's stdout may be a closed pipe; only mirror logs in development.
     echoLogs: !app.isPackaged,
     dshEntryPath: dshEntryPath(),
+    hostPackageRoot: bundledRuntimeRoot(),
     nodeExecutablePath: bundledNodePath(),
     nodeEntryPath: harnessNodeEntryPath(),
     dshPatchPath: desktopResourcePath('dsh-desktop.patch.yml'),
@@ -3512,11 +3521,17 @@ async function bootstrap(): Promise<void> {
       }
     }
   })
+  const workDeliverableSurfaceStore = createWorkDeliverableSurfaceStore({
+    getWindow: () => mainWindow,
+    getAccount: () => enterpriseDesktop?.snapshot()
+  })
+  workDeliverableSurface = workDeliverableSurfaceStore
   registerHarnessHandlers()
   createWindow()
   try {
     enterpriseDesktop = await startEnterpriseDesktop({
       desktopVersion: app.getVersion(),
+      ...enterpriseLoginBuild(),
       activateDesktop: async () => {
         const snapshot = runtime.snapshot()
         if (snapshot.phase === 'ready' && snapshot.url) {
@@ -3527,12 +3542,33 @@ async function bootstrap(): Promise<void> {
       safeStorage,
       ...(process.platform === 'darwin' ? { macKeychain: safeStorage, beforeKeychainAccess: () => showSplash('keychain') } : {}),
       fetchImpl: createElectronEnterpriseFetch(net.fetch.bind(net)),
+      uploadImpl: createElectronEnterpriseUpload(options => net.request(options)),
       allowInsecureLoopback: allowInsecureEnterpriseLoopback(),
+      workDeliverableSurface: workDeliverableSurfaceStore,
       note: (line) => runtime.note(line)
     })
   } catch {
     runtime.note('[enterprise] start_failed')
     enterpriseDesktop = undefined
+  }
+  if (enterpriseDesktop) {
+    const desktop = enterpriseDesktop
+    const initial = desktop.snapshot()
+    let connectionKey = initial.connected ? initial.connectionKey : undefined
+    const unsubscribe = desktop.subscribe((state) => {
+      const nextConnectionKey = state.connected ? state.connectionKey : undefined
+      if (nextConnectionKey === connectionKey) return
+      connectionKey = nextConnectionKey
+      workDeliverableSurfaceStore.revokeAll()
+    })
+    disposeWorkDeliverableSurfaceAccount = () => {
+      unsubscribe()
+      workDeliverableSurfaceStore.revokeAll()
+    }
+    app.once('will-quit', () => {
+      disposeWorkDeliverableSurfaceAccount?.()
+      disposeWorkDeliverableSurfaceAccount = undefined
+    })
   }
   if (enterpriseDesktop) enterpriseChat = new EnterpriseChatView(enterpriseDesktop, (line) => runtime.note(line), () => mainWindow)
   app.once('before-quit', () => enterpriseChat?.dispose())
@@ -3841,7 +3877,10 @@ async function bootstrap(): Promise<void> {
   } else {
     await launchHarness()
   }
-  if (!developmentBuild) startUpdateManager()
+  if (!developmentBuild) startUpdateManager({
+    enterpriseAccount: enterpriseDesktop,
+    enterpriseBase: () => builtInEnterprisePlatformOrigin() ?? enterpriseDesktop?.snapshot().base
+  })
 }
 
 if (isDaemonLaunch(process.env, process.platform)) {

@@ -110,6 +110,14 @@ export function ComposerLoader({
   const gradientId = `bui-cl-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const clipRef = useRef<HTMLSpanElement>(null);
   const [box, setBox] = useState({ w: 640, h: 52 });
+  const [mounted, setMounted] = useState(active);
+  if (active && !mounted) setMounted(true);
+
+  useEffect(() => {
+    if (active) return;
+    const timer = window.setTimeout(() => setMounted(false), 460);
+    return () => window.clearTimeout(timer);
+  }, [active]);
 
   useEffect(() => {
     const el = clipRef.current;
@@ -176,10 +184,12 @@ export function ComposerLoader({
           // SVG-native blur, not CSS filter: WebKit (iOS Safari and every iPhone
           // browser) ignores CSS filters on individual SVG elements, which
           // rendered the whole light razor-sharp on phones.
-          filter={blur > 0 ? `url(#${gradientId}-b${String(blur).replace(".", "_")})` : undefined}
+          filter={mounted && blur > 0 ? `url(#${gradientId}-b${String(blur).replace(".", "_")})` : undefined}
           style={{
             opacity: opacity / copies,
-            animation: `bui-composer-loader-dash ${speed}s linear ${(phase * speed) / 100}s infinite ${direction} ${active ? "running" : "paused"}`,
+            animation: mounted
+              ? `bui-composer-loader-dash ${speed}s linear ${(phase * speed) / 100}s infinite ${direction} ${active ? "running" : "paused"}`
+              : "none",
           }}
         />
       );
@@ -238,7 +248,7 @@ export function ComposerLoader({
               <stop offset="70%" stopColor={c2} />
               <stop offset="100%" stopColor={c3} />
             </linearGradient>
-            {[14, 6, CRISP_BLUR].map(blurFilter)}
+            {mounted && [14, 6, CRISP_BLUR].map(blurFilter)}
           </defs>
           {/* wide bloom bleeding inward (outer half clipped by the pill) */}
           {bloom > 0 && stroke(bloom * 2, 14, bloomStrength, band * 0.9, bloom + 16)}

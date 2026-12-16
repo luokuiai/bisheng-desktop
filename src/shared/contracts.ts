@@ -25,6 +25,8 @@ export type UpdatePhase =
   | 'checking'
   | 'available'
   | 'external-download'
+  | 'downloading'
+  | 'downloaded'
   | 'up-to-date'
   | 'error'
   | 'unsupported'
@@ -33,6 +35,9 @@ export interface UpdateStatus {
   phase: UpdatePhase
   currentVersion: string
   availableVersion?: string
+  downloadMode?: 'in-app'
+  /** Actual updater download percentage; absent until the transfer reports progress. */
+  downloadPercent?: number
   message?: string
   manual: boolean
   source?: 'startup' | 'runtime' | 'manual'

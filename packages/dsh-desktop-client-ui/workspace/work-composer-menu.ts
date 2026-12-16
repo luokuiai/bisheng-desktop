@@ -59,10 +59,21 @@ export function observeWorkComposerMenu(card: HTMLElement): () => void {
   }
 
   const schedule = () => { if (!frame) frame = requestAnimationFrame(update) }
-  const mutations = new MutationObserver(schedule)
+  const recordAffectsMenu = (record: MutationRecord): boolean => {
+    if (record.type === 'attributes' || placed.size > 0) return true
+    for (const node of [...record.addedNodes, ...record.removedNodes]) {
+      if (node instanceof Element && (node.matches(menuSelector) || node.querySelector(menuSelector) !== null)) {
+        return true
+      }
+    }
+    return false
+  }
+  const mutations = new MutationObserver(records => {
+    if (records.some(recordAffectsMenu)) schedule()
+  })
   mutations.observe(card, {
     childList: true, subtree: true, attributes: true,
-    attributeFilter: ['aria-expanded', 'data-dsh-multiline', 'data-exiting']
+    attributeFilter: ['aria-expanded', 'data-dsh-multiline', 'data-exiting', 'data-trigger-menu']
   })
   const resize = new ResizeObserver(schedule)
   resize.observe(card)

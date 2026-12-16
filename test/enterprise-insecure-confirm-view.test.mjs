@@ -14,7 +14,7 @@ const source = await readFile(new URL('../packages/dsh-desktop-enterprise/client
 const settingsSource = await readFile(new URL('../packages/dsh-desktop-settings/client.js', import.meta.url), 'utf8')
 const localeSource = await readFile(new URL('../node_modules/@deepseek-ai/dsh-client-locale/lib/client.js', import.meta.url), 'utf8')
 const SERVICE = 'http://192.168.106.109:13001'
-const LOGIN_LINK = 'luokuiai://login?server=http%3A%2F%2F192.168.106.109%3A13001'
+const LOGIN_LINK = 'tantanai://login?server=http%3A%2F%2F192.168.106.109%3A13001'
 let cleanup
 
 afterEach(async () => {
@@ -51,6 +51,10 @@ async function mountEnterprise(initial, hooks = {}) {
   vi.stubGlobal('window', dom.window)
   vi.stubGlobal('document', dom.window.document)
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  if (hooks.lastBase) {
+    vi.stubGlobal('localStorage', dom.window.localStorage)
+    dom.window.localStorage.setItem('dshDesktopEnterprise.lastBase', hooks.lastBase)
+  }
   dom.window.open = () => null
   const capturedTimers = []
   if (hooks.captureTimers) {
@@ -107,7 +111,8 @@ async function mountEnterprise(initial, hooks = {}) {
     Date,
     AbortController,
     fetch,
-    CustomEvent: dom.window.CustomEvent
+    CustomEvent: dom.window.CustomEvent,
+    localStorage: dom.window.localStorage
   })
   const loadDependency = name => {
     if (name === 'react') return React
@@ -190,11 +195,12 @@ async function mountEnterprise(initial, hooks = {}) {
 it.each([false, true])('preserves trusted-source confirmation and logout with BoardUI enabled=%s', async board => {
   const controls = board ? {
     Button: ({ variant, size, ...props }) => React.createElement('button', { ...props, 'data-board-button': variant }),
-    Input: ({ label, onChange, ...props }) => React.createElement('label', null, label,
-      React.createElement('input', { ...props, 'data-board-input': '', onChange: event => onChange(event.target.value) }))
+    Input: ({ label, onChange, isDisabled, ...props }) => React.createElement('label', null, label,
+      React.createElement('input', { ...props, disabled: isDisabled, 'data-board-input': '', onChange: event => onChange(event.target.value) }))
   } : undefined
   const { text, click, requests, deliverLoginLink } = await mountEnterprise(idleAccount(), { controls })
   expect(document.querySelector('input[type="url"]').value).toBe(SERVICE)
+  expect(document.querySelector('input[type="url"]').disabled).toBe(false)
   expect(document.querySelector('input[type="url"]').hasAttribute('data-board-input')).toBe(board)
   const login = [...document.querySelectorAll('button')].find(item => item.textContent === '在浏览器中登录')
   expect(board ? login.dataset.boardButton : login.classList.contains('login')).toBe(board ? 'primary' : true)
@@ -229,6 +235,35 @@ it.each([false, true])('preserves trusted-source confirmation and logout with Bo
   await click('在浏览器中登录')
   expect(text()).toContain('确认为可信来源')
   expect(text()).toContain(SERVICE)
+})
+
+it('displays and submits the locked address ahead of the saved address', async () => {
+  const lastBase = 'https://previous.example.test'
+  const { click, requests } = await mountEnterprise({ ...idleAccount(), configuredBase: SERVICE }, { lastBase, language: 'en' })
+  const address = document.querySelector('input[type="url"]')
+  expect(address.value).toBe(SERVICE)
+  expect(address.disabled).toBe(true)
+  expect(localStorage.getItem('dshDesktopEnterprise.lastBase')).toBe(lastBase)
+  await click('Sign in in browser')
+  expect(requests.find(item => item.path === '/api/enterprise.base.inspect')?.body).toEqual({ base: SERVICE })
+})
+
+it('prefills an editable build origin for a fresh account and gives the saved manual address priority', async () => {
+  const defaultBase = 'https://platform.example.test'
+  const { document: page, requests, click } = await mountEnterprise({ ...idleAccount(), base: undefined, defaultBase })
+  const address = page.querySelector('input[type="url"]')
+  expect(address.value).toBe(defaultBase)
+  expect(address.disabled).toBe(false)
+  expect(page.defaultView.localStorage.getItem('dshDesktopEnterprise.lastBase')).toBeNull()
+  await click('在浏览器中登录')
+  expect(requests.find(item => item.path === '/api/enterprise.base.inspect')?.body).toEqual({ base: defaultBase })
+})
+
+it('restores a remembered manual address for editable builds', async () => {
+  const lastBase = 'https://chosen.example.test'
+  const { document: page } = await mountEnterprise({ ...idleAccount(), base: undefined, defaultBase: 'https://platform.example.test' }, { lastBase })
+  expect(page.querySelector('input[type="url"]').value).toBe(lastBase)
+  expect(page.querySelector('input[type="url"]').disabled).toBe(false)
 })
 
 it('ignores a same-origin login link while browser sign-in is already in progress', async () => {

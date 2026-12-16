@@ -272,3 +272,46 @@ it('hides a verified Bot workspace in classic grouped history and includes it in
   expect(f.host.textContent).toContain('Renamed team')
   expect(JSON.stringify(f.workspaces)).toBe(catalogBefore)
 })
+
+it.each(['workspace-tree', 'flat'])('skips fallback row construction and keeps AnimatedRows keys deduplicated when shared collection is active (%s)', async groupBy => {
+  const realJsx = await import('react/jsx-runtime')
+  const realReact = await import('react')
+  let sessionNodeElements = 0
+  let sharedRenders = 0
+  let latestRowKeys = []
+  const wrap = fn => (type, props, key) => {
+    if (typeof type === 'function' && type.name === 'SessionNodeItem') sessionNodeElements += 1
+    if (Array.isArray(props?.rowKeys)) latestRowKeys = [...props.rowKeys]
+    return fn(type, props, key)
+  }
+  let WrappedShared
+  const wrapCreateElement = (type, props, ...children) => {
+    if (typeof type === 'function' && type.name === 'SharedCollection') {
+      const Original = type
+      WrappedShared ||= propsArg => {
+        sharedRenders += 1
+        return Original(propsArg)
+      }
+      type = WrappedShared
+    }
+    return realReact.default.createElement(type, props, ...children)
+  }
+  const f = createSessionSearchFixture(workspaceSource, desktopSource, {
+    groupBy,
+    shared: true,
+    runtime: {
+      react: { ...realReact.default, createElement: wrapCreateElement },
+      'react/jsx-runtime': { ...realJsx, jsx: wrap(realJsx.jsx), jsxs: wrap(realJsx.jsxs) }
+    },
+    groupExpansion: { main: true },
+    workspaceItems: [{ workspaceId: 'main', title: 'Main workspace', path: '/fixture/main', sessionIds: ['one', 'two'] }]
+  })
+  fixture = f
+  await act(async () => f.mount())
+  await act(async () => f.mount())
+  expect(sharedRenders).toBeGreaterThanOrEqual(2)
+  expect(sessionNodeElements).toBe(sharedRenders * 2)
+  expect(new Set(latestRowKeys).size).toBe(latestRowKeys.length)
+  expect(f.host.querySelectorAll('[data-row-key="session:one"]')).toHaveLength(1)
+  expect(f.host.querySelectorAll('[data-row-key="session:two"]')).toHaveLength(1)
+})

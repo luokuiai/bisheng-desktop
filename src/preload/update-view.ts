@@ -3,13 +3,21 @@ import type { AvailableRelease, UpdateStatus } from '../shared/contracts'
 export type UpdateLocale = 'en' | 'zh'
 
 export function updateDownloadLabel(status: UpdateStatus, locale: UpdateLocale, busy = false): string {
-  if (busy) return locale === 'zh' ? '正在打开浏览器…' : 'Opening browser…'
+  if (busy) {
+    if (status.downloadMode === 'in-app') return locale === 'zh' ? '正在下载…' : 'Downloading…'
+    return locale === 'zh' ? '正在打开浏览器…' : 'Opening browser…'
+  }
   if (status.phase === 'external-download') return locale === 'zh' ? '重新下载' : 'Download again'
   return locale === 'zh' ? '更新' : 'Update'
 }
 
+export function updateInstallLabel(locale: UpdateLocale, busy: boolean): string {
+  if (busy) return locale === 'zh' ? '正在准备安装…' : 'Preparing installation…'
+  return locale === 'zh' ? '安装并重启' : 'Install and restart'
+}
+
 export function shouldShowUpdate(status: UpdateStatus, allowManualPresentation = true): boolean {
-  if (['available', 'external-download'].includes(status.phase)) return true
+  if (['available', 'external-download', 'downloading', 'downloaded'].includes(status.phase)) return true
   return allowManualPresentation && status.manual && ['checking', 'up-to-date', 'error', 'unsupported'].includes(status.phase)
 }
 
@@ -56,16 +64,28 @@ export function updateHeadline(status: UpdateStatus, locale: UpdateLocale): Upda
     case 'available':
       return {
         title: zh ? `检测到新版本 ${version}` : `New version ${version} available`,
-        description: zh
+        description: status.downloadMode === 'in-app'
+          ? (zh ? '点击“更新”后开始后台下载，下载完成后可安装并重启。' : 'Click “Update” to download in the background. Once it is ready, you can install and restart.')
+          : zh
           ? `${version} 已发布。点击“更新”将在浏览器中下载安装包。`
           : `${version} is available. Click “Update” to download the installer in your browser.`
+      }
+    case 'downloading':
+      return {
+        title: zh ? '正在下载更新' : 'Downloading update',
+        description: zh ? `正在后台下载 ${version}，你可以继续使用应用。` : `Downloading ${version} in the background. You can keep using the app.`
+      }
+    case 'downloaded':
+      return {
+        title: zh ? '更新已下载' : 'Update downloaded',
+        description: zh ? '请先保存工作。确认安装后，应用会退出、安装更新并重新打开。' : 'Save your work. When you confirm, the app will quit, install the update, and reopen.'
       }
     case 'external-download':
       return {
         title: zh ? '已打开浏览器下载' : 'Download opened in browser',
         description: zh
-          ? '请在浏览器中查看下载进度。下载完成后保存工作并退出 LUOKUI-AI，再打开安装包安装新版。'
-          : 'Check the download in your browser. When it finishes, save your work and quit LUOKUI-AI, then run the installer to update.'
+          ? '请在浏览器中查看下载进度。下载完成后保存工作并退出 TanTan-AI，再打开安装包安装新版。'
+          : 'Check the download in your browser. When it finishes, save your work and quit TanTan-AI, then run the installer to update.'
       }
     case 'up-to-date':
       return {
@@ -82,7 +102,9 @@ export function updateHeadline(status: UpdateStatus, locale: UpdateLocale): Upda
     case 'error':
       return {
         title: zh ? '更新失败' : 'Update failed',
-        description: zh ? '无法检查更新或打开下载链接。' : 'Unable to check for updates or open the download link.'
+        description: status.downloadMode === 'in-app'
+          ? (zh ? '无法检查或下载更新。' : 'Unable to check for or download the update.')
+          : (zh ? '无法检查更新或打开下载链接。' : 'Unable to check for updates or open the download link.')
       }
     case 'idle':
       return { title: '', description: '' }
@@ -99,15 +121,20 @@ export function updateMessage(status: UpdateStatus, locale: UpdateLocale): strin
     case 'available':
       return zh
         ? `发现新版本${version}，是否更新？`
-        : `LUOKUI-AI${version} is available. Update now?`
+        : `TanTan-AI${version} is available. Update now?`
     case 'external-download':
       return zh ? '已在浏览器中打开下载' : 'Download opened in your browser'
+    case 'downloading':
+    case 'downloaded':
+      return updateHeadline(status, locale).title
     case 'up-to-date':
-      return zh ? 'LUOKUI-AI 已是最新版本' : 'LUOKUI-AI is up to date'
+      return zh ? 'TanTan-AI 已是最新版本' : 'TanTan-AI is up to date'
     case 'unsupported':
       return zh ? '当前构建不支持在线更新。' : 'Online updates are unavailable in this build.'
     case 'error':
-      return zh ? '无法检查更新或打开下载链接' : 'Unable to check for updates or open the download link'
+      return status.downloadMode === 'in-app'
+        ? (zh ? '无法检查或下载更新' : 'Unable to check for or download the update')
+        : (zh ? '无法检查更新或打开下载链接' : 'Unable to check for updates or open the download link')
     case 'idle':
       return ''
   }

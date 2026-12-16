@@ -1,9 +1,13 @@
-/** 企业工具审批：图像生成画板会话免二次询问，普通会话仍询问，委派会话拒绝。 */
 import { expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import type { Agent } from '@deepseek-ai/dsh-agent'
+import { ToolCallId } from '@deepseek-ai/dsh-llm/brand'
+import { PermissionPresetService } from '@deepseek-ai/dsh-permission-presets'
+import { SessionId, SessionSeq, SessionStore } from '@deepseek-ai/dsh-session'
+import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
-import { ToolRuntime } from '@deepseek-ai/dsh-tools'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { defineTool, ToolRuntime } from '@deepseek-ai/dsh-tools'
+import { ApprovalService, setApprovalPolicy } from '@deepseek-ai/dsh-user-approval'
 // @ts-expect-error Enterprise runtime plugin is authored as JavaScript.
 import { applyWorkCapabilities } from '../packages/dsh-desktop-enterprise/work-capabilities.js'
 
@@ -11,18 +15,27 @@ const TOOL = 'mcp__bisheng__bisheng_tool_43'
 
 /** Load the enterprise capability layer with one fake enterprise tool and no broker. */
 async function createHarness(sessionId: string) {
-  const ctx = new Context(), forks: any[] = []
-  for (const plugin of [SystemPrompt, ToolRuntime]) { const fork = ctx.plugin(plugin as any, {}); await fork; forks.push(fork) }
-  const session = Session.create(SessionId(sessionId) as any)
-  const agent = { id: session.id, session }
-  const approval = vi.fn(async (_request: any) => 'allowed-once')
-  ctx.provide('approval', { request: approval } as any)
-  const fork = ctx.plugin({
-    inject: ['tools'],
+  const ctx = new Context()
+  await ctx.plugin(SessionStore)
+  await ctx.plugin(SessionProjectionRegistry)
+  await ctx.plugin(SystemPrompt)
+  await ctx.plugin(ToolRuntime)
+  await ctx.plugin(ApprovalService)
+  ctx.provide('shell', { sandboxMode: 'workspace-write' })
+  await ctx.plugin(PermissionPresetService)
+
+  const session = ctx.sessions.create(SessionId(sessionId))
+  session.append('turn/start', { turn: 1 })
+  const approval = vi.fn<(request: { toolName: string }) => Promise<'allowed-once'>>(async () => 'allowed-once')
+  ctx.on('approval/request', approval)
+  const execute = vi.fn(async () => 'generated')
+  await ctx.plugin({
+    inject: ['tools', 'sessions'],
     apply(scoped: Context) {
       applyWorkCapabilities({
         tools: scoped.tools,
-        sessions: { get: (id: string) => (id === session.id ? session : undefined) },
+        sessions: scoped.sessions,
+        reflect: scoped.reflect,
         connection: { fetch: { register: () => () => {} } },
         on: scoped.on.bind(scoped),
         effect: scoped.effect.bind(scoped),
@@ -32,28 +45,24 @@ async function createHarness(sessionId: string) {
         refreshState: async () => {},
         request: async () => { throw new Error('no broker in this test') }
       })
-      scoped.tools.register({
+      scoped.tools.register(defineTool({
         name: TOOL,
         description: 'fake enterprise image tool',
-        parameters: { type: 'object', properties: { prompt: { type: 'string' } }, required: ['prompt'] },
+        parameters: { prompt: { type: 'string', required: true } },
         output: {
-          schema: { type: 'object', properties: { content: { type: 'array', items: {} } }, required: ['content'], additionalProperties: false },
-          render: (_args: unknown, value: any) => value.content
+          schema: { type: 'string' },
+          render: (_args, value) => [{ type: 'text', text: value }]
         },
-        execute: async () => ({ content: [{ type: 'text', text: 'generated' }] })
-      } as any)
+        execute
+      }))
     }
   })
-  await fork
-  forks.push(fork)
-  const call = (caller = agent) => ctx.tools.execute({
-    name: TOOL, arguments: { prompt: 'a guitar' }, callId: 'call-1' as any,
-    signal: new AbortController().signal, agent: caller as any
+  let callCount = 0
+  const call = (caller = session) => ctx.tools.execute({
+    name: TOOL, arguments: { prompt: 'a guitar' }, callId: ToolCallId(`call-${++callCount}`),
+    signal: new AbortController().signal, agent: { id: caller.id, session: caller, ctx } as Agent
   })
-  return {
-    approval, call,
-    dispose: async () => { for (const disposed of forks.reverse()) await disposed.dispose() }
-  }
+  return { ctx, session, approval, execute, call, dispose: () => ctx.fiber.dispose() }
 }
 
 it('skips the enterprise approval for an image board session', async () => {
@@ -78,8 +87,44 @@ it('keeps asking for an enterprise tool in an ordinary session', async () => {
 it('still denies a delegated session without asking', async () => {
   const harness = await createHarness('enterprise-main')
   try {
-    const result = await harness.call({ id: 'child', session: { id: 'child', header: { delegationDepth: 1 } } } as any)
+    const child = harness.ctx.sessions.create(SessionId('child'), { meta: { delegationDepth: 1 } })
+    harness.ctx.permissionPresets.set(child, 'danger-full-access')
+    expect(harness.ctx.permissionPresets.current(child)).toBe('danger-full-access')
+    const result = await harness.call(child)
     expect(result.isError).toBe(true)
     expect(harness.approval).not.toHaveBeenCalled()
+    expect(harness.execute).not.toHaveBeenCalled()
+  } finally { await harness.dispose() }
+})
+
+it('executes directly in Full Access and asks again when the preset changes back', async () => {
+  const harness = await createHarness('enterprise-main')
+  try {
+    harness.ctx.permissionPresets.set(harness.session, 'danger-full-access')
+    expect(harness.ctx.permissionPresets.current(harness.session)).toBe('danger-full-access')
+    const direct = await harness.call()
+    expect(direct.isError, JSON.stringify(direct)).toBe(false)
+    expect(harness.execute).toHaveBeenCalledOnce()
+    expect(harness.approval).not.toHaveBeenCalled()
+    const eventTypes = Array.from({ length: harness.session.seq }, (_, index) =>
+      harness.session.eventAt(SessionSeq(index))?.type)
+    expect(eventTypes).not.toContain('approval/asked')
+
+    harness.ctx.permissionPresets.set(harness.session, 'workspace-write')
+    const confirmed = await harness.call()
+    expect(confirmed.isError, JSON.stringify(confirmed)).toBe(false)
+    expect(harness.execute).toHaveBeenCalledTimes(2)
+    expect(harness.approval).toHaveBeenCalledOnce()
+  } finally { await harness.dispose() }
+})
+
+it('does not grant direct execution for a custom session with prompts disabled', async () => {
+  const harness = await createHarness('enterprise-main')
+  try {
+    setApprovalPolicy(harness.session, 'never')
+    expect(harness.ctx.permissionPresets.current(harness.session)).toBe('custom')
+    expect((await harness.call()).isError).toBe(true)
+    expect(harness.approval).not.toHaveBeenCalled()
+    expect(harness.execute).not.toHaveBeenCalled()
   } finally { await harness.dispose() }
 })
