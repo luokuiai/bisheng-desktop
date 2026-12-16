@@ -3,6 +3,7 @@ import { APP_ICON_STYLES, createAppIcon, mountAppIconTheme } from './app-icon'
 import { renderSafeModeBannerLocale, type SafeModeBannerElements } from './safe-mode-locale'
 import { placeSafeModeBanner, workspaceSafeModeSeat } from './safe-mode-sidebar'
 import type { EnterpriseChatPresentation, EnterpriseChatViewState } from '../shared/enterprise-chat-view'
+import { ENTERPRISE_MARKET_SETTINGS_CHANNEL, SETTINGS_PLUGIN_CATALOG_CHANGED, type EnterpriseMarketSettingsAction } from '../shared/enterprise-market-settings'
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import type { UpdateStatus } from '../shared/contracts'
 import { setupDesktopStoragePersistence } from './desktop-storage'
@@ -673,12 +674,15 @@ contextBridge.exposeInMainWorld('dshEnterpriseChat', Object.freeze({
     return () => ipcRenderer.removeListener('enterprise-chat:tools-changed', receive)
   },
   focusSettings: (): Promise<void> => ipcRenderer.invoke('enterprise-chat:focus-settings'),
-  present: (value: EnterpriseChatPresentation): Promise<EnterpriseChatViewState> => ipcRenderer.invoke('enterprise-chat:present', value),
-  onExpandWorkspaceNavigation: (listener: () => void): (() => void) => {
+  changeMarketPlugin: (input: EnterpriseMarketSettingsAction) =>
+    ipcRenderer.invoke(ENTERPRISE_MARKET_SETTINGS_CHANNEL, input),
+  onPluginCatalogChanged: (listener: () => void): (() => void) => {
+    if (typeof listener !== 'function') throw new TypeError('Plugin catalog listener must be a function.')
     const receive = (): void => listener()
-    ipcRenderer.on('enterprise-chat:expand-workspace-navigation', receive)
-    return () => ipcRenderer.removeListener('enterprise-chat:expand-workspace-navigation', receive)
+    ipcRenderer.on(SETTINGS_PLUGIN_CATALOG_CHANGED, receive)
+    return () => { ipcRenderer.removeListener(SETTINGS_PLUGIN_CATALOG_CHANGED, receive) }
   },
+  present: (value: EnterpriseChatPresentation): Promise<EnterpriseChatViewState> => ipcRenderer.invoke('enterprise-chat:present', value),
   state: (): Promise<EnterpriseChatViewState> => ipcRenderer.invoke('enterprise-chat:state'),
   retry: (): Promise<void> => ipcRenderer.invoke('enterprise-chat:retry'),
   closeHostedApp: (restoreFocus?: boolean): Promise<void> => ipcRenderer.invoke('enterprise-chat:close-hosted-app', restoreFocus),
@@ -687,6 +691,17 @@ contextBridge.exposeInMainWorld('dshEnterpriseChat', Object.freeze({
   profile: (): Promise<import('../shared/enterprise-profile').EnterpriseProfile | null> => ipcRenderer.invoke('enterprise-chat:profile'),
   history: (page: number) => ipcRenderer.invoke('enterprise-chat:history', page),
   openPage: (id: string): Promise<void> => ipcRenderer.invoke('enterprise-chat:open-page', id),
+  onOpenWork: (listener: (request: { prompt: string; send: boolean }) => void): (() => void) => {
+    if (typeof listener !== 'function') throw new TypeError('Work request listener must be a function.')
+    const receive = (_event: Electron.IpcRendererEvent, value: unknown): void => {
+      if (!value || typeof value !== 'object') return
+      const request = value as Record<string, unknown>
+      if (typeof request.prompt !== 'string' || typeof request.send !== 'boolean') return
+      listener({ prompt: request.prompt, send: request.send })
+    }
+    ipcRenderer.on('enterprise-chat:open-work', receive)
+    return () => ipcRenderer.removeListener('enterprise-chat:open-work', receive)
+  },
   open: (id: string): Promise<void> => ipcRenderer.invoke('enterprise-chat:open', id),
   remove: (id: string, epoch: number): Promise<{ epoch: number }> => ipcRenderer.invoke('enterprise-chat:remove', id, epoch),
   subscribe: (listener: (state: EnterpriseChatViewState) => void): (() => void) => {

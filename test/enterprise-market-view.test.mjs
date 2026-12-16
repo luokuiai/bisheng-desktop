@@ -13,7 +13,7 @@ const localeSource = await readFile(new URL('../node_modules/@deepseek-ai/dsh-cl
 let cleanup
 afterEach(async () => { await cleanup?.(); vi.unstubAllGlobals() })
 
-async function mountMarket({ action, update = false, holdRefresh = false, plugins, installReady = true, catalogFailure, controls } = {}) {
+async function mountMarket({ action, update = false, holdRefresh = false, plugins, installReady = true, catalogFailure, controls, bridge = true } = {}) {
   const dom = new JSDOM('<html lang="zh-CN"><div id="root"></div></html>', { url: 'http://localhost/' })
   vi.stubGlobal('window', dom.window)
   vi.stubGlobal('document', dom.window.document)
@@ -28,20 +28,29 @@ async function mountMarket({ action, update = false, holdRefresh = false, plugin
   let catalogReads = 0
   if (installed) installedById.set(plugin.id, { plugin_id: plugin.id, version_id: update ? 'd'.repeat(32) : plugin.current_version_id, version: update ? '0.9.0' : '1.0.0', enabled })
   const catalogPlugins = plugins ?? [plugin, other]
-  const snapshot = () => ({ ...account, tenant: { id: '1', name: company }, target: 'darwin-arm64', desktopVersion: '0.1.1', installReady, data: catalogPlugins, total: catalogPlugins.length, installed: structuredClone([...installedById.values()]) })
+  const snapshot = () => ({ ...account, accountKey: 'market-account', tenant: { id: '1', name: company }, target: 'darwin-arm64', desktopVersion: '0.1.1', installReady, data: catalogPlugins, total: catalogPlugins.length, installed: structuredClone([...installedById.values()]) })
   const requests = []
+  const changes = []
+  let pluginCatalogChanged
+  if (bridge) dom.window.dshEnterpriseChat = {
+    onPluginCatalogChanged(listener) {
+      pluginCatalogChanged = listener
+      return () => { pluginCatalogChanged = undefined }
+    },
+    async changeMarketPlugin(input) {
+      changes.push(input)
+      const outcome = action && await new Promise(resolve => pendingActions.set(input.id, resolve))
+      if (outcome === null) return null
+      if (outcome) throw new Error(outcome)
+      if (input.action === 'uninstall') installedById.delete(input.id)
+      else installedById.set(input.id, { plugin_id: input.id, version_id: plugin.current_version_id, version: '1.0.0', enabled: input.action !== 'disable' })
+      return snapshot()
+    }
+  }
   const fetch = async (path, options) => {
     requests.push({ path, body: options?.body && JSON.parse(options.body) })
     if (path === '/api/enterprise.state') return { ok: true, json: async () => structuredClone(account) }
-    if (path === '/api/enterprise.market.action') {
-      const input = JSON.parse(options.body)
-      const error = action && await new Promise(resolve => pendingActions.set(input.plugin_id, resolve))
-      if (error) return { ok: false, json: async () => ({ error }) }
-      if (input.action === 'uninstall') installedById.delete(input.plugin_id)
-      else installedById.set(input.plugin_id, { plugin_id: input.plugin_id, version_id: plugin.current_version_id, version: '1.0.0', enabled: input.action !== 'disable' })
-      const result = snapshot()
-      return { ok: true, json: async () => result }
-    }
+    if (path === '/api/enterprise.market.action') throw new Error('Settings must use the confirmation bridge')
     if (String(path).startsWith('/api/enterprise.market.catalog') && catalogFailure) {
       return { ok: false, json: async () => catalogFailure }
     }
@@ -73,20 +82,36 @@ async function mountMarket({ action, update = false, holdRefresh = false, plugin
     await act(async () => button.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })))
   }
   return {
-    text, click, requests, plugin, rename: name => { company = name },
+    text, click, requests, changes, plugin, rename: name => { company = name },
     card,
     setRuntimeError: error => { installedById.set(plugin.id, { ...installedById.get(plugin.id), error }) },
     syncRuntime: async () => { await act(async () => dom.window.dispatchEvent(new dom.window.Event('focus'))) },
+    installFromWorkspace: async () => {
+      installedById.set(plugin.id, { plugin_id: plugin.id, version_id: plugin.current_version_id, version: '1.0.0', enabled: true })
+      await act(async () => pluginCatalogChanged())
+    },
+    finishLatestRefresh: async () => { await act(async () => pendingCatalogs.pop()()) },
     finish: async (error, name = 'JSON 格式化') => { await act(async () => pendingActions.get(name === other.display_name ? other.id : plugin.id)(error)) },
     finishRefresh: async () => { await act(async () => pendingCatalogs.splice(0).forEach(resolve => resolve())) }
   }
 }
 
+it('refreshes settings after a workspace install and ignores a superseded catalog response', async () => {
+  const { card, changes, click, finishRefresh, finishLatestRefresh, installFromWorkspace } = await mountMarket({ holdRefresh: true })
+  await click('刷新')
+  await installFromWorkspace()
+  await finishLatestRefresh()
+  expect(card('JSON 格式化').textContent).toContain('已安装')
+  await finishRefresh()
+  expect(card('JSON 格式化').textContent).toContain('已安装')
+  expect(changes).toHaveLength(0)
+})
+
 it.each([false, true])('refreshes the catalog and installs plugins with BoardUI enabled=%s', async board => {
   const controls = board ? {
     Button: ({ variant, ...props }) => React.createElement('button', { ...props, 'data-board-button': variant ?? 'secondary' })
   } : undefined
-  const { text, click, requests, plugin, rename } = await mountMarket({ controls })
+  const { text, click, changes, plugin, rename } = await mountMarket({ controls })
   expect(text()).toContain('Current company')
   expect(text()).toContain('安装企业提供的插件，供当前企业账号使用。')
   expect(text()).not.toContain('企业市场暂未就绪，可联系管理员完成配置。')
@@ -98,7 +123,7 @@ it.each([false, true])('refreshes the catalog and installs plugins with BoardUI 
   expect(text()).not.toContain('Current company')
   expect(Boolean(document.querySelector('button[data-board-button="primary"]'))).toBe(board)
   await click('安装')
-  expect(requests.find(item => item.path === '/api/enterprise.market.action').body).toEqual({ action: 'install', plugin_id: plugin.id, version_id: plugin.current_version_id })
+  expect(changes).toEqual([{ action: 'install', id: plugin.id, expectedAccountKey: 'market-account', versionId: plugin.current_version_id }])
   expect(text()).toContain('已安装')
   expect(text()).toContain('停用')
   expect(text()).toContain('卸载')
@@ -140,7 +165,7 @@ it.each([
   { action: 'disable', label: '停用', pending: '停用中…', complete: '已停用' },
   { action: 'uninstall', label: '卸载', pending: '卸载中…', complete: '安装' }
 ])('keeps $label progress on the selected plugin until the operation completes', async options => {
-  const { card, click, finish, requests } = await mountMarket(options)
+  const { card, click, finish, changes } = await mountMarket(options)
   await click(options.label)
   const selected = card('JSON 格式化')
   const other = card('URL 编码').querySelector('button')
@@ -150,7 +175,7 @@ it.each([
   expect([...document.querySelectorAll('button[aria-busy="true"]')]).toHaveLength(1)
   // Duplicate clicks remain blocked for the plugin already being changed.
   await act(async () => selected.querySelector('button[aria-busy="true"]').click())
-  expect(requests.filter(item => item.path === '/api/enterprise.market.action')).toHaveLength(1)
+  expect(changes).toHaveLength(1)
   await finish()
   expect(card('JSON 格式化').textContent).toContain(options.complete)
   expect(card('URL 编码').querySelector('button').textContent).toBe('安装')
@@ -172,6 +197,24 @@ it('clears only the failed operation and restores the install controls for retry
   expect(document.querySelectorAll('button[aria-busy="true"]')).toHaveLength(0)
 })
 
+it('preserves the installed plugin when the Desktop confirmation is cancelled', async () => {
+  const { card, click, finish, changes, requests } = await mountMarket({ action: 'uninstall' })
+  await click('卸载')
+  expect(changes).toHaveLength(1)
+  await finish(null)
+  expect(card('JSON 格式化').textContent).toContain('已安装')
+  expect(card('JSON 格式化').querySelector('[role="alert"]')).toBeNull()
+  expect(document.querySelector('[aria-busy="true"]')).toBeNull()
+  expect(requests.some(item => item.path === '/api/enterprise.market.action')).toBe(false)
+})
+
+it('does not fall back to a direct write when the Desktop bridge is unavailable', async () => {
+  const { card, click, requests } = await mountMarket({ action: 'uninstall', bridge: false })
+  await click('卸载')
+  expect(card('JSON 格式化').querySelector('[role="alert"]')).not.toBeNull()
+  expect(card('JSON 格式化').textContent).toContain('已安装')
+  expect(requests.some(item => item.path === '/api/enterprise.market.action')).toBe(false)
+})
 
 it('removes a recovered runtime error without reinstalling or toggling the plugin', async () => {
   const { card, setRuntimeError, syncRuntime, requests } = await mountMarket({ action: 'disable' })
@@ -196,11 +239,11 @@ it('removes the failed request notice after a successful retry', async () => {
 })
 
 it('lets another plugin start and finish independently while the first operation is pending', async () => {
-  const { card, click, finish, requests } = await mountMarket({ action: 'install' })
+  const { card, click, finish, requests, changes } = await mountMarket({ action: 'install' })
   await click('安装', 'JSON 格式化')
   expect(card('URL 编码').querySelector('button').disabled).toBe(false)
   await click('安装', 'URL 编码')
-  expect(requests.filter(item => item.path === '/api/enterprise.market.action')).toHaveLength(2)
+  expect(changes).toHaveLength(2)
   expect(document.querySelectorAll('button[aria-busy="true"]')).toHaveLength(2)
   await finish(undefined, 'URL 编码')
   expect(card('URL 编码').textContent).toContain('已安装')

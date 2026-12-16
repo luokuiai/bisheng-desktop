@@ -21,6 +21,16 @@ html[data-bisheng-surface="desktop"][data-dsh-page="knowledge"] .dsh-web-chat :h
 html[data-bisheng-surface="desktop"][data-dsh-page="knowledge"] .dsh-web-chat :has(> [class*="min(1000px,"]) {
   scrollbar-gutter: auto !important;
 }
+/* The desktop host now draws the rounded module canvas around the native
+   view, so knowledge drops its page-level duplicate frame. */
+html[data-bisheng-surface="desktop"][data-dsh-page="knowledge"] .dsh-web-chat .dshLuokuiChatControl.luokui-catalog {
+  background: transparent !important;
+}
+html[data-bisheng-surface="desktop"][data-dsh-page="knowledge"] .dsh-web-chat .dshLuokuiChatControl.luokui-catalog > div[class~="rounded-2xl"][class~="border"][class~="my-2"] {
+  margin-block: 0 !important;
+  border-width: 0 !important;
+  border-radius: 0 !important;
+}
 html[data-bisheng-surface="desktop"] .luokui-app-catalog-width {
   --luokui-catalog-gutter: var(--dsh-module-gutter);
   padding-inline: var(--dsh-module-gutter);
@@ -238,9 +248,7 @@ html[data-bisheng-surface="desktop"] {
   --dsh-module-caption-height: 40px;
 }
 .dsh-chat-surface .dsh-chat-header { -webkit-app-region: drag; }
-/* The channel title shares the caption row with the sidebar toggle. The page
-   header keeps its Back button in the first track, and both centre on the
-   compact 40px row. */
+/* Keep the channel title and Back button centered in the module header. */
 html[data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat .space-y-4:has(
   > :first-child > .relative > ${CHANNEL_SWITCHER} > .shrink-0.gap-3:last-child
 ) { grid-template-rows: var(--dsh-module-caption-height, 40px) auto; }
@@ -251,13 +259,6 @@ html[data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat .spa
 /* Embedded modules paint the caption themselves. The strip has no pointer
    overlay, while their own controls carve out native click regions. */
 #dsh-module-caption-drag { display: none; }
-/* The in-page Back control follows the collapsed rail toggle, then the title.
-   This carries one more attribute than the content-edge rule above, so it wins
-   without changing the expanded layout. */
-html[data-dsh-module-navigation-toggle][data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat .space-y-4.pt-5:has(
-  > :first-child > .relative > ${CHANNEL_SWITCHER} > div > span${CHANNEL_TITLE_CLASSES},
-  > :first-child > .relative > h1${CHANNEL_TITLE_CLASSES}
-) > :first-child > .relative > button.size-8 { margin-inline-start: 48px; }
 html[data-bisheng-surface="desktop"][data-dsh-page]:not([data-dsh-page="settings"]):not(:has(dialog[open], [aria-modal="true"])) #dsh-module-caption-drag {
   display: block;
   position: fixed;
@@ -270,27 +271,6 @@ html[data-bisheng-surface="desktop"][data-dsh-page] #root :is(
   button, a[href], input, textarea, select, [role="button"], [role="link"], [role="tab"], [role="menuitem"],
   [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])
 ) { -webkit-app-region: no-drag; }
-#dsh-module-navigation-toggle { display: none; }
-html[data-bisheng-surface="desktop"][data-dsh-page]:not([data-dsh-page="settings"]):not(:has(dialog[open], [aria-modal="true"])) #dsh-module-navigation-toggle:not([hidden]) {
-  position: fixed;
-  inset: 5px auto auto 10px;
-  z-index: 10;
-  display: grid;
-  place-items: center;
-  inline-size: 30px;
-  block-size: 29px;
-  border: 0;
-  border-radius: 7px;
-  padding: 0;
-  background: transparent;
-  color: rgb(var(--text-2));
-  cursor: pointer;
-  -webkit-app-region: no-drag;
-}
-#dsh-module-navigation-toggle:hover { background: rgb(var(--fill-2)); }
-html:has(> body > #dsh-module-navigation-toggle:not([hidden])) .dsh-web-chat :is(
-  header:has(> [data-module-home-title]), .luokui-app-catalog-heading
-) { padding-inline-start: max(var(--dsh-module-gutter), 48px); }
 html[data-bisheng-surface="desktop"] .dsh-web-chat :has(> header > [data-module-home-title]) {
   padding-block-start: 0;
 }

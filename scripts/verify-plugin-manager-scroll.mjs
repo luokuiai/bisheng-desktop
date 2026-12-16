@@ -107,7 +107,7 @@ try {
     body { --dsh-workspace-bar:48px; --dsh-workspace-nav-width:72px; --dsh-module-gutter:18px }
     ${hostStyle[1]}
     ${styles.join('\n')}
-  </style></head><body data-dsh-desktop-ui="dsh" data-dsh-workspace-scene="workspace" data-dsh-workspace-nav-density="compact"><div id="root" class="dshWorkContent"></div><script src="renderer.js"></script></body></html>`)
+  </style></head><body data-dsh-desktop-ui="dsh" data-dsh-workspace-scene="workspace"><div id="root" class="dshWorkContent"></div><script src="renderer.js"></script></body></html>`)
   const entry = join(temporary, 'main.cjs')
   await writeFile(entry, `
     const assert = require('node:assert/strict')

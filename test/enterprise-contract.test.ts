@@ -14,6 +14,8 @@ import {
 } from '../packages/dsh-desktop-enterprise/contract.js'
 import { apply as applyEnterprise } from '../packages/dsh-desktop-enterprise/index.js'
 import { createMockEnterpriseServer } from '../scripts/mock-bisheng-enterprise.mjs'
+import { parseEnterpriseNavigation } from '../src/shared/enterprise-chat-view'
+import { parseWebSession } from '../src/main/enterprise/web-session'
 
 let service: ReturnType<typeof createMockEnterpriseServer> | undefined
 
@@ -76,6 +78,41 @@ async function issueSession(origin: string) {
 }
 
 describe('third-party capability parsing', () => {
+  it('accepts the enterprise plugin route and its home grant placeholder only', () => {
+    const entry = { id: 'plugins', path: '/plugins', label: 'Plugins', active: true, primary: true }
+    expect(parseEnterpriseNavigation({ entries: [entry] }).entries).toEqual([entry])
+    expect(parseEnterpriseNavigation({
+      entries: [{ ...entry, path: '/menu-unavailable?plugin=home' }]
+    }).entries[0]?.path).toBe('/menu-unavailable?plugin=home')
+    for (const path of ['/plugins/other', '/plugins?redirect=1', '/menu-unavailable?plugin=apps']) {
+      expect(() => parseEnterpriseNavigation({ entries: [{ ...entry, path }] })).toThrow('Invalid enterprise entry')
+    }
+  })
+
+  it('serves the authenticated workspace fixture with all enterprise navigation entries', async () => {
+    service = createMockEnterpriseServer({ port: 0 })
+    const origin = await service.listen()
+    expect((await fetch(`${origin}/workspace/`)).status).toBe(401)
+    expect((await postJson(`${origin}/api/v1/dsh/web-session`, {})).status).toBe(401)
+    const { raw } = await issueSession(origin)
+    const headers = { authorization: `Bearer ${parseToken(raw, origin, Date.now()).access_token}` }
+    const exchange = await postJson(`${origin}/api/v1/dsh/web-session`, {}, headers)
+    expect(exchange.status).toBe(200)
+    const web = parseWebSession(await exchange.json(), origin, 'fixture')
+    const request = { headers: { cookie: `${web.cookieName}=${web.cookie}` } }
+    const response = await fetch(`${origin}/workspace/?embed=dsh`, request)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('text/html; charset=utf-8')
+    const html = await response.text()
+    const payload = /reportNavigation\((\{[^\n]+\})\)/u.exec(html)?.[1] ?? ''
+    const entries = parseEnterpriseNavigation(JSON.parse(payload)).entries
+    expect(entries.map(entry => entry.id)).toEqual(['capabilities', 'knowledge', 'channel', 'apps', 'skills', 'square'])
+    expect(entries.find(entry => entry.id === 'channel')?.unread).toBe(true)
+    expect((await fetch(`${origin}/workspace/c/new`, request)).status).toBe(200)
+    expect((await postJson(`${origin}/api/v1/dsh/logout`, {}, headers)).status).toBe(204)
+    expect((await fetch(`${origin}/workspace/`, request)).status).toBe(401)
+  })
+
   it('treats missing and non-boolean switches as closed without throwing', () => {
     expect(parseThirdPartyPolicy(undefined)).toMatchObject({
       allowThirdPartyPlugins: false,

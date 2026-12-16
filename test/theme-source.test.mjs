@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ThemeRuntime } from '../packages/dsh-client-ui-source/ui-theme/src/client/index'
 import { installThemeStyles } from '../packages/dsh-client-ui-source/ui-theme/src/client/styles'
+import { accentRampFor } from '../packages/dsh-client-ui-source/ui-theme/src/accent-settings'
 
 // Runtime/state tests do not render the settings rows. Actual primitive
 // rendering is covered by the shipped-frontend tests and Electron matrix.
@@ -52,6 +53,24 @@ it('composes override layers for both palettes and does not let an old disposer 
   expect(() => theme.overrideTokens('invalid', { '--dsw-alias-bg-base': 'single-color' })).toThrow('bare string')
   replacement()
   expect(theme.getTheme().active.tokens['--dsw-alias-bg-base']).toBeUndefined()
+})
+it('projects the configured accent into both palettes from the first snapshot', () => {
+  const theme = new ThemeRuntime(ctx, host)
+  const accent = () => theme.getTheme().active.tokens['--dsw-alias-state-business-primary']
+  expect(accent()).toBe(accentRampFor('deep-teal')[600])
+  value = { preference: 'dark', accent: '#168470', fontSize: 14, codeFontSize: 14, terminalFontSize: 14,
+    textFontFamily: '', codeFontFamily: '', terminalFontFamily: '' }
+  adopt()
+  expect(accent()).toBe(accentRampFor('#168470')[400])
+})
+it('writes the accent from Appearance and updates selection colors before the host echo', () => {
+  const theme = new ThemeRuntime(ctx, host)
+  theme.setAccent('orange')
+  expect(host.set).toHaveBeenCalledExactlyOnceWith('accent', 'orange')
+  expect(theme.getTheme().accent).toBe('orange')
+  expect(theme.getTheme().active.tokens['--dsw-alias-link']).toBe(accentRampFor('orange')[700])
+  theme.setTheme('dark')
+  expect(theme.getTheme().active.tokens['--dsw-alias-link']).toBe(accentRampFor('orange')[300])
 })
 it('restores a valid preference when a registered active theme is removed', () => {
   const theme = new ThemeRuntime(ctx, host)

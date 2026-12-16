@@ -76,6 +76,9 @@ export function requireManagedSuccess(result) {
 
 export async function performMarketAction(manager, source, market, input) {
   if (!manager) throw new Error('Plugin Manager is unavailable.')
+  if (input.expectedAccountKey !== undefined && input.expectedAccountKey !== market.state().accountKey) {
+    throw new Error('Enterprise account changed.')
+  }
   // Configuration belongs to the enterprise instance, not the shared Profile.
   if (input.action === 'configure') return market.act(input)
   if (!['install', 'enable', 'disable', 'uninstall'].includes(input.action)) throw new Error('Unknown plugin operation.')

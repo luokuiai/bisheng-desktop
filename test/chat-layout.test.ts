@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest'
-import { CHAT_LAYOUT_CSS } from '../src/main/enterprise/chat-layout'
+import { CHAT_LAYOUT_CSS, chatLayoutCss } from '../src/main/enterprise/chat-layout'
 
 afterEach(() => { document.head.replaceChildren(); document.body.replaceChildren() })
 
@@ -19,4 +19,12 @@ it('removes the desktop Chat section row and its reserved height without changin
   expect(getComputedStyle(header).gridTemplateRows).toBe('30px')
   expect(getComputedStyle(document.querySelector('#work [role=tablist]')!).display).not.toBe('none')
   expect(getComputedStyle(document.querySelector('article')!).display).not.toBe('none')
+})
+
+it('drops the knowledge page frame when the desktop host owns the module canvas', () => {
+  const css = chatLayoutCss('win32')
+  expect(css).toContain('html[data-bisheng-surface="desktop"][data-dsh-page="knowledge"] .dsh-web-chat .dshLuokuiChatControl.luokui-catalog {\n  background: transparent !important;\n}')
+  expect(css).toContain('margin-block: 0 !important;')
+  expect(css).toContain('border-width: 0 !important;')
+  expect(css).toContain('border-radius: 0 !important;')
 })

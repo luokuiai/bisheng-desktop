@@ -24,21 +24,16 @@ main({
     assert.equal(await work.count(), 1)
     assert.equal(await page.locator('.pI_x6G_frame').count(), 1)
     await page.evaluate(() => { window.__dshLayoutReviewNode = document.querySelector('#dsh-panel-work') })
-    const toggle = page.locator('[data-workspace-sidebar-toggle]').first()
-    await toggle.waitFor()
-    record.extraShots = []
-    record.sidebarStates = []
-    for (let index = 0; index < 2; index++) {
-      const before = await toggle.getAttribute('aria-expanded')
-      await toggle.click()
-      await page.waitForFunction(value => document.querySelector('[data-workspace-sidebar-toggle]')?.getAttribute('aria-expanded') !== value, before)
-      record.sidebarStates.push(await toggle.getAttribute('aria-expanded'))
-      await geometry(toggle)
-      record.frame = await geometry(page.locator('.pI_x6G_frame'))
-      const path = `shots/layout-work-${index}-${theme}-${width}.png`
-      await page.screenshot({ path: join(output, path), animations: 'disabled' })
-      record.extraShots.push({ label: `Work sidebar ${record.sidebarStates.at(-1)}`, path })
-    }
+    const rail = page.locator('.dshWorkspaceRail')
+    assert.equal(await rail.count(), 1)
+    assert.equal(await page.locator('[data-workspace-sidebar-toggle]').count(), 0)
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Backslash' : 'Control+Backslash')
+    assert.equal(await rail.evaluate(element => getComputedStyle(element).inlineSize), '60px')
+    record.navigation = await geometry(rail)
+    record.frame = await geometry(page.locator('.pI_x6G_frame'))
+    const path = `shots/layout-fixed-rail-${theme}-${width}.png`
+    await page.screenshot({ path: join(output, path), animations: 'disabled' })
+    record.extraShots = [{ label: 'Fixed workspace navigation', path }]
     await page.getByRole('button', { name: '插件', exact: true }).first().click()
     await page.locator('[data-plugin-panel]').waitFor()
     await chat.click()

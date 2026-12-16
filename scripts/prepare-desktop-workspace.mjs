@@ -15,56 +15,55 @@ const frontend = path.join(root, 'node_modules/@deepseek-ai/dsh-web-frontend/dis
 const pageScopes = '(.dshWorkspacePages, .dshWorkspacePortal, [data-workspace-right-sidebar-slot])'
 const require = createRequire(import.meta.url)
 
-function adaptRootSelectors(sheet) {
+function adaptRootSelectors(sheet, documentResetExclusion = '.dshSettingsControl') {
   // Harness owns the document. Resets, dark palettes and themed images must
   // match at each scoped page or portal root when the document changes theme.
   sheet.walkRules(rule => {
     rule.selectors = rule.selectors.map(selector => {
-      const pageRoot = /^(?:html|body)(?=[\s.:[>]|$)/u.test(selector)
+      const pageRoot = /^(?:html|body|:host)(?=[\s.:[>]|$)/u.test(selector)
       const scoped = selector
-        .replace(/:root\b|(?<![\w.#-])(?:html|body)(?=[\s.,:{\[>]|$)/gu, ':scope')
+        .replace(/:root\b|:host(?![\w-])|(?<![\w.#-])(?:html|body)(?=[\s.,:{\[>]|$)/gu, ':scope')
         .replace(/^(?::scope)?\.dark(?=\s|$)/u, ':scope:where(.dark, .dark *)')
-      return pageRoot ? scoped.replace(/^:scope/u, ':scope:not(:where(.dshSettingsControl))') : scoped
+      return pageRoot ? scoped.replace(/^:scope/u, `:scope:not(:where(${documentResetExclusion}))`) : scoped
     })
   })
 }
 
-async function buildDaisyStyles(outdir) {
-  const stylesheet = postcss.parse(await readFile(require.resolve('daisyui/daisyui.css'), 'utf8'))
-  const themes = postcss.parse(await readFile(require.resolve('daisyui/themes.css'), 'utf8'))
-  stylesheet.prepend(postcss.atRule({ name: 'layer', params: 'base' }).append(themes.nodes.slice()))
-  stylesheet.walkRules(rule => {
-    const darkTheme = rule.selectors.includes('[data-theme=dark]') && rule.parent.name === 'layer' && rule.parent.params === 'base'
-    rule.selectors = rule.selectors.flatMap(selector => {
-      const scoped = /^(?:html|body|:host)$/u.test(selector) ? ':scope' : selector.replace(/:root\b/gu, ':scope')
-      return /^\[data-theme(?:=|\])/u.test(scoped) ? [scoped, `:scope${scoped}`] : [scoped]
-    })
-    if (darkTheme) rule.selectors = [...rule.selectors, ':scope:not([data-theme]):where(.dark *)']
+async function buildSharedUiStyles(outdir) {
+  const published = require.resolve('@luokui/ui/styles.css')
+  const sheet = postcss.parse(await readFile(published, 'utf8'))
+  // React Aria renders rail tooltips in a body portal outside the rail's scope.
+  const sharedUiRoots = '.dshSharedWorkspaceUi, [data-overlay-container]:has(> [data-workspace-rail-tooltip])'
+  adaptRootSelectors(sheet, sharedUiRoots)
+  // Register fonts under their own names so Harness's Inter faces keep their source.
+  sheet.walkDecls(/^(?:font-family|--font-inter)$/u, decl => {
+    decl.value = decl.value.replace(/\bInter(?: Variable| Fallback)?\b/gu, family => 'LUOKUI ' + family)
   })
-  const scope = postcss.atRule({ name: 'scope', params: '([data-dsh-daisyui])' })
+  const scoped = postcss.atRule({ name: 'scope', params: `(${sharedUiRoots})` })
   const output = postcss.root()
-  // Keep the browser's property and animation registrations available to the components.
-  stylesheet.walkAtRules(/^(?:property|keyframes)$/u, rule => {
+  sheet.walkAtRules(/^(?:font-face|property|keyframes)$/u, rule => {
     output.append(rule.clone())
     rule.remove()
   })
-  scope.append(stylesheet.nodes.slice())
-  output.append(scope)
-  await writeFile(path.join(outdir, 'daisyui.css'), output.toString())
-  await cp(require.resolve('daisyui/LICENSE'), path.join(outdir, 'NOTICE.daisyui.txt'))
+  scoped.append(sheet.nodes.slice())
+  output.append(scoped)
+  const destination = path.join(outdir, 'shared-ui')
+  await mkdir(destination)
+  await cp(path.join(path.dirname(published), 'files'), path.join(destination, 'files'), { recursive: true })
+  await writeFile(path.join(destination, 'workspace.css'), output.toString())
 }
 
 async function buildWorkspace(outdir) {
   await cp(path.join(source, 'public'), outdir, { recursive: true })
   await cp(path.join(source, 'static'), outdir, { recursive: true })
   await cp(path.join(source, 'NOTICE.md'), path.join(outdir, 'NOTICE.txt'))
-  await buildDaisyStyles(outdir)
+  await buildSharedUiStyles(outdir)
 
   // The Harness module loader owns these singletons. Libraries in the workspace
   // bundle import the same objects as the surrounding slot (including portals).
   const hostModules = new Set(['react', 'react-dom', 'react/jsx-runtime'])
   await build({
-    entryPoints: ['pages.tsx', 'settings-controls.tsx', 'chat-controls.tsx', 'usage-profile.tsx', 'work-model-picker.tsx'].map(file => path.join(source, file)), outdir, bundle: true,
+    entryPoints: ['workspace-chrome.js', 'pages.tsx', 'settings-controls.tsx', 'chat-controls.tsx', 'usage-profile.tsx', 'work-model-picker.tsx'].map(file => path.join(source, file)), outdir, bundle: true,
     format: 'esm', platform: 'browser', target: 'chrome140', splitting: true,
     // Preserve the dsh-workspace filename prefix on CSS Module classes and
     // keyframes. Other independently built plugins share this document.
@@ -145,8 +144,8 @@ async function buildWorkspace(outdir) {
   }
 
   const additionalSheets = (await readdir(path.join(source, 'static'))).filter(name => name.endsWith('.css') && name !== 'inter.css')
-  const sheets = ['inter.css', 'workspace.css', 'daisyui.css', 'pages.css', ...additionalSheets]
-  const entries = new Set(await readdir(outdir))
+  const sheets = ['inter.css', 'workspace.css', 'shared-ui/workspace.css', 'pages.css', ...additionalSheets]
+  const entries = new Set(await readdir(outdir, { recursive: true }).then(names => names.map(name => name.split(path.sep).join('/'))))
   return sheets.filter(name => entries.has(name)).map(name => `<link rel="stylesheet" href="/desktop-workspace/${name}">`).join('\n')
 
 }

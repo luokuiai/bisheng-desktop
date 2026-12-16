@@ -1,19 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { observeEnterpriseModals } from './enterprise-modal'
+import { ENTERPRISE_PLUGIN_CENTER_CHANNEL, WORKSPACE_PLUGIN_CATALOG_CHANGED, type EnterprisePluginAction } from '../shared/enterprise-plugin-center'
 
 let modals: ReturnType<typeof observeEnterpriseModals> | undefined
-let navigationToggle: HTMLButtonElement | undefined
-const showNavigationToggle = (_event: Electron.IpcRendererEvent, locale: unknown): void => {
-  if (!navigationToggle) return
-  const label = locale === 'zh' ? '展开导航栏' : 'Expand navigation'
-  if (navigationToggle.title !== label) {
-    navigationToggle.title = label
-    navigationToggle.setAttribute('aria-label', label)
-  }
-  const visible = locale === 'zh' || locale === 'en'
-  navigationToggle.hidden = !visible
-  document.documentElement.toggleAttribute('data-dsh-module-navigation-toggle', visible)
-}
 const refreshModals = (): void => modals?.refresh()
 window.addEventListener('DOMContentLoaded', () => {
   if (process.platform === 'darwin') {
@@ -22,17 +11,6 @@ window.addEventListener('DOMContentLoaded', () => {
     captionDrag.hidden = true
     captionDrag.setAttribute('aria-hidden', 'true')
     document.body.prepend(captionDrag)
-    navigationToggle = document.createElement('button')
-    navigationToggle.id = 'dsh-module-navigation-toggle'
-    navigationToggle.type = 'button'
-    navigationToggle.hidden = true
-    navigationToggle.setAttribute('aria-expanded', 'false')
-    navigationToggle.innerHTML = '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24"><path d="M5 4.5h14A1.5 1.5 0 0 1 20.5 6v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5ZM9 5v14" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-    navigationToggle.addEventListener('click', event => {
-      if (event.isTrusted && !navigationToggle?.hidden) ipcRenderer.send('enterprise-chat:expand-workspace-navigation', { path: window.location.pathname })
-    })
-    document.body.append(navigationToggle)
-    ipcRenderer.on('enterprise-chat:navigation-toggle', showNavigationToggle)
   }
   modals = observeEnterpriseModals(open => ipcRenderer.send('enterprise-chat:modal', { open, path: window.location.pathname }))
   ipcRenderer.on('enterprise-chat:sync-modal', refreshModals)
@@ -40,14 +18,37 @@ window.addEventListener('DOMContentLoaded', () => {
 window.addEventListener('pagehide', () => {
   modals?.dispose()
   ipcRenderer.removeListener('enterprise-chat:sync-modal', refreshModals)
-  ipcRenderer.removeListener('enterprise-chat:navigation-toggle', showNavigationToggle)
-  navigationToggle?.remove()
 }, { once: true })
 
-/** Presentation-only channel. Remote Chat receives no local execution or account APIs. */
+/** The guest gets presentation and scoped enterprise plugin controls. */
 contextBridge.exposeInMainWorld('dshChatPresentation', Object.freeze({
+  readPluginCatalog: () => ipcRenderer.invoke(ENTERPRISE_PLUGIN_CENTER_CHANNEL),
+  changePlugin: (id: string, action: EnterprisePluginAction, options?: { versionId?: string, confirmed?: boolean }) =>
+    ipcRenderer.invoke(ENTERPRISE_PLUGIN_CENTER_CHANNEL, {
+      id, action,
+      ...(options?.versionId !== undefined ? { versionId: options.versionId } : {}),
+      ...(options?.confirmed !== undefined ? { confirmed: options.confirmed } : {}),
+    }),
+  onPluginCatalogChanged: (listener: () => void): (() => void) => {
+    if (typeof listener !== 'function') throw new TypeError('Plugin catalog listener must be a function.')
+    const receive = (): void => listener()
+    ipcRenderer.on(WORKSPACE_PLUGIN_CATALOG_CHANGED, receive)
+    return () => { ipcRenderer.removeListener(WORKSPACE_PLUGIN_CATALOG_CHANGED, receive) }
+  },
   reportNavigation(navigation: unknown): void {
     ipcRenderer.send('enterprise-chat:navigation', { navigation, path: window.location.pathname })
+  },
+  requestHostWork(request: unknown): void {
+    if (!request || typeof request !== 'object') return
+    const value = request as Record<string, unknown>
+    if (typeof value.prompt !== 'string' || !value.prompt.trim()) return
+    const prompt = value.prompt.trim().slice(0, 20000)
+    if (!prompt) return
+    ipcRenderer.send('enterprise-chat:guest-open-work', {
+      path: window.location.pathname,
+      prompt,
+      send: value.send !== false,
+    })
   },
   reportKnowledgeDialog(open: unknown): void {
     if (typeof open === 'boolean') refreshModals()

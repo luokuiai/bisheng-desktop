@@ -24,10 +24,12 @@ async function verify() {
       await page.getByRole('option', { name: '16', exact: true }).click()
       await page.waitForFunction(() => document.body.style.getPropertyValue('--dsh-content-font-size') === '16px')
       record.font = await geometry(font)
-      record.daisy = await page.locator('[data-dsh-daisyui]').first().evaluate(element => ({
-        theme: element.getAttribute('data-theme'), primary: getComputedStyle(element).getPropertyValue('--color-primary'),
+      record.shared = await settings.locator('.dshSharedWorkspaceUi').first().evaluate(element => ({
+        font: getComputedStyle(element).getPropertyValue('--font-inter'),
+        surface: getComputedStyle(element).getPropertyValue('--color-background-primary-default'),
       }))
-      assert.ok(record.daisy.primary.trim())
+      assert.match(record.shared.font, /LUOKUI Inter/)
+      assert.ok(record.shared.surface.trim())
       const path = `shots/theme-font-${theme}-${width}.png`
       await page.screenshot({ path: join(output, path), animations: 'disabled' })
       record.extraShots = [{ label: 'Font size 16', path }]

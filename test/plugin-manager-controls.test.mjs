@@ -1,38 +1,20 @@
 // @vitest-environment jsdom
-import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
-import { promisify } from 'node:util'
 import vm from 'node:vm'
 import React, { act, forwardRef } from 'react'
 import * as ReactDOM from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import * as jsxRuntime from 'react/jsx-runtime'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { settingsControls } from '../packages/dsh-desktop-client-ui/workspace/settings-controls'
 
 const harnessRequire = createRequire(import.meta.url)
-const workspace = resolve('packages/dsh-desktop-client-ui/workspace')
 const { createElement: element } = React
-let managerPage, idleInstall, settingsControls, container, root
+let managerPage, idleInstall, container, root
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 beforeAll(async () => {
-  const { stdout } = await promisify(execFile)(process.execPath, [
-    '-e',
-    `const { buildSync } = require('esbuild')
-    const workspace = process.argv[1]
-    process.stdout.write(buildSync({
-      entryPoints: [require('node:path').join(workspace, 'settings-controls.tsx')],
-      alias: { '@': workspace }, bundle: true, platform: 'node', format: 'cjs',
-      jsx: 'automatic', packages: 'external', write: false
-    }).outputFiles[0].text)`,
-    workspace
-  ])
-  const module = { exports: {} }
-  vm.runInThisContext(`(function (module, require) {${stdout}\n})`)(module, harnessRequire)
-  settingsControls = module.exports.settingsControls
-
   const location = harnessRequire.resolve('@deepseek-ai/dsh-client-ui-plugin-manager/package.json')
   const source = await readFile(location.replace('package.json', 'lib/client.js'), 'utf8')
   const span = ({ children }) => element('span', null, children)
@@ -160,7 +142,7 @@ it('keeps plugin switches controlled and blocks interaction while busy or locked
   const page = managerFixture(true)
   await page.render()
   let control = toggle()
-  expect(control.closest('.dshSettingsControl')).not.toBeNull()
+  expect(control.closest('.dshSharedWorkspaceUi')).not.toBeNull()
   expect(control.checked).toBe(false)
   await act(async () => control.click())
   expect(page.setEnabled).toHaveBeenCalledWith(experimental, true)

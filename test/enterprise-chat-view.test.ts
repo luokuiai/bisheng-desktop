@@ -1,10 +1,12 @@
 import { EventEmitter } from 'node:events'
-import { shell } from 'electron'
+import { dialog, shell } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EnterpriseChatView } from '../src/main/enterprise/chat-view'
 import { closeTransientOverlaysScript } from '../src/main/enterprise/dismiss-overlays'
 import { EnterprisePlatformError } from '../src/main/enterprise/enterprise-request'
 import { parseChatPresentation } from '../src/shared/enterprise-chat-view'
+import { WORKSPACE_PLUGIN_CATALOG_CHANGED } from '../src/shared/enterprise-plugin-center'
+import { SETTINGS_PLUGIN_CATALOG_CHANGED } from '../src/shared/enterprise-market-settings'
 import { parseWebSession } from '../src/main/enterprise/web-session'
 
 const fake = vi.hoisted(() => ({ views: [] as any[], sessions: [] as any[], hangLoads: false, deferFinishes: false, loadFailures: 0, loadErrorCode: 'ERR_CONNECTION_RESET', emitCloseAsGone: false, loadLanding: undefined as string | undefined, packaged: true }))
@@ -35,6 +37,7 @@ vi.mock('electron', async () => {
       fake.sessions.push(isolated)
       return isolated
     } },
+    dialog: { showMessageBox: vi.fn() },
     shell: { openExternal: vi.fn(async () => {}) },
     WebContentsView: class {
       webContents: any
@@ -71,14 +74,73 @@ const networkError = () => new EnterprisePlatformError('Could not reach the ente
 const elapse = async (ms: number) => { await vi.advanceTimersByTimeAsync(ms); await flush() }
 const presentation = { visible: true, theme: 'dark', bounds: { x: 0, y: 56, width: 1100, height: 700 } }
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve() }
-function fixture() {
+function fixture(harnessUrl?: string) {
   let state = { connected: true, connectionKey: 'tenant-a' }
   let change: (state: any) => void = () => {}
   const enterprise = { snapshot: () => state, subscribe: (listener: typeof change) => { change = listener; return vi.fn() }, webSession: vi.fn(async () => ({ base: 'https://enterprise.example', cookie: 'test-cookie', cookieName: 'bs_credits_3007', connectionKey: 'tenant-a', expiresAt: Date.now() + 300_000 })) }
   const owner: any = Object.assign(new EventEmitter(), { isDestroyed: () => false, getContentSize: () => [1100, 800], contentView: { addChildView: vi.fn(), removeChildView: vi.fn() }, webContents: Object.assign(new EventEmitter(), { mainFrame: {}, send: vi.fn(), focus: vi.fn(), getZoomFactor: () => 1, getURL: () => 'http://localhost:12345/', executeJavaScriptInIsolatedWorld: vi.fn(async () => true) }) })
-  const host = new EnterpriseChatView(enterprise as any, vi.fn())
+  const host = new EnterpriseChatView(enterprise as any, vi.fn(), undefined, () => harnessUrl)
   return { host, owner, enterprise, change: (next: typeof state) => { state = next; change(next) } }
 }
+
+it.each([false, true])('refreshes the other plugin surface after confirmation, navigating away=%s', async away => {
+  const harnessUrl = 'http://127.0.0.1:45590'
+  const f = fixture(harnessUrl)
+  const account = { connected: true, connectionKey: 'tenant-a', base: 'https://enterprise.example', tenant: { id: 'tenant' }, user: { id: 'user' } }
+  vi.spyOn(f.enterprise, 'snapshot').mockReturnValue(account)
+  Object.assign(f.owner.webContents, {
+    getURL: () => harnessUrl,
+    isDestroyed: () => false,
+    session: { cookies: { get: async () => [] } }
+  })
+  const id = 'a'.repeat(32)
+  const market = { ...account, accountKey: 'account', installed: [{ plugin_id: id, name: 'Plugin', version: '1', status: 'enabled' }] }
+  const directory = { ...market, data: [], total: 0, installReady: true }
+  const fetch = vi.fn<typeof globalThis.fetch>()
+  vi.stubGlobal('fetch', fetch)
+  vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: true })
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const view = fake.views[0].webContents
+    view.emit('ipc-message', { senderFrame: view.mainFrame }, 'enterprise-chat:navigation', {
+      path: '/workspace/', navigation: { entries: [{ id: 'plugins', label: 'Plugins', path: '/plugins', primary: true, active: false }] }
+    })
+    const pluginPage = `${account.base}/workspace/plugins`
+    view.navigateInPage(pluginPage)
+    view.mainFrame.url = pluginPage
+    f.host.present(f.owner, { ...presentation, visible: false })
+    const guestEvent = { sender: view, senderFrame: view.mainFrame } as Electron.IpcMainInvokeEvent
+    await expect(f.host.pluginCatalog(guestEvent, undefined)).rejects.toThrow('active plugin center')
+
+    const disabled = { ...market, installed: [{ ...market.installed[0], status: 'disabled' }] }
+    fetch.mockResolvedValueOnce(Response.json(market))
+      .mockResolvedValueOnce(Response.json(directory)).mockResolvedValueOnce(Response.json(disabled))
+    await f.host.changeMarketPlugin(() => f.owner, 'en', { action: 'disable', id, expectedAccountKey: market.accountKey })
+    expect(view.send).not.toHaveBeenCalledWith(WORKSPACE_PLUGIN_CATALOG_CHANGED)
+
+    if (away) view.navigateInPage(`${account.base}/workspace/apps`)
+    f.host.present(f.owner, presentation)
+    if (away) {
+      expect(view.send).not.toHaveBeenCalledWith(WORKSPACE_PLUGIN_CATALOG_CHANGED)
+      view.navigateInPage(pluginPage)
+    }
+    expect(view.send).toHaveBeenCalledWith(WORKSPACE_PLUGIN_CATALOG_CHANGED)
+    f.host.present(f.owner, presentation)
+    expect(view.send.mock.calls.filter(([name]: [string]) => name === WORKSPACE_PLUGIN_CATALOG_CHANGED)).toHaveLength(1)
+
+    fetch.mockResolvedValueOnce(Response.json(disabled))
+      .mockResolvedValueOnce(Response.json({ ...directory, installed: disabled.installed }))
+      .mockResolvedValueOnce(Response.json(market))
+    await f.host.pluginCatalog(guestEvent, { action: 'enable', id })
+    expect(f.owner.webContents.send).toHaveBeenCalledWith(SETTINGS_PLUGIN_CATALOG_CHANGED)
+    expect(fetch.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(2)
+  } finally {
+    f.host.dispose()
+    vi.mocked(dialog.showMessageBox).mockReset()
+    vi.unstubAllGlobals()
+  }
+})
 
 const hostedAppUrl = 'https://enterprise.example/apps/writing-assistant/'
 const hostedAppBounds = { x: 32, y: 104, width: 1068, height: 652 }
@@ -2177,21 +2239,49 @@ describe('enterprise Chat local web override', () => {
 })
 
 describe('enterprise Chat presentation script deduplication', () => {
-  it('skips redundant theme, locale, and navigation-toggle deliveries across resize frames until appearance changes', async () => {
+  it('ignores the retired guest navigation request while presenting an authorized module', async () => {
+    vi.stubGlobal('process', { ...process, platform: 'darwin' })
+    const f = fixture()
+    try {
+      const retiredPresentation = { ...presentation, workspaceModule: 'knowledge', showNavigationToggle: true,
+        bounds: { x: 60, y: 50, width: 1040, height: 750 } }
+      f.host.present(f.owner, parseChatPresentation(retiredPresentation))
+      await flush()
+      const view = fake.views[0]
+      const contents = view.webContents
+      const path = '/workspace/knowledge'
+      contents.emit('ipc-message', { senderFrame: contents.mainFrame }, 'enterprise-chat:navigation', {
+        path: '/workspace/', navigation: { entries: [{ id: 'knowledge', label: 'Knowledge', path: '/knowledge', primary: true, active: false }] }
+      })
+      await f.host.openPage('knowledge')
+      await flush()
+      expect(new URL(contents.getURL()).pathname).toBe(path)
+      expect(view.getBounds()).toEqual(retiredPresentation.bounds)
+      expect(contents.send.mock.calls.some(([channel]: [string]) => channel === 'enterprise-chat:navigation-toggle')).toBe(false)
+      f.owner.webContents.focus.mockClear()
+      contents.emit('ipc-message', { senderFrame: contents.mainFrame }, 'enterprise-chat:expand-workspace-navigation', { path })
+      expect(f.owner.webContents.focus).not.toHaveBeenCalled()
+      expect(f.owner.webContents.send).not.toHaveBeenCalledWith('enterprise-chat:expand-workspace-navigation')
+      expect(view.getBounds()).toEqual(retiredPresentation.bounds)
+    } finally {
+      f.host.dispose()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('skips redundant theme and locale deliveries across resize frames until appearance changes', async () => {
     const f = fixture()
     try {
       f.host.present(f.owner, { ...presentation, locale: 'zh' })
       await flush()
       const view = fake.views[0]
       view.webContents.executeJavaScript.mockClear()
-      view.webContents.send.mockClear()
 
       for (const width of [1080, 1040, 1000]) {
         f.host.present(f.owner, { ...presentation, locale: 'zh', bounds: { ...presentation.bounds, width } })
       }
       await flush()
       expect(view.webContents.executeJavaScript).not.toHaveBeenCalled()
-      expect(view.webContents.send).not.toHaveBeenCalledWith('enterprise-chat:navigation-toggle', expect.anything())
 
       f.host.present(f.owner, { ...presentation, theme: 'light', locale: 'en' })
       await flush()

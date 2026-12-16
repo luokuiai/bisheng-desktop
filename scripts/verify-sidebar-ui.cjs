@@ -25,25 +25,16 @@ main({
     const work = page.locator('#dsh-panel-work')
     await work.waitFor()
     await page.evaluate(() => { window.__dshSidebarReviewWork = document.querySelector('#dsh-panel-work') })
-    const toggle = page.locator('[data-workspace-sidebar-toggle]').first()
-    record.extraShots = []
-    record.sidebarStates = []
-    for (let index = 0; index < 2; index++) {
-      const before = await toggle.getAttribute('aria-expanded')
-      await toggle.focus()
-      await page.keyboard.press('Enter')
-      await page.waitForFunction(value => document.querySelector('[data-workspace-sidebar-toggle]')?.getAttribute('aria-expanded') !== value, before)
-      record.sidebarStates.push(await toggle.getAttribute('aria-expanded'))
-      await geometry(toggle)
-      // Desktop owns the visible navigation; the native fallback remains
-      // mounted and hidden by the existing content-slot integration.
-      record.nativeFallbackVisible = await root.isVisible()
-      record.sidebar = await geometry(record.nativeFallbackVisible ? root : toggle)
-      assert.equal(await root.count(), 1)
-      const shot = `shots/sidebar-navigation-${index}-${theme}-${width}.png`
-      await page.screenshot({ path: join(output, shot), animations: 'disabled' })
-      record.extraShots.push({ label: `Sidebar expanded=${record.sidebarStates.at(-1)}`, path: shot })
-    }
+    const rail = page.locator('.dshWorkspaceRail')
+    assert.equal(await rail.count(), 1)
+    assert.equal(await page.locator('[data-workspace-sidebar-toggle]').count(), 0)
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Backslash' : 'Control+Backslash')
+    assert.equal(await rail.evaluate(element => getComputedStyle(element).inlineSize), '60px')
+    record.navigation = await geometry(rail)
+    record.sidebar = await geometry(root)
+    const path = `shots/sidebar-fixed-rail-${theme}-${width}.png`
+    await page.screenshot({ path: join(output, path), animations: 'disabled' })
+    record.extraShots = [{ label: 'Fixed workspace navigation', path }]
     await page.getByRole('button', { name: '插件', exact: true }).first().click()
     await page.locator('[data-plugin-panel]').waitFor()
     await chat.click()

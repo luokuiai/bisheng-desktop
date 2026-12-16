@@ -212,6 +212,19 @@ function ticketPage(callback, ticket) {
   return layout('返回 DSH Desktop', `<span class="tag">授权成功</span><h1>正在返回 DSH Desktop</h1><p>若浏览器未自动返回，可在当前登录事务中粘贴下方一次性授权码。</p><p><code>${escapeHtml(ticket)}</code></p><a class="button" href="${escapeHtml(callback)}">返回 DSH Desktop</a><script>location.replace(${JSON.stringify(callback)})</script>`)
 }
 
+function workspacePage() {
+  const entries = [
+    { id: 'capabilities', label: '技能', path: '/capabilities', active: false, primary: true },
+    { id: 'knowledge', label: '知识', path: '/knowledge', active: false, primary: true },
+    { id: 'channel', label: '订阅', path: '/channel', active: false, primary: true, unread: true },
+    { id: 'apps', label: '应用', path: '/apps', active: false, primary: true },
+    { id: 'skills', label: '技能', path: '/skills', active: false, primary: true },
+    { id: 'square', label: '应用', path: '/square', active: false, primary: true }
+  ]
+  const report = JSON.stringify({ entries, homeLabel: '企业工作区' })
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>企业工作区 Mock</title></head><body><main>企业工作区 Mock</main><script>window.dshChatPresentation?.reportNavigation(${report})</script></body></html>`
+}
+
 function publicIdentity(user) {
   return {
     user: { id: user.id, username: user.username, display_name: user.displayName },
@@ -250,6 +263,13 @@ function sessionFromAccess(state, request) {
   return session
 }
 
+function sessionFromWebCookie(state, request) {
+  const cookie = /(?:^|;\s*)access_token_cookie=([A-Za-z0-9._-]+)(?:;|$)/u.exec(request.headers.cookie ?? '')?.[1]
+  const sessionId = cookie && state.webSessions.get(hash(cookie))
+  const session = sessionId && state.sessions.get(sessionId)
+  return session && !session.revoked && session.webExpiresAt > Date.now() ? session : undefined
+}
+
 /**
  * @param {{ host?: string, port?: number, contractVersion?: '0.4.0' | '0.5.0', auditContext?: unknown }} [options]
  */
@@ -259,7 +279,7 @@ export function createMockEnterpriseServer(options = {}) {
   const contractVersion = options.contractVersion ?? DEFAULT_CONTRACT_VERSION
   const state = {
     origin: '', authorizations: new Map(), tickets: new Map(), sessions: new Map(),
-    access: new Map(), refresh: new Map(), users: new Map(USERS.map((user) => [user.id, user])), usage: new Map(),
+    access: new Map(), refresh: new Map(), webSessions: new Map(), users: new Map(USERS.map((user) => [user.id, user])), usage: new Map(),
     auditContext: options.auditContext, configRequests: 0, chatRequests: []
   }
 
@@ -338,6 +358,22 @@ export function createMockEnterpriseServer(options = {}) {
       if (request.method === 'GET' && url.pathname === '/desktop-login') {
         const auth = state.authorizations.get(url.searchParams.get('auth_id'))
         return sendHtml(response, auth ? 200 : 200, loginPage(state.origin, auth))
+      }
+
+      if (request.method === 'GET' && (url.pathname === '/workspace/' || url.pathname === '/workspace/c/new')) {
+        if (!sessionFromWebCookie(state, request)) return sendError(response, 401, 'invalid_web_session', 'Web session is invalid.', 'authentication_error', id)
+        return sendHtml(response, 200, workspacePage())
+      }
+
+      if (request.method === 'POST' && url.pathname === '/api/v1/dsh/web-session') {
+        const session = sessionFromAccess(state, request)
+        if (!session) return sendError(response, 401, 'invalid_access_token', 'Access token is invalid.', 'authentication_error', id)
+        if (session.webCookieHash) state.webSessions.delete(session.webCookieHash)
+        const cookie = opaque('web_')
+        session.webCookieHash = hash(cookie)
+        session.webExpiresAt = Date.now() + ACCESS_TTL_SECONDS * 1000
+        state.webSessions.set(session.webCookieHash, session.id)
+        return sendJson(response, 200, { cookie, expires_in: ACCESS_TTL_SECONDS }, id)
       }
 
       if (request.method === 'POST' && url.pathname === '/__mock/authorize') {

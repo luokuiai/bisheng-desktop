@@ -3,6 +3,9 @@
 /** Simplified Chinese dictionary (the key-set source of truth). */
 export const zh = {
   'appearance.title': '外观',
+  'appearance.accent': '强调色',
+  'appearance.teal': '深海青',
+  'appearance.orange': '暖杏橙',
   'appearance.light': '浅色',
   'appearance.dark': '深色',
   'appearance.system': '跟随系统',
@@ -35,6 +38,9 @@ export type ThemeKey = keyof typeof zh
 /** English dictionary, checked complete against the zh key set. */
 export const en = {
   'appearance.title': 'Appearance',
+  'appearance.accent': 'Accent color',
+  'appearance.teal': 'Deep teal',
+  'appearance.orange': 'Warm orange',
   'appearance.light': 'Light',
   'appearance.dark': 'Dark',
   'appearance.system': 'System',

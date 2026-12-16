@@ -27,11 +27,13 @@ import { createAppearanceRowStore, createFontRowStore } from './settings-store.t
 import { installThemeStyles } from './styles.ts'
 import { en, zh, type ThemeKey } from './locales.ts'
 import {
+  ACCENT_FIELD, DEFAULT_ACCENT_SETTING,
   DEFAULT_FONT_SIZES, DEFAULT_PREFERENCE, FONT_FAMILY_FIELDS, FONT_ROLES, FONT_SIZE_SPECS,
-  fontFamilyVariable, isFontSize, isThemePreference, normalizeFontFamily, sectionFontSizes,
+  fontFamilyVariable, isFontSize, isThemePreference, normalizeAccent, normalizeFontFamily, sectionFontSizes,
   THEME_PREFERENCE_FIELD, THEME_SETTINGS_NAMESPACE,
   type FontFamilies, type FontRole, type FontSizes, type ThemePreference, type ThemeSettings,
 } from '../theme-settings.ts'
+import { accentRampFor, type AccentSetting } from '../accent-settings.ts'
 
 export type { AppearanceRowComponentProps, AppearanceRowInjected } from './AppearanceRow.tsx'
 export type { FontSettingsGroupProps, FontSettingsInjected } from './FontSettingsGroup.tsx'
@@ -84,6 +86,8 @@ export interface ThemeDefinition {
 export interface ThemeSnapshot {
   /** The persisted preference (may be `system`). */
   preference: ThemePreference
+  /** Durable brand accent preset or validated hex color. */
+  accent: AccentSetting
   /** Integer px font sizes by role, each within its `FONT_SIZE_SPECS` range (`text` is the conversation content size). */
   fontSizes: FontSizes
   /** Normalized user font lists by role; `''` selects the role's built-in stack. */
@@ -167,6 +171,7 @@ export class ThemeRuntime {
   private readonly host: ConfigForm<ThemeSettings>
   private themes: ThemeDefinition[] = [...BUILTIN_THEMES]
   private preference: ThemePreference
+  private accent: AccentSetting = normalizeAccent(typeof document === 'undefined' ? DEFAULT_ACCENT_SETTING : document.documentElement.dataset.accent)
   private fontSizes: FontSizes = bootstrapFontSizes()
   private fontFamilies: FontFamilies = bootstrapFontFamilies()
   private revision = 0
@@ -189,6 +194,7 @@ export class ThemeRuntime {
     this.preference = DEFAULT_PREFERENCE
     // Non-browser runs (node e2e booting the client tree) have no matchMedia.
     this.media = typeof matchMedia === 'undefined' ? undefined : matchMedia('(prefers-color-scheme: dark)')
+    this.syncAccentOverride()
     this.snapshot = this.buildSnapshot()
     if (this.media !== undefined) {
       const media = this.media
@@ -246,6 +252,15 @@ export class ThemeRuntime {
     if (this.preference === id) return
     this.preference = id as ThemePreference
     if (isThemePreference(id)) this.write(() => this.host.set(THEME_PREFERENCE_FIELD, id))
+    this.publish()
+  }
+
+  setAccent(value: AccentSetting): void {
+    const accent = normalizeAccent(value)
+    if (accent === this.accent) return
+    this.accent = accent
+    this.syncAccentOverride()
+    this.write(() => this.host.set(ACCENT_FIELD, accent))
     this.publish()
   }
 
@@ -317,9 +332,14 @@ export class ThemeRuntime {
     if (section === undefined) return
     const fontFamilies = durableFontFamilies(section)
     const fontSizes = sectionFontSizes(section)
-    if (this.preference === section.preference
+    const accent = normalizeAccent(section.accent)
+    if (this.preference === section.preference && this.accent === accent
       && FONT_ROLES.every(role => this.fontSizes[role] === fontSizes[role] && this.fontFamilies[role] === fontFamilies[role])) return
     this.preference = section.preference
+    if (this.accent !== accent) {
+      this.accent = accent
+      this.syncAccentOverride()
+    }
     this.fontSizes = fontSizes
     this.fontFamilies = fontFamilies
     this.publish()
@@ -388,6 +408,7 @@ export class ThemeRuntime {
     if (active === undefined) throw new Error(`theme registry lost "${resolvedId}"`)
     return Object.freeze({
       preference: this.preference,
+      accent: this.accent,
       fontSizes: this.fontSizes,
       fontFamilies: this.fontFamilies,
       active: this.composeActive(active),
@@ -417,6 +438,31 @@ export class ThemeRuntime {
     this.revision += 1
     this.snapshot = this.buildSnapshot()
     this.ctx.emit('theme/change', this.snapshot)
+  }
+
+  /** Project the durable accent into the Harness alias token layer. */
+  private syncAccentOverride(): void {
+    const ramp = accentRampFor(this.accent)
+    const tokens: ThemeTokenOverrides = {
+      '--dsw-alias-state-business-primary': { light: ramp[600], dark: ramp[400] },
+      '--dsw-alias-navigation-surface': { light: '#f7f7f7', dark: '#171717' },
+      '--dsw-alias-navigation-selected-fill': {
+        // The reference composites its sRGB teal over the rail surface. Resolve
+        // that mix before paint to avoid an extra alpha quantization in Electron.
+        light: this.accent === 'deep-teal' ? `color-mix(in srgb, ${ramp[500]} 14%, #f7f7f7)` : `color-mix(in oklab, ${ramp[500]} 14%, transparent)`,
+        dark: this.accent === 'deep-teal' ? `color-mix(in srgb, ${ramp[400]} 18%, #171717)` : `color-mix(in oklab, ${ramp[400]} 18%, transparent)`,
+      },
+      '--dsw-alias-navigation-selected-ring': {
+        light: `color-mix(in oklab, ${ramp[500]} 20%, transparent)`,
+        dark: `color-mix(in oklab, ${ramp[400]} 25%, transparent)`,
+      },
+      '--dsw-alias-state-business-tertiary': { light: ramp[100], dark: ramp[800] },
+      '--dsw-alias-button-info-fill': { light: ramp[500], dark: ramp[500] },
+      '--dsw-alias-button-info-hover': { light: ramp[600], dark: ramp[400] },
+      '--dsw-alias-link': { light: ramp[700], dark: ramp[300] },
+      '--dsw-alias-brand-primary-new-colorprimary-new-color': { light: ramp[600], dark: ramp[400] },
+    }
+    this.overrides.set('ui-theme-accent', { seq: this.overrideSeq++, tokens })
   }
 }
 
@@ -554,7 +600,7 @@ export function apply(ctx: ClientContext): void {
   const fontStore = createFontRowStore()
   let fontBound: BoundActions<typeof fontStore> | undefined
   const sync = (snapshot: ThemeSnapshot): void => {
-    bound?.sync(snapshot.preference, snapshot.revision)
+    bound?.sync(snapshot.preference, snapshot.accent, snapshot.revision)
     fontBound?.sync(snapshot.fontSizes, snapshot.fontFamilies, snapshot.revision)
   }
   ctx.on('theme/change', sync)
@@ -565,6 +611,7 @@ export function apply(ctx: ClientContext): void {
     sync(theme.getTheme())
     return {
       setTheme: (id) => { theme.setTheme(id) },
+      setAccent: (id) => { theme.setAccent(id) },
     }
   }
   ctx.slots.inject('settings.general.item', () => ctx.slots.register({

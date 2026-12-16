@@ -538,6 +538,7 @@ window.__ModuleLoader__.load({
         mounted.current = true; void refresh()
         return () => { mounted.current = false; request.current?.abort(); stateRequest.current?.abort() }
       }, [refresh])
+      useEffect(() => window.dshEnterpriseChat?.onPluginCatalogChanged?.(() => { void refresh() }), [refresh])
       useEffect(() => {
         const updateRuntimeState = async () => {
           if (pendingPlugins.current.size || stateRequest.current) return
@@ -564,7 +565,13 @@ window.__ModuleLoader__.load({
         pendingPlugins.current.add(plugin.id)
         setOperations(current => ({ ...current, [plugin.id]: { action } }))
         try {
-          const result = await api('/api/enterprise.market.action', { action, plugin_id: plugin.id, ...(version ? { version_id: version.id } : {}) })
+          const bridge = window.dshEnterpriseChat
+          if (!bridge?.changeMarketPlugin) throw new Error(marketCopy.failed)
+          const result = await bridge.changeMarketPlugin({
+            action, id: plugin.id, expectedAccountKey: catalog.accountKey,
+            ...(version && { versionId: version.id })
+          })
+          if (result === null) return
           if (!result.connected || `${result.base}|${result.tenant?.id}|${result.user?.id}` !== identity) throw new Error(marketCopy.failed)
           if (mounted.current) {
             // A completed operation supersedes catalog requests started earlier.

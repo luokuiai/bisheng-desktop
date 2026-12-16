@@ -11,17 +11,17 @@ body,
 body {
   font-family: var(
     --dsw-font-family,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
+    var(--font-inter, Inter),
     'PingFang SC',
     'Hiragino Sans GB',
+    'Noto Sans SC',
     'Microsoft YaHei',
-    'Helvetica Neue',
-    Helvetica,
-    Arial,
+    ui-sans-serif,
+    system-ui,
     sans-serif
   );
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  text-rendering: optimizeLegibility;
   /* Grayscale antialiasing over subpixel rendering: WebKit/Blink and the
      Firefox macOS equivalent; other engines ignore both lines. */
   -webkit-font-smoothing: antialiased;

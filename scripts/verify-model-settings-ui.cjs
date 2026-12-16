@@ -141,7 +141,6 @@ async function main() {
       `Real Windows Electron; isolated Profile: ${profile}. Processes: ${processes.map(process => process.pid).join(', ')}.`, '',
       'Two themes × three window sizes. Search/edit original indexes, image switches, reasoning draft, credential masking/reveal, tab draft retention, invalid endpoint gating, sticky action hit targets, local provider creation and persistence after restarting Electron.', '',
       ...checks.filter(row => row.shot).map(row => `- ${row.theme} ${row.width}×${row.height}: [Catalog](${row.shot}) · [Advanced](${row.advancedShot})`), '',
-      'Known size warning: the compact DaisyUI switch is 33×20 CSS px. Bounds and keyboard operation are checked; the surrounding label enlarges the pointer target.', '',
       ...problems.map(problem => problem.error), ''].join('\n'))
     console.log(JSON.stringify(report))
   }

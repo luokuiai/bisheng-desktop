@@ -1,4 +1,6 @@
 import { EnterpriseChatView } from './enterprise/chat-view'
+import { ENTERPRISE_PLUGIN_CENTER_CHANNEL } from '../shared/enterprise-plugin-center'
+import { ENTERPRISE_MARKET_SETTINGS_CHANNEL } from '../shared/enterprise-market-settings'
 import { popupSidebarMenu } from './sidebar-menu'
 import { desktopFileUrl, navigateDesktopWindow } from './desktop-navigation'
 import { recoverStartupConfiguration } from './startup-config-recovery'
@@ -1781,6 +1783,16 @@ function registerHarnessHandlers(): void {
     assertTrustedMainWindowEvent(event)
     return enterpriseChat?.openPage(id)
   })
+  ipcMain.removeHandler(ENTERPRISE_PLUGIN_CENTER_CHANNEL)
+  ipcMain.handle(ENTERPRISE_PLUGIN_CENTER_CHANNEL, (event, input: unknown) => {
+    if (!enterpriseChat) throw new Error('Enterprise plugins are unavailable.')
+    return enterpriseChat.pluginCatalog(event, input)
+  })
+  ipcMain.removeHandler(ENTERPRISE_MARKET_SETTINGS_CHANNEL)
+  ipcMain.handle(ENTERPRISE_MARKET_SETTINGS_CHANNEL, (event, input: unknown) => {
+    if (!enterpriseChat) throw new Error('Enterprise plugins are unavailable.')
+    return enterpriseChat.changeMarketPlugin(() => assertTrustedMainWindowEvent(event), harnessLocale(), input)
+  })
   ipcMain.handle('enterprise-chat:open', (event, id: unknown) => {
     assertTrustedMainWindowEvent(event)
     return enterpriseChat?.open(id)
@@ -1898,7 +1910,7 @@ function registerHarnessHandlers(): void {
   })
 }
 
-function assertTrustedMainWindowEvent(event: IpcMainInvokeEvent): void {
+function assertTrustedMainWindowEvent(event: IpcMainInvokeEvent): BrowserWindow {
   if (
     !mainWindow ||
     mainWindow.isDestroyed() ||
@@ -1907,6 +1919,7 @@ function assertTrustedMainWindowEvent(event: IpcMainInvokeEvent): void {
   ) {
     throw new Error('This action is only available from the main LUOKUI-AI window.')
   }
+  return mainWindow
 }
 
 /**
@@ -3581,7 +3594,9 @@ async function bootstrap(): Promise<void> {
       disposeWorkDeliverableSurfaceAccount = undefined
     })
   }
-  if (enterpriseDesktop) enterpriseChat = new EnterpriseChatView(enterpriseDesktop, (line) => runtime.note(line), () => mainWindow)
+  if (enterpriseDesktop) {
+    enterpriseChat = new EnterpriseChatView(enterpriseDesktop, (line) => runtime.note(line), () => mainWindow, () => runtime.snapshot().url)
+  }
   app.once('before-quit', () => enterpriseChat?.dispose())
   mobileBridge = new LanMobileBridge({
     harnessUrl: () => runtime.snapshot().url,

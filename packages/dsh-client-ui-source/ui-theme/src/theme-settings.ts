@@ -1,6 +1,12 @@
 /** Theme preferences stored in the Host user-settings document. */
 
 import z from '@deepseek-ai/schemastery'
+import {
+  ACCENT_PRESETS, DEFAULT_ACCENT, isAccentHex, isAccentPreset,
+  type AccentPreset, type AccentSetting,
+} from './accent-settings.ts'
+export type { AccentPreset, AccentSetting } from './accent-settings.ts'
+export { normalizeAccent } from './accent-settings.ts'
 
 /** Built-in preferences accepted at the registry and settings boundaries. */
 export const THEME_PREFERENCES = ['light', 'dark', 'system'] as const
@@ -14,11 +20,21 @@ export const THEME_PREFERENCE_FIELD = 'preference'
 /** Field carrying the conversation content font size. */
 export const FONT_SIZE_FIELD = 'fontSize'
 
+/** Field carrying the configured brand accent preset or hex color. */
+export const ACCENT_FIELD = 'accent'
+
+export function accentSchema() {
+  return z.string().pattern(new RegExp(`^(?:${ACCENT_PRESETS.join('|')}|#?[0-9a-f]{6})$`, 'i')).default(DEFAULT_ACCENT_SETTING)
+}
+
 /** Theme preference persisted by the product Appearance row. */
 export type ThemePreference = typeof THEME_PREFERENCES[number]
 
 /** Default preference when the user-settings document has no override. */
 export const DEFAULT_PREFERENCE: ThemePreference = 'system'
+
+/** Default brand accent used when the settings document has no override. */
+export const DEFAULT_ACCENT_SETTING: AccentPreset = DEFAULT_ACCENT
 
 /** Smallest accepted content font size (px). */
 export const FONT_SIZE_MIN = 10
@@ -92,6 +108,8 @@ export type FontFamilies = Readonly<Record<FontRole, string>>
 export interface ThemeSettings {
   /** Selected built-in preference. */
   preference: ThemePreference
+  /** Brand accent preset or validated six-digit hex color. */
+  accent: AccentSetting
   /** Conversation content font size in px (integer within {@link FONT_SIZE_MIN}..{@link FONT_SIZE_MAX}). */
   fontSize: number
   /** Code-block font size in px (integer within the {@link FONT_SIZE_SPECS} `code` range). */
@@ -138,6 +156,7 @@ export function isFontSize(role: FontRole, px: number): boolean {
 /** Durable theme schema; also the wire envelope the browser scope validates against. */
 export const ThemeSettingsSchema: z<ThemeSettings> = z.object({
   [THEME_PREFERENCE_FIELD]: z.union([...THEME_PREFERENCES]).default(DEFAULT_PREFERENCE),
+  [ACCENT_FIELD]: accentSchema(),
   [FONT_SIZE_FIELD]: fontSizeSchema(FONT_SIZE_SPECS.text),
   [FONT_SIZE_SPECS.code.field]: fontSizeSchema(FONT_SIZE_SPECS.code),
   [FONT_SIZE_SPECS.terminal.field]: fontSizeSchema(FONT_SIZE_SPECS.terminal),

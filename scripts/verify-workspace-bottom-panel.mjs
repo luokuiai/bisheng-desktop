@@ -4,15 +4,16 @@ import { createRequire } from 'node:module'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 
 const root = resolve(import.meta.dirname, '..')
 const temporary = await mkdtemp(join(tmpdir(), 'workspace-bottom-panel-'))
 const evidence = process.env.DSH_BOTTOM_PANEL_EVIDENCE
 try {
-  const layout = await readFile(join(root, 'node_modules/@deepseek-ai/dsh-client-ui-layout/lib/client.js'), 'utf8')
-  const layoutCss = layout.match(/const css = ("(?:[^"\\]|\\.)*");/)
-  assert.ok(layoutCss, 'Installed AppFrame stylesheet is available')
+  const layout = await readFile(join(root, '.build/owned-settings-ui/ui-layout/lib/client.js'), 'utf8')
+  const layoutCss = layout.match(/style\.textContent = ('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*");/)?.[1]
+  assert.ok(layoutCss, 'Built AppFrame stylesheet is available')
   const inspector = await readFile(join(root, 'node_modules/@deepseek-ai/dsh-experimental-inspector/lib/client.page.js'), 'utf8')
   const start = inspector.indexOf('//#region lib/types/client/bottom/keyboard.js')
   const end = inspector.indexOf('function registerInspectorPage(')
@@ -20,7 +21,7 @@ try {
   const chromeCss = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css'), 'utf8')
   const html = join(temporary, 'index.html')
   await writeFile(html, `<!doctype html><html data-platform="darwin"><head><style>
-    ${JSON.parse(layoutCss[1])}\n${chromeCss}
+    ${runInNewContext(layoutCss)}\n${chromeCss}
     html,body,#root{height:100%;margin:0}
     body{--dsw-alias-bg-base:white;--dsw-alias-bg-layer-1:white;--dsw-alias-bg-module-platform:#f5f6f7;--dsw-alias-label-primary:#222;--dsw-alias-label-secondary:#555;--dsw-alias-border-l3:#ddd;font:14px sans-serif}
     body[data-theme=dark]{--dsw-alias-bg-base:#18181b;--dsw-alias-bg-layer-1:#18181b;--dsw-alias-bg-module-platform:#252528;--dsw-alias-label-primary:#eee;--dsw-alias-label-secondary:#bbb}
@@ -33,7 +34,7 @@ try {
     import * as react_jsx_runtime from 'react/jsx-runtime'
     import { createRoot } from 'react-dom/client'
     import { flushSync } from 'react-dom'
-    import { createWorkspaceChrome } from './packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.js'
+    import { createWorkspaceChrome } from './packages/dsh-desktop-client-ui/workspace/workspace-chrome.js'
     const _deepseek_ai_dsh_client_ui_primitives = {
       Tooltip: ({children}) => children,
       Button: ({variant,size,icon,...props}) => <button {...props}>{icon}</button>,
@@ -107,10 +108,9 @@ try {
             await run('document.documentElement.dataset.platform=' + JSON.stringify(platform) + ';document.documentElement.dataset.fullscreen=' + JSON.stringify(String(fullscreen)))
             for (const path of ['/', '/chat', '/plugins']) {
               await run('window.renderScene(' + JSON.stringify(path) + ')')
-              for (const expanded of [false,true]) {
-                const current = await run('document.querySelector("[data-workspace-sidebar-toggle]").getAttribute("aria-expanded") === "true"')
-                if (current !== expanded) await run('document.querySelector("[data-workspace-sidebar-toggle]").click()')
-                await run('document.body.dataset.theme=' + JSON.stringify(expanded ? 'dark' : 'light'))
+              for (const theme of ['light','dark']) {
+                assert.equal(await run('getComputedStyle(document.querySelector(".dshWorkspaceRail")).inlineSize'), '60px')
+                await run('document.body.dataset.theme=' + JSON.stringify(theme))
                 await run('window.setPanel("visible")')
                 for (const key of ['Home','End','ArrowDown']) {
                   await run('document.querySelector("[data-inspector-panel] [role=separator]").dispatchEvent(new KeyboardEvent("keydown", {key:' + JSON.stringify(key) + ',bubbles:true}))')
@@ -122,7 +122,7 @@ try {
               }
             }
           }
-          console.log('PASS bottom panel: platform=' + platform + ' zoom=' + zoom + '; compact/expanded, routes, resize, collapse and fullscreen caption')
+          console.log('PASS bottom panel: platform=' + platform + ' zoom=' + zoom + '; fixed rail, both themes, routes, resize, collapse and fullscreen caption')
         }
       }
       window.webContents.setZoomFactor(1)

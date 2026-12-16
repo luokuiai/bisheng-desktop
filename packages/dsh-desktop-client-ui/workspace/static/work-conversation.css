@@ -15,7 +15,7 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-work {
   min-width: 0;
   padding: 0;
   grid-template-columns: minmax(0, 1fr) minmax(0px, 0px);
-  font-family: var(--font-inter), 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: var(--font-inter), "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 @media (prefers-reduced-motion: no-preference) {
   @starting-style {
@@ -273,7 +273,7 @@ body[data-dsh-workspace-scene=chat] .pXSMma_titleGroup > [data-slot] { min-width
   }
 }
 .dshWorkWelcome strong { font-size: 22px; line-height: 28px; letter-spacing: -.035em; font-weight: 550; }
-.dshWorkIntro,.dshWorkPrompts button { color: var(--dsw-alias-label-secondary); font: 400 14px/20px var(--font-inter), 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+.dshWorkIntro,.dshWorkPrompts button { color: var(--dsw-alias-label-secondary); font: 400 14px/20px var(--font-inter), "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"; }
 .dshWorkPrompts { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .dshWorkPrompts button {
   border: none;
@@ -569,7 +569,7 @@ body[data-dsh-workspace-scene=chat] .wSkVaW_root .Sixlwa_bubble { border: none; 
   gap: 24px;
   background: var(--dsh-work-paper, var(--dsw-alias-bg-layer-1));
   color: var(--dsw-alias-label-primary);
-  font: 400 14px/20px var(--font-inter), 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font: 400 14px/20px var(--font-inter), "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 .dshWorkHistoryDock .dshWorkHistoryCard { margin-inline-start: 12px; }
 .dshWorkHistoryCard button,.dshWorkHistoryToggle {

@@ -11,6 +11,7 @@ import {
   DEFAULT_FONT_SIZES, DEFAULT_PREFERENCE, FONT_ROLES, FONT_SIZE_SPECS, fontFamilyVariable, normalizeFontFamily,
   type FontFamilies, type FontSizes, type ThemePreference,
 } from './theme-settings.ts'
+import { ACCENT_SHADES, DEFAULT_ACCENT, accentRampFor, normalizeAccent, type AccentSetting } from './accent-settings.ts'
 
 const LIGHT_BACKGROUND = '#fff'
 const DARK_BACKGROUND = '#151517'
@@ -25,20 +26,32 @@ function bootThemeStyle(preference: ThemePreference): string {
 }
 
 /** Build the body script that installs the palette selector and font variables. */
-function bootThemeBodyScript(preference: ThemePreference, fontSizes: FontSizes, fontFamilies: FontFamilies): string {
+function bootThemeBodyScript(
+  preference: ThemePreference,
+  accent: AccentSetting,
+  fontSizes: FontSizes,
+  fontFamilies: FontFamilies,
+): string {
   const sizes = FONT_ROLES.map(role =>
     `\n  document.body.style.setProperty(${JSON.stringify(FONT_SIZE_SPECS[role].variable)}, ${JSON.stringify(`${fontSizes[role]}px`)})`).join('')
   const families = FONT_ROLES.flatMap((kind) => {
     const list = normalizeFontFamily(fontFamilies[kind])
     return list === '' ? [] : [`\n  document.body.style.setProperty(${JSON.stringify(fontFamilyVariable(kind))}, ${JSON.stringify(list)})`]
   }).join('')
+  const normalizedAccent = normalizeAccent(accent)
+  const ramp = accentRampFor(normalizedAccent)
+  const accentVariables = ACCENT_SHADES.map(shade =>
+    `\n  document.documentElement.style.setProperty(${JSON.stringify(`--color-accent-${shade}`)}, ${JSON.stringify(ramp[shade])})`,
+  ).join('')
   return `(() => {
   const preference = ${JSON.stringify(preference)}
+  const accent = ${JSON.stringify(normalizedAccent)}
   const systemDark = preference === 'system'
     && typeof matchMedia !== 'undefined'
     && matchMedia('(prefers-color-scheme: dark)').matches
   const dark = preference === 'dark' || systemDark
   document.documentElement.dataset.dsThemeSource = preference
+  document.documentElement.dataset.accent = accent${accentVariables}
   document.body.toggleAttribute('data-ds-dark-theme', dark)${sizes}${families}
 })()`
 }
@@ -54,11 +67,12 @@ function bootThemeBodyScript(preference: ThemePreference, fontSizes: FontSizes, 
  */
 export function bootThemeInjections(
   preference: ThemePreference = DEFAULT_PREFERENCE,
+  accent: AccentSetting = DEFAULT_ACCENT,
   fontSizes: FontSizes = DEFAULT_FONT_SIZES,
   fontFamilies: FontFamilies = { text: '', code: '', terminal: '' },
 ): IndexInjection[] {
   return [
     { kind: 'style', text: bootThemeStyle(preference) },
-    { kind: 'script', placement: 'body', text: bootThemeBodyScript(preference, fontSizes, fontFamilies) },
+    { kind: 'script', placement: 'body', text: bootThemeBodyScript(preference, accent, fontSizes, fontFamilies) },
   ]
 }

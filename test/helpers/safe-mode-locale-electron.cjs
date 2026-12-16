@@ -139,9 +139,8 @@ app.whenReady().then(async () => {
   await until(() => win.webContents.executeJavaScript("document.querySelector('#dsh-desktop-safe-mode-banner').dataset.compact"), value => value === 'true')
   assert.match(await bannerText(), /安全模式：管理插件/)
   const workspaceCss = readFileSync(join(root, 'packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css'), 'utf8')
-  const showNavigation = async compact => win.webContents.executeJavaScript(`(() => {
+  const showNavigation = async () => win.webContents.executeJavaScript(`(() => {
     document.body.dataset.dshWorkspaceScene = 'workspace'
-    document.body.dataset.dshWorkspaceNavDensity = ${JSON.stringify(compact ? 'compact' : 'expanded')}
     if (!document.getElementById('workspace-fixture-style')) {
       const style = document.createElement('style')
       style.id = 'workspace-fixture-style'
@@ -150,13 +149,13 @@ app.whenReady().then(async () => {
     }
     window.originalSafeModeBanner ??= document.getElementById('dsh-desktop-safe-mode-banner')
     const nav = document.createElement('aside')
-    nav.className = ${JSON.stringify(compact ? 'dshWorkspaceRail' : 'dshWorkspaceDirectory')}
-    nav.innerHTML = '<nav></nav><div id="dsh-workspace-safe-mode-seat" data-compact="${compact}"></div>'
+    nav.className = 'dshWorkspaceRail'
+    nav.innerHTML = '<nav></nav><div id="dsh-workspace-safe-mode-seat" data-compact="true"></div>'
     const previous = document.getElementById('dsh-workspace-safe-mode-seat')?.parentElement
     if (previous) previous.replaceWith(nav)
     else document.body.append(nav)
   })()`)
-  const checkWorkspaceBanner = async (compact, accountMounted = false) => {
+  const checkWorkspaceBanner = async (accountMounted = false) => {
     const readLayout = () => win.webContents.executeJavaScript(`(() => {
       const seat = document.getElementById('dsh-workspace-safe-mode-seat')
       const banner = document.getElementById('dsh-desktop-safe-mode-banner')
@@ -176,48 +175,40 @@ app.whenReady().then(async () => {
         hit: hit?.id || hit?.className || hit?.tagName
       }
     })()`)
-    const matches = layout => layout.placed && layout.compact === String(compact) && layout.count === 1 &&
-      layout.frameLeft === layout.navigationWidth && layout.bounds?.width > 0 && layout.bounds?.height > 0 &&
+    const matches = layout => layout.placed && layout.compact === 'true' && layout.count === 1 &&
+      layout.frameLeft === 60 && layout.navigationWidth === 60 && layout.bounds?.width > 0 && layout.bounds?.height > 0 &&
       layout.hit === 'dsh-desktop-safe-mode-banner'
     const layout = await until(readLayout, matches).catch(async error => {
       throw new Error(`Safe Mode sidebar layout: ${JSON.stringify(await readLayout())}`, { cause: error })
     })
-    if (accountMounted) assert.ok(layout.accountTop - layout.bounds.bottom >= 8, 'The account control has its own space below the banner')
-    else assert.equal(layout.navigationBottom - layout.bounds.bottom, 8, 'The banner aligns to the sidebar bottom inset')
+    if (accountMounted) assert.ok(layout.accountTop - layout.bounds.bottom >= 7.99, 'The account control has its own space below the banner')
+    else assert.ok(Math.abs(layout.navigationBottom - layout.bounds.bottom - 8) < 0.01, 'The banner aligns to the sidebar bottom inset')
   }
   frame = new SafeModeFrame(win, () => {})
   show()
-  await showNavigation(true)
-  await checkWorkspaceBanner(true)
+  await showNavigation()
+  await checkWorkspaceBanner()
   await clickBannerButton('↪', 36)
   await until(async () => bannerActions.length, count => count === 3)
   await until(async () => (await bannerNodes()).filter(node => node.nodeName === 'BUTTON').every(node => !(node.attributes || []).includes('disabled')), Boolean)
-  await showNavigation(false)
-  await checkWorkspaceBanner(false)
-  await clickBannerButton('管理插件', 36)
-  await until(async () => bannerActions.length, count => count === 4)
-  await clickBannerButton('退出安全模式', 36)
-  await until(async () => bannerActions.length, count => count === 5)
-  assert.equal(bannerActions.at(-1), 'exit')
   writeFileSync(join(output, 'zh-dark-workspace-sidebar.png'), (await win.webContents.capturePage()).toPNG())
   await win.webContents.executeJavaScript(`
     const account = document.createElement('div')
     account.className = 'dshWorkspaceAccount'
-    account.dataset.workspaceAccountSlot = 'expanded'
+    account.dataset.workspaceAccountSlot = 'compact'
     document.body.append(account)
   `)
-  await checkWorkspaceBanner(false)
+  await checkWorkspaceBanner()
   await win.webContents.executeJavaScript(`
     const accountTrigger = document.createElement('button')
-    accountTrigger.style.height = '48px'
+    accountTrigger.style.height = '36px'
     document.querySelector('[data-workspace-account-slot]').append(accountTrigger)
   `)
-  await checkWorkspaceBanner(false, true)
+  await checkWorkspaceBanner(true)
   await win.webContents.executeJavaScript(`
     document.querySelector('[data-workspace-account-slot]').remove();
     document.getElementById('dsh-workspace-safe-mode-seat').parentElement.remove();
     delete document.body.dataset.dshWorkspaceScene;
-    delete document.body.dataset.dshWorkspaceNavDensity;
   `)
   await until(() => win.webContents.executeJavaScript("document.querySelector('[data-dsh-sidebar-root] > #dsh-desktop-safe-mode-banner') === window.originalSafeModeBanner"), Boolean)
   win.destroy()

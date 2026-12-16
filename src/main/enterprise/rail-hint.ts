@@ -7,14 +7,15 @@ const documentUrl = 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doct
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
   <style>
     * { box-sizing: border-box }
-    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent }
-    body { font: 500 13px/20px system-ui, sans-serif; user-select: none }
-    span { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;
-      padding: 0 8px; border: 1px solid; border-radius: 8px; overflow: hidden; white-space: nowrap }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: visible; background: transparent }
+    body { font: 500 13px/20px system-ui, sans-serif; user-select: none; position: relative; display: flex; align-items: center; padding-inline-start: 7px }
+    .pill { display: flex; align-items: center; max-width: 233px; padding: 6px 10px; border: 1px solid; border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.10); white-space: normal; word-break: break-word }
+    svg.caret { position: absolute; inset-inline-start: 0; inset-block-start: 50%; transform: translateY(-50%); width: 7px; height: 12px; overflow: visible }
     @keyframes rail-hint-in { from { opacity: 0; scale: .96 } }
     body.rail-hint-animating { animation: rail-hint-in 140ms ease-out both }
     @media (prefers-reduced-motion: reduce) { body.rail-hint-animating { animation: none } }
-  </style><body><span></span></body>`)
+  </style><body><svg class="caret" viewBox="0 0 7 12" aria-hidden="true"><path d="M7 0 L1 6 L7 12" /></svg><span class="pill"></span></body>`)
 
 export function intersectsHint(a: Rectangle, b: Rectangle): boolean {
   return a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 &&
@@ -74,9 +75,12 @@ export class EnterpriseRailTooltip {
       child.webContents.setZoomFactor(zoom)
       await child.webContents.executeJavaScript(`{
         const body = document.body;
-        const label = document.querySelector('span');
-        label.textContent = ${JSON.stringify(hint.text)};
-        Object.assign(label.style, ${JSON.stringify({ color: ink, backgroundColor: fill, borderColor: border })});
+        const pill = document.querySelector('.pill');
+        const caret = document.querySelector('svg.caret path');
+        pill.textContent = ${JSON.stringify(hint.text)};
+        Object.assign(pill.style, ${JSON.stringify({ color: ink, backgroundColor: fill, borderColor: border })});
+        caret.setAttribute('fill', ${JSON.stringify(fill)});
+        caret.setAttribute('stroke', ${JSON.stringify(border)});
         body.classList.remove('rail-hint-animating');
         void body.offsetWidth;
         body.classList.add('rail-hint-animating');

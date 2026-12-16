@@ -79,7 +79,7 @@ async function main() {
     await fs.writeFile(join(output, 'agent-preset-report.json'), JSON.stringify(report, null, 2))
     await fs.writeFile(join(output, 'agent-preset-report.md'), [ '# Agent preset source migration', '', `**${report.verdict}**`, '',
       `Real Windows Electron; isolated Profile: ${profile}; test PID ${pid}, closed after verification.`, '',
-      'Search filtering and reset, official DaisyUI input themes, guide tabs and closing, viewport bounds and hit testing, malformed archive error through the real host route.', '',
+      'Search filtering and reset, shared input themes, guide tabs and closing, viewport bounds and hit testing, malformed archive error through the real host route.', '',
       ...checks.filter(row => row.shot).map(row => `- ${row.theme} ${row.width}×${row.height}: [Settings](${row.shot}) · [Guide](${row.guideShot})`), '',
       ...problems.map(problem => problem.error), '' ].join('\n'))
     console.log(JSON.stringify({ verdict: report.verdict, pid, profile, checks: checks.length, problems }))

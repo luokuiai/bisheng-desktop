@@ -90,12 +90,14 @@ async function buildModule(name) {
     } }],
   }
   const main = clientModule ? 'client.js' : 'index.js'
-  const sources = { [main]: clientModule ? 'client/index.ts' : 'index.ts', ...compatibility.chunks }
+  const sources = { [main]: clientModule ? 'client/index.ts' : 'index.ts', ...compatibility.chunks,
+    ...(compatibility.hostEntry ? { 'index.js': compatibility.hostEntry } : {}) }
   const files = {}
   for (const [file, entryPoint] of Object.entries(sources)) {
     const extra = preview && ['client.excel.js', 'client.pdf.js'].includes(file) ? preview : undefined
     const result = await build({
       ...buildOptions, entryPoints: [path.join(source, 'src', entryPoint)],
+      ...(entryPoint === compatibility.hostEntry ? { platform: 'node', target: 'node22', format: 'esm', packages: 'external' } : {}),
       define: { ...buildOptions.define, ...extra?.define },
       plugins: [...buildOptions.plugins, ...(extra ? [extra.plugin] : [])],
     })
@@ -105,7 +107,7 @@ async function buildModule(name) {
       if (absolute.startsWith(source + path.sep)) await record(absolute)
     }
     const chunk = file === main ? '' : `chunk:${JSON.stringify(file)},`
-    const code = clientModule
+    const code = clientModule && entryPoint !== compatibility.hostEntry
       ? `window.__ModuleLoader__.load({id:${JSON.stringify(manifest.name)},${chunk}factory:(require)=>{var module={exports:{}};var exports=module.exports;\n${result.outputFiles[0].text}\nreturn module.exports}})\n`
       : result.outputFiles[0].text
     files[`lib/${file}`] = hash(code)
@@ -170,6 +172,7 @@ async function publishClients() {
       const entry = clients.includes(name) ? 'lib/client.js' : 'lib/index.js'
       const chunks = Object.keys(compatibility.chunks ?? {}).map(file => `lib/${file}`)
       const files = [...chunks, entry, 'package.json']
+      if (compatibility.hostEntry) files.push('lib/index.js')
       if (compatibility.notices?.length) files.push('THIRD-PARTY.desktop-ui.txt')
       for (const file of files) {
         const pending = path.join(installed, file + '.desktop-next')

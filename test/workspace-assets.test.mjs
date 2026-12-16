@@ -72,38 +72,31 @@ it('publishes the Work welcome and navigation agents through chat controls with 
   expect(Object.values(result.metafile.outputs)[0].exports).toEqual(['HeroAgents', 'MultiAgentNavIcon'])
 })
 
-it('ships every official DaisyUI rule and theme inside the Desktop component scope', async () => {
+it('ships scoped shared controls and their fonts through the Harness React bundle', async () => {
   const frontend = path.resolve('node_modules/@deepseek-ai/dsh-web-frontend/dist')
   const html = await readFile(path.join(frontend, 'index.html'), 'utf8')
-  expect(html).not.toMatch(/xel-fluent|xel-controls/u)
-  expect(html).toContain('href="/desktop-workspace/daisyui.css"')
-  const official = await Promise.all(['daisyui.css', 'themes.css'].map(async file =>
-    postcss.parse(await readFile(path.join('node_modules/daisyui', file), 'utf8'))))
-  // Compare complete declaration sets, including every responsive variant and theme.
-  const declarations = sheets => {
-    const values = []
-    for (const sheet of sheets) sheet.walkDecls(decl => values.push(`${decl.prop}:${decl.value}`))
-    return values.sort()
-  }
+  expect(html).toContain('href="/desktop-workspace/shared-ui/workspace.css"')
+  expect(html).not.toMatch(/daisyui|xel-fluent|xel-controls/u)
   for (const directory of [path.join(frontend, 'desktop-workspace'), path.resolve('.build/desktop-workspace')]) {
-    const notice = await readFile(path.join(directory, 'NOTICE.daisyui.txt'), 'utf8')
-    expect(notice).toContain('Permission is hereby granted')
-    const sheet = postcss.parse(await readFile(path.join(directory, 'daisyui.css'), 'utf8'))
-    expect(declarations([sheet])).toEqual(declarations(official))
-    const scope = sheet.nodes.find(node => node.type === 'atrule' && node.name === 'scope' && node.params === '([data-dsh-daisyui])')
-    const selectors = []
-    scope.walkRules(rule => selectors.push(...rule.selectors))
-    for (const control of ['btn', 'input', 'select', 'toggle', 'modal', 'drawer', 'card', 'table', 'tooltip', 'loading', 'carousel']) {
-      expect(selectors).toContain('.' + control)
+    const entries = await readdir(directory)
+    expect(entries).not.toContain('daisyui.css')
+    expect(entries).not.toContain('NOTICE.daisyui.txt')
+    const styles = path.join(directory, 'shared-ui')
+    const sheet = postcss.parse(await readFile(path.join(styles, 'workspace.css'), 'utf8'))
+    const scope = sheet.nodes.find(node => node.type === 'atrule' && node.name === 'scope')
+    expect(scope?.params).toBe('(.dshSharedWorkspaceUi, [data-overlay-container]:has(> [data-workspace-rail-tooltip]))')
+    const files = await readdir(path.join(styles, 'files'))
+    expect(files).toContain('inter-latin.woff2')
+    for (const [entry, symbol] of [['settings-controls.js', 'settingsControls'], ['workspace-chrome.js', 'createWorkspaceChrome']]) {
+      const result = await build({
+        entryPoints: [path.join(directory, entry)],
+        bundle: true, write: false, metafile: true, format: 'esm', external: ['/desktop-workspace/host-runtime.js']
+      })
+      const [output] = Object.values(result.metafile.outputs)
+      expect(output.exports).toContain(symbol)
+      expect(output.imports).toContainEqual(expect.objectContaining({ path: '/desktop-workspace/host-runtime.js', external: true }))
     }
-    expect(selectors).toContain('[data-theme=dracula]')
-    const result = await build({
-      entryPoints: [path.join(directory, 'settings-controls.js')],
-      bundle: true, write: false, metafile: true, format: 'esm', external: ['/desktop-workspace/host-runtime.js']
-    })
-    expect(Object.values(result.metafile.outputs)[0].exports).toContain('daisySettingsControls')
   }
-  expect((await readdir('.build/desktop-workspace')).filter(name => /xel/iu.test(name))).toEqual([])
 })
 
 it('keeps an open renderer’s lazy modules reachable and packages only the new workspace', async () => {

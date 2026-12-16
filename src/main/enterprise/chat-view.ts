@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { app, session, shell, WebContentsView, type BrowserWindow, type Session, type WebContents } from 'electron'
+import { app, session, shell, WebContentsView, type BrowserWindow, type IpcMainInvokeEvent, type Session, type WebContents } from 'electron'
 import { parseEnterpriseNavigation, parseChatPage, parseChatId, parseChatPresentation, type EnterpriseChatHistory, type EnterpriseChatPresentation, type EnterpriseChatViewState, type EnterpriseViewBounds } from '../../shared/enterprise-chat-view'
 import type { EnterpriseDesktopRuntime } from './enterprise-desktop'
 import { MODULE_ROUTE_PATTERN, MODULE_THEME_CSS, moduleThemeScript } from './chat-module-theme'
@@ -17,10 +17,13 @@ import { EnterpriseSettingsView } from './settings-view'
 import { SettingsBackdrop } from './settings-backdrop'
 import { EnterpriseRailTooltip, intersectsHint } from './rail-hint'
 import { enterpriseWebOriginOverride } from './web-origin-override'
+import { EnterprisePluginCenter } from './plugin-center'
+import { WORKSPACE_PLUGIN_CATALOG_CHANGED } from '../../shared/enterprise-plugin-center'
+import { SETTINGS_PLUGIN_CATALOG_CHANGED } from '../../shared/enterprise-market-settings'
 import { animateEnterpriseContent } from './workspace-content-arrival'
 import workspaceContentMotion from '../../../packages/dsh-desktop-client-ui/workspace/static/workspace-content-motion.css?raw'
 
-/** Remote Chat gets its own in-memory browser session and a presentation-only preload. */
+/** Remote Chat gets its own in-memory browser session and narrow preload. */
 const DOCUMENT_LOAD_TIMEOUT_MS = 45_000
 const CHAT_ROUTE = /^\/workspace(?:\/(?:c|chat|linsight)(?:\/|$)|\/?$)/u
 const INITIAL_BACKOFF_MS = [2_000, 5_000, 10_000]
@@ -124,17 +127,34 @@ export class EnterpriseChatView {
   private appearance?: string
   private deliveredThemeScript?: string
   private deliveredLocale?: string
-  private deliveredNavigationToggle?: string | null
   private navigatingMainFrame = false
   private webCredential?: EnterpriseWebSession
   private hostedApp: HostedAppView
+  private pluginCenter: EnterprisePluginCenter
+  private workspacePluginCatalogDirty = false
 
-  constructor(private enterprise: EnterpriseDesktopRuntime, private note: (line: string) => void, private notificationWindow?: () => BrowserWindow | undefined) {
+  constructor(private enterprise: EnterpriseDesktopRuntime, private note: (line: string) => void,
+    private notificationWindow?: () => BrowserWindow | undefined, private harnessUrl?: () => string | undefined) {
+    this.pluginCenter = new EnterprisePluginCenter(note, (source, { owner, account }) => {
+      const current = this.enterprise.snapshot()
+      if (!current.connected || current.connectionKey !== account.connectionKey || owner.isDestroyed()) return
+      if (source === 'settings') {
+        this.workspacePluginCatalogDirty = true
+        this.notifyWorkspacePluginCatalog()
+      } else if (!owner.webContents.isDestroyed()) {
+        owner.webContents.send(SETTINGS_PLUGIN_CATALOG_CHANGED)
+      }
+    })
     this.backdrop = new SettingsBackdrop(note)
     this.railTooltip = new EnterpriseRailTooltip(note)
     this.hostedApp = new HostedAppView(() => {
       const account = this.enterprise.snapshot()
-      if (account.connected && this.webCredential?.connectionKey === account.connectionKey) return this.webCredential
+      const credential = this.webCredential
+      if (account.connected && credential && credential.connectionKey === account.connectionKey) {
+        // A local dev web origin override still carries the enterprise-issued cookie;
+        // authorize requests against the origin the workspace actually loads from.
+        return this.origin ? { ...credential, base: this.origin } : credential
+      }
     }, () => { this.layout(); this.notify() }, note, () => this.presentation && { theme: this.presentation.theme, palette: this.presentation.palette })
     this.unsubscribe = enterprise.subscribe((state) => {
       if (!state.connected || (this.key !== undefined && state.connectionKey !== this.key)) this.clear()
@@ -151,6 +171,57 @@ export class EnterpriseChatView {
     const pathname = this.view ? new URL(this.view.webContents.getURL() || 'about:blank').pathname : undefined
     const workspaceDockOpen = this.workspaceDockPath !== undefined && this.workspaceDockPath === pathname
     return { ...this.state, settingsProtocolVersion: 1, settingsSection: this.settingsView?.section, settingsReady: this.settingsView?.isReady() ?? false, settingsFailure: this.settingsView?.failure, navigation: this.navigation, path: pathname?.replace(/^\/workspace/u, ''), landing: this.landing, workspaceDockOpen, epoch: this.generation, conversationId: this.view?.webContents.getURL().match(/\/workspace\/(?:c|chat|linsight)\/([a-zA-Z0-9_-]+)/u)?.[1], connected: this.enterprise.snapshot().connected, hostedApp: this.hostedApp.snapshot() }
+  }
+
+  private activePluginWorkspace() {
+    const owner = this.owner
+    const account = this.enterprise.snapshot()
+    const harnessUrl = this.harnessUrl?.()
+    const view = this.view?.webContents
+    if (!owner || owner.isDestroyed() || !harnessUrl || !account.connected || !this.key ||
+        account.connectionKey !== this.key || this.state.phase !== 'ready' ||
+        !view || view.isDestroyed() || !this.presentation?.visible || this.presentation.backdrop ||
+        this.presentation.settings || this.hostedApp.snapshot() ||
+        !this.navigation?.entries.some(entry => entry.id === 'plugins' && entry.path === '/plugins')) return
+    const url = new URL(view.getURL() || 'about:blank')
+    if (url.origin === this.origin && url.pathname === '/workspace/plugins') {
+      return { owner, account, harnessUrl, view, locale: this.presentation.locale }
+    }
+  }
+
+  private notifyWorkspacePluginCatalog(): void {
+    if (!this.workspacePluginCatalogDirty) return
+    const workspace = this.activePluginWorkspace()
+    if (!workspace) return
+    try {
+      workspace.view.send(WORKSPACE_PLUGIN_CATALOG_CHANGED)
+      this.workspacePluginCatalogDirty = false
+    } catch { this.note('[enterprise-plugin] workspace_catalog_notification_failed') }
+  }
+
+  pluginCatalog(event: IpcMainInvokeEvent, input: unknown) {
+    return this.pluginCenter.request(() => {
+      const workspace = this.activePluginWorkspace()
+      const frame = event.senderFrame
+      if (!workspace || !frame || event.sender !== workspace.view || frame !== workspace.view.mainFrame) {
+        throw new Error('Enterprise plugins are only available in the active plugin center.')
+      }
+      const sender = new URL(frame.url)
+      if (sender.origin !== this.origin || sender.pathname !== '/workspace/plugins') {
+        throw new Error('Enterprise plugins are only available in the active plugin center.')
+      }
+      return workspace
+    }, input)
+  }
+
+  changeMarketPlugin(assertOwner: () => BrowserWindow, locale: string, input: unknown) {
+    return this.pluginCenter.changeFromSettings(() => {
+      const owner = assertOwner()
+      const account = this.enterprise.snapshot()
+      const harnessUrl = this.harnessUrl?.()
+      if (!account.connected || !harnessUrl) throw new Error('The local plugin manager is unavailable.')
+      return { owner, account, harnessUrl, locale }
+    }, input)
   }
 
   private notify(): void {
@@ -509,10 +580,11 @@ export class EnterpriseChatView {
     const contentBounds = windowBounds(bounds, zoom, width, height, Math.ceil)
     const { x, y } = contentBounds
     const pathname = new URL(this.view.webContents.getURL() || 'about:blank').pathname
-    // Catalog details already have a modal backdrop. Keep the catalog in the
-    // same native viewport on every platform while that backdrop enters and
-    // exits, so the page never reflows or flashes.
-    const catalogPane = /^\/workspace\/(?:capabilities|skills|square)(?:\/|$)/u.test(pathname)
+    // Module pages (catalog details + knowledge + subscription) already draw
+    // their own modal backdrop. Keep them in the same native content viewport on
+    // every platform while that backdrop enters and exits, so the page never
+    // reflows, shifts to the window origin, or grows over the titlebar/rail.
+    const catalogPane = /^\/workspace\/(?:apps|capabilities|plugins|skills|square|knowledge|channel)(?:\/|$)/u.test(pathname)
     const windowDialog = this.modalOpen && !catalogPane
     const crop = !windowDialog && coveredLeft
       ? Math.min(contentBounds.width, Math.max(0, Math.round((bounds.x + coveredLeft) * zoom) - x))
@@ -546,11 +618,6 @@ export class EnterpriseChatView {
         this.note('[enterprise-chat] dialog_viewport_failed')
       })
     }
-    const navigationToggle = this.canExpandWorkspaceNavigation(pathname) ? this.presentation.locale ?? 'en' : null
-    if (!this.navigatingMainFrame && navigationToggle !== this.deliveredNavigationToggle) {
-      this.deliveredNavigationToggle = navigationToggle
-      this.view.webContents.send('enterprise-chat:navigation-toggle', navigationToggle)
-    }
     const surface = new RegExp(MODULE_ROUTE_PATTERN, 'u').test(pathname)
       ? this.presentation.palette?.surface
       : this.workspaceChatSurface(pathname)
@@ -558,6 +625,7 @@ export class EnterpriseChatView {
     if (this.state.phase === 'ready') this.applyTheme()
     if (!hosted && !this.modalOpen && this.state.phase === 'ready') this.playWorkspaceArrival(pathname)
     this.backdrop.clear()
+    this.notifyWorkspacePluginCatalog()
   }
 
   private playWorkspaceArrival(pathname: string): void {
@@ -579,14 +647,6 @@ export class EnterpriseChatView {
   private workspaceChatSurface(pathname: string) {
     const presentation = this.presentation
     if (presentation?.workspaceCard && CHAT_ROUTE.test(pathname)) return presentation.palette?.surface
-  }
-
-  private canExpandWorkspaceNavigation(pathname: string): boolean {
-    const p = this.presentation
-    return process.platform === 'darwin' && this.state.phase === 'ready' && !!p?.workspaceModule &&
-      p.visible && p.showNavigationToggle === true && !p.backdrop && !p.settings && !this.modalOpen &&
-      !this.hostedApp.snapshot() && new RegExp(MODULE_ROUTE_PATTERN, 'u').test(pathname) &&
-      !pathname.startsWith('/workspace/settings')
   }
 
   /** Theme reaches the document on every presentation, load and in-page route change. */
@@ -664,6 +724,13 @@ export class EnterpriseChatView {
         })
         isolated.setPermissionCheckHandler((_contents, permission, requestingOrigin) => permission === 'clipboard-sanitized-write' && requestingOrigin === origin)
         const view = new WebContentsView({ webPreferences: { session: isolated, preload: join(import.meta.dirname, '../preload/enterprise-chat.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true } })
+        isolated.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, (details, callback) => {
+          this.note(`[enterprise-chat] DEBUG req ${details.method} ${details.url}`)
+          callback({ cancel: false })
+        })
+        isolated.webRequest.onCompleted({ urls: ['<all_urls>'] }, details => {
+          this.note(`[enterprise-chat] DEBUG net ${details.statusCode} ${details.method} ${details.url}`)
+        })
         // Observe successful saves on this identity-owned browser session. The
         // notification carries no remote data or authority; Harness rereads permissions.
         isolated.webRequest.onCompleted({ urls: [origin + '/api/v1/dsh/capabilities/*/availability'] }, details => {
@@ -694,6 +761,7 @@ export class EnterpriseChatView {
           return { action: 'deny' }
         })
         const allowNavigation = (event: Electron.Event, url: string): void => {
+          this.note(`[enterprise-chat] DEBUG nav_attempt url=${url} current=${view.webContents.getURL()}`)
           if (new URL(url).origin !== origin) event.preventDefault()
         }
         view.webContents.on('ipc-message', (event, channel, input: unknown) => {
@@ -703,13 +771,6 @@ export class EnterpriseChatView {
           if (!input || typeof input !== 'object') return
           const report = input as Record<string, unknown>
           if (report.path !== url.pathname) return
-          if (channel === 'enterprise-chat:expand-workspace-navigation') {
-            const owner = this.owner
-            if (!owner || owner.isDestroyed() || !this.canExpandWorkspaceNavigation(url.pathname)) return
-            owner.webContents.focus()
-            owner.webContents.send(channel)
-            return
-          }
           if (channel === 'enterprise-chat:workspace-dock') {
             if (!/^\/workspace\/c\/[a-zA-Z0-9_-]+$/u.test(url.pathname) || typeof report.open !== 'boolean') return
             const next = report.open ? url.pathname : undefined
@@ -727,8 +788,16 @@ export class EnterpriseChatView {
             return
           }
           if (channel === 'enterprise-chat:navigation') {
-            try { this.navigation = parseEnterpriseNavigation(report.navigation); this.notify() }
+            try { this.navigation = parseEnterpriseNavigation(report.navigation); this.notify(); this.notifyWorkspacePluginCatalog() }
             catch { this.note('[enterprise-chat] invalid_navigation_report') }
+            return
+          }
+          if (channel === 'enterprise-chat:guest-open-work') {
+            if (typeof report.prompt !== 'string' || typeof report.send !== 'boolean') return
+            const prompt = report.prompt.trim().slice(0, 20000)
+            if (!prompt) return
+            const owner = this.owner
+            if (owner && !owner.isDestroyed()) owner.webContents.send('enterprise-chat:open-work', { prompt, send: report.send })
             return
           }
           if (channel !== 'enterprise-chat:landing' || !/^\/workspace\/c\/[a-zA-Z0-9_-]+$/u.test(url.pathname) || typeof report.landing !== 'boolean') return
@@ -739,7 +808,6 @@ export class EnterpriseChatView {
           this.dialogViewport = undefined
           this.deliveredThemeScript = undefined
           this.deliveredLocale = undefined
-          this.deliveredNavigationToggle = undefined
         }
         view.webContents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
           if (isMainFrame && !isInPlace && generation === this.generation && this.view === view) {
@@ -754,6 +822,7 @@ export class EnterpriseChatView {
         view.webContents.on('did-navigate', (_event, _url) => {
           if (generation === this.generation && this.view === view) {
             this.navigatingMainFrame = false
+            this.note(`[enterprise-chat] DEBUG did-navigate url=${_url}`)
             resetDeliveredState()
           }
         })
@@ -775,12 +844,12 @@ export class EnterpriseChatView {
             this.navigatingMainFrame = false
             this.dismissRailHint()
             if (!this.onWorkspace()) {
+              this.note(`[enterprise-chat] DEBUG did-navigate-in-page-left url=${_url}`)
               this.noteDocumentLeftWorkspace()
               return
             }
             this.modalOpen = false
             this.deliveredThemeScript = undefined
-            this.deliveredNavigationToggle = undefined
             view.webContents.send('enterprise-chat:sync-modal')
             this.landing = undefined
             if (this.workspaceDockPath !== new URL(this.view.webContents.getURL()).pathname) this.workspaceDockPath = undefined
@@ -810,6 +879,10 @@ export class EnterpriseChatView {
             this.noteDocumentLeftWorkspace()
           }
         })
+        view.webContents.on('console-message', (_event, level, message, line, sourceId) => {
+          if (generation !== this.generation || this.view !== view) return
+          this.note(`[enterprise-chat] DEBUG console[${level}] ${message} (${sourceId}:${line})`)
+        })
         this.isolated = isolated
         this.view = view
         this.owner.contentView.addChildView(view)
@@ -821,6 +894,10 @@ export class EnterpriseChatView {
       // web override that is the loopback dev server, which forwards the
       // session to the platform API.
       await view.webContents.session.cookies.set({ url: origin, name: credential.cookieName, value: credential.cookie, path: '/', httpOnly: true, secure: new URL(origin).protocol === 'https:', sameSite: 'lax', expirationDate: credential.expiresAt / 1000 })
+      {
+        const seeded = await view.webContents.session.cookies.get({ url: origin })
+        this.note(`[enterprise-chat] DEBUG cookie-seed name=${credential.cookieName} len=${credential.cookie.length} origin=${origin} count=${seeded.length} ${seeded.map(c => `${c.name}:${String(c.value).slice(0, 8)}:${c.secure ? 's' : 'n'}:${c.sameSite}`).join(',')}`)
+      }
       if (generation !== this.generation) return
       this.webCredential = credential
       stage = this.renewalMode ? 'renew' : 'load'
@@ -943,6 +1020,7 @@ export class EnterpriseChatView {
    * The first load, before any workspace document, stays a terminal error.
    */
   private noteDocumentLeftWorkspace(): void {
+    try { if (this.view && !this.view.webContents.isDestroyed()) this.note(`[enterprise-chat] DEBUG left_workspace url=${this.view.webContents.getURL()}`) } catch { /* debug only */ }
     const key = this.key
     const state = this.enterprise.snapshot()
     const sameAccount = Boolean(key) && state.connected && state.connectionKey === key
@@ -995,10 +1073,10 @@ export class EnterpriseChatView {
     this.dialogViewport = undefined
     this.deliveredThemeScript = undefined
     this.deliveredLocale = undefined
-    this.deliveredNavigationToggle = undefined
     this.landing = undefined
     this.workspaceDockPath = undefined
     this.navigation = undefined
+    this.workspacePluginCatalogDirty = false
     this.navigationRequest++
     this.workspaceArrival = undefined
     this.generation += 1

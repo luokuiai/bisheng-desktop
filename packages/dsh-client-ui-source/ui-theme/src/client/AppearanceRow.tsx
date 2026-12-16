@@ -20,6 +20,7 @@ import css from './AppearanceRow.module.css'
 export interface AppearanceRowInjected {
   /** Switch the theme preference. */
   setTheme: (id: ThemePreference) => void
+  setAccent: (id: string) => void
 }
 
 /** Full component props: runtime share + store share + locale seat + injected face. */
@@ -39,8 +40,9 @@ const CUBES: readonly { id: ThemePreference; labelKey: ThemeKey; Icon: typeof Ic
  * @param props - composed slot props.
  * @returns the row element tree.
  */
-export function AppearanceRow({ t, setTheme, useStore }: AppearanceRowComponentProps) {
+export function AppearanceRow({ t, setTheme, setAccent, useStore }: AppearanceRowComponentProps) {
   const preference = useStore(s => s.preference)
+  const accent = useStore(s => s.accent)
   return (
     <div className={css.group}>
       <div className={css.title}>{t('appearance.title')}</div>
@@ -56,6 +58,14 @@ export function AppearanceRow({ t, setTheme, useStore }: AppearanceRowComponentP
             <Icon />
             {t(labelKey)}
           </button>
+        ))}
+      </div>
+      <div className={css.title}>{t('appearance.accent')}</div>
+      <div className={css.cubeRow} role="group" aria-label={t('appearance.accent')}>
+        {(['deep-teal', 'orange'] as const).map(id => (
+          <button key={id} type="button" aria-pressed={accent === id}
+            className={clsx(css.themeCube, accent === id && css.selected)}
+            onClick={() => setAccent(id)}>{t(id === 'orange' ? 'appearance.orange' : 'appearance.teal')}</button>
         ))}
       </div>
     </div>

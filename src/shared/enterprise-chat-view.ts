@@ -15,7 +15,6 @@ export interface EnterpriseChatPresentation {
   /** Account-published module requested by the workspace navigation. */
   workspaceModule?: string
   /** The windowed macOS rail ends before the caption button, which lives in the guest. */
-  showNavigationToggle?: boolean
   backdrop?: boolean
   bounds: EnterpriseViewBounds
   /** Left portion covered by the host sidebar, in CSS pixels. */
@@ -139,7 +138,6 @@ export function parseChatPresentation(value: unknown): EnterpriseChatPresentatio
   }
   const settings = input.settings === undefined ? undefined : parseEnterpriseSettingsSection(input.settings)
   if (input.backdrop !== undefined && typeof input.backdrop !== 'boolean') throw new Error('Invalid Chat backdrop.')
-  if (input.showNavigationToggle !== undefined && typeof input.showNavigationToggle !== 'boolean') throw new Error('Invalid navigation toggle.')
   const palette = parseEnterprisePalette(input.palette)
   const workspaceCard = input.workspaceCard
   if (workspaceCard !== undefined && typeof workspaceCard !== 'boolean') throw new Error('Invalid Chat workspace card.')
@@ -157,7 +155,6 @@ export function parseChatPresentation(value: unknown): EnterpriseChatPresentatio
   return {
     visible: input.visible,
     ...(input.workspaceModule === undefined ? {} : { workspaceModule: parseChatId(input.workspaceModule) }),
-    ...(input.showNavigationToggle === true ? { showNavigationToggle: true } : {}),
     theme: input.theme as 'light' | 'dark',
     locale: input.locale,
     settings,
@@ -197,6 +194,8 @@ export interface EnterpriseNavigationEntry {
   path: string
   active: boolean
   primary: boolean
+  /** Whether the subscriptions destination has unread entries. */
+  unread?: boolean
 }
 export interface WorkbenchBranding {
   welcomeMessage: string
@@ -216,10 +215,11 @@ const modulePaths: Record<string, RegExp> = {
   knowledge: /^\/knowledge$/u,
   channel: /^\/channel$/u,
   apps: /^\/apps(?:\/[a-zA-Z0-9_-]+)*$/u,
+  plugins: /^\/plugins$/u,
   skills: /^\/skills$/u,
   square: /^\/square$/u
 }
-const moduleGrants: Record<string, string> = { capabilities: 'home', knowledge: 'knowledge_space', channel: 'subscription', apps: 'apps', skills: 'home' }
+const moduleGrants: Record<string, string> = { capabilities: 'home', knowledge: 'knowledge_space', channel: 'subscription', apps: 'apps', plugins: 'home', skills: 'home' }
 /** A reported approval backlog is advisory presentation data, never an authorization signal. */
 function parseEnterpriseApprovals(value: unknown): { pending: number } | undefined {
   if (value === undefined) return undefined
@@ -259,7 +259,11 @@ export function parseEnterpriseNavigation(value: unknown): EnterpriseNavigation 
         typeof row.label !== 'string' || !row.label.trim() || row.label.length > 80 ||
         typeof row.active !== 'boolean' || typeof row.primary !== 'boolean') throw new Error('Invalid enterprise entry.')
     seen.add(row.id)
-    return { id: row.id, path: row.path, label: row.label, active: row.active, primary: row.primary }
+    if (row.id === 'channel' && row.unread !== undefined && typeof row.unread !== 'boolean') {
+      throw new Error('Invalid enterprise subscription status.')
+    }
+    return { id: row.id, path: row.path, label: row.label, active: row.active, primary: row.primary,
+      ...(row.id === 'channel' && typeof row.unread === 'boolean' ? { unread: row.unread } : {}) }
   })
   const settings = input.settings
   if (settings !== undefined && (!settings || typeof settings !== 'object' || !('aiAccess' in settings) || typeof settings.aiAccess !== 'boolean')) {

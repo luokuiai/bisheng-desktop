@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { PermissionRow } from '../packages/dsh-client-ui-source/ui-permission-presets/src/client/PermissionRow'
 import { en } from '../packages/dsh-client-ui-source/ui-permission-presets/src/client/locales'
-import { daisySettingsControls } from '../packages/dsh-desktop-client-ui/workspace/settings-controls'
+import { settingsControls } from '../packages/dsh-desktop-client-ui/workspace/settings-controls'
 
 const h = React.createElement
 vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
@@ -33,7 +33,7 @@ afterEach(async () => {
   container.remove()
   vi.unstubAllGlobals()
 })
-async function render(controls = { Select: daisySettingsControls.WorkStepsSelect }) {
+async function render(controls = { Select: settingsControls.WorkStepsSelect }) {
   await act(async () => root.render(h(PermissionRow, { load, select, controls,
     usePermission: selector => selector(snapshot), t: key => en[key] ?? key })))
 }

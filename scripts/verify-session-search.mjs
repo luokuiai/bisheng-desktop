@@ -18,9 +18,7 @@ try {
   const entry = html.match(/<script[^>]*src="([^"?]+)/)?.[1]
   assert.ok(entry, 'Shipped frontend entry exists')
   await build({ entryPoints: [join(frontend, entry)], bundle: true, format: 'iife', outfile: join(dir, 'shared.js') })
-  const theme = await readFile(join(root, 'node_modules/@deepseek-ai/dsh-client-ui-theme/lib/client.js'), 'utf8')
-  const themeCss = theme.match(/var design_platform_css_default = ("[^\n]+");/)?.[1]
-  assert.ok(themeCss, 'Shipped theme palette exists')
+  const themeCss = await readFile(join(root, '.build/owned-settings-ui/ui-theme/lib/styles/design-platform.css'), 'utf8')
   const workspaceCss = [...workspace.matchAll(/const css(?:\$\d+)? = ("[^\n]+");/g)].map(match => JSON.parse(match[1])).join('\n')
   const boardCss = await readFile(join(frontend, 'desktop-workspace/workspace.css'), 'utf8')
   const chromeCss = await readFile(join(desktopWorkspace, 'static/workspace-chrome.css'), 'utf8')
@@ -38,7 +36,6 @@ try {
       })
       if (chatSidebar) {
         document.body.dataset.dshWorkspaceScene = 'chat'
-        document.body.dataset.dshWorkspaceNavDensity = 'compact'
         window.fixture.host.className = 'pI_x6G_frame chat-sidebar-fixture'
       }
       window.fixture.mount()
@@ -62,6 +59,7 @@ try {
       }
       return {
         expanded: Boolean(field),
+        frame: bounds(fixture.host),
         context: bounds(fixture.host.querySelector('.pI_x6G_sidebarCol')),
         header: bounds(header),
         field: field ? bounds(field) : null,
@@ -108,7 +106,7 @@ try {
   `, resolveDir: root }, bundle: true, jsx: 'automatic', alias: { '@': desktopWorkspace },
   platform: 'browser', outfile: join(dir, 'renderer.js'), define: { 'process.env.NODE_ENV': '"production"' } })
   await writeFile(join(dir, 'index.html'), `<!doctype html><meta charset="UTF-8"><title>Session search fixture</title>
-    <style>${JSON.parse(themeCss)}${workspaceCss}${boardCss}${chromeCss}
+    <style>${themeCss}${workspaceCss}${boardCss}${chromeCss}
       .chat-sidebar-fixture { display: grid; height: 500px; }
       .chat-sidebar-fixture [data-dsh-sidebar-root] {
         --dsh-sidebar-inline-padding: 12px;
@@ -124,9 +122,10 @@ try {
     const { app, BrowserWindow } = require('electron')
     app.setPath('userData', ${JSON.stringify(join(dir, 'profile'))})
     app.whenReady().then(async () => {
-      const win = new BrowserWindow({ show: false, width: 900, height: 700, webPreferences: { sandbox: true } })
+      const win = new BrowserWindow({ show: true, width: 900, height: 700, webPreferences: { sandbox: true } })
       win.webContents.on('console-message', event => { if (event.level === 'error') console.error(event.message) })
       await win.loadFile(${JSON.stringify(join(dir, 'index.html'))})
+      win.focus()
       const run = code => win.webContents.executeJavaScript(code)
       const step = code => run('(async () => { ' + code + '; await new Promise(r => setTimeout(r, 350)) })()')
       const history = async () => {
@@ -162,43 +161,38 @@ try {
       await run('mountSearch({chatSidebar: true, workspacePath: "/chat", groupBy: "workspace-tree", workspaceItems: [{workspaceId: "existing", title: "Existing workspace", path: "/fixture/existing", sessionIds: ["one"]}]})')
       await step('fixture.addWorkspace({workspaceId: "empty", title: "Empty workspace", path: "/fixture/empty", sessionIds: []})')
       assert.deepEqual(await run('[...fixture.host.querySelectorAll("[data-row-key^=workspace]")].filter(row => row.checkVisibility()).map(row => row.dataset.rowKey)'), ['workspace:existing', 'workspace:empty'])
-      let compactLeft
-      for (const density of ['compact', 'expanded']) {
-        await step('document.body.dataset.dshWorkspaceNavDensity = ' + JSON.stringify(density))
-        const { context } = await run('sidebarBounds()')
-        if (density === 'compact') compactLeft = context.left
-        else assert.ok(context.left > compactLeft, 'The session list follows the expanded navigation')
-        for (const phase of ['collapsed', 'expanded', 'closed']) {
-          if (phase === 'expanded') {
-            const mid = await run('openSearchMidAnimation()')
-            assert.ok(mid && mid.field.width > 28 && mid.field.width < mid.header.width, 'Search animates between the trigger and the full row')
-            await step('')
+      const { context, frame } = await run('sidebarBounds()')
+      assert.ok(Math.abs(context.left - frame.left - 60) < 0.01, 'The session list starts after the fixed navigation')
+      for (const phase of ['collapsed', 'expanded', 'closed']) {
+        if (phase === 'expanded') {
+          const mid = await run('openSearchMidAnimation()')
+          assert.ok(mid && mid.field.width > 28 && mid.field.width < mid.header.width, 'Search animates between the trigger and the full row')
+          await step('')
+        }
+        if (phase === 'closed') await step('fixture.escape()')
+        const { expanded, header, field, trigger, actions, actionsInert, actionsCovered, newSession } = await run('sidebarBounds()')
+        assert.equal(expanded, phase === 'expanded', 'Search reaches the expected ' + phase + ' state')
+        assert.ok(newSession.right > newSession.left, 'New session is visible')
+        assert.ok(newSession.left >= context.left && newSession.right <= context.right, 'New session fits its content column')
+        assert.equal(actions.length, 2, 'Workspace actions remain visible')
+        if (trigger) {
+          assert.equal(actionsInert, false, 'Workspace actions are available after search closes')
+          assert.equal(actions[0].left - trigger.right, actions[1].left - actions[0].right, 'The trigger sits one gap before its neighbors')
+          const { width, height, top, iconWidth, stroke, color, background } = trigger
+          for (const action of actions) {
+            assert.deepEqual({ width, height, top, iconWidth, stroke, color, background }, {
+              width: action.width, height: action.height, top: action.top, iconWidth: action.iconWidth,
+              stroke: action.stroke, color: action.color, background: action.background
+            })
           }
-          if (phase === 'closed') await step('fixture.escape()')
-          const { expanded, header, field, trigger, actions, actionsInert, actionsCovered, newSession } = await run('sidebarBounds()')
-          assert.equal(expanded, phase === 'expanded', 'Search reaches the expected ' + phase + ' state')
-          assert.ok(newSession.right > newSession.left, 'New session is visible')
-          assert.ok(newSession.left >= context.left && newSession.right <= context.right, 'New session fits its content column')
-          assert.equal(actions.length, 2, 'Workspace actions remain visible')
-          if (trigger) {
-            assert.equal(actionsInert, false, 'Workspace actions are available after search closes')
-            assert.equal(actions[0].left - trigger.right, actions[1].left - actions[0].right, 'The trigger sits one gap before its neighbors')
-            const { width, height, top, iconWidth, stroke, color, background } = trigger
-            for (const action of actions) {
-              assert.deepEqual({ width, height, top, iconWidth, stroke, color, background }, {
-                width: action.width, height: action.height, top: action.top, iconWidth: action.iconWidth,
-                stroke: action.stroke, color: action.color, background: action.background
-              })
-            }
-            assert.equal(background, 'rgba(0, 0, 0, 0)')
-          } else {
-            assert.ok(Math.abs(field.left - header.left) < 1 && Math.abs(field.right - header.right) < 1, 'Expanded search occupies the full header width')
-            assert.ok(actionsInert && actionsCovered, 'Expanded search covers both workspace actions and disables their interaction')
-            const { focused, backgroundColor, boxShadow, base, border, ring } = await run('searchFocusAppearance()')
-            assert.ok(focused, 'Clicking search focuses the Board UI input')
-            assert.equal(backgroundColor, base, 'Focused search uses the content surface')
-            assert.equal(boxShadow, border + ' 0px 0px 0px 1px inset, ' + ring + ' 0px 0px 0px 2px')
-          }
+          assert.equal(background, 'rgba(0, 0, 0, 0)')
+        } else {
+          assert.ok(Math.abs(field.left - header.left) < 1 && Math.abs(field.right - header.right) < 1, 'Expanded search occupies the full header width')
+          assert.ok(actionsInert && actionsCovered, 'Expanded search covers both workspace actions and disables their interaction')
+          const { focused, backgroundColor, boxShadow, base, border, ring } = await run('searchFocusAppearance()')
+          assert.ok(focused, 'Clicking search focuses the Board UI input')
+          assert.equal(backgroundColor, base, 'Focused search uses the content surface')
+          assert.equal(boxShadow, border + ' 0px 0px 0px 1px inset, ' + ring + ' 0px 0px 0px 2px')
         }
       }
       await step('fixture.requestSearch()')
@@ -208,7 +202,7 @@ try {
       assert.equal((await run('sidebarBounds()')).expanded, false, 'Remounting does not replay the search command')
       await step('fixture.requestSearch()')
       assert.ok((await run('searchFocusAppearance()')).focused, 'A fresh request opens search after returning')
-      console.log(JSON.stringify({ cases, sidebarStates: 6, hostPlatform: process.platform, electron: process.versions.electron, scope: 'shipped components with fixture stores' }))
+      console.log(JSON.stringify({ cases, sidebarStates: 3, hostPlatform: process.platform, electron: process.versions.electron, scope: 'shipped components with fixture stores' }))
       win.destroy(); app.exit(0)
     }).catch(error => { console.error(error); app.exit(1) })
   `)

@@ -1,4 +1,9 @@
 const copy = {
+  botWorkspace: ['Bot 工作区', 'Bot workspace'],
+  taskBoard: ['任务看板', 'Task board'],
+  imageGeneration: ['图像生成', 'Image generation'],
+  pluginUnavailable: ['当前 Profile 尚未加载此插件。', 'This profile has not loaded this plugin.'],
+  managePlugins: ['管理插件', 'Manage plugins'],
   loadingWorkspace: ['正在打开工作区…', 'Opening workspace…'],
   pageFailed: ['无法加载此工作区页面。', 'Could not load this workspace page.'],
   missingPage: ['找不到此工作区页面', 'Workspace page not found'],

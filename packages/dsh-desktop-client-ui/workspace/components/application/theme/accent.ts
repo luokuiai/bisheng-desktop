@@ -31,6 +31,7 @@ export type AccentShade = (typeof ACCENT_SHADES)[number];
 /* Tailwind v4's default OKLCH ramps (node_modules/tailwindcss/theme.css),
  * rainbow order. Grays are omitted — a gray CTA reads as disabled. */
 export const TAILWIND_RAMPS = {
+  "deep-teal": { 50: "oklch(97.2% 0.015 192)", 100: "oklch(93.8% 0.032 192)", 200: "oklch(87.5% 0.056 193)", 300: "oklch(79.5% 0.095 195)", 400: "oklch(69.5% 0.118 197)", 500: "oklch(55.5% 0.095 199)", 600: "oklch(48.2% 0.084 199)", 700: "oklch(41.5% 0.072 201)", 800: "oklch(35.8% 0.058 205)", 900: "oklch(31.2% 0.048 206)", 950: "oklch(28.0% 0.042 207)" },
   red: { 50: "oklch(97.1% 0.013 17.38)", 100: "oklch(93.6% 0.032 17.717)", 200: "oklch(88.5% 0.062 18.334)", 300: "oklch(80.8% 0.114 19.571)", 400: "oklch(70.4% 0.191 22.216)", 500: "oklch(63.7% 0.237 25.331)", 600: "oklch(57.7% 0.245 27.325)", 700: "oklch(50.5% 0.213 27.518)", 800: "oklch(44.4% 0.177 26.899)", 900: "oklch(39.6% 0.141 25.723)", 950: "oklch(25.8% 0.092 26.042)" },
   orange: { 50: "oklch(98% 0.016 73.684)", 100: "oklch(95.4% 0.038 75.164)", 200: "oklch(90.1% 0.076 70.697)", 300: "oklch(83.7% 0.128 66.29)", 400: "oklch(75% 0.183 55.934)", 500: "oklch(70.5% 0.213 47.604)", 600: "oklch(64.6% 0.222 41.116)", 700: "oklch(55.3% 0.195 38.402)", 800: "oklch(47% 0.157 37.304)", 900: "oklch(40.8% 0.123 38.172)", 950: "oklch(26.6% 0.079 36.259)" },
   amber: { 50: "oklch(98.7% 0.022 95.277)", 100: "oklch(96.2% 0.059 95.617)", 200: "oklch(92.4% 0.12 95.746)", 300: "oklch(87.9% 0.169 91.605)", 400: "oklch(82.8% 0.189 84.429)", 500: "oklch(76.9% 0.188 70.08)", 600: "oklch(66.6% 0.179 58.318)", 700: "oklch(55.5% 0.163 48.998)", 800: "oklch(47.3% 0.137 46.201)", 900: "oklch(41.4% 0.112 45.904)", 950: "oklch(27.9% 0.077 45.635)" },
@@ -54,7 +55,7 @@ export type AccentHue = keyof typeof TAILWIND_RAMPS;
 export const ACCENT_HUES = Object.keys(TAILWIND_RAMPS) as AccentHue[];
 
 /** The hue the system ships with — selecting it means "no override". */
-export const DEFAULT_ACCENT_HUE = "blue" satisfies AccentHue;
+export const DEFAULT_ACCENT_HUE = "deep-teal" satisfies AccentHue;
 
 export type AccentSelection =
   | { kind: "preset"; hue: AccentHue }
@@ -284,5 +285,6 @@ export function oklchToHex(str: string): string | null {
 export function accentSeedHex(selection: AccentSelection | null): string {
   if (selection?.kind === "custom") return selection.hex;
   const hue = selection?.kind === "preset" ? selection.hue : DEFAULT_ACCENT_HUE;
-  return oklchToHex(TAILWIND_RAMPS[hue][500]) ?? "#2b7fff";
+  if (hue === "deep-teal") return "#14848f";
+  return oklchToHex(TAILWIND_RAMPS[hue][500]) ?? "#14848f";
 }

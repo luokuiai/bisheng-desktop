@@ -10,7 +10,7 @@ import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, expect, it, vi } from 'vitest'
 import * as usageProfile from '../packages/dsh-desktop-client-ui/workspace/usage-profile'
-import { createWorkspaceChrome } from '../packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.js'
+import { createWorkspaceChrome } from '../packages/dsh-desktop-client-ui/workspace/workspace-chrome.js'
 
 const source = await readFile(new URL('../packages/dsh-desktop-settings/client.js', import.meta.url), 'utf8')
 const usageData = ({ storage, ...summary }) => ({ summary: { status: 'ready', data: summary }, storage: { status: 'ready', data: storage } })
@@ -19,6 +19,10 @@ afterEach(async () => { await cleanup?.(); cleanup = undefined; vi.unstubAllGlob
 
 async function fixture(language = 'zh', settingsProtocolVersion = 1, signedIn = true, board = false) {
   const dom = new JSDOM('<html><head></head><body><div id="root"></div></body></html>', { url: 'http://localhost/' })
+  dom.window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })
+  vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} })
+  vi.stubGlobal('requestAnimationFrame', () => 1)
+  vi.stubGlobal('cancelAnimationFrame', () => {})
   vi.stubGlobal('window', dom.window)
   vi.stubGlobal('document', dom.window.document)
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -298,22 +302,28 @@ it.each(['zh', 'en'])('groups General rows without dropping extension sections o
   expect(selected).toHaveBeenCalledWith('third-party-extra')
 })
 
-it('keeps the three native appearance cards and their persisted selection', async () => {
+it('selects the persisted theme and accent independently in native appearance settings', async () => {
   const f = await fixture()
   const { AppearanceRow } = await builtInComponents('@deepseek-ai/dsh-client-ui-theme', ['AppearanceRow'])
   const setTheme = vi.fn()
-  const render = preference => f.mount(AppearanceRow, {
-    setTheme, t: key => key, useStore: read => read({ preference })
+  const setAccent = vi.fn()
+  const render = (preference, accent = 'deep-teal') => f.mount(AppearanceRow, {
+    setTheme, setAccent, t: key => key, useStore: read => read({ preference, accent })
   })
   await render('system')
-  const buttons = [...document.querySelectorAll('button[aria-pressed]')]
+  const buttons = [...document.querySelectorAll('button[aria-pressed]')].filter(button => !button.closest('[aria-label="appearance.accent"]'))
+  const accentButtons = [...document.querySelectorAll('[aria-label="appearance.accent"] button')]
+  expect(accentButtons.map(b => b.getAttribute('aria-pressed'))).toEqual(['true', 'false'])
+  await click(accentButtons[1])
+  expect(setAccent).toHaveBeenCalledExactlyOnceWith('orange')
   expect(buttons[0].parentElement.previousElementSibling.textContent).toBe('appearance.title')
   expect(buttons.map(button => button.textContent)).toEqual(['appearance.light', 'appearance.dark', 'appearance.system'])
   expect(buttons.every(button => button.firstElementChild?.tagName === 'svg')).toBe(true)
   expect(buttons.map(button => button.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true'])
   await click(buttons[1])
   expect(setTheme).toHaveBeenCalledExactlyOnceWith('dark')
-  await render('dark')
+  await render('dark', 'orange')
+  expect(accentButtons.map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'true'])
   expect(buttons.map(button => button.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])
 })
 
@@ -676,7 +686,7 @@ it.each([true, false])('dismisses the account menu when focus moves to native Ch
   remove.mockRestore()
 })
 
-it('renders one account launcher as the workspace footer appears, changes density and disappears', async () => {
+it('renders one account launcher as the workspace footer appears and disappears across routes', async () => {
   const f = await fixture()
   const openSettings = vi.fn()
   function Launchers() {
@@ -791,13 +801,10 @@ it('preserves the workspace account and Team’s native settings action while Te
   })
   expect(document.body.dataset.dshWorkspaceNative).toBe('agents')
   expect(team.openOnboarding).toBeTypeOf('function')
-  for (const density of ['compact', 'expanded']) {
-    if (density === 'expanded') await click(document.querySelector('[data-workspace-sidebar-toggle]'))
-    expect(account().closest('[data-workspace-account-slot]').dataset.workspaceAccountSlot).toBe(density)
-    await openFromFooter()
-    await act(async () => team.openSettings())
-    await checkSettings()
-  }
+  expect(account().closest('[data-workspace-account-slot]').dataset.workspaceAccountSlot).toBe('compact')
+  await openFromFooter()
+  await act(async () => team.openSettings())
+  await checkSettings()
   await act(async () => { leaveTeam(); await f.mount(Shell, { path: '/chat' }) })
   expect(team.openSettings).toBeUndefined()
   await openFromFooter()
@@ -877,7 +884,7 @@ it('opens approvals outside Settings and releases the document surface when dism
   expect(visibility.mock.calls.at(-1)[0].detail.open).toBe(true)
   expect(surface.mock.calls.at(-1)[0].detail.section).toBe('my-tasks')
   const rail = [...document.querySelectorAll('[data-dsh-approvals-nav] button')]
-  expect(rail.map(cell => cell.textContent)).toEqual(['我的审批', '我的申请', '通知'])
+  expect(rail.map(cell => cell.textContent)).toEqual(['我的审批', '我的申请'])
   const title = document.querySelector('.dshApprovalsTitle')
   expect(title.textContent).toBe('我的审批')
   expect(rail[0].getAttribute('aria-current')).toBe('true')
@@ -889,13 +896,8 @@ it('opens approvals outside Settings and releases the document surface when dism
   await act(async () => window.dispatchEvent(new window.CustomEvent('dsh-desktop:settings-focus', { detail: { section: 'my-requests', direction: 'previous' } })))
   expect(document.activeElement).toBe(rail[1])
   await act(async () => rail[1].dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })))
-  const notificationSurface = surface.mock.calls.at(-1)[0].detail
-  expect(title.textContent).toBe('通知')
-  expect(notificationSurface.section).toBe('notifications')
-  expect(notificationSurface.element).toBe(document.querySelector('[data-dsh-approvals-content] .dshSettingsRemote'))
-  expect(document.activeElement).toBe(rail[2])
-  await act(async () => window.dispatchEvent(new window.CustomEvent('dsh-desktop:settings-focus', { detail: { section: 'notifications', direction: 'next' } })))
-  expect(document.activeElement).toBe(document.querySelector('[data-dsh-approvals-close]'))
+  expect(document.activeElement).toBe(rail[0])
+  expect(title.textContent).toBe('我的审批')
   await click(document.querySelector('[data-dsh-approvals-close]'))
   expect(document.querySelector('[role=dialog]')).toBeNull()
   expect(visibility.mock.calls.at(-1)[0].detail.open).toBe(false)
@@ -967,7 +969,7 @@ it.each([
   await click(menuItem(messagesLabel))
   const content = document.querySelector('[data-dsh-approvals-content]')
   const buttons = [...document.querySelectorAll('[data-dsh-approvals-nav] button')]
-  expect(buttons).toHaveLength(3)
+  expect(buttons).toHaveLength(2)
   for (const button of buttons) {
     await click(button)
     const status = content.querySelector('[role=status]')
@@ -977,7 +979,7 @@ it.each([
     expect(status.lastElementChild.textContent).toBe(loadingLabel)
   }
 
-  const state = { connected: true, settingsProtocolVersion: 1, settingsSection: 'notifications' }
+  const state = { connected: true, settingsProtocolVersion: 1, settingsSection: 'my-requests' }
   await act(async () => f.update({ ...state, phase: 'error' }))
   expect(content.querySelector('[data-state=ongoing]')).toBeNull()
   await click(content.querySelector('[role=alert] button'))
@@ -1095,6 +1097,101 @@ it('shows the account avatar when available and falls back to the app logo', asy
   expect(image().getAttribute('src')).toBe(logo)
 })
 
+it('replicates the workspace rail footer: theme, notifications, settings and member avatar', async () => {
+  const f = await fixture()
+  const openSettings = vi.fn()
+  const seat = document.body.appendChild(document.createElement('div'))
+  seat.dataset.workspaceAccountSlot = 'compact'
+  await f.mount(() => f.renderSlot('settings.workspace.account', { wide: false, openSettings, settingsOpen: false }))
+  await act(async () => f.update({ connected: true, phase: 'ready', settingsProtocolVersion: 1, navigation: { entries: [], homeLabel: '', approvals: { pending: 7 } } }))
+  const footer = seat.querySelector('.dshWorkspaceRailFooter')
+  expect(footer).not.toBeNull()
+  const themeButton = footer.querySelector('.dshWorkspaceRailTheme')
+  const items = [...footer.querySelectorAll('.dshWorkspaceRailItem')]
+  expect(items).toHaveLength(2)
+  expect(footer.querySelector('.dshWorkspaceRailBadge').textContent).toBe('7')
+  expect(footer.querySelector('.dshAccountTrigger .dshAccountRailInitial').textContent.length).toBe(1)
+  expect(seat.querySelector('.dshAccountTrigger .dshAccountBadge')).toBeNull()
+  const applied = []
+  const listener = event => applied.push(event.detail.mode)
+  window.addEventListener('dsh-desktop:apply-theme-mode', listener)
+  await click(themeButton)
+  expect(applied).toEqual(['dark'])
+  await act(async () => document.body.setAttribute('data-ds-dark-theme', ''))
+  expect(themeButton.getAttribute('aria-pressed')).toBe('true')
+  await act(async () => document.body.removeAttribute('data-ds-dark-theme'))
+  const surfaces = []
+  const surfaceListener = event => surfaces.push(event.detail)
+  window.addEventListener('dsh-desktop:settings-surface', surfaceListener)
+  await click(items[0])
+  const drawer = document.querySelector('.dshNotificationDrawer')
+  expect(drawer).not.toBeNull()
+  expect(drawer.querySelector('.dshNotificationDrawerBody .dshSettingsRemote')).not.toBeNull()
+  expect(surfaces.at(-1).section).toBe('notifications')
+  await act(async () => window.dispatchEvent(new window.CustomEvent('dsh-desktop:close-settings')))
+  expect(document.querySelector('.dshNotificationDrawer')).toBeNull()
+  await click(items[1])
+  expect(openSettings).toHaveBeenCalledOnce()
+  window.removeEventListener('dsh-desktop:settings-surface', surfaceListener)
+  window.removeEventListener('dsh-desktop:apply-theme-mode', listener)
+  seat.remove()
+})
+
+it('keeps the notification drawer title and close action while the remote page loads', async () => {
+  const f = await fixture()
+  const openSettings = vi.fn()
+  const seat = document.body.appendChild(document.createElement('div'))
+  seat.dataset.workspaceAccountSlot = 'compact'
+  await f.mount(() => f.renderSlot('settings.workspace.account', { wide: false, openSettings, settingsOpen: false }))
+  await act(async () => f.update({ connected: true, phase: 'ready', settingsProtocolVersion: 1, navigation: { entries: [], homeLabel: '', approvals: { pending: 0 } } }))
+  await click(seat.querySelectorAll('.dshWorkspaceRailItem')[0])
+  const header = document.querySelector('.dshNotificationDrawerStateHeader')
+  expect(header.querySelector('h1').textContent).toBe('消息通知')
+  expect(document.querySelector('.dshNotificationDrawerState .dshSettingsLoading')).not.toBeNull()
+  await click(header.querySelector('.dshNotificationDrawerStateClose'))
+  expect(document.querySelector('.dshNotificationDrawer')).toBeNull()
+  seat.remove()
+})
+
+it('rounds the notification drawer guest surface and keeps it alive through the exit slide', async () => {
+  const f = await fixture()
+  const openSettings = vi.fn()
+  const seat = document.body.appendChild(document.createElement('div'))
+  seat.dataset.workspaceAccountSlot = 'compact'
+  window.matchMedia = () => ({ matches: true })
+  const computedStyle = window.getComputedStyle
+  window.getComputedStyle = (node, ...rest) => node?.classList?.contains('dshNotificationDrawer')
+    ? { borderTopLeftRadius: '20px' }
+    : computedStyle.call(window, node, ...rest)
+  const surfaces = []
+  const surfaceListener = event => surfaces.push(event.detail)
+  window.addEventListener('dsh-desktop:settings-surface', surfaceListener)
+  try {
+    await f.mount(() => f.renderSlot('settings.workspace.account', { wide: false, openSettings, settingsOpen: false }))
+    await act(async () => f.update({ connected: true, phase: 'ready', settingsProtocolVersion: 1, navigation: { entries: [], homeLabel: '', approvals: { pending: 0 } } }))
+    await click(seat.querySelectorAll('.dshWorkspaceRailItem')[0])
+    expect(document.querySelector('.dshNotificationDrawer')).not.toBeNull()
+    expect(surfaces.at(-1)).toMatchObject({ section: 'notifications', radius: 20 })
+    vi.useFakeTimers()
+    try {
+      const published = surfaces.length
+      await act(async () => window.dispatchEvent(new window.CustomEvent('dsh-desktop:close-settings')))
+      expect(document.querySelector('.dshNotificationDrawer.dshNotificationDrawerExiting')).not.toBeNull()
+      expect(surfaces.slice(published).some(detail => detail.close)).toBe(false)
+      expect(surfaces.at(-1)).toMatchObject({ section: 'notifications', radius: 20 })
+      await act(async () => vi.advanceTimersByTime(300))
+      expect(document.querySelector('.dshNotificationDrawer')).toBeNull()
+      expect(surfaces.at(-1).close).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  } finally {
+    window.getComputedStyle = computedStyle
+    window.removeEventListener('dsh-desktop:settings-surface', surfaceListener)
+    seat.remove()
+  }
+})
+
 it('loads the enterprise profile photo when the workspace account has no login avatar', async () => {
   const f = await fixture()
   const profilePhoto = 'https://example.test/employee-avatar.png'
@@ -1116,11 +1213,12 @@ it('loads the enterprise profile photo when the workspace account has no login a
   expect(window.dshEnterpriseChat.profile).toHaveBeenCalledOnce()
   await click(seat.querySelector('.dshAccountTrigger'))
   await act(async () => menuImage().dispatchEvent(new window.Event('error')))
-  const fallback = image()
-  expect(fallback.getAttribute('src')).toBe('/dsh-desktop-logo-light.png')
+  const fallback = seat.querySelector('.dshAccountTrigger .dshAccountRailInitial')
+  expect(fallback).not.toBeNull()
+  expect(fallback.textContent.length).toBe(1)
   await click(seat.querySelector('.dshAccountTrigger'))
   await click(seat.querySelector('.dshAccountTrigger'))
-  expect(image()).toBe(fallback)
+  expect(seat.querySelector('.dshAccountTrigger .dshAccountRailInitial')).toBe(fallback)
   expect(menuImage().getAttribute('src')).toBe('/dsh-desktop-logo-light.png')
 })
 

@@ -12,7 +12,10 @@ DeepSeek Harness `dsh-v0.2.1-rc.2`, upstream commit
 `687f282e8625c6b8d11ff58211a90524be2e4317`. Source imported here is now maintained
 in this repository; the sibling checkout is not a build dependency.
 
-The locked SDK still supplies unchanged server and protocol adapters. Generated
+`ui-theme/desktop-build.json` selects the owned host entry for the durable accent
+schema and initial HTML palette. The build projects its ESM `lib/index.js`
+alongside the browser client and verifies both files in the packaged application.
+The locked SDK supplies the other unchanged server and protocol adapters. Generated
 client code, declarations and build manifests live under `.build/owned-settings-ui`.
 The installation projection and packaging file sets consume that output.
 
@@ -36,7 +39,7 @@ retains the separate file-upload runtime compatibility patch: staged-file lookup
 uses the pinned runtime's ordinary-agent guard and exact-session identity map.
 Trajectory retains platform error localization; deliverables retain produced-path
 resolution and system-folder/document-preview routing. These source builds keep
-the locked server/runtime adapters and do not imply every control uses DaisyUI.
+the locked server/runtime adapters.
 
 Models settings is also source-built. Its catalog search preserves original row
 indexes, model capabilities retain the adapter-owned field names, and provider

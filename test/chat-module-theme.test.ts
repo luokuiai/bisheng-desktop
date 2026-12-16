@@ -51,9 +51,7 @@ describe('enterprise module page theme', () => {
     expect(chatLayoutCss('win32')).not.toContain('dsh-module-caption-drag')
     expect(chatLayoutCss('darwin')).toContain('grid-template-rows: var(--dsh-module-caption-height, 40px)')
     expect(chatLayoutCss('win32')).not.toContain('grid-template-rows: var(--dsh-module-caption-height, 40px)')
-    expect(chatLayoutCss('darwin')).toContain('[data-dsh-module-navigation-toggle]')
-    expect(chatLayoutCss('darwin')).toContain('margin-inline-start: 48px')
-    expect(chatLayoutCss('win32')).not.toContain('data-dsh-module-navigation-toggle')
+    expect(chatLayoutCss('darwin')).not.toContain('dsh-module-navigation-toggle')
   })
   it('matches module routes but never conversation routes', () => {
     const route = new RegExp(MODULE_ROUTE_PATTERN, 'u')

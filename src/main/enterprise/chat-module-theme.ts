@@ -22,7 +22,7 @@ export function hostedAppThemeScript(theme: EnterpriseChatPresentation['theme'])
  * complete `.dark` ramp. The host therefore owns the class on module routes only, so the
  * Chat routes keep their deployed `data-dsh-chat-theme` handling untouched.
  */
-export const MODULE_ROUTE_PATTERN = '^/workspace/(capabilities|knowledge|channel|apps|skills|square|settings)(?:[/?#]|$)'
+export const MODULE_ROUTE_PATTERN = '^/workspace/(capabilities|knowledge|channel|apps|plugins|skills|square|settings)(?:[/?#]|$)'
 
 /**
  * The BISHENG ThemeProvider rewrites the html class to `light` when React mounts, which
@@ -47,16 +47,8 @@ html[data-dsh-host-theme] body .dsh-web-chat .dsh-chat-surface{--dsh-chat-backgr
     : ''
   return `(() => {
     const root = document.documentElement;
-    root.dataset.dshHostTheme = '${theme}';
     // The palette follows the host theme, so it is rewritten on every delivery rather than once.
     const paletteCss = ${JSON.stringify(`${paletteCss}\n${chatCss}`.trim())};
-    const paletteStyle = document.getElementById('dsh-host-palette');
-    if (paletteCss) {
-      const style = paletteStyle || document.createElement('style');
-      style.id = 'dsh-host-palette';
-      if (style.textContent !== paletteCss) style.textContent = paletteCss;
-      if (!style.isConnected) (document.head || root).appendChild(style);
-    } else if (paletteStyle) paletteStyle.remove();
     if (!window.__dshModuleTheme) {
       const pattern = new RegExp(${JSON.stringify(MODULE_ROUTE_PATTERN)}, 'u');
       const frameCss = ${JSON.stringify(FRAME_DARK_CSS)};
@@ -100,9 +92,52 @@ html[data-dsh-host-theme] body .dsh-web-chat .dsh-chat-surface{--dsh-chat-backgr
       new MutationObserver((records) => { if (records.some((record) => [...record.addedNodes].some((node) => node.nodeType === 1))) themeFrames(); }).observe(root, { childList: true, subtree: true });
       window.__dshModuleTheme = { apply };
     }
-    window.__dshModuleTheme.articleFrameCss = ${JSON.stringify(articleFrameCss)};
-    window.__dshModuleTheme.apply();
-    window.dispatchEvent(new CustomEvent('dsh:appearance', { detail: { theme: '${theme}' } }));
+    const previousTheme = root.dataset.dshHostTheme;
+    const applyNow = () => {
+      root.dataset.dshHostTheme = '${theme}';
+      const paletteStyle = document.getElementById('dsh-host-palette');
+      if (paletteCss) {
+        const style = paletteStyle || document.createElement('style');
+        style.id = 'dsh-host-palette';
+        if (style.textContent !== paletteCss) style.textContent = paletteCss;
+        if (!style.isConnected) (document.head || root).appendChild(style);
+      } else if (paletteStyle) paletteStyle.remove();
+      window.__dshModuleTheme.articleFrameCss = ${JSON.stringify(articleFrameCss)};
+      window.__dshModuleTheme.apply();
+      window.dispatchEvent(new CustomEvent('dsh:appearance', { detail: { theme: '${theme}' } }));
+    };
+    const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (previousTheme && previousTheme !== '${theme}' && !reduceMotion && typeof document.startViewTransition === 'function') {
+      const styleId = 'boardui-theme-transition-style';
+      document.getElementById(styleId)?.remove();
+      const maskSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2" /></filter></defs><circle cx="50" cy="50" r="42" fill="white" filter="url(#blur)" /></svg>';
+      const mask = 'url("data:image/svg+xml,' + encodeURIComponent(maskSvg) + '")';
+      const x = 0;
+      const y = Math.max(0, innerHeight - 160);
+      const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      const size = radius * 2.5;
+      const offsetX = x - size / 2;
+      const offsetY = y - size / 2;
+      const style = document.createElement('style');
+      style.id = styleId;
+      style.textContent = '::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}'
+        + '::view-transition-old(root){z-index:1}::view-transition-new(root){z-index:2;-webkit-mask-image:' + mask + ';mask-image:' + mask + ';-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;animation:boardui-theme-mask-reveal 820ms cubic-bezier(0.16, 1, 0.3, 1) both;transform-origin:' + x + 'px ' + y + 'px;will-change:-webkit-mask-size,-webkit-mask-position,mask-size,mask-position}'
+        + '@keyframes boardui-theme-mask-reveal{from{-webkit-mask-position:' + x + 'px ' + y + 'px;mask-position:' + x + 'px ' + y + 'px;-webkit-mask-size:0px 0px;mask-size:0px 0px}to{-webkit-mask-position:' + offsetX + 'px ' + offsetY + 'px;mask-position:' + offsetX + 'px ' + offsetY + 'px;-webkit-mask-size:' + size + 'px ' + size + 'px;mask-size:' + size + 'px ' + size + 'px}}'
+        + '.theme-transitioning,.theme-transitioning *{transition:none!important}';
+      (document.head || root).appendChild(style);
+      root.classList.add('theme-transitioning');
+      const cleanup = () => { style.remove(); root.classList.remove('theme-transitioning'); };
+      try {
+        const transition = document.startViewTransition(() => { applyNow(); });
+        transition.finished.then(cleanup, cleanup);
+        return 'transitioning';
+      } catch (error) {
+        cleanup();
+        applyNow();
+      }
+    } else {
+      applyNow();
+    }
     // Report the resolved page surface so the host log shows whether its palette reached the page.
     try {
       const layout = document.querySelector('#root > *');
