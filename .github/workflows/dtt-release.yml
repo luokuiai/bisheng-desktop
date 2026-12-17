@@ -1,0 +1,1149 @@
+name: Release desktop installers
+
+on:
+  push:
+    tags:
+      - 'dtt-v*'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Platform to build
+        required: false
+        default: macos
+        type: choice
+        options:
+          - all
+          - windows
+          - macos
+      build_mac_x64:
+        description: Also build the Intel macOS package
+        required: false
+        default: false
+        type: boolean
+      mode:
+        description: development=development packages; signed=test channel (macOS signed); prerelease=GitHub and ModelScope
+        required: false
+        default: development
+        type: choice
+        options:
+          - development
+          - signed
+          - prerelease
+      prerelease_tag:
+        description: Non-v semver tag for prerelease mode (e.g. 2.1.0-rc.1)
+        required: false
+        type: string
+      windows_full_tests:
+        description: Run the complete test suite on Windows instead of focused platform regressions
+        required: false
+        default: false
+        type: boolean
+      windows_recovery_ui:
+        description: Check Windows recovery UI at 100%, 125%, and 150% display scales
+        required: false
+        default: false
+        type: boolean
+      signed_version:
+        description: Non-v semver used by the legacy signed test-channel mode (e.g. 0.9.2-test.1)
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  DTT_UPDATE_URL: ${{ vars.DTT_UPDATE_URL }}
+  ENTERPRISE_PLATFORM_ORIGIN: ${{ vars.ENTERPRISE_PLATFORM_ORIGIN }}
+  DESKTOP_ARTIFACT_PREFIX: ${{ (startsWith(github.ref, 'refs/tags/dtt-v') || startsWith(github.ref, 'refs/heads/dtt')) && 'tantan-ai' || 'luokui-ai' }}
+  DTT_DRAFT_TAG_PREFIX: ${{ startsWith(github.ref, 'refs/heads/dtt') && 'dtt-' || '' }}
+  RELEASE_NOTES_MODEL: gpt-6-luna
+  DEV_RELEASE_TAG: dev-${{ github.run_id }}-${{ github.run_attempt }}
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate-dispatch:
+    name: Validate dispatch inputs
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Validate workflow_dispatch inputs
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          MODE: ${{ inputs.mode }}
+          TARGET: ${{ inputs.target }}
+          PRERELEASE_TAG: ${{ inputs.prerelease_tag }}
+          SIGNED_VERSION: ${{ inputs.signed_version }}
+        run: |
+          set -euo pipefail
+          semver_re='^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'
+          case "$MODE" in
+            prerelease)
+              if [ -z "${PRERELEASE_TAG:-}" ]; then
+                echo "::error::prerelease mode requires prerelease_tag"
+                exit 1
+              fi
+              if [[ "$PRERELEASE_TAG" == v* ]] || ! [[ "$PRERELEASE_TAG" =~ $semver_re ]]; then
+                echo "::error::prerelease_tag must be a non-v semver (e.g. 2.1.0-rc.1)"
+                exit 1
+              fi
+              if [[ -n "${DTT_DRAFT_TAG_PREFIX:-}" ]]; then
+                echo "::notice::DTT prerelease packages are stored in a GitHub draft."
+              elif [ "$TARGET" != "all" ]; then
+                echo "::notice::target=$TARGET with prerelease mode will build only and skip GitHub/ModelScope publish"
+              fi
+              ;;
+            signed)
+              if [ -z "${SIGNED_VERSION:-}" ]; then
+                echo "::error::signed mode requires signed_version"
+                exit 1
+              fi
+              if [[ "$SIGNED_VERSION" == v* ]] || ! [[ "$SIGNED_VERSION" =~ $semver_re ]]; then
+                echo "::error::signed_version must be a non-v semver (e.g. 0.9.2-test.1)"
+                exit 1
+              fi
+              if [[ -n "${DTT_DRAFT_TAG_PREFIX:-}" ]]; then
+                echo "::notice::DTT signed test packages are stored in a GitHub draft."
+              elif [ "$TARGET" = "all" ]; then
+                echo "::notice::signed mode publishes to ModelScope releases/test/$SIGNED_VERSION/ and releases/test/latest/; the GitHub Release stays a draft"
+              else
+                echo "::notice::target=$TARGET signed mode publishes to ModelScope releases/test/$SIGNED_VERSION/; the GitHub Release stays a draft"
+              fi
+              ;;
+            development|'')
+              ;;
+            *)
+              echo "::error::Unknown mode: $MODE"
+              exit 1
+              ;;
+          esac
+      - name: Skip validation for tag
+        if: github.event_name != 'workflow_dispatch'
+        run: echo "No dispatch inputs to validate."
+      - name: Validate formal release tag
+        if: github.ref_type == 'tag'
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^(dtt-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::Formal release tags must be stable vX.Y.Z or dtt-vX.Y.Z versions"
+            exit 1
+          }
+      - uses: actions/checkout@v4
+        if: startsWith(github.ref, 'refs/tags/dtt-v')
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate DTT tag provenance
+        if: startsWith(github.ref, 'refs/tags/dtt-v')
+        run: |
+          set -euo pipefail
+          refs_containing_release="$(git for-each-ref --contains HEAD --format='%(refname)' refs/remotes/origin)"
+          if ! grep -q '^refs/remotes/origin/dtt' <<< "$refs_containing_release"; then
+            echo "::error::DTT release tags must point to a commit reachable from a branch starting with dtt."
+            exit 1
+          fi
+      - name: Require ModelScope token for published releases
+        if: github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/dtt') && (inputs.mode == 'signed' || (inputs.mode == 'prerelease' && inputs.target == 'all'))
+        env:
+          MODELSCOPE_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
+        run: |
+          test -n "$MODELSCOPE_TOKEN" || { echo "::error::Missing secret MODELSCOPE_TOKEN"; exit 1; }
+      - name: Prepare draft release for verified publication
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+          PRERELEASE_TAG: ${{ inputs.prerelease_tag }}
+          SIGNED_VERSION: ${{ inputs.signed_version }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            release_tag="$GITHUB_REF_NAME"
+            tag_args=(--verify-tag)
+            note_args=(--notes 'Release build in progress.')
+          elif [ "${MODE:-}" = "signed" ]; then
+            release_tag="${DTT_DRAFT_TAG_PREFIX:-}$SIGNED_VERSION"
+            tag_args=(--target "$GITHUB_SHA")
+            note_args=(--notes 'Test build in progress.')
+          elif [ "${MODE:-}" = "development" ]; then
+            release_tag="$DEV_RELEASE_TAG"
+            tag_args=(--target "$GITHUB_SHA")
+            note_args=(--notes "Development build and diagnostics: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Draft assets are retained until this draft is deleted.")
+          else
+            release_tag="${DTT_DRAFT_TAG_PREFIX:-}$PRERELEASE_TAG"
+            tag_args=(--target "$GITHUB_SHA")
+            note_args=(--generate-notes)
+          fi
+          release_title='LUOKUI-AI'
+          if [[ "$DESKTOP_ARTIFACT_PREFIX" == tantan-ai ]]; then
+            release_title='TanTan-AI'
+          fi
+          if gh release view "$release_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            test "$(gh release view "$release_tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true || {
+              echo "::error::Refusing to replace an already published release"
+              exit 1
+            }
+          else
+            gh release create "$release_tag" --draft "${tag_args[@]}" \
+              --title "$release_title $release_tag" \
+              "${note_args[@]}" \
+              --repo "$GITHUB_REPOSITORY"
+          fi
+          release_url="$(gh release view "$release_tag" --repo "$GITHUB_REPOSITORY" --json url --jq .url)"
+          echo "Draft assets: [$release_tag]($release_url)" >> "$GITHUB_STEP_SUMMARY"
+
+  prepare-shared-runtime-assets:
+    name: Prepare shared runtime assets
+    needs: validate-dispatch
+    if: >-
+      github.ref_type == 'tag' ||
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'workflow_dispatch' &&
+        (inputs.target == 'all' || inputs.target == 'macos' || inputs.target == 'windows'))
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        timeout-minutes: 5
+        with:
+          node-version: '24.15.0'
+          architecture: arm64
+      - run: node ops/ci/npm-ci.mjs --prefer-offline --no-audit --no-fund
+      - name: Cache shared runtime assets
+        id: shared-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build/office-downloads
+            .build/office-template-cache
+            .build/ppt-runtime
+          key: shared-runtime-assets-v2-${{ hashFiles('scripts/office-runtime/**', 'packages/dsh-desktop-office/**', 'packages/ppt-runtime/**', 'scripts/ppt/**', 'package-lock.json') }}
+          restore-keys: |
+            shared-runtime-assets-
+      - name: Build PPT runtime
+        run: npm run ppt:build
+      - name: Build Office templates
+        run: npm run office:prepare
+      - name: Download Intel Office runtime inputs
+        run: node scripts/office-runtime/prepare.mjs --download-only mac-x64
+  macos:
+    name: macOS ${{ matrix.label }}
+    needs: [validate-dispatch, prepare-shared-runtime-assets]
+    if: >-
+      github.ref_type == 'tag' ||
+      (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'macos'))
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            label: Apple Silicon
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    env:
+      npm_config_arch: ${{ matrix.arch }}
+    steps: &macos-release-steps
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Configure isolated macOS output
+        run: echo "MACOS_OUTPUT_DIR=$RUNNER_TEMP/luokui-ai-macos-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-${{ matrix.arch }}" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        if: matrix.arch == 'arm64'
+        timeout-minutes: 5
+        with:
+          node-version: '24.15.0'
+      - uses: actions/setup-node@v4
+        if: matrix.arch == 'x64'
+        timeout-minutes: 5
+        with:
+          node-version: '24.15.0'
+          architecture: x64
+      - name: Verify Intel Node runtime
+        if: matrix.arch == 'x64'
+        run: test "$(node -p 'process.arch')" = x64
+      - name: Set app version from release tag
+        if: github.ref_type == 'tag'
+        run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#dtt-}"
+      - name: Set app version from pre-release tag
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'prerelease' && inputs.prerelease_tag != ''
+        run: npm version --no-git-tag-version --allow-same-version "${{ inputs.prerelease_tag }}"
+      - name: Set app version from signed version
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'signed' && inputs.signed_version != ''
+        run: npm version --no-git-tag-version --allow-same-version "${{ inputs.signed_version }}"
+      - run: node ops/ci/npm-ci.mjs --prefer-offline --no-audit --no-fund
+      - name: Restore shared runtime assets
+        if: needs.prepare-shared-runtime-assets.result == 'success'
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build/office-downloads
+            .build/office-template-cache
+            .build/ppt-runtime
+          key: shared-runtime-assets-v2-${{ hashFiles('scripts/office-runtime/**', 'packages/dsh-desktop-office/**', 'packages/ppt-runtime/**', 'scripts/ppt/**', 'package-lock.json') }}
+      - run: npm run typecheck
+      - name: Build macOS application once
+        env:
+          DESKTOP_BUILD_MODE: ${{ (github.ref_type == 'tag' || inputs.mode == 'signed' || inputs.mode == 'prerelease') && 'production' || 'development' }}
+        run: >-
+          npm run build -- --mode "$DESKTOP_BUILD_MODE"
+          --ENTERPRISE_PLATFORM_ORIGIN="$ENTERPRISE_PLATFORM_ORIGIN"
+      - name: Run complete macOS test suite on prepared inputs
+        if: matrix.arch == 'arm64'
+        env:
+          DESKTOP_ARTIFACT_PREFIX: luokui-ai
+        run: npx --no-install vitest run
+      - name: Build signed ${{ matrix.label }} release package
+        if: >-
+          github.ref_type == 'tag' ||
+          (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))
+        env:
+          CSC_LINK: ${{ secrets.DTT_MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.DTT_MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.DTT_APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.DTT_APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.DTT_APPLE_TEAM_ID }}
+        run: bash scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.release.cjs "$MACOS_OUTPUT_DIR"
+      - name: Build signed ${{ matrix.label }} development package
+        if: >-
+          github.ref_type != 'tag' &&
+          (github.event_name != 'workflow_dispatch' || inputs.mode == 'development')
+        env:
+          CSC_LINK: ${{ secrets.DTT_MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.DTT_MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.DTT_APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.DTT_APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.DTT_APPLE_TEAM_ID }}
+        run: bash scripts/package-signed-macos.sh "${{ matrix.arch }}" electron-builder.dev.cjs "$MACOS_OUTPUT_DIR"
+      - name: Preserve ${{ matrix.label }} update metadata
+        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))
+        run: mv "$MACOS_OUTPUT_DIR/latest-mac.yml" "$MACOS_OUTPUT_DIR/latest-mac-${{ matrix.arch }}.yml"
+      - name: Stage ${{ matrix.label }} assets in draft release
+        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('{0}{1}', env.DTT_DRAFT_TAG_PREFIX, inputs.mode == 'signed' && inputs.signed_version || inputs.prerelease_tag) }}
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            "$MACOS_OUTPUT_DIR/$DESKTOP_ARTIFACT_PREFIX-mac-${{ matrix.arch }}.dmg" \
+            "$MACOS_OUTPUT_DIR/$DESKTOP_ARTIFACT_PREFIX-mac-${{ matrix.arch }}.zip" \
+            "$MACOS_OUTPUT_DIR/$DESKTOP_ARTIFACT_PREFIX-mac-${{ matrix.arch }}.zip.blockmap" \
+            "$MACOS_OUTPUT_DIR/latest-mac-${{ matrix.arch }}.yml" \
+            --clobber --repo "$GITHUB_REPOSITORY"
+      - name: Store macos-${{ matrix.arch }}-dev in draft release
+        if: ${{ github.ref_type != 'tag' && (github.event_name != 'workflow_dispatch' || inputs.mode == 'development') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/stage-development-assets.mjs ${{ matrix.arch }} "$MACOS_OUTPUT_DIR"
+  macos-x64:
+    name: macOS Intel
+    needs: [validate-dispatch, prepare-shared-runtime-assets]
+    if: >-
+      (github.ref_type == 'tag' ||
+        (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'macos'))) &&
+      (inputs.build_mac_x64 == true || vars.DESKTOP_BUILD_MAC_X64 == 'true')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            label: Intel
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    env:
+      npm_config_arch: ${{ matrix.arch }}
+    steps: *macos-release-steps
+  windows-preflight:
+    name: Windows shared checks
+    needs: validate-dispatch
+    if: >-
+      github.ref_type == 'tag' ||
+      (github.event_name == 'workflow_dispatch' &&
+        (inputs.target == 'all' || inputs.target == 'windows'))
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        timeout-minutes: 5
+        with:
+          node-version: '24.15.0'
+          architecture: x64
+      - run: node ops/ci/npm-ci.mjs --prefer-offline --no-audit --no-fund
+      - run: npm run typecheck
+      - name: Check Windows release tooling
+        env:
+          DESKTOP_ARTIFACT_PREFIX: luokui-ai
+        run: >-
+          npx --no-install vitest run
+          test/release.test.ts
+          test/formal-release-handoff.test.mjs
+          test/sign-windows-unpacked.test.ts
+          test/finalize-windows-release.test.ts
+          test/release-stage-split.test.mjs
+          test/package-signing-policy.test.mjs
+
+  windows-x64:
+    name: Windows x64
+    needs: windows-preflight
+    if: >-
+      github.ref_type == 'tag' ||
+      (github.event_name == 'workflow_dispatch' &&
+        (inputs.target == 'all' || inputs.target == 'windows'))
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Configure Windows packaging cache
+        shell: pwsh
+        run: |
+          "ELECTRON_CACHE=$env:RUNNER_TEMP/electron-cache" >> $env:GITHUB_ENV
+          "ELECTRON_BUILDER_CACHE=$env:RUNNER_TEMP/electron-builder-cache" >> $env:GITHUB_ENV
+      - name: Cache Windows packaging downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ELECTRON_CACHE }}
+            ${{ env.ELECTRON_BUILDER_CACHE }}
+            .build/office-downloads
+          key: windows-x64-packaging-v1-${{ hashFiles('package-lock.json', 'scripts/office-runtime/lock.json') }}
+          restore-keys: |
+            windows-x64-packaging-v1-
+      - name: Set app version from release tag
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#dtt-}"
+      - name: Set app version from pre-release tag
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'prerelease' && inputs.prerelease_tag != ''
+        run: npm version --no-git-tag-version --allow-same-version "${{ inputs.prerelease_tag }}"
+      - name: Set app version from signed version
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'signed' && inputs.signed_version != ''
+        run: npm version --no-git-tag-version --allow-same-version "${{ inputs.signed_version }}"
+      - run: node ops/ci/npm-ci.mjs --prefer-offline --no-audit --no-fund
+      - name: Install pinned Windows CUA build SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.404
+      - name: Prepare same-version Windows CUA native payload
+        shell: pwsh
+        run: |
+          node scripts/cua-windows/prepare.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build Windows application once
+        env:
+          DESKTOP_BUILD_MODE: ${{ (github.ref_type == 'tag' || inputs.mode == 'signed' || inputs.mode == 'prerelease') && 'production' || 'development' }}
+        run: >-
+          node scripts/verify/verify-target.mjs win32 x64 &&
+          npm run build -- --mode "$env:DESKTOP_BUILD_MODE"
+          --ENTERPRISE_PLATFORM_ORIGIN="$env:ENTERPRISE_PLATFORM_ORIGIN"
+      - name: Run focused Windows regressions
+        if: inputs.windows_full_tests != true
+        env:
+          DESKTOP_ARTIFACT_PREFIX: luokui-ai
+        run: npx --no-install vitest run --config vitest.windows.config.ts
+      - name: Run complete Windows test suite
+        if: inputs.windows_full_tests == true
+        env:
+          DESKTOP_ARTIFACT_PREFIX: luokui-ai
+        run: npx --no-install vitest run
+      - name: Check recovery UI on native Windows at three display scales
+        if: github.event_name == 'workflow_dispatch' && inputs.windows_recovery_ui == true
+        run: node scripts/verify/check-recovery-ui.mjs
+      - name: Store Windows recovery diagnostics in draft release
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.mode == 'development' && inputs.windows_recovery_ui == true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (-not (Test-Path artifacts/recovery-ui)) {
+            Write-Output '::warning::No recovery UI diagnostics were produced.'
+            exit 0
+          }
+          $archive = Join-Path $env:RUNNER_TEMP 'windows-recovery-ui.tar.gz'
+          tar -czf "$archive" -C artifacts recovery-ui
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release upload "$env:DEV_RELEASE_TAG" "$archive" --clobber --repo "$env:GITHUB_REPOSITORY"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install ssign for Windows signing
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $version = '0.1.12'
+          $zip = Join-Path $env:RUNNER_TEMP 'ssign.zip'
+          $url = "https://github.com/Le-Syl21/ssign/releases/download/v$version/ssign-windows-x86_64.zip"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          $expected = '3f0b435fc705d3ab9009633abb7ea08f8975decafcf36d704c0f0a12efc461e7'
+          $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "ssign checksum mismatch: $actual" }
+          $directory = Join-Path $env:RUNNER_TEMP 'ssign'
+          Expand-Archive -LiteralPath $zip -DestinationPath $directory -Force
+          $executable = Get-ChildItem -LiteralPath $directory -Filter ssign.exe -Recurse | Select-Object -First 1
+          if (-not $executable) { throw 'ssign.exe was not found in the release archive.' }
+          Unblock-File -LiteralPath $executable.FullName -ErrorAction SilentlyContinue
+          "SSIGN_PATH=$($executable.FullName)" >> $env:GITHUB_ENV
+      - name: Build Windows release package
+        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))
+        env:
+          DESKTOP_WINDOWS_SIGNING: certum
+          CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+          CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
+          WINDOWS_PUBLISHER_NAME: ${{ vars.WINDOWS_PUBLISHER_NAME }}
+        run: node scripts/release/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.release.cjs
+      - name: Build Windows branch package
+        if: ${{ github.ref_type != 'tag' && (github.event_name != 'workflow_dispatch' || inputs.mode == 'development') }}
+        env:
+          DESKTOP_WINDOWS_SIGNING: certum
+          CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+          CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
+          WINDOWS_PUBLISHER_NAME: ${{ vars.WINDOWS_PUBLISHER_NAME }}
+        run: node scripts/release/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs
+      - name: Verify Windows Authenticode signatures
+        shell: pwsh
+        env:
+          SIGNED_APP: ${{ (github.ref_type == 'tag' || inputs.mode == 'signed' || inputs.mode == 'prerelease') && 'dist\win-unpacked\TanTan-AI.exe' || 'dist-dev\win-unpacked\TanTan-AI.exe' }}
+          WINDOWS_PUBLISHER_NAME: ${{ vars.WINDOWS_PUBLISHER_NAME }}
+        run: |
+          $root = Split-Path -Parent (Split-Path -Parent $env:SIGNED_APP)
+          $installer = Join-Path $root "$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe"
+          $files = @($env:SIGNED_APP, $installer)
+          foreach ($file in $files) {
+            if (-not (Test-Path -LiteralPath $file)) { throw "Missing signed Windows artifact: $file" }
+            $signature = Get-AuthenticodeSignature -LiteralPath $file
+            if ($signature.Status -ne 'Valid') {
+              throw "$file is not validly signed: $($signature.Status) $($signature.StatusMessage)"
+            }
+            if ($null -eq $signature.TimeStamperCertificate) { throw "$file is not timestamped." }
+            if ($env:WINDOWS_PUBLISHER_NAME -and $signature.SignerCertificate.Subject -notlike "*$env:WINDOWS_PUBLISHER_NAME*") {
+              throw "$file signer subject does not match WINDOWS_PUBLISHER_NAME: $($signature.SignerCertificate.Subject)"
+            }
+            Write-Host "$file signed by $($signature.SignerCertificate.Subject)"
+          }
+      - name: Smoke test packaged Windows Harness
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          SMOKE_EXE: ${{ (github.ref_type == 'tag' || inputs.mode == 'signed' || inputs.mode == 'prerelease') && 'dist\win-unpacked\TanTan-AI.exe' || 'dist-dev\win-unpacked\TanTan-AI.exe' }}
+          SMOKE_USERDATA: ${{ (github.ref_type == 'tag' || inputs.mode == 'signed' || inputs.mode == 'prerelease') && 'tantanai' || 'tantanai-dev' }}
+        run: |
+          # Run outside the checkout: otherwise Node can silently resolve a
+          # missing packaged dependency from the repository's node_modules.
+          $sourceExecutable = Get-Item $env:SMOKE_EXE
+          $isolatedApp = Join-Path $env:RUNNER_TEMP ('DSH packaged smoke ' + [guid]::NewGuid().ToString())
+          New-Item -ItemType Directory -Path $isolatedApp | Out-Null
+          Copy-Item -Path (Join-Path $sourceExecutable.Directory.FullName '*') -Destination $isolatedApp -Recurse
+          $executable = Join-Path $isolatedApp $sourceExecutable.Name
+          $packagedNode = Join-Path $isolatedApp 'resources\app.asar.unpacked\node_modules\node\bin\node.exe'
+          if (Test-Path $packagedNode) { throw 'Standalone Windows node.exe must not be packaged.' }
+          # Exercise the actual native binding too; the best-effort fallback
+          # must not hide a missing or broken packaged koffi dependency.
+          # A Windows GUI-subsystem executable makes PowerShell's '&' return
+          # before the Node-mode child exits, leaving $LASTEXITCODE unset.
+          function Invoke-ElectronNode([string[]]$nodeArguments) {
+            $start = [System.Diagnostics.ProcessStartInfo]::new($executable)
+            $start.WorkingDirectory = $isolatedApp
+            $start.UseShellExecute = $false
+            $start.RedirectStandardOutput = $true
+            $start.RedirectStandardError = $true
+            $start.Environment['ELECTRON_RUN_AS_NODE'] = '1'
+            foreach ($argument in $nodeArguments) { [void]$start.ArgumentList.Add($argument) }
+            $child = [System.Diagnostics.Process]::Start($start)
+            $stdout = $child.StandardOutput.ReadToEnd()
+            $stderr = $child.StandardError.ReadToEnd()
+            $child.WaitForExit()
+            if ($stdout) { Write-Host $stdout }
+            if ($stderr) { Write-Host $stderr }
+            return $child.ExitCode
+          }
+          $koffiProbe = "import { createRequire } from 'node:module'; import { pathToFileURL } from 'node:url'; const require = createRequire(pathToFileURL(process.argv[1])); const resolved = require.resolve('koffi'); if (!resolved.startsWith(process.argv[2])) throw new Error('koffi resolved outside packaged app: ' + resolved); const koffi = require('koffi'); const getCurrentProcessId = koffi.load('kernel32.dll').func('GetCurrentProcessId', 'uint32', []); if (getCurrentProcessId() !== process.pid) throw new Error('Native koffi smoke failed'); console.log('Packaged koffi native binding passed'); process.exit(0);"
+          $koffiExitCode = Invoke-ElectronNode @('--input-type=module', '-e', $koffiProbe, (Join-Path $isolatedApp 'resources\app.asar\node_modules\koffi\package.json'), (Join-Path $isolatedApp 'resources\app.asar\node_modules'))
+          if ($koffiExitCode -ne 0) { throw "Packaged koffi native binding failed (exit code $koffiExitCode)." }
+          # Packages load through app.asar (native files are unpacked beside it).
+          $pnpmEntry = Join-Path $isolatedApp 'resources\app.asar\node_modules\pnpm\bin\pnpm.cjs'
+          $pnpmExitCode = Invoke-ElectronNode @($pnpmEntry, '--version')
+          if ($pnpmExitCode -ne 0) { throw "Packaged pnpm failed under Electron Node mode (exit code $pnpmExitCode)." }
+          try {
+            node scripts/verify/check-workbench-install.mjs "$executable" "artifacts/workbench-install" "$env:SMOKE_USERDATA"
+            if ($LASTEXITCODE -ne 0) { throw 'Packaged Windows workbench installation acceptance failed.' }
+          } finally {
+            # The driver owns a unique Profile and closes its desktop process.
+            # Also clean descendants from this isolated executable if it failed.
+            $smokeRoot = [System.IO.Path]::GetFullPath($isolatedApp).TrimEnd('\') + '\'
+            $cleanupDeadline = (Get-Date).AddSeconds(10)
+            do {
+              $remaining = @(Get-CimInstance Win32_Process | Where-Object {
+                $_.ExecutablePath -and $_.ExecutablePath.StartsWith($smokeRoot, [System.StringComparison]::OrdinalIgnoreCase)
+              })
+              foreach ($entry in $remaining) {
+                $process = Get-Process -Id $entry.ProcessId -ErrorAction SilentlyContinue
+                if ($process -and -not $process.HasExited) {
+                  try { $process.Kill($true) } catch {
+                    if (-not $process.HasExited) { throw }
+                  }
+                }
+              }
+              if ($remaining.Count -eq 0) { break }
+              Start-Sleep -Milliseconds 200
+            } while ((Get-Date) -lt $cleanupDeadline)
+            if ($remaining.Count -gt 0) { throw 'Processes from the isolated packaged smoke did not exit.' }
+          }
+      - name: Upload Windows workbench installation evidence
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-workbench-installation
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            artifacts/workbench-install/*.png
+            artifacts/workbench-install/results.json
+      - name: Stage Windows assets in draft release
+        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('{0}{1}', env.DTT_DRAFT_TAG_PREFIX, inputs.mode == 'signed' && inputs.signed_version || inputs.prerelease_tag) }}
+        run: |
+          gh release upload "$env:RELEASE_TAG" `
+            "dist/$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe" `
+            "dist/$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe.blockmap" `
+            dist/latest.yml `
+            --clobber --repo "$env:GITHUB_REPOSITORY"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Store windows-x64-dev in draft release
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'development'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/stage-development-assets.mjs windows
+
+  publish:
+    name: Publish formal release and export update artifacts
+    if: >-
+      always() &&
+      github.ref_type == 'tag' &&
+      inputs.prerelease_tag == '' &&
+      needs.macos.result == 'success' &&
+      needs.windows-x64.result == 'success' &&
+      (needs.macos-x64.result == 'success' || needs.macos-x64.result == 'skipped')
+    needs:
+      - macos
+      - macos-x64
+      - windows-x64
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Download verified platform assets from draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          gh release download "$GITHUB_REF_NAME" \
+            --pattern "$DESKTOP_ARTIFACT_PREFIX-*" \
+            --pattern 'latest*.yml' \
+            --dir release-assets \
+            --repo "$GITHUB_REPOSITORY"
+          expected=(
+            "$DESKTOP_ARTIFACT_PREFIX-mac-arm64.dmg" "$DESKTOP_ARTIFACT_PREFIX-mac-arm64.zip"
+            "$DESKTOP_ARTIFACT_PREFIX-mac-arm64.zip.blockmap" latest-mac-arm64.yml
+          )
+          if [ "${MAC_X64_ENABLED:-false}" = "true" ]; then
+            expected+=(
+              "$DESKTOP_ARTIFACT_PREFIX-mac-x64.dmg" "$DESKTOP_ARTIFACT_PREFIX-mac-x64.zip"
+              "$DESKTOP_ARTIFACT_PREFIX-mac-x64.zip.blockmap" latest-mac-x64.yml
+            )
+          fi
+          expected+=(
+            "$DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe"
+            "$DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe.blockmap" latest.yml
+          )
+          node scripts/verify-release-staging.mjs "$GITHUB_REF_NAME" release-assets "${expected[@]}"
+      - name: Merge macOS update metadata
+        env:
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
+        run: |
+          set -euo pipefail
+          if [ "${MAC_X64_ENABLED:-false}" = "true" ]; then
+            node scripts/release/merge-mac-update-metadata.mjs \
+              release-assets/latest-mac-arm64.yml \
+              release-assets/latest-mac-x64.yml \
+              release-assets/latest-mac.yml
+          else
+            node scripts/release/merge-mac-update-metadata.mjs \
+              release-assets/latest-mac-arm64.yml \
+              release-assets/latest-mac.yml
+          fi
+          find release-assets -maxdepth 1 \
+            \( -name latest-mac-arm64.yml -o -name latest-mac-x64.yml \) \
+            -delete
+      - name: Verify release assets before publication
+        env:
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "${MAC_X64_ENABLED:-false}" != "true" ]; then
+            args+=(--arm64-only)
+          fi
+          node scripts/verify/verify-release-assets.mjs --legacy-dtt release-assets "${GITHUB_REF_NAME##*v}" "${args[@]}"
+      - name: Upload macOS ARM64 update ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.DESKTOP_ARTIFACT_PREFIX }}-mac-arm64.zip
+          path: release-assets/${{ env.DESKTOP_ARTIFACT_PREFIX }}-mac-arm64.zip
+          if-no-files-found: error
+          retention-days: 1
+          archive: false
+          overwrite: true
+      - name: Upload macOS ARM64 update DMG
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.DESKTOP_ARTIFACT_PREFIX }}-mac-arm64.dmg
+          path: release-assets/${{ env.DESKTOP_ARTIFACT_PREFIX }}-mac-arm64.dmg
+          if-no-files-found: error
+          retention-days: 1
+          archive: false
+          overwrite: true
+      - name: Upload macOS Intel update ZIP
+        if: needs.macos-x64.result == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.DESKTOP_ARTIFACT_PREFIX }}-mac-x64.zip
+          path: release-assets/${{ env.DESKTOP_ARTIFACT_PREFIX }}-mac-x64.zip
+          if-no-files-found: error
+          retention-days: 1
+          archive: false
+          overwrite: true
+      - name: Upload macOS Intel update DMG
+        if: needs.macos-x64.result == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.DESKTOP_ARTIFACT_PREFIX }}-mac-x64.dmg
+          path: release-assets/${{ env.DESKTOP_ARTIFACT_PREFIX }}-mac-x64.dmg
+          if-no-files-found: error
+          retention-days: 1
+          archive: false
+          overwrite: true
+      - name: Upload macOS update YAML
+        uses: actions/upload-artifact@v7
+        with:
+          name: latest-mac.yml
+          path: release-assets/latest-mac.yml
+          if-no-files-found: error
+          retention-days: 1
+          archive: false
+          overwrite: true
+      - name: Upload Windows update YAML
+        uses: actions/upload-artifact@v7
+        with:
+          name: latest.yml
+          path: release-assets/latest.yml
+          if-no-files-found: error
+          retention-days: 1
+          archive: false
+          overwrite: true
+      - name: Build GitHub release note prompt
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p .github/release-artifacts
+          python3 .github/scripts/github_release_notes.py build-prompt \
+            --tag "$RELEASE_TAG" \
+            --output .github/release-artifacts/github-release-prompt.txt
+      - name: Generate GitHub release note
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.MODELS_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          out=.github/release-artifacts/github-release-notes.md
+          if [ -n "${COPILOT_GITHUB_TOKEN:-}" ]; then
+            echo "Generating GitHub release note via Copilot CLI with $RELEASE_NOTES_MODEL..."
+            npm install -g @github/copilot@latest || true
+            prompt="$(cat .github/release-artifacts/github-release-prompt.txt)"
+            error_log="$(mktemp)"
+            if copilot -p "$prompt" -s --model "$RELEASE_NOTES_MODEL" --no-ask-user > "$out" 2>"$error_log"; then
+              if python3 .github/scripts/github_release_notes.py validate --tag "$RELEASE_TAG" --input "$out"; then
+                echo "✅ AI GitHub release note generated and validated with $RELEASE_NOTES_MODEL."
+              else
+                echo "::warning::Copilot generated a GitHub release note that failed validation; using the deterministic fallback."
+                python3 .github/scripts/github_release_notes.py generate-fallback --tag "$RELEASE_TAG" --output "$out"
+              fi
+            else
+              echo "::warning::Copilot failed to generate the GitHub release note with $RELEASE_NOTES_MODEL; using the deterministic fallback."
+              sed -n '1,20{s/^/copilot: /;p;}' "$error_log"
+              python3 .github/scripts/github_release_notes.py generate-fallback --tag "$RELEASE_TAG" --output "$out"
+            fi
+            rm -f "$error_log"
+          else
+            echo "MODELS_TOKEN not set; using the deterministic GitHub release note."
+            python3 .github/scripts/github_release_notes.py generate-fallback --tag "$RELEASE_TAG" --output "$out"
+          fi
+      - name: Publish verified GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node scripts/prune-github-release-assets.mjs "$GITHUB_REF_NAME"
+          latest_args=()
+          if [[ "$DESKTOP_ARTIFACT_PREFIX" == tantan-ai ]]; then
+            latest_args+=(--latest=false)
+          fi
+          gh release edit "$GITHUB_REF_NAME" --draft=false "${latest_args[@]}" \
+            --notes-file .github/release-artifacts/github-release-notes.md \
+            --repo "$GITHUB_REPOSITORY"
+
+  publish-prerelease:
+    name: Publish pre-release to ModelScope and GitHub
+    if: >-
+      always() &&
+      github.event_name == 'workflow_dispatch' &&
+      !startsWith(github.ref, 'refs/heads/dtt') &&
+      inputs.mode == 'prerelease' &&
+      inputs.target == 'all' &&
+      inputs.prerelease_tag != '' &&
+      needs.macos.result == 'success' &&
+      needs.windows-x64.result == 'success' &&
+      (needs.macos-x64.result == 'success' || needs.macos-x64.result == 'skipped')
+    needs:
+      - macos
+      - macos-x64
+      - windows-x64
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Download verified pre-release assets from draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.prerelease_tag }}
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          gh release download "$RELEASE_TAG" \
+            --pattern 'luokui-ai-*' \
+            --pattern 'latest*.yml' \
+            --dir release-assets \
+            --repo "$GITHUB_REPOSITORY"
+          expected=(
+            luokui-ai-mac-arm64.dmg luokui-ai-mac-arm64.zip
+            luokui-ai-mac-arm64.zip.blockmap latest-mac-arm64.yml
+          )
+          if [ "${MAC_X64_ENABLED:-false}" = "true" ]; then
+            expected+=(
+              luokui-ai-mac-x64.dmg luokui-ai-mac-x64.zip
+              luokui-ai-mac-x64.zip.blockmap latest-mac-x64.yml
+            )
+          fi
+          expected+=(
+            luokui-ai-windows-x64-setup.exe
+            luokui-ai-windows-x64-setup.exe.blockmap latest.yml
+          )
+          node scripts/verify-release-staging.mjs "$RELEASE_TAG" release-assets "${expected[@]}"
+      - name: Merge macOS update metadata
+        env:
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
+        run: |
+          set -euo pipefail
+          if [ "${MAC_X64_ENABLED:-false}" = "true" ]; then
+            node scripts/release/merge-mac-update-metadata.mjs \
+              release-assets/latest-mac-arm64.yml \
+              release-assets/latest-mac-x64.yml \
+              release-assets/latest-mac.yml
+          else
+            node scripts/release/merge-mac-update-metadata.mjs \
+              release-assets/latest-mac-arm64.yml \
+              release-assets/latest-mac.yml
+          fi
+          find release-assets -maxdepth 1 \
+            \( -name latest-mac-arm64.yml -o -name latest-mac-x64.yml \) \
+            -delete
+      - name: Verify release assets before publication
+        env:
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
+        run: |
+          args=()
+          if [ "${MAC_X64_ENABLED:-false}" != "true" ]; then
+            args+=(--arm64-only)
+          fi
+          node scripts/verify/verify-release-assets.mjs --legacy-dtt release-assets "${{ inputs.prerelease_tag }}" "${args[@]}"
+      - name: Mirror pre-release assets to ModelScope
+        env:
+          MODELSCOPE_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
+          MODELSCOPE_REPO_ID: alexyaojin/bisheng-work
+          RELEASE_TAG: ${{ inputs.prerelease_tag }}
+        run: |
+          set -euo pipefail
+          test -n "$MODELSCOPE_TOKEN" || { echo "::error::Missing secret MODELSCOPE_TOKEN"; exit 1; }
+          python3 -m venv "$RUNNER_TEMP/ms-env"
+          "$RUNNER_TEMP/ms-env/bin/pip" install -q modelscope
+          "$RUNNER_TEMP/ms-env/bin/python3" <<'PY'
+          import os
+          from modelscope.hub.api import HubApi
+
+          tag = os.environ["RELEASE_TAG"]
+          repo_id = os.environ["MODELSCOPE_REPO_ID"]
+          token = os.environ["MODELSCOPE_TOKEN"]
+          api = HubApi()
+          for destination in (f"releases/prerelease/{tag}", "releases/prerelease/latest"):
+              api.upload_folder(
+                  repo_id=repo_id,
+                  folder_path="release-assets",
+                  path_in_repo=destination,
+                  commit_message=f"Pre-release {tag}",
+                  token=token,
+              )
+              print(f"Uploaded {tag} to {repo_id}/{destination}")
+          PY
+      - name: Verify public ModelScope pre-release metadata
+        env:
+          RELEASE_TAG: ${{ inputs.prerelease_tag }}
+        run: |
+          set -euo pipefail
+          base='https://modelscope.cn/models/alexyaojin/bisheng-work/resolve/master/releases/prerelease'
+          for destination in "$RELEASE_TAG" latest; do
+            for metadata in latest.yml latest-mac.yml; do
+              verified=false
+              for attempt in 1 2 3 4 5 6; do
+                if curl --fail --location --silent --show-error \
+                  "$base/$destination/$metadata" --output "$RUNNER_TEMP/$metadata" && \
+                  grep -Fqx "version: $RELEASE_TAG" "$RUNNER_TEMP/$metadata"; then
+                  verified=true
+                  break
+                fi
+                sleep 10
+              done
+              if [ "$verified" != true ]; then
+                echo "::error::ModelScope $destination/$metadata is not publicly serving $RELEASE_TAG"
+                exit 1
+              fi
+            done
+          done
+      - name: Publish verified GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.prerelease_tag }}
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
+        run: |
+          set -euo pipefail
+          node scripts/prune-github-release-assets.mjs "$RELEASE_TAG"
+          gh release edit "$RELEASE_TAG" --draft=false --prerelease \
+            --title "LUOKUI-AI $RELEASE_TAG（预发布）" \
+            --repo "$GITHUB_REPOSITORY"
+          base="https://modelscope.cn/models/alexyaojin/bisheng-work/resolve/master/releases/prerelease/$RELEASE_TAG"
+          echo "## Pre-release downloads" >> "$GITHUB_STEP_SUMMARY"
+          links="[Windows x64 installer]($base/luokui-ai-windows-x64-setup.exe) · [macOS Apple Silicon DMG]($base/luokui-ai-mac-arm64.dmg)"
+          if [ "${MAC_X64_ENABLED:-false}" = "true" ]; then
+            links="$links · [macOS Intel DMG]($base/luokui-ai-mac-x64.dmg)"
+          fi
+          echo "$links" >> "$GITHUB_STEP_SUMMARY"
+
+  publish-signed:
+    name: Publish test build to ModelScope
+    if: >-
+      always() &&
+      github.event_name == 'workflow_dispatch' &&
+      !startsWith(github.ref, 'refs/heads/dtt') &&
+      inputs.mode == 'signed' &&
+      inputs.signed_version != '' &&
+      (
+        (inputs.target == 'all' && needs.macos.result == 'success' && needs.windows-x64.result == 'success' &&
+          (needs.macos-x64.result == 'success' || needs.macos-x64.result == 'skipped')) ||
+        (inputs.target == 'macos' && needs.macos.result == 'success' &&
+          (needs.macos-x64.result == 'success' || needs.macos-x64.result == 'skipped')) ||
+        (inputs.target == 'windows' && needs.windows-x64.result == 'success')
+      )
+    needs:
+      - macos
+      - macos-x64
+      - windows-x64
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Download verified test assets from draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.signed_version }}
+          TARGET: ${{ inputs.target }}
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          assets=()
+          if [ "$TARGET" = "all" ] || [ "$TARGET" = "macos" ]; then
+            assets+=(
+              luokui-ai-mac-arm64.dmg
+              luokui-ai-mac-arm64.zip
+              luokui-ai-mac-arm64.zip.blockmap
+              latest-mac-arm64.yml
+            )
+            if [ "${MAC_X64_ENABLED:-false}" = "true" ]; then
+              assets+=(
+                luokui-ai-mac-x64.dmg
+                luokui-ai-mac-x64.zip
+                luokui-ai-mac-x64.zip.blockmap
+                latest-mac-x64.yml
+              )
+            fi
+          fi
+          if [ "$TARGET" = "all" ] || [ "$TARGET" = "windows" ]; then
+            assets+=(
+              luokui-ai-windows-x64-setup.exe
+              luokui-ai-windows-x64-setup.exe.blockmap
+              latest.yml
+            )
+          fi
+          patterns=()
+          for asset in "${assets[@]}"; do
+            patterns+=(--pattern "$asset")
+          done
+          gh release download "$RELEASE_TAG" \
+            "${patterns[@]}" \
+            --dir release-assets \
+            --repo "$GITHUB_REPOSITORY"
+          node scripts/verify-release-staging.mjs "$RELEASE_TAG" release-assets "${assets[@]}"
+      - name: Merge macOS update metadata
+        if: inputs.target == 'all' || inputs.target == 'macos'
+        env:
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
+        run: |
+          set -euo pipefail
+          if [ "${MAC_X64_ENABLED:-false}" = "true" ]; then
+            node scripts/release/merge-mac-update-metadata.mjs \
+              release-assets/latest-mac-arm64.yml \
+              release-assets/latest-mac-x64.yml \
+              release-assets/latest-mac.yml
+          else
+            node scripts/release/merge-mac-update-metadata.mjs \
+              release-assets/latest-mac-arm64.yml \
+              release-assets/latest-mac.yml
+          fi
+          find release-assets -maxdepth 1 \
+            \( -name latest-mac-arm64.yml -o -name latest-mac-x64.yml \) \
+            -delete
+      - name: Verify test assets before publication
+        if: inputs.target == 'all'
+        env:
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
+        run: |
+          args=()
+          if [ "${MAC_X64_ENABLED:-false}" != "true" ]; then
+            args+=(--arm64-only)
+          fi
+          node scripts/verify/verify-release-assets.mjs --legacy-dtt release-assets "${{ inputs.signed_version }}" "${args[@]}"
+      - name: Mirror test assets to ModelScope
+        env:
+          MODELSCOPE_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
+          MODELSCOPE_REPO_ID: alexyaojin/bisheng-work
+          RELEASE_TAG: ${{ inputs.signed_version }}
+          TARGET: ${{ inputs.target }}
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
+        run: |
+          set -euo pipefail
+          test -n "$MODELSCOPE_TOKEN" || { echo "::error::Missing secret MODELSCOPE_TOKEN"; exit 1; }
+          python3 -m venv "$RUNNER_TEMP/ms-env"
+          "$RUNNER_TEMP/ms-env/bin/pip" install -q modelscope
+          "$RUNNER_TEMP/ms-env/bin/python3" <<'PY'
+          import os
+          from modelscope.hub.api import HubApi
+
+          tag = os.environ["RELEASE_TAG"]
+          repo_id = os.environ["MODELSCOPE_REPO_ID"]
+          token = os.environ["MODELSCOPE_TOKEN"]
+          destinations = [f"releases/test/{tag}"]
+          if os.environ["TARGET"] == "all":
+              destinations.append("releases/test/latest")
+          api = HubApi()
+          for destination in destinations:
+              api.upload_folder(
+                  repo_id=repo_id,
+                  folder_path="release-assets",
+                  path_in_repo=destination,
+                  commit_message=f"Test {tag}",
+                  token=token,
+              )
+              print(f"Uploaded {tag} to {repo_id}/{destination}")
+          PY
+      - name: Verify public ModelScope test metadata
+        env:
+          RELEASE_TAG: ${{ inputs.signed_version }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          base='https://modelscope.cn/models/alexyaojin/bisheng-work/resolve/master/releases/test'
+          destinations=("$RELEASE_TAG")
+          metadata_files=()
+          if [ "$TARGET" = "all" ]; then
+            destinations+=(latest)
+          fi
+          if [ "$TARGET" = "all" ] || [ "$TARGET" = "windows" ]; then
+            metadata_files+=(latest.yml)
+          fi
+          if [ "$TARGET" = "all" ] || [ "$TARGET" = "macos" ]; then
+            metadata_files+=(latest-mac.yml)
+          fi
+          for destination in "${destinations[@]}"; do
+            for metadata in "${metadata_files[@]}"; do
+              verified=false
+              for attempt in 1 2 3 4 5 6; do
+                if curl --fail --location --silent --show-error \
+                  "$base/$destination/$metadata" --output "$RUNNER_TEMP/$metadata" && \
+                  grep -Fqx "version: $RELEASE_TAG" "$RUNNER_TEMP/$metadata"; then
+                  verified=true
+                  break
+                fi
+                sleep 10
+              done
+              if [ "$verified" != true ]; then
+                echo "::error::ModelScope $destination/$metadata is not publicly serving $RELEASE_TAG"
+                exit 1
+              fi
+            done
+          done
+      - name: Prepare Chinese test summary tooling
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.MODELS_TOKEN }}
+        run: |
+          if [ -n "${COPILOT_GITHUB_TOKEN:-}" ]; then
+            npm install -g @github/copilot@latest || echo "::warning::提测总结工具安装失败，将在 Actions 摘要中显示降级说明。"
+          fi
+      - name: Verify public test downloads and record summary
+        if: success()
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.MODELS_TOKEN }}
+          MODELSCOPE_REPO_ID: alexyaojin/bisheng-work
+          RELEASE_TAG: ${{ inputs.signed_version }}
+          TARGET: ${{ inputs.target }}
+          MAC_X64_ENABLED: ${{ needs.macos-x64.result == 'success' }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/signed_test_downloads.py \
+            --directory release-assets --target "$TARGET" --version "$RELEASE_TAG"

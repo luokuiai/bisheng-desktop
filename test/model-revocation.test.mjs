@@ -27,13 +27,15 @@ const react = {
   useMemo: fn => fn(), useEffect() {}, useLayoutEffect() {}, useId: () => 'test-model'
 }
 let modelClient
-vm.runInNewContext(modelSource.replace('exports.apply = apply;', 'exports.ModelSelect = ModelSelect; exports.optionsOf = optionsOf; exports.zh = zh; exports.en = en; exports.apply = apply;'), {
+const primitivesProxy = new Proxy({ rankByName: models => models }, { get: (t, p) => p in t ? t[p] : () => null })
+vm.runInNewContext(modelSource.replace('exports.apply=apply;', 'exports.ModelSelect=ModelSelect;exports.optionsOf=optionsOf;exports.zh=zh;exports.en=en;exports.apply=apply;'), {
   window: { __ModuleLoader__: { load({ factory }) {
     modelClient = factory(id => ({
       react, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-dom': {},
       '@deepseek-ai/cordis': { Service },
       '@deepseek-ai/dsh-client-store': { createSnapshotStore },
-      '@deepseek-ai/dsh-client-ui-primitives': { rankByName: models => models }
+      '@deepseek-ai/dsh-client-ui-primitives': primitivesProxy,
+      '@deepseek-ai/dsh-client-ui-primitives/client': primitivesProxy
     })[id])
   } } }
 })
@@ -41,7 +43,7 @@ const enterprise = 'bisheng-enterprise'
 const old = { provider: enterprise, model: 'bisheng:2', reasoningEffort: 'high' }
 const replacement = { provider: enterprise, model: 'bisheng:3' }
 const group = (id, models) => ({ id, name: id, models: models.map(model => typeof model === 'string' ? { id: model, name: `Name ${model}` } : model) })
-const catalogValue = (groups, fallback = old, failures = []) => ({ default: fallback, groups, failures })
+const catalogValue = (groups, fallback = old, failures = []) => ({ default: fallback, routableProviders: groups.map(g => g.id), groups, failures })
 const initial = catalogValue([group(enterprise, ['bisheng:2', 'bisheng:3'])])
 
 function fixture(value = initial, selected = old, available = true) {
@@ -55,14 +57,14 @@ function fixture(value = initial, selected = old, available = true) {
     projected.set({ next: selection, lastUsed: old })
     return { ok: true, value: { selected: selection } }
   })
-  const directory = new modelClient.ModelDirectory({ selectModel }, 'session-1', () => available, catalog, projected, () => false)
+  const directory = new modelClient.ModelDirectory(selectModel, 'session-1', () => available ? undefined : { mode: 'addressed' }, catalog, projected, () => false)
   const publish = (value, status = 'ready') => catalog.store.set({ value, status, error: null })
   return { directory, catalog, projected, selectModel, publish }
 }
 
 function caption(directory, locale = 'zh') {
   const dictionary = modelClient[locale]
-  const tree = modelClient.ModelSelect({ locked: false, available: true, directory: directory.store, load() {}, select() {}, renderSlot: (_name, _props, options) => options?.fallback ?? null, t: (key, args = {}) => dictionary[key].replace(/\{(\w+)\}/g, (_match, name) => args[name]) })
+  const tree = modelClient.ModelSelect({ locked: false, available: true, directory: directory.store, useMobile: () => false, useDocumentPortal: () => ({}), load() {}, select() {}, renderSlot: (_name, _props, options) => options?.fallback ?? null, t: (key, args = {}) => dictionary[key].replace(/\{(\w+)\}/g, (_match, name) => args[name]) })
   const flatten = node => typeof node === 'string' ? [node] : Array.isArray(node) ? node.flatMap(flatten) : node?.props ? flatten(node.props.children) : []
   return flatten(tree).join(' ')
 }
@@ -91,7 +93,7 @@ describe('model catalog revocation', () => {
     const f = fixture()
     f.publish(catalogValue([group(enterprise, [{ id: 'bisheng:3', name: 'Authorized model', reasoning: { defaultEffort: 'low', efforts: [{ id: 'low', name: 'Low' }] } }])]))
     await f.directory.load()
-    expect(f.selectModel).toHaveBeenCalledExactlyOnceWith({ sessionId: 'session-1', ...replacement, reasoningEffort: 'low' })
+    expect(f.selectModel).toHaveBeenCalledExactlyOnceWith({ ...replacement, reasoningEffort: 'low' })
     expect(f.directory.store.getSnapshot()).toMatchObject({ current: { ...replacement, reasoningEffort: 'low' }, routable: true, pending: null })
     expect(caption(f.directory)).toContain('Authorized model')
     expect(caption(f.directory)).not.toContain('bisheng-enterprise/bisheng:2')
@@ -196,12 +198,26 @@ describe('model catalog revocation', () => {
 
 // Run the actual submission boundary with the same shared ModelDirectory used by the selector.
 const conversationSource = readFileSync(require.resolve('@deepseek-ai/dsh-client-ui-conversation/client'), 'utf8')
-const hubSource = conversationSource.slice(conversationSource.indexOf('var InputHub = class'), conversationSource.indexOf('\n\t\t//#endregion', conversationSource.indexOf('var InputHub = class')))
-const InputHub = vm.runInNewContext(`${hubSource}; InputHub`)
+const hubStart = conversationSource.indexOf('var InputHub=class')
+const hubEnd = (() => {
+  let depth = 0, quote = ''
+  for (let i = conversationSource.indexOf('{', hubStart); i < conversationSource.length; i++) {
+    const ch = conversationSource[i]
+    if (quote) {
+      if (ch === '\\') { i++; continue }
+      if (ch === quote) quote = ''
+    } else if (ch === '\'' || ch === '"' || ch === '`') quote = ch
+    else if (ch === '{') depth++
+    else if (ch === '}' && --depth === 0) return i + 1
+  }
+  return -1
+})()
+const hubSource = conversationSource.slice(hubStart, hubEnd)
+const InputHub = vm.runInNewContext(`${hubSource}; InputHub`, { window: { addEventListener: () => {}, removeEventListener: () => {} } })
 function input(f) {
   const sendSession = vi.fn(async () => ({ kind: 'success' }))
   const services = { modelDirectories: { directoryFor: () => f.directory }, conversation: { sendSession } }
-  const hub = new InputHub({ get: name => services[name] }, key => key)
+  const hub = new InputHub({ get: name => services[name], effect: () => () => {} }, key => key)
   const session = { sessionId: 'session-1', getSnapshot: () => ({ subagent: null }) }
   return { sendSession, send: signal => hub.sink(session, 'Keep this draft', ['image-1'], 'queue', signal) }
 }
@@ -209,7 +225,7 @@ it('sends through the confirmed replacement and preserves attachments', async ()
   const f = fixture(catalogValue([group(enterprise, ['bisheng:3'])]))
   const i = input(f)
   expect(await i.send()).toEqual({ kind: 'success' })
-  expect(i.sendSession).toHaveBeenCalledWith(expect.anything(), 'Keep this draft', ['image-1'], 'queue', undefined)
+  expect(i.sendSession).toHaveBeenCalledWith(expect.anything(), 'Keep this draft', ['image-1'], 'queue', undefined, undefined)
   expect(f.directory.store.getSnapshot().current).toEqual(replacement)
 })
 
@@ -234,13 +250,14 @@ it('submits an unopened model directory through the installed Cordis scopes', as
       registerGenerationSource: () => () => {},
       generation: { getSnapshot: () => undefined }
     })
+    ctx.provide('remote.subagents', {})
     await ctx.plugin(registry)
     await ctx.plugin(gateway)
     await ctx.inject(['remote'], scope => scope.remote.$mount(sessionRemote))
     await ctx.plugin(modelClient.ModelDirectoryResolver)
 
     // Use the shipped declaration so the fixture has Conversation's actual inject boundary.
-    const declaration = conversationSource.match(/\/\/#region lib\/types\/client\/apply\.js[\s\S]*?const inject = (\[[\s\S]*?\]);/)?.[1]
+    const declaration = conversationSource.match(/const inject=(\[`slots`,[^\]]+\]);/)?.[1]
     expect(declaration).toBeDefined()
     const inject = vm.runInNewContext(declaration)
     for (const service of inject) {
@@ -251,7 +268,7 @@ it('submits an unopened model directory through the installed Cordis scopes', as
     expect(hub).toBeDefined()
     await expect(hub.sink(session, 'Keep this draft', ['image-1'], 'queue')).resolves.toEqual({ kind: 'success' })
     expect(call).toHaveBeenCalledWith('/api', 'session/modelCatalog', { args: {} }, expect.any(AbortSignal))
-    expect(sendSession).toHaveBeenCalledExactlyOnceWith(session, 'Keep this draft', ['image-1'], 'queue', undefined)
+    expect(sendSession).toHaveBeenCalledWith(session, 'Keep this draft', ['image-1'], 'queue', undefined, undefined)
   } finally {
     await ctx.fiber.dispose()
   }

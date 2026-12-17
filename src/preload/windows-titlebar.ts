@@ -7,12 +7,23 @@ const LAYOUT_STYLE_ID = 'dsh-desktop-windows-titlebar-layout-style'
 const DRAG_REGION_ID = 'dsh-desktop-windows-drag-region'
 const MODAL_OPEN_ATTRIBUTE = 'data-dsh-modal-open'
 
+/** Controls inside a real drag row, plus an explicit opt-out. A page-wide rule
+ * lets scrolled-away buttons keep a no-drag box over the 40px caption, because
+ * Chromium does not clip app-regions to a scrollport. */
+const CAPTION_CONTROL_SELECTOR = 'button, a, input, select, textarea, [role="button"], [role="tab"], [role="menuitem"], [role="switch"]'
+export const WINDOWS_CAPTION_NO_DRAG_SELECTOR = [
+  `body.dsh-desktop-windows-titlebar-layout :is([data-window-drag], [data-window-drag-controls]) :is(${CAPTION_CONTROL_SELECTOR})`,
+  'body.dsh-desktop-windows-titlebar-layout [data-dsh-no-drag]'
+].join(', ')
+
 interface TitlebarLayoutMountOptions {
   document: Document
   ipcRenderer: Pick<IpcRenderer, 'invoke'>
 }
 
-/** Harness reads this marker while creating its first layout frame. */
+/** Harness reads this marker while creating its first layout frame.
+ * Its Windows-named seam is also used for the Linux overlay; data-platform stays Linux.
+ */
 export function markWindowsTitlebar(document: Document): void {
   const apply = (root: HTMLElement): void => {
     root.dataset.windowsTitlebar = ''
@@ -35,7 +46,7 @@ export function markWindowsTitlebar(document: Document): void {
 }
 
 /**
- * Windows caption layout. Harness 0.1.7 owns the caption row on its pages
+ * Windows/Linux caption layout. Harness 0.1.7 owns the caption row on its pages
  * (AppFrame reserves it, paints it and makes it draggable) once the marker is
  * set; Desktop adds the caption menubar in the upstream seat, a drag strip for
  * its own local pages, and releases the drag area while a dialog is open.
@@ -46,6 +57,8 @@ export function mountWindowsTitlebarLayout(options: TitlebarLayoutMountOptions):
   watchTheme(document, ipcRenderer)
   if (!document.body) return
 
+  const standalone = document.location.protocol === 'file:'
+  document.body.toggleAttribute('data-dsh-standalone-titlebar', standalone)
   installLayout(document)
   if (document.location.protocol === 'file:') installDragRegion(document)
   trackModals(document)
@@ -113,6 +126,15 @@ function installLayout(document: Document): void {
       height: 100% !important;
       padding-top: 0 !important;
     }
+    /* Local recovery pages do not have Harness AppFrame to reserve a caption
+       row. Keep their logo/actions below both the menu and native controls. */
+    body.dsh-desktop-windows-titlebar-layout[data-dsh-standalone-titlebar] {
+      padding-top: ${WINDOWS_TITLEBAR_HEIGHT}px !important;
+    }
+    body.dsh-desktop-windows-titlebar-layout[data-dsh-standalone-titlebar] > .shell {
+      height: 100% !important;
+      min-height: 0 !important;
+    }
     body.dsh-desktop-windows-titlebar-layout > #root {
       height: 100% !important;
       min-height: 0 !important;
@@ -123,8 +145,7 @@ function installLayout(document: Document): void {
       -webkit-app-region: no-drag !important;
     }
     html[${MODAL_OPEN_ATTRIBUTE}] #${DRAG_REGION_ID} { display: none !important; }
-    body.dsh-desktop-windows-titlebar-layout > :not(#root, #${DRAG_REGION_ID}),
-    body.dsh-desktop-windows-titlebar-layout :is(button, a, input, select, textarea, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [data-dsh-no-drag]):not([data-conversation-scroll] *) {
+    ${WINDOWS_CAPTION_NO_DRAG_SELECTOR} {
       -webkit-app-region: no-drag !important;
     }
     #${DRAG_REGION_ID} {

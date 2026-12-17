@@ -2,29 +2,37 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { EnterpriseAuth } from './enterprise-auth.js'
 import type { AuditContextField } from './contract.js'
 export { EnterpriseAuthError } from './enterprise-auth.js'
-export type { EnterpriseAuth, EnterpriseAuthState, EnterpriseAuthRequestInit, EnterpriseAuthErrorCode } from './enterprise-auth.js'
+export type { EnterpriseAuth, EnterpriseAppClient, EnterpriseAuthState, EnterpriseAuthRequestInit, EnterpriseAuthErrorCode } from './enterprise-auth.js'
+export type { UsageEvent, UsageEventBatch, UsageAccepted } from './usage-telemetry.js'
 
 export interface EnterpriseAuditCapability {
   fields: AuditContextField[]
 }
 
-interface EnterpriseDefaultModel {
-  provider: string
-  model: string
-  reasoningEffort?: string
+export interface EnterpriseBrokerEndpoint {
+  origin: string
+  capability: string
+}
+
+export interface EnterpriseBrokerInput {
+  origin?: string
+  url?: string
+  capability: string
 }
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
     enterpriseAuth: EnterpriseAuth
-    desktopEnterpriseModelDefaults?: {
-      resolve(configured: EnterpriseDefaultModel): EnterpriseDefaultModel | undefined
-    }
+    enterpriseBroker?: EnterpriseBrokerEndpoint
   }
 }
 
 export declare const name = "dsh-desktop-enterprise"
 export declare const inject: readonly ["connection", "llm", "loader"]
 export declare const BISHENG_PROVIDER_ROUTE = "bisheng-enterprise"
-export declare function enterpriseGatewayFailure(error: unknown, requestBytes?: number): Error & { status: number; cause?: unknown }
-export declare function apply(ctx: Context): void
+export declare function provideEnterpriseBroker(
+  ctx: unknown,
+  broker: EnterpriseBrokerInput
+): EnterpriseBrokerEndpoint | null
+export declare function enterpriseGatewayFailure(error: unknown, requestBytes: number): Error & { status: 503; cause: unknown }
+export declare function apply(ctx: Context, config?: { broker?: EnterpriseBrokerInput }): void

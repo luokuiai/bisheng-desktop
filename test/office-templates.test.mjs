@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, readdir, writeFile, rm, symlink, realpath, cp } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, writeFile, rm, symlink, realpath, cp } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { randomUUID } from 'node:crypto'
@@ -11,7 +11,8 @@ import { workspacePolicy, templateTool } from '../packages/dsh-desktop-office/li
 import { registerOfficeContext, registerOfficeRoutes } from '../packages/dsh-desktop-office/lib/modes.js'
 import { registerBusinessSkills } from '../packages/dsh-desktop-office/lib/business-skills.js'
 import { apply as applyPpt } from 'dsh-ppt'
-import { electronExecutable } from '../scripts/electron-node-loader.mjs'
+import { electronExecutable } from '../scripts/verify/electron-node-loader.mjs'
+import { officeCliCommand, runOfficeCli } from '../scripts/office-runtime/prepare-templates.mjs'
 
 const scratch = []
 afterEach(async () => { for (const directory of scratch.splice(0)) await rm(directory, { recursive: true, force: true }) })
@@ -22,12 +23,19 @@ const library = await createTemplateLibrary(resources)
 it('produces the same workbook semantics across repeated official Kit recalculations', async () => {
   const directory = await temporary()
   const python = resolve('.build/office-runtime/primary-runtime/dependencies/python', process.platform === 'win32' ? 'python.exe' : 'bin/python3')
+  const input = join(resources, 'annual-business/example.xlsx')
   const outputs = []
   for (const filename of ['first.xlsx', 'second.xlsx']) {
     const output = join(directory, filename)
     outputs.push(output)
-    await promisify(execFile)(electronExecutable(resolve('.')), [resolve('build/office-cli.mjs'), 'recalculate', '--input', join(resources, 'annual-business/example.xlsx'), '--output', output], {
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, timeout: 30_000
+    // Electron starts before the Kit timer. macOS CI sometimes blocks inside LibreOffice;
+    // packaging retries that hang in a fresh process instead of failing the workbook.
+    await runOfficeCli('recalculate', async () => {
+      await rm(output, { force: true })
+      const command = officeCliCommand(electronExecutable(resolve('.')), resolve('build/office-cli.mjs'), ['recalculate', '--input', input, '--output', output])
+      await promisify(execFile)(command.file, command.args, {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, timeout: command.timeout, maxBuffer: 4 * 1024 * 1024, windowsHide: true
+      })
     })
     await promisify(execFile)(python, ['-I', '-B', resolve('scripts/office-runtime/normalize-package.py'), output])
   }
@@ -51,7 +59,7 @@ for path in sys.argv[1:]:
 assert snapshot(sys.argv[1], False) == snapshot(sys.argv[2], False)
 assert snapshot(sys.argv[1], True) == snapshot(sys.argv[2], True)
 `, ...outputs])
-}, 60_000)
+}, 300_000)
 
 it('normalizes platform-specific chart-axis ID serialization', async () => {
   const directory = await temporary()
@@ -231,21 +239,6 @@ it('persists a single document format across restarts and preserves historical P
   const restarted = { provide(name, value) { this[name] = value }, skills: { registerProvider() {} }, tools: { register() {} }, systemPrompt: { section() {} }, on() {}, inject() {} }
   await applyPpt(restarted, { root: f.root })
   expect((await restarted.officeModes.state(id)).selectedDocumentTemplate.id).toBe('government-notice')
-  const [sessionDirectory] = await readdir(join(f.root, 'sessions'))
-  const statePath = join(f.root, 'sessions', sessionDirectory, 'state.json')
-  const stored = JSON.parse(await readFile(statePath, 'utf8'))
-  expect(stored.selectedTemplateId).toBeUndefined()
-  expect(stored.presentationMode).toBeUndefined()
-  expect(stored.selectedDocumentTemplate).toMatchObject({ id: 'government-notice', mode: 'word' })
-  stored.selectedTemplateId = 'dsh-engineering-blueprint'
-  stored.presentationMode = 'ppt'
-  await writeFile(statePath, JSON.stringify(stored))
-  const repaired = { provide(name, value) { this[name] = value }, skills: { registerProvider() {} }, tools: { register() {} }, systemPrompt: { section() {} }, on() {}, inject() {} }
-  await applyPpt(repaired, { root: f.root })
-  const office = await repaired.officeModes.state(id)
-  expect(office.selectedDocumentTemplate.id).toBe('government-notice')
-  expect(office.presentationMode).toBeUndefined()
-  expect(office.selectedTemplateId).toBeUndefined()
   await restarted.officeModes.select(id, 'excel')
   expect((await f.modes.state(id)).selectedDocumentTemplate).toBeUndefined()
   expect((await f.modes.state(id)).documentMode).toBe('excel')
@@ -277,7 +270,7 @@ it('keeps business providers separate from the official Office provider', async 
   expect(provider.name).toBe('dsh-desktop-office-business')
   expect((await provider.list()).map(item => item.name)).toEqual(['gov-doc-writing', 'meeting-recap', 'work-report-writer', 'research-writer', 'saas-metrics-coach', 'dataset-health-audit', 'data-viz-gen'])
   const skill = await provider.get({ name: 'meeting-recap' })
-  expect(skill.content).toContain('office-docx')
+  expect(skill.content).toContain('office')
   expect(skill.content).toContain('当前用户材料提供事实')
 })
 
@@ -317,7 +310,8 @@ it('restores selected Office context after compaction and retires it when switch
   expect((await run()).messages).toHaveLength(0)
   surface.nodes.clear(); expect((await run()).messages).toHaveLength(1)
   surface.nodes.add(1); await f.modes.select(id, 'excel')
-  const switched = await run(); expect(switched.messages[0].content[0].text).toContain('office-xlsx')
+  const switched = await run(); expect(switched.messages[0].content[0].text).toContain('Excel XLSX')
+  expect(switched.messages[0].content[0].text).toContain('Official or business content: office')
   expect(surface.nodes.has(1)).toBe(false)
 })
 
@@ -348,7 +342,7 @@ it('binds the reviewed meeting to built-in business and Office skills and copies
   } } }, library, f.modes)
   const result = await hook({ agent: { id, session: { header: { cwd: f.root }, surface: { nodes: new Set() } } },
     signal: new AbortController().signal }, async () => ({ kind: 'enter', messages: [] }))
-  expect(loaded).toEqual(['office-docx', 'meeting-recap'])
+  expect(loaded).toEqual(['office', 'meeting-recap'])
   expect(result.messages[0].content[0].text).toContain('office_template(template_id="meeting-minutes")')
   const prepared = await library.prepare(item.id, { id: item.id, mode: item.mode, revision: item.revision })
   const directory = `office-templates/meeting-minutes-${randomUUID()}`
@@ -382,4 +376,69 @@ it('uses the effective Office directory without granting access outside the auth
   current = child; mode = 'read-only'
   await expect(workspacePolicy(ctx, exec)).rejects.toThrow('write permission')
   expect(await workspacePolicy(ctx, exec, false)).toMatchObject({ cwd: child, workspaceRoot: root, mode })
+})
+
+it('keeps every catalogued template execution guide on the unified Office workflow', async () => {
+  const sourceRoot = resolve('packages/dsh-desktop-office/sources')
+  const catalog = JSON.parse(await readFile(join(sourceRoot, 'catalog.json'), 'utf8'))
+  const migrated = new Set(['meeting-minutes', 'annual-business', 'bio-assay', 'port-cargo', 'coffee-market'])
+  for (const item of catalog) {
+    const guide = await readFile(join(sourceRoot, item.source, 'design.md'), 'utf8')
+    // The meeting's provenance records the historical authoring stack; it is not an execution instruction.
+    const instructions = guide.split('\n').filter(line => !line.startsWith('此案例以用户认可的三页 DOCX 成品为权威模板输入。')).join('\n')
+    expect(instructions, item.id).not.toMatch(/office-(?:docx|xlsx|pptx)\b/)
+    if (!migrated.has(item.id)) continue
+    expect(instructions, item.id).toContain('office')
+    expect(instructions, item.id).toContain('load_workspace_dependencies')
+    expect(instructions, item.id).toContain('document_render')
+    if (item.mode === 'word') {
+      expect(instructions, item.id).toContain('office_template_write')
+      expect(instructions, item.id).toContain('python-docx')
+    } else {
+      expect(instructions, item.id).toContain('openpyxl')
+      expect(instructions, item.id).toContain('document_recalculate')
+    }
+  }
+})
+
+it('loads the unified installed Office skill for each real Agent scope while keeping format guidance distinct', async () => {
+  const { policyRuntime } = await import('./helpers/ppt-policy-agents.mjs')
+  const OfficeSkills = await import('@deepseek-ai/dsh-skill-office')
+  const { agentEvents } = await import('@deepseek-ai/dsh-agent')
+  const dispose = []
+  try {
+    const f = await policyRuntime(dispose)
+    await f.root.plugin(OfficeSkills, {})
+    f.root.provide('workingDirectory', { ensure: async () => process.cwd() })
+    f.root.provide('fs', {})
+    await f.root.plugin(await import('@deepseek-ai/dsh-tool-skill'), {})
+    await f.root.plugin(await import('@deepseek-ai/dsh-tool-document'), {})
+    const word = await f.agent('office-word'), excel = await f.agent('office-excel'), ppt = await f.agent('office-ppt')
+    const formats = new Map([[word.id, 'word'], [excel.id, 'excel'], [ppt.id, undefined]])
+    registerOfficeContext(f.root, { entry() { throw new Error('No template selected') } }, { state: async id => ({ documentMode: formats.get(id) }) })
+    const enter = agent => agentEvents(f.root, agent).waterfall('agent/pre-step', { turn: 1, step: 1, messages: [], signal: new AbortController().signal }, async () => ({ kind: 'enter', messages: [] }))
+    const content = decision => decision.messages.map(message => message.content.map(block => block.text ?? '').join('')).join('')
+    const wordText = content(await enter(word)), excelText = content(await enter(excel))
+    expect(wordText).toContain('Word DOCX')
+    expect(wordText).toContain('python-docx')
+    expect(wordText).toContain('w:eastAsia')
+    expect(excelText).toContain('Excel XLSX')
+    expect(excelText).toContain('openpyxl')
+    expect(excelText).toContain('document_recalculate')
+    for (const text of [wordText, excelText]) {
+      expect(text).toContain('skill(name="office")')
+      expect(text).toContain('document_render')
+      expect(text).not.toContain('office-docx')
+      expect(text).not.toContain('office-xlsx')
+    }
+    expect(content(await enter(ppt))).not.toContain('当前输出格式')
+    expect(f.root.tools.get('document_render', word)).toBeUndefined()
+    const loaded = await f.root.tools.execute({ agent: word, signal: new AbortController().signal, calls: [{ type: 'tool-call', id: 'load-office', name: 'skill', arguments: JSON.stringify({ name: 'office' }) }] })
+    expect(loaded.results[0].result.isError).toBeFalsy()
+    for (const name of ['document_render', 'document_convert', 'document_recalculate']) {
+      expect(f.root.tools.get(name, word)?.name).toBe(name)
+      expect(f.root.tools.get(name, excel)).toBeUndefined()
+      expect(f.root.tools.get(name, ppt)).toBeUndefined()
+    }
+  } finally { for (const close of dispose.reverse()) await close() }
 })

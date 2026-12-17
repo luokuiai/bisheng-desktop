@@ -8,7 +8,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const source = path.join(root, 'packages/dsh-desktop-client-ui/workspace')
+const source = path.join(root, 'packages/dtt-desktop-ui/workspace')
 const frontend = path.join(root, 'node_modules/@deepseek-ai/dsh-web-frontend/dist')
 const pageScopes = '(.dshWorkspacePages, .dshWorkspacePortal, [data-workspace-right-sidebar-slot])'
 

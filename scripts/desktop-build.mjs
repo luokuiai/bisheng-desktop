@@ -13,7 +13,7 @@ function run(script, args) {
 }
 
 function build(login, viteArgs) {
-  for (const task of ['workspace:prepare', 'reference-icons:prepare', 'office:prepare', 'ppt:build']) {
+  for (const task of ['workspace:prepare', 'office:prepare', 'ppt:build']) {
     run(process.env.npm_execpath, ['run', task])
   }
   const vite = join(dirname(require.resolve('electron-vite/package.json')), 'bin', 'electron-vite.js')
@@ -34,7 +34,7 @@ try {
     // explicit product selection still wins; channel policies come from the builder.
     process.env.DESKTOP_ARTIFACT_PREFIX ??= 'tantan-ai'
     build(login, ['--mode', mode])
-    const builder = command === 'package-win' ? require.resolve('./electron-builder-windows.mjs') : require.resolve('electron-builder/cli.js')
+    const builder = command === 'package-win' ? require.resolve('./release/electron-builder-windows.mjs') : require.resolve('electron-builder/cli.js')
     const hasConfig = forwarded.some(arg => arg === '--config' || arg === '-c' || arg.startsWith('--config=') || arg.startsWith('-c='))
     run(builder, hasConfig ? forwarded : ['--config', 'electron-builder.release.cjs', ...forwarded])
   } else {

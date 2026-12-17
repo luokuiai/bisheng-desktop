@@ -150,20 +150,31 @@ it('rejects ambiguous, insecure or unverified archives before handing them to th
 
 it('keeps the app open on preparation or helper failure and quits after a successful retry', async () => {
   const { updater, options } = fixture()
-  await expect(updater.installDownloadedUpdate()).rejects.toThrow('No downloaded')
+  await expect(updater.installDownloadedUpdate(() => true)).rejects.toThrow('No downloaded')
   await updater.download(options)
   mocks.prepare.mockRejectedValueOnce(new Error('SHA-512 verification failed'))
-  await expect(updater.installDownloadedUpdate()).rejects.toThrow('SHA-512 verification failed')
+  await expect(updater.installDownloadedUpdate(() => true)).rejects.toThrow('SHA-512 verification failed')
   expect(mocks.launch).not.toHaveBeenCalled()
   const staging = { target: '/Applications/TanTan-AI.app', workspace: '/Applications/.tantan-upgrade-fixture' }
   mocks.prepare.mockResolvedValue(staging)
   mocks.launch.mockRejectedValueOnce(new Error('Cannot spawn helper'))
-  await expect(updater.installDownloadedUpdate()).rejects.toThrow('Cannot spawn helper')
+  await expect(updater.installDownloadedUpdate(() => true)).rejects.toThrow('Cannot spawn helper')
   expect(mocks.quit).not.toHaveBeenCalled()
-  await updater.installDownloadedUpdate()
+  await updater.installDownloadedUpdate(() => true)
   expect(mocks.prepare).toHaveBeenLastCalledWith(
     { path: '/cache/update.dmg', sha512: digest, version: '1.2.3' }, process.execPath, process.resourcesPath, '1.2.2'
   )
-  expect(mocks.launch).toHaveBeenLastCalledWith(staging, '/logs', expect.anything())
+  expect(mocks.launch).toHaveBeenLastCalledWith(staging, '/logs', expect.anything(), expect.any(Function))
   expect(mocks.quit).toHaveBeenCalledOnce()
+})
+
+
+it('rejects a revoked offer before preparing a replacement application', async () => {
+  const { updater, options } = fixture()
+  mocks.prepare.mockClear()
+  mocks.quit.mockClear()
+  await updater.download(options)
+  await expect(updater.installDownloadedUpdate(() => false)).rejects.toThrow('no longer authorized')
+  expect(mocks.prepare).not.toHaveBeenCalled()
+  expect(mocks.quit).not.toHaveBeenCalled()
 })

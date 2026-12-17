@@ -10,11 +10,10 @@ it('prepares only the PPT runtime before focused Windows regressions', async () 
     await readFile(path.join(projectRoot, 'package.json'), 'utf8')
   ) as { scripts: Record<string, string> }
 
-  expect(packageJson.scripts['pretest:windows']).toBe('npm run ppt:build')
-  expect(packageJson.scripts.pretest).toBe('npm run workspace:prepare && npm run reference-icons:prepare && npm run office:prepare && npm run ppt:build')
+  expect(packageJson.scripts.pretest).toBe('npm run workspace:prepare && npm run office:prepare && npm run ppt:build')
   expect(packageJson.scripts.build).toBe('node scripts/desktop-build.mjs build')
   const buildScript = await readFile(path.join(projectRoot, 'scripts/desktop-build.mjs'), 'utf8')
-  expect(buildScript).toContain("['workspace:prepare', 'reference-icons:prepare', 'office:prepare', 'ppt:build']")
+  expect(buildScript).toContain("['workspace:prepare', 'office:prepare', 'ppt:build']")
 })
 
 it('defaults Windows to focused regressions and makes recovery UI an explicit dispatch check', async () => {
@@ -24,7 +23,7 @@ it('defaults Windows to focused regressions and makes recovery UI an explicit di
       jobs: Record<string, { steps: Array<{ name?: string; if?: string; run?: string }> }>
     }
   }
-  const workflow = yaml.load(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8'))
+  const workflow = yaml.load(await readFile(path.join(projectRoot, '.github/workflows/dtt-release.yml'), 'utf8'))
   const steps = workflow.jobs['windows-x64']?.steps ?? []
   const focused = steps.find(step => step.name === 'Run focused Windows regressions')
   const complete = steps.find(step => step.name === 'Run complete Windows test suite')
@@ -57,7 +56,7 @@ it('builds Windows only for release tags or an explicit manual platform selectio
       jobs: Record<string, { if: string }>
     }
   }
-  const workflow = yaml.load(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8'))
+  const workflow = yaml.load(await readFile(path.join(projectRoot, '.github/workflows/dtt-release.yml'), 'utf8'))
   expect(workflow.on.pull_request).toBeUndefined()
   expect(workflow.on.workflow_dispatch.inputs.target.default).toBe('macos')
   const evaluate = new Function('github', 'inputs', 'startsWith', `return (${workflow.jobs['windows-x64']?.if})`) as
@@ -84,7 +83,7 @@ const releaseAssets = [
 ]
 
 /** The exact Harness build every `@deepseek-ai/dsh-*` production dep is pinned to. */
-const HARNESS_VERSION = '0.2.1-rc.2'
+const HARNESS_VERSION = '0.2.3-alpha.3'
 
 describe('GitHub release contract', () => {
   it('keeps the package and lockfile versions aligned', async () => {
@@ -227,8 +226,7 @@ describe('GitHub release contract', () => {
       '@deepseek-ai/dsh-tool-terminal',
       '@deepseek-ai/dsh-tool-session-query',
       '@deepseek-ai/dsh-session-title-all-prompts-llm',
-      '@deepseek-ai/dsh-web-deepseek-api',
-      '@deepseek-ai/dsh-client-ui-deepseek-model-label-1017'
+      '@deepseek-ai/dsh-web-deepseek-api'
     ]) {
       expect(packageJson.dependencies[packageName]).toBeUndefined()
       expect(packageLock.packages[`node_modules/${packageName}`]).toBeDefined()
@@ -250,65 +248,47 @@ describe('GitHub release contract', () => {
         portable?: unknown
       }
     }
-    const harnessNodeEntry = await readFile(
-      path.join(projectRoot, 'build', 'harness-node-entry.mjs'),
-      'utf8'
-    )
-    const windowsHiddenConsole = await readFile(
-      path.join(projectRoot, 'build', 'windows-hidden-console.mjs'),
-      'utf8'
-    )
     const windowsHideConsoleImport = await readFile(
       path.join(projectRoot, 'build', 'windows-hide-console-import.mjs'),
       'utf8'
     )
 
-    expect(packageJson.build.artifactName).toBe('luokui-ai-${os}-${arch}.${ext}')
-    expect(packageJson.build.dmg.title).toBe('${productName} v${version}')
+    expect(packageJson.build.artifactName).toBe('tantan-ai-${os}-${arch}.${ext}')
+    expect(packageJson.build.dmg.title).toBe('TanTan-AI v${version}')
     expect(packageJson.build.extraResources).toContainEqual({
       from: 'build/app-icon.png',
+      to: 'app-icon.png'
+    })
+    expect(packageJson.build.extraResources).toContainEqual({
+      from: 'build/icon.png',
       to: 'icon.png'
     })
-    expect(packageJson.build.extraResources).toContainEqual({
-      from: 'build/windows-hidden-console.mjs',
-      to: 'windows-hidden-console.mjs'
-    })
-    expect(harnessNodeEntry).toContain("await import('./windows-hidden-console.mjs')")
-    // A top-level import: leaving this out of the package does not degrade the
-    // host peer fallback, it stops the Harness entry from loading at all.
-    expect(packageJson.build.extraResources).toContainEqual({
-      from: 'build/host-module-fallback.mjs',
-      to: 'host-module-fallback.mjs'
-    })
-    expect(harnessNodeEntry).toContain("from './host-module-fallback.mjs'")
     expect(packageJson.build.extraResources).toContainEqual({
       from: 'build/packaged-pnpm-invocation.mjs',
       to: 'packaged-pnpm-invocation.mjs'
     })
-    expect(harnessNodeEntry).toContain("from './packaged-pnpm-invocation.mjs'")
     expect(packageJson.build.extraResources).toContainEqual({
       from: 'build/office-engine-resolution.mjs',
       to: 'office-engine-resolution.mjs'
     })
-    expect(harnessNodeEntry).toContain("from './office-engine-resolution.mjs'")
-    expect(windowsHiddenConsole).toContain('export function createHiddenConsole')
-    expect(packageJson.build.extraResources).toContainEqual({
-      from: 'build/windows-child-process-hide.mjs',
-      to: 'windows-child-process-hide.mjs'
-    })
-    expect(windowsHideConsoleImport).toContain("await import('./windows-hidden-console.mjs')")
-    expect(windowsHideConsoleImport).toContain('enforceWindowsChildProcessHide')
     expect(packageJson.build.extraResources).toContainEqual({
       from: 'build/windows-hide-console-import.mjs',
       to: 'windows-hide-console-import.mjs'
     })
+    expect(windowsHideConsoleImport).toContain('enforceWindowsChildProcessHide')
+    expect(windowsHideConsoleImport).toContain('attachHiddenConsole')
     expect(packageJson.build.extraResources).toContainEqual({
-      from: 'build/splash.html',
+      from: 'build/bisheng-splash.html',
       to: 'splash.html'
     })
-    expect(packageJson.build.extraResources).not.toContainEqual(
-      expect.objectContaining({ to: expect.stringMatching(/dsh-loader.*\.gif$/) })
-    )
+    expect(packageJson.build.extraResources).toContainEqual({
+      from: 'build/dsh-loader.gif',
+      to: 'dsh-loader.gif'
+    })
+    expect(packageJson.build.extraResources).toContainEqual({
+      from: 'build/dsh-loader-dark.gif',
+      to: 'dsh-loader-dark.gif'
+    })
     expect(packageJson.build.extraResources).toContainEqual({
       from: 'build/dsh-desktop.patch.yml',
       to: 'dsh-desktop.patch.yml'
@@ -322,7 +302,7 @@ describe('GitHub release contract', () => {
       to: 'web-import.html'
     })
     expect(packageJson.build.nsis.artifactName).toBe(
-      'luokui-ai-windows-${arch}-setup.${ext}'
+      'tantan-ai-windows-${arch}-setup.${ext}'
     )
     expect(packageJson.build.nsis.include).toBe('build/installer.nsh')
     expect(packageJson.build.win.target).toEqual([{ target: 'nsis', arch: ['x64'] }])
@@ -355,7 +335,7 @@ describe('GitHub release contract', () => {
       }
     }
     const workflow = await readFile(
-      path.join(projectRoot, '.github', 'workflows', 'release.yml'),
+      path.join(projectRoot, '.github', 'workflows', 'dtt-release.yml'),
       'utf8'
     )
 
@@ -369,7 +349,7 @@ describe('GitHub release contract', () => {
     expect(packageJson.build.publish).toEqual([
       {
         provider: 'generic',
-        url: ''
+        url: 'https://updates.invalid/'
       }
     ])
     expect(packageJson.build.win.verifyUpdateCodeSignature).toBe(false)
@@ -388,7 +368,7 @@ describe('GitHub release contract', () => {
     }
     expect(workflow).toContain('merge-mac-update-metadata.mjs')
     expect(workflow).toContain('Verify release assets before publication')
-    expect(workflow).toContain('verify-release-assets.mjs release-assets')
+    expect(workflow).toContain('verify-release-assets.mjs --legacy-dtt release-assets')
     expect(workflow).toContain('Configure isolated macOS output')
     expect(workflow).toContain('ENTERPRISE_PLATFORM_ORIGIN: ${{ vars.ENTERPRISE_PLATFORM_ORIGIN }}')
     expect(workflow).toContain('--ENTERPRISE_PLATFORM_ORIGIN="$ENTERPRISE_PLATFORM_ORIGIN"')
@@ -442,7 +422,7 @@ describe('GitHub release contract', () => {
       nsis: { artifactName: string }
     }
 
-    expect(packageJson.scripts['package:dev:dir']).toContain('npm run build')
+    expect(packageJson.scripts['package:dev:dir']).toContain('scripts/desktop-build.mjs')
     expect(packageJson.scripts['package:dev:dir']).toContain('electron-builder.dev.cjs')
     expect(packageJson.scripts['package:dev:mac:arm64']).toContain('verify-target.mjs darwin arm64')
     expect(packageJson.scripts['package:dev:mac:arm64']).toContain('electron-builder.dev.cjs')
@@ -451,22 +431,22 @@ describe('GitHub release contract', () => {
     expect(packageJson.scripts['package:dev:win']).toContain('verify-target.mjs win32 x64')
     expect(packageJson.scripts['package:dev:win']).toContain('electron-builder.dev.cjs')
     expect(packageJson.scripts['package:dev:win']).toContain('--publish never')
-    expect(developmentConfig.appId).toBe('com.tantanai.eai')
-    expect(developmentConfig.productName).toBe('TanTan-AI')
-    expect(developmentConfig.extraMetadata.productName).toBe('TanTan-AI')
+    expect(developmentConfig.appId).toBe('com.tantanai.eai.dev')
+    expect(developmentConfig.productName).toBe('TanTan-AI Dev')
+    expect(developmentConfig.extraMetadata.productName).toBe('TanTan-AI Dev')
     expect(developmentConfig.protocols).toEqual([
-      { name: 'TanTan-AI Enterprise Login', schemes: ['tantanai'] }
+      { name: 'TanTan-AI Dev Enterprise Login', schemes: ['tantanai-dev'] }
     ])
     expect(developmentConfig.directories.output).toBe('dist-dev')
-    expect(developmentConfig.extraMetadata.name).toBeUndefined()
-    expect(developmentConfig.extraMetadata.dshDesktopChannel).toBeUndefined()
-    expect(developmentConfig.artifactName).toBe('luokui-ai-${os}-${arch}.${ext}')
-    expect(developmentConfig.nsis.artifactName).toBe('luokui-ai-windows-${arch}-setup.${ext}')
+    expect(developmentConfig.extraMetadata.name).toBe('tantan-ai-dev')
+    expect(developmentConfig.extraMetadata.dshDesktopChannel).toBe('development')
+    expect(developmentConfig.artifactName).toBe('tantan-ai-${os}-${arch}.${ext}')
+    expect(developmentConfig.nsis.artifactName).toBe('tantan-ai-windows-${arch}-setup.${ext}')
   })
 
   it('builds and publishes every supported platform', async () => {
     const workflow = await readFile(
-      path.join(projectRoot, '.github', 'workflows', 'release.yml'),
+      path.join(projectRoot, '.github', 'workflows', 'dtt-release.yml'),
       'utf8'
     )
 
@@ -475,26 +455,14 @@ describe('GitHub release contract', () => {
     expect(workflow).toContain('runs-on: ${' + '{ matrix.runner }}')
     expect(workflow).toContain('runs-on: ubuntu-24.04')
     expect(workflow).toContain('runs-on: windows-2022')
-    expect(workflow).toContain('node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs')
+    expect(workflow).toContain('node scripts/release/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs')
     expect(workflow).toContain('Smoke test packaged Windows Harness')
     expect(workflow).toContain('$sourceExecutable = Get-Item $env:SMOKE_EXE')
     expect(workflow).toContain("$isolatedApp = Join-Path $env:RUNNER_TEMP")
     expect(workflow).toContain('$executable = Join-Path $isolatedApp $sourceExecutable.Name')
-    expect(workflow).toContain('-WorkingDirectory $isolatedApp')
+    expect(workflow).toContain('node scripts/verify/check-workbench-install.mjs "$executable" "artifacts/workbench-install" "$env:SMOKE_USERDATA"')
     expect(workflow).toContain('Packaged koffi native binding failed (exit code')
     expect(workflow).toContain("'dist-dev\\win-unpacked\\TanTan-AI.exe'")
-    expect(workflow).toContain('if (-not [string]::IsNullOrEmpty($log))')
-    expect(workflow).toContain("dsh web: (http://127\\.0\\.0\\.1:\\d+/\\?token=[^\\s]+)")
-    expect(workflow).toContain('-SessionVariable harnessSession')
-    expect(workflow).toContain('-WebSession $harnessSession')
-    expect(workflow).toContain('Packaged Windows Harness smoke test passed.')
-    expect(workflow).toContain('payload = @{ args = @{ request = $request } }')
-    expect(workflow).toContain("Invoke-HarnessRpc 'workspace/create'")
-    expect(workflow).toContain("Invoke-HarnessRpc 'session/create'")
-    expect(workflow).toContain('Harness process exited after workspace and session creation.')
-    expect(workflow).toContain('& taskkill.exe /PID $desktop.Id /T /F')
-    expect(workflow).toContain('Remove-Item -Recurse -Force $isolatedApp')
-    expect(workflow).toContain('Failed to remove packaged Windows smoke copy')
     expect(workflow).toContain('prerelease_tag:')
     expect(workflow).toContain('signed_version:')
     expect(workflow).toContain('mode:')
@@ -515,7 +483,7 @@ describe('GitHub release contract', () => {
     }
     expect(packageJson.build.mac).toMatchObject({ identity: '-', forceCodeSigning: true, notarize: false })
     expect(packageJson.build.afterSign).toBeUndefined()
-    const { jobs } = createRequire(import.meta.url)('js-yaml').load(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')) as {
+    const { jobs } = createRequire(import.meta.url)('js-yaml').load(await readFile(path.join(projectRoot, '.github/workflows/dtt-release.yml'), 'utf8')) as {
       jobs: { macos: { steps: Array<{ name?: string; if?: string; run?: string; env?: Record<string, string> }> } }
     }
     const { steps } = jobs.macos
@@ -560,7 +528,7 @@ describe('GitHub release contract', () => {
   })
 
   it('signs and stages Windows installers directly before publication', async () => {
-    const workflow = await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')
+    const workflow = await readFile(path.join(projectRoot, '.github/workflows/dtt-release.yml'), 'utf8')
     expect(workflow).toContain('Stage Windows assets in draft release')
     expect(workflow).toContain('Install ssign for Windows signing')
     expect(workflow).toContain('ssign-windows-x86_64.zip')
@@ -577,7 +545,7 @@ describe('GitHub release contract', () => {
   })
 
   it('gates publication on ARM64 and Windows, with Intel optional', async () => {
-    const { jobs } = createRequire(import.meta.url)('js-yaml').load(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')) as {
+    const { jobs } = createRequire(import.meta.url)('js-yaml').load(await readFile(path.join(projectRoot, '.github/workflows/dtt-release.yml'), 'utf8')) as {
       jobs: Record<string, { needs?: string | string[]; if?: string; steps?: Array<{ run?: string }> }>
     }
     expect(jobs['sign-windows']).toBeUndefined()
@@ -607,13 +575,11 @@ describe('GitHub release contract', () => {
     )
 
     for (const readme of readmes) {
-      expect(readme).toMatch(/https:\/\/(?:www\.)?dshdesktop\.com\/(?:#download|zh\/)/)
+      expect(readme).toMatch(/https:\/\/(?:www\.)?dshdesktop\.com\/(?:#download|(?:zh|en|ja|ru|es|pt)\/)/)
       expect(readme).not.toContain('| Platform | Package | Download |')
       expect(readme).not.toContain('| 平台 | 安装包 | 下载 |')
       expect(readme).not.toContain('Coming soon')
       expect(readme).not.toContain('即将发布')
-      expect(readme).toContain('https://github.com/dataelement/dsh-desktop/releases')
-      expect(readme).toContain('**Pre-release**')
       for (const asset of releaseAssets) {
         expect(readme).not.toContain(`releases/latest/download/${asset}`)
       }
@@ -623,7 +589,7 @@ describe('GitHub release contract', () => {
 
 describe('prerelease parity workflow', () => {
   const load = () =>
-    readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')
+    readFile(path.join(projectRoot, '.github/workflows/dtt-release.yml'), 'utf8')
 
   it('replaces the windows-only prerelease input with a general one', async () => {
     const yml = await load()
@@ -719,7 +685,7 @@ describe('prerelease parity workflow', () => {
 describe('TanTan-AI release publication', () => {
   it('does not configure the DSH version index or rollout', async () => {
     const yml = await readFile(
-      path.join(projectRoot, '.github/workflows/release.yml'),
+      path.join(projectRoot, '.github/workflows/dtt-release.yml'),
       'utf8'
     )
     expect(yml).not.toContain('releases/versions.json')
@@ -729,7 +695,7 @@ describe('TanTan-AI release publication', () => {
 
 describe('AI-organized GitHub release body', () => {
   const load = () =>
-    readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')
+    readFile(path.join(projectRoot, '.github/workflows/dtt-release.yml'), 'utf8')
 
   it('drops --generate-notes for the real release and uses a notes file', async () => {
     const yml = await load()

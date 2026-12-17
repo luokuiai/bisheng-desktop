@@ -3,7 +3,7 @@ import vm from 'node:vm'
 
 export async function loadDesktopClient(windowOverrides = {}) {
   const source = await readFile(
-    new URL('../packages/dsh-desktop-client-ui/client.js', import.meta.url),
+    new URL('../packages/dtt-desktop-ui/client.js', import.meta.url),
     'utf8'
   )
   let definition
@@ -30,7 +30,7 @@ export async function loadDesktopClient(windowOverrides = {}) {
   if (!definition) throw new Error('The desktop client module did not load.')
   return definition.factory((id) => {
     if (id === 'react') return { createElement: () => ({}) }
-    if (id === '@deepseek-ai/dsh-client-ui-primitives') return {}
+    if (id === '@deepseek-ai/dsh-client-ui-primitives' || id === '@deepseek-ai/dsh-client-ui-primitives/client') return {}
     throw new Error(`Unexpected client dependency: ${id}`)
   })
 }

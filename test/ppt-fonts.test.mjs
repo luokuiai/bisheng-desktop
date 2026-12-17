@@ -52,7 +52,7 @@ describe('PPT bilingual catalog', () => {
       }
       count++
     }
-    expect(count).toBe(17)
+    expect(count).toBe(process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1' ? 17 : 16)
   })
 })
 

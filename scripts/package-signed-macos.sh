@@ -26,7 +26,7 @@ if [[ ! "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
   exit 1
 fi
 
-node scripts/verify-target.mjs darwin "$arch"
+node scripts/verify/verify-target.mjs darwin "$arch"
 npx --no-install electron-builder --mac "--$arch" --publish never \
   --config "$config" "--config.directories.output=$output_dir" \
   "--config.mac.identity=$APPLE_TEAM_ID" --config.mac.type=distribution --config.mac.notarize=true

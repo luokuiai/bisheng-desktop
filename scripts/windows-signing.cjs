@@ -29,7 +29,7 @@ function getWindowsSigningConfig(env = process.env) {
     // including Microsoft-signed helpers such as node-pty's OpenConsole.exe
     // and unsigned third-party runtimes under resources/. ssign refuses files
     // that already carry a signature, so only sign the artifacts we ship.
-    signExts: ['TanTan-AI.exe', '-setup.exe', '!.exe'],
+    signExts: ['TanTan-AI.exe', '-setup.exe', '__uninstaller.exe', '!.exe'],
     signtoolOptions: {
       sign: './scripts/ssign-windows-hook.mjs',
       signingHashAlgorithms: ['sha256'],

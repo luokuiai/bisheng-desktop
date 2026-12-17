@@ -1,0 +1,35 @@
+name: DTT Boundary Gatekeeper
+
+on:
+  pull_request:
+    branches: ['dtt**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dtt-boundary-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-dtt-boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # The boundary gate compares raw bytes against reviewed Git objects.
+      - name: Preserve repository bytes on checkout
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+      - name: Verify reviewed bisheng-desktop v1.4.2 baseline commit
+        run: git rev-parse --verify 71871496f42b53578e9143ac592a1a48b960fa08^{commit}
+      - name: Verify DTT secondary-fork boundary
+        run: npm run verify:dtt-boundary
+        env:
+          DTT_UPSTREAM_BASE: 71871496f42b53578e9143ac592a1a48b960fa08

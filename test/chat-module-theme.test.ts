@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { FRAME_DARK_CSS, MODULE_ROUTE_PATTERN, MODULE_THEME_CSS, darkDeclaration, hostedAppThemeScript, moduleThemePaletteCss, moduleThemeScript } from '../src/main/enterprise/chat-module-theme'
-import { chatLayoutCss } from '../src/main/enterprise/chat-layout'
-import type { EnterprisePalette } from '../src/shared/enterprise-chat-view'
+import { FRAME_DARK_CSS, MODULE_ROUTE_PATTERN, MODULE_THEME_CSS, darkDeclaration, hostedAppThemeScript, moduleThemePaletteCss, moduleThemeScript } from '../packages/dsh-desktop-enterprise/desktop/chat-module-theme'
+import { chatLayoutCss } from '../packages/dsh-desktop-enterprise/desktop/chat-layout'
+import type { EnterprisePalette } from '../packages/dsh-desktop-enterprise/desktop/shared/enterprise-chat-view'
 
 const palette: EnterprisePalette = {
   surface: [44, 44, 46], raised: [53, 54, 56], strong: [97, 102, 107],
@@ -44,9 +44,10 @@ describe('enterprise module page theme', () => {
   it('applies the compact channel reader layout on every platform', () => {
     for (const platform of ['darwin', 'win32', 'linux'] as const) {
       const css = chatLayoutCss(platform)
-      expect(css).toContain('[class~="text-[32px]"][class~="leading-[40px]"]')
-      expect(css).toContain('--dsh-module-title-size')
+      expect(css).toContain('.dsh-chat-header')
     }
+    expect(chatLayoutCss('darwin')).toContain('[class~="text-[32px]"][class~="leading-[40px]"]')
+    expect(chatLayoutCss('darwin')).toContain('--dsh-module-caption-height')
     expect(chatLayoutCss('darwin')).toContain('dsh-module-caption-drag')
     expect(chatLayoutCss('win32')).not.toContain('dsh-module-caption-drag')
     expect(chatLayoutCss('darwin')).toContain('grid-template-rows: var(--dsh-module-caption-height, 40px)')
@@ -188,11 +189,11 @@ describe('enterprise module page theme', () => {
       appearance('dark', '/workspace/c/new')
       expect(surface()).toBe('20 20 22')
       appearance('dark', '/workspace/channel')
-      expect(surface()).toBe('44 44 46')
+      expect(surface()).toBe('20 20 22')
       appearance('light', '/workspace/channel')
       expect(surface()).toBe('255 255 255')
       appearance('dark', '/workspace/channel/feed-id')
-      expect(surface()).toBe('44 44 46')
+      expect(surface()).toBe('20 20 22')
       appearance('dark', '/workspace/c/new')
       expect(surface()).toBe('20 20 22')
     } finally { frame.remove() }

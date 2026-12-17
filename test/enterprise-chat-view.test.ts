@@ -1,21 +1,22 @@
 import { EventEmitter } from 'node:events'
+import { createContext, runInContext } from 'node:vm'
 import { shell } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EnterpriseChatView } from '../src/main/enterprise/chat-view'
-import { closeTransientOverlaysScript } from '../src/main/enterprise/dismiss-overlays'
-import { EnterprisePlatformError } from '../src/main/enterprise/enterprise-request'
-import { parseChatPresentation } from '../src/shared/enterprise-chat-view'
-import { parseWebSession } from '../src/main/enterprise/web-session'
+import { EnterpriseChatView } from '../packages/dsh-desktop-enterprise/desktop/chat-view'
+import { closeTransientOverlaysScript } from '../packages/dtt-desktop-enterprise/desktop/dismiss-overlays'
+import { EnterprisePlatformError } from '../packages/dsh-desktop-enterprise/desktop/enterprise-request'
+import { parseChatPresentation } from '../packages/dsh-desktop-enterprise/desktop/shared/enterprise-chat-view'
+import { parseWebSession } from '../packages/dsh-desktop-enterprise/desktop/web-session'
 
 const fake = vi.hoisted(() => ({ views: [] as any[], sessions: [] as any[], hangLoads: false, deferFinishes: false, loadFailures: 0, loadErrorCode: 'ERR_CONNECTION_RESET', emitCloseAsGone: false, loadLanding: undefined as string | undefined, packaged: true }))
-  const tooltip = vi.hoisted(() => ({
+const tooltip = vi.hoisted(() => ({
   create: vi.fn(), ignoreMouse: vi.fn(), paint: vi.fn(async (_script: string) => {}), setBounds: vi.fn(),
   zoom: vi.fn(), show: vi.fn(), hide: vi.fn(), destroy: vi.fn(), load: vi.fn(async (_url: string) => {})
   }))
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events')
   return {
-    app: { get isPackaged() { return fake.packaged } },
+    app: Object.defineProperty(Object.assign(new EventEmitter(), { getAppPath: () => process.cwd() }), 'isPackaged', { get: () => fake.packaged }),
     BrowserWindow: class extends EventEmitter {
       private visible = false
       private destroyed = false
@@ -38,15 +39,16 @@ vi.mock('electron', async () => {
     shell: { openExternal: vi.fn(async () => {}) },
     WebContentsView: class {
       webContents: any
-      setBounds = vi.fn()
+      private bounds?: Electron.Rectangle
+      setBounds = vi.fn((bounds: Electron.Rectangle) => { this.bounds = bounds })
       setVisible = vi.fn()
-      getBounds = () => this.setBounds.mock.lastCall?.[0]
+      getBounds = () => this.bounds
       getVisible = () => this.setVisible.mock.lastCall?.[0]
       setBackgroundColor = vi.fn()
       setBorderRadius = vi.fn()
       constructor(public options: any) {
         let url = ''
-        this.webContents = Object.assign(new EventEmitter(), { id: fake.views.length + 100, session: options.webPreferences.session, isDestroyed: () => false, setWindowOpenHandler: vi.fn(), focus: vi.fn(), send: vi.fn(), mainFrame: {}, getURL: () => url, getZoomFactor: () => 1, close: vi.fn(() => { if (fake.emitCloseAsGone) { const contents = this.webContents; setTimeout(() => contents.emit('render-process-gone'), 0) } }), executeJavaScript: vi.fn(async () => {}), insertCSS: vi.fn(async () => 'key'), removeInsertedCSS: vi.fn(async () => {}), loadURL: vi.fn(async (next: string) => {
+        this.webContents = Object.assign(new EventEmitter(), { id: fake.views.length + 100, session: options.webPreferences.session, isDestroyed: () => false, setWindowOpenHandler: vi.fn(), focus: vi.fn(), send: vi.fn(), mainFrame: {}, getURL: () => url, getZoomFactor: () => 1, setZoomFactor: vi.fn(), close: vi.fn(() => { if (fake.emitCloseAsGone) { const contents = this.webContents; setTimeout(() => contents.emit('render-process-gone'), 0) } }), executeJavaScript: vi.fn(async () => {}), insertCSS: vi.fn(async () => 'key'), removeInsertedCSS: vi.fn(async () => {}), loadURL: vi.fn(async (next: string) => {
           this.webContents.emit('did-start-navigation', {}, next, false, true)
           if (fake.hangLoads) return await new Promise<void>(() => {})
           if (fake.loadFailures > 0) { fake.loadFailures -= 1; throw Object.assign(new Error('load failed'), { code: fake.loadErrorCode }) }
@@ -71,12 +73,12 @@ const networkError = () => new EnterprisePlatformError('Could not reach the ente
 const elapse = async (ms: number) => { await vi.advanceTimersByTimeAsync(ms); await flush() }
 const presentation = { visible: true, theme: 'dark', bounds: { x: 0, y: 56, width: 1100, height: 700 } }
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve() }
-function fixture() {
+function fixture(mode?: 'bisheng' | 'dtt') {
   let state = { connected: true, connectionKey: 'tenant-a' }
   let change: (state: any) => void = () => {}
   const enterprise = { snapshot: () => state, subscribe: (listener: typeof change) => { change = listener; return vi.fn() }, webSession: vi.fn(async () => ({ base: 'https://enterprise.example', cookie: 'test-cookie', cookieName: 'bs_credits_3007', connectionKey: 'tenant-a', expiresAt: Date.now() + 300_000 })) }
-  const owner: any = Object.assign(new EventEmitter(), { isDestroyed: () => false, getContentSize: () => [1100, 800], contentView: { addChildView: vi.fn(), removeChildView: vi.fn() }, webContents: Object.assign(new EventEmitter(), { mainFrame: {}, send: vi.fn(), focus: vi.fn(), getZoomFactor: () => 1, getURL: () => 'http://localhost:12345/', executeJavaScriptInIsolatedWorld: vi.fn(async () => true) }) })
-  const host = new EnterpriseChatView(enterprise as any, vi.fn())
+  const owner: any = Object.assign(new EventEmitter(), { isDestroyed: () => false, getContentSize: () => [1100, 800], contentView: { addChildView: vi.fn(), removeChildView: vi.fn() }, webContents: Object.assign(new EventEmitter(), { mainFrame: { origin: 'http://localhost:12345' }, send: vi.fn(), focus: vi.fn(), getZoomFactor: () => 1, getURL: () => 'http://localhost:12345/', isDestroyed: () => false, executeJavaScript: vi.fn(async () => true), executeJavaScriptInIsolatedWorld: vi.fn(async () => true) }) })
+  const host = new EnterpriseChatView(enterprise as any, vi.fn(), undefined, { mode })
   return { host, owner, enterprise, change: (next: typeof state) => { state = next; change(next) } }
 }
 
@@ -815,12 +817,79 @@ it('carries host language on first load and updates a hidden document without re
     await f.host.open('new')
     expect(view.webContents.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/c/new?embed=dsh&dshTheme=dark&dshLocale=en')
     const loads = view.webContents.loadURL.mock.calls.length
+    view.webContents.executeJavaScript.mockImplementation(async (script: string) => script.includes('dsh:navigate') ? true : undefined)
     await f.host.open('new')
+    expect(view.webContents.executeJavaScript).toHaveBeenCalledWith(expect.stringContaining('resetDraft: true'))
     expect(view.webContents.loadURL).toHaveBeenCalledTimes(loads)
     view.webContents.executeJavaScript.mockClear()
     view.webContents.emit('did-navigate-in-page', {}, 'https://enterprise.example/workspace/c/new', true)
-    expect(view.webContents.executeJavaScript).toHaveBeenLastCalledWith(expect.stringContaining('dshHostLocale = "en"'))
+    expect(view.webContents.executeJavaScript).toHaveBeenCalledWith(expect.stringContaining('dshHostLocale = "en"'))
   } finally { f.host.dispose() }
+})
+
+describe.each(['bisheng', 'dtt'] as const)('%s desktop history', mode => {
+  it('shares one timeout retry per page and opens a conversation from the recovered list', async () => {
+    const f = fixture(mode)
+    try {
+      f.host.present(f.owner, presentation)
+      await flush()
+      const read = fake.sessions[0].fetch
+      read.mockClear()
+      read.mockRejectedValueOnce(new DOMException('timeout', 'TimeoutError'))
+        .mockResolvedValueOnce(Response.json({ data: [{ chat_id: 'other' }] }))
+        .mockResolvedValueOnce(Response.json({ status_code: 200, data: [{ chat_id: 'recovered', name: 'Recovered' }] }))
+      const first = f.host.history(1)
+      const same = f.host.history(1)
+      expect((await f.host.history(2)).items[0]?.id).toBe('other')
+      for (const result of await Promise.all([first, same])) {
+        expect(result.items).toMatchObject([{ id: 'recovered', title: 'Recovered' }])
+      }
+      expect(read).toHaveBeenCalledTimes(3)
+      expect(read.mock.calls[2][0]).toBe(read.mock.calls[0][0])
+      expect(read.mock.calls[2][1]).toMatchObject({ redirect: 'error' })
+      expect(read.mock.calls[2][1].signal).not.toBe(read.mock.calls[0][1].signal)
+      await f.host.open('recovered')
+      expect(fake.views[0].webContents.loadURL.mock.lastCall[0]).toContain('/workspace/c/recovered?')
+    } finally { f.host.dispose() }
+  })
+
+  it('bounds failed retries, rejects denied and malformed pages without partial grants, then allows manual retry', async () => {
+    const f = fixture(mode)
+    try {
+      f.host.present(f.owner, presentation)
+      await flush()
+      const read = fake.sessions[0].fetch
+      read.mockClear()
+      read.mockRejectedValueOnce(new Error('net::ERR_CONNECTION_RESET'))
+        .mockResolvedValueOnce(new Response('', { status: 504 }))
+        .mockResolvedValueOnce(new Response('', { status: 401 }))
+        .mockResolvedValueOnce(new Response('', { status: 403 }))
+        .mockResolvedValueOnce(Response.json({ status_code: 403, data: [{ chat_id: 'denied' }] }))
+        .mockResolvedValueOnce(Response.json({ data: [{ chat_id: 'partial' }, { chat_id: '../invalid' }] }))
+      for (let i = 0; i < 5; i++) await expect(f.host.history(1)).rejects.toThrow()
+      expect(read).toHaveBeenCalledTimes(6)
+      await expect(f.host.open('denied')).rejects.toThrow()
+      await expect(f.host.open('partial')).rejects.toThrow()
+      expect((await f.host.history(1)).items[0]?.id).toBe('cloud-a')
+    } finally { f.host.dispose() }
+  })
+
+  it('cancels history backoff on account change before the next attempt', async () => {
+    const f = fixture(mode)
+    try {
+      f.host.present(f.owner, presentation)
+      await flush()
+      const read = fake.sessions[0].fetch
+      read.mockClear()
+      read.mockRejectedValueOnce(new DOMException('timeout', 'TimeoutError'))
+      const pending = f.host.history(1)
+      await flush()
+      f.change({ connected: true, connectionKey: 'tenant-b' })
+      await expect(pending).rejects.toThrow('identity changed')
+      expect(read.mock.calls[0][1].signal.aborted).toBe(true)
+      expect(read).toHaveBeenCalledOnce()
+    } finally { f.host.dispose() }
+  })
 })
 
 it('reads cloud history through a fixed host endpoint and validates selection against that identity', async () => {
@@ -921,8 +990,11 @@ it('discards a navigation completion after the enterprise identity changes', asy
     await f.host.history(1)
     const view = fake.views[0]
     let finish!: (accepted: boolean) => void
-    view.webContents.executeJavaScript.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    view.webContents.executeJavaScript.mockImplementation(async (script: string) => {
+      if (script.includes('dsh:navigate')) return new Promise(resolve => { finish = resolve })
+    })
     const pending = f.host.open('cloud-a')
+    await flush()
     f.change({ connected: false, connectionKey: 'tenant-a' })
     finish(false)
     await pending
@@ -986,6 +1058,16 @@ it('accepts workspace docking only from the current conversation main frame', as
     expect(f.host.snapshot().workspaceDockOpen).toBe(false)
     report(wc.mainFrame, { open: true, path })
     await wc.loadURL('https://enterprise.example/workspace/c/second')
+    expect(f.host.snapshot().workspaceDockOpen).toBe(false)
+    report(wc.mainFrame, { open: true, path: '/workspace/c/second' })
+    expect(f.host.snapshot().workspaceDockOpen).toBe(true)
+    wc.navigateInPage('https://enterprise.example/workspace/c/second?tab=activity')
+    expect(f.host.snapshot().workspaceDockOpen).toBe(true)
+    wc.navigateInPage('https://enterprise.example/workspace/c/third')
+    expect(f.owner.webContents.send).toHaveBeenLastCalledWith('enterprise-chat:changed', expect.objectContaining({ workspaceDockOpen: false }))
+    report(wc.mainFrame, { open: true, path: '/workspace/c/third' })
+    expect(f.host.snapshot().workspaceDockOpen).toBe(true)
+    f.change({ connected: false, connectionKey: 'tenant-a' })
     expect(f.host.snapshot().workspaceDockOpen).toBe(false)
   } finally { f.host.dispose() }
 })
@@ -1432,10 +1514,12 @@ it.each(['/workspace/c/new', '/workspace/knowledge'])('presents body dialogs acr
     report(wc.mainFrame, true, '/workspace/c/old')
     expect(view.setBounds).toHaveBeenLastCalledWith(region)
     report(wc.mainFrame, true)
+    await flush()
     expect(view.setBounds).toHaveBeenLastCalledWith({ x: 0, y: 0, width: 1100, height: 800 })
     expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#00000000')
     expect(wc.focus).toHaveBeenCalledTimes(1)
-    expect(wc.executeJavaScript.mock.calls.some(([script]: [string]) => script.includes('left: 240px; top: 56px'))).toBe(true)
+    expect(wc.executeJavaScript.mock.calls.some(([script]: [string]) =>
+      script.includes('left: clamp(0px, calc(100vw - 860px), 240px)') && script.includes('top: clamp(0px, calc(100dvh - 744px), 56px)'))).toBe(true)
     report(wc.mainFrame, false)
     expect(view.setBounds).toHaveBeenLastCalledWith(region)
     expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#141416')
@@ -1460,7 +1544,8 @@ it.each(['win32', 'darwin'] as const)('keeps %s detail dialogs in the content re
       for (const open of [true, false]) {
         wc.emit('ipc-message', { senderFrame: wc.mainFrame }, 'enterprise-chat:modal', { open, path })
       }
-      expect(view.setBounds.mock.calls).toEqual([[bounds], [bounds]])
+      expect(view.getBounds()).toEqual(bounds)
+      expect(view.setBounds).not.toHaveBeenCalled()
       expect(wc.focus).toHaveBeenCalledTimes(1)
       expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#141416')
     }
@@ -1490,6 +1575,7 @@ it.each(['light', 'dark'] as const)('uses the workspace surface on %s Chat route
     expect(lastThemeScript()).toContain('.dsh-chat-surface{--dsh-chat-background:rgb(44 45 46)}')
     const modal = (open: boolean) => contents.emit('ipc-message', { senderFrame: contents.mainFrame }, 'enterprise-chat:modal', { open, path: '/workspace/c/new' })
     modal(true)
+    await flush()
     expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#00000000')
     expect(view.setBorderRadius).toHaveBeenLastCalledWith(0)
     modal(false)
@@ -1527,13 +1613,14 @@ it('crops the native Chat view behind the sidebar while keeping the page geometr
     f.host.present(f.owner, { ...presentation, bounds, coveredLeft: 250 })
     expect(view.setBounds).toHaveBeenLastCalledWith({ x: 266, y: 56, width: 750, height: 700 })
     expect(wc.executeJavaScript.mock.calls.some(([script]: [string]) =>
-      script.includes('left: -250px; top: 0px') && script.includes('width: 1000px; height: 700px'))).toBe(true)
+      script.includes('left: -250px; top: 0px') && script.includes('--dsh-chat-viewport-width: 1000px;') && script.includes('width: 1000px; height: 700px'))).toBe(true)
 
     f.host.present(f.owner, { ...presentation, bounds })
     expect(view.setBounds).toHaveBeenLastCalledWith(bounds)
     const viewportScripts = wc.executeJavaScript.mock.calls.map(([script]: [string]) => script)
       .filter((script: string) => script.includes('dsh-window-dialog-viewport'))
-    expect(viewportScripts.at(-1)).toContain('const css = ""')
+    expect(viewportScripts.at(-1)).toContain('left: 0px; top: 0px')
+    expect(viewportScripts.at(-1)).toContain('--dsh-chat-viewport-width: 100vw;')
     expect(() => parseChatPresentation({ ...presentation, bounds, coveredLeft: 1001 })).toThrow('Invalid Chat coverage.')
   } finally { f.host.dispose() }
 })
@@ -1561,7 +1648,13 @@ it('refreshes tools only after a current account browser completes an availabili
     await flush()
     const view = fake.views[0], isolated = fake.sessions[0]
     const [filter, completed] = isolated.webRequest.onCompleted.mock.calls[0]
-    expect(filter.urls).toEqual(['https://enterprise.example/api/v1/dsh/capabilities/*/availability'])
+    expect(filter.urls).toEqual([
+      'https://enterprise.example/api/v1/dsh/capabilities/*/availability',
+      'https://enterprise.example/api/v1/user/avatar',
+      'https://enterprise.example/workspace/api/v1/user/avatar',
+      'https://enterprise.example/api/v1/user/profile/nickname',
+      'https://enterprise.example/workspace/api/v1/user/profile/nickname'
+    ])
     const saved = { url: 'https://enterprise.example/api/v1/dsh/capabilities/38/availability',
       method: 'PUT', statusCode: 200, webContentsId: view.webContents.id }
     f.owner.webContents.send.mockClear()
@@ -2069,7 +2162,10 @@ describe('cloud conversation deletion', () => {
       const epoch = f.host.snapshot().epoch
       fake.sessions[0].fetch.mockResolvedValueOnce(new Response(JSON.stringify({ status_code: 200 })))
       expect(await f.host.remove('cloud-a', epoch)).toEqual({ epoch })
-      expect(fake.sessions[0].fetch).toHaveBeenLastCalledWith('https://enterprise.example/api/v1/chat/cloud-a', expect.objectContaining({ method: 'DELETE', redirect: 'error', signal: expect.any(AbortSignal) }))
+      const deletions = fake.sessions[0].fetch.mock.calls.filter(([, options]: [string, RequestInit?]) => options?.method === 'DELETE')
+      expect(deletions).toEqual([
+        ['https://enterprise.example/api/v1/chat/cloud-a', expect.objectContaining({ method: 'DELETE', redirect: 'error', signal: expect.any(AbortSignal) })]
+      ])
       expect(fake.views[0].webContents.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/c/new?embed=dsh&dshTheme=dark')
       await expect(f.host.open('cloud-a')).rejects.toThrow('current Chat history')
       // A lagging/in-flight list response cannot restore a deleted row or its grant.
@@ -2139,7 +2235,9 @@ describe('cloud conversation deletion', () => {
       await f.host.history(1)
       await f.host.open('cloud-a')
       fake.sessions[0].fetch.mockResolvedValueOnce(new Response(JSON.stringify({ status_code: 200 })))
-      fake.views[0].webContents.executeJavaScript.mockRejectedValueOnce(new Error('navigation failed'))
+      fake.views[0].webContents.executeJavaScript.mockImplementation(async (script: string) => {
+        if (script.includes('dsh:navigate')) throw new Error('navigation failed')
+      })
       // Old contract: the committed deletion still resolved, then the failed navigation painted the reconnect page.
       // New contract: the document never left /workspace, so the session stays ready instead of becoming a dead error.
       await expect(f.host.remove('cloud-a', f.host.snapshot().epoch)).resolves.toBeDefined()
@@ -2159,7 +2257,10 @@ describe('enterprise Chat local web override', () => {
       await flush()
       expect(f.enterprise.webSession).toHaveBeenCalledWith('tenant-a')
       expect(fake.views[0].webContents.loadURL).toHaveBeenCalledWith(expect.stringMatching(/^http:\/\/localhost:4001\/workspace\/\?/u))
-      expect(fake.sessions[0].cookies.set).toHaveBeenCalledWith(expect.objectContaining({ url: 'http://localhost:4001', secure: false }))
+      const cookies = fake.sessions[0].cookies.set
+      expect(cookies).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path: '/', httpOnly: true, secure: false }))
+      expect(new URL(cookies.mock.lastCall[0].url).href).toBe('http://localhost:4001/')
+      expect(cookies.mock.invocationCallOrder[0]).toBeLessThan(fake.views[0].webContents.loadURL.mock.invocationCallOrder[0])
     } finally { f.host.dispose() }
   })
 
@@ -2174,6 +2275,67 @@ describe('enterprise Chat local web override', () => {
       expect(fake.sessions[0].cookies.set).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://enterprise.example', secure: true }))
     } finally { f.host.dispose() }
   })
+
+  it('authorizes hosted apps loaded from the loopback dev origin', async () => {
+    fake.packaged = false
+    vi.stubEnv('DSH_DESKTOP_ENTERPRISE_WEB_ORIGIN', 'http://localhost:4001')
+    const f = fixture()
+    try {
+      const origin = 'http://localhost:4001'
+      const localAppUrl = `${origin}/apps/writing-assistant/`
+      f.host.present(f.owner, presentation)
+      await flush()
+      const contents = fake.views[0].webContents
+      await contents.loadURL(`${origin}/workspace/apps`)
+      const handler: PopupHandler = contents.setWindowOpenHandler.mock.lastCall[0]
+      handler({ ...popupDetails(localAppUrl), referrer: { url: contents.getURL(), policy: 'default' } })
+      await flush()
+      expect(f.host.snapshot().hostedApp).toEqual({ kind: 'app', slug: 'writing-assistant', phase: 'ready' })
+      const guest = fake.views[1].webContents
+      const beforeRequest: Parameters<Electron.WebRequest['onBeforeRequest']>[0] = guest.session.webRequest.onBeforeRequest.mock.calls[0].find((argument: unknown) => typeof argument === 'function')
+      const beforeHeaders: Parameters<Electron.WebRequest['onBeforeSendHeaders']>[0] = guest.session.webRequest.onBeforeSendHeaders.mock.calls[0].find((argument: unknown) => typeof argument === 'function')
+      if (!beforeRequest || !beforeHeaders) throw new Error('Expected hosted request handlers to be installed')
+      const request = {
+        url: `${origin}/apps/writing-assistant/api/me`,
+        resourceType: 'xhr' as const,
+        method: 'GET', id: 1, timestamp: 0, referrer: localAppUrl, uploadData: [],
+        webContentsId: guest.id,
+        requestHeaders: { Accept: 'application/json' }
+      }
+      const allowed = vi.fn()
+      beforeRequest(request, allowed)
+      expect(allowed).toHaveBeenCalledWith({ cancel: false })
+      const attached = vi.fn<(response: Electron.BeforeSendResponse) => void>()
+      beforeHeaders(request, attached)
+      expect(attached).toHaveBeenCalledWith({ requestHeaders: { Accept: 'application/json', Cookie: 'bs_credits_3007=test-cookie' } })
+    } finally { f.host.dispose() }
+  })
+})
+
+it('opens the host navigation only for the visible compact macOS module', async () => {
+  vi.stubGlobal('process', { ...process, platform: 'darwin' })
+  const f = fixture()
+  try {
+    const compact = { ...presentation, workspaceModule: 'knowledge', showNavigationToggle: true, locale: 'zh' }
+    f.host.present(f.owner, compact)
+    await flush()
+    const contents = fake.views[0].webContents
+    await contents.loadURL('https://enterprise.example/workspace/knowledge')
+    expect(contents.send).toHaveBeenCalledWith('enterprise-chat:navigation-toggle', 'zh')
+    const channel = 'enterprise-chat:expand-workspace-navigation'
+    f.owner.webContents.send.mockClear()
+    const expand = (senderFrame: unknown, path = '/workspace/knowledge') => contents.emit('ipc-message', { senderFrame }, channel, { path })
+    expand({})
+    expand(contents.mainFrame, '/workspace/apps')
+    expect(f.owner.webContents.send).not.toHaveBeenCalled()
+    expand(contents.mainFrame)
+    expect(f.owner.webContents.focus).toHaveBeenCalledOnce()
+    expect(f.owner.webContents.send).toHaveBeenCalledExactlyOnceWith(channel)
+    f.host.present(f.owner, { ...compact, visible: false })
+    expect(contents.send).toHaveBeenLastCalledWith('enterprise-chat:navigation-toggle', null)
+    expand(contents.mainFrame)
+    expect(f.owner.webContents.focus).toHaveBeenCalledOnce()
+  } finally { f.host.dispose(); vi.unstubAllGlobals() }
 })
 
 describe('enterprise Chat presentation script deduplication', () => {
@@ -2190,7 +2352,9 @@ describe('enterprise Chat presentation script deduplication', () => {
         f.host.present(f.owner, { ...presentation, locale: 'zh', bounds: { ...presentation.bounds, width } })
       }
       await flush()
-      expect(view.webContents.executeJavaScript).not.toHaveBeenCalled()
+      const resizeScripts = view.webContents.executeJavaScript.mock.calls.map(([script]: [string]) => script)
+      expect(resizeScripts).toHaveLength(3)
+      expect(resizeScripts.every((script: string) => script.includes('dshChatViewportRevision'))).toBe(true)
       expect(view.webContents.send).not.toHaveBeenCalledWith('enterprise-chat:navigation-toggle', expect.anything())
 
       f.host.present(f.owner, { ...presentation, theme: 'light', locale: 'en' })
@@ -2201,21 +2365,30 @@ describe('enterprise Chat presentation script deduplication', () => {
     } finally { f.host.dispose() }
   })
 
-  it('encodes settings backdrops as JPEG when supported and skips resizing when dimensions already match', async () => {
-    const { SettingsBackdrop } = await import('../src/main/enterprise/settings-backdrop')
+  it.each(['http://127.0.0.1:43129', 'dsh-app://app'])('paints settings backdrops in the Chromium frame at %s', async (origin) => {
+    const { SettingsBackdrop } = await import('../packages/dtt-desktop-enterprise/desktop/settings-backdrop')
     const resize = vi.fn()
     const toJPEG = vi.fn(() => Buffer.from('jpeg-bytes'))
-    const executed: Array<Array<{ code: string }>> = []
+    const mount = vi.fn()
+    const mountImage = vi.fn()
+    const remove = vi.fn()
+    const location = { origin }
+    const renderer = createContext({
+      location,
+      document: {
+        body: { append: mount },
+        createElement: () => ({ remove, setAttribute: vi.fn(), style: {}, attachShadow: () => ({ append: mountImage }) })
+      },
+      Image: class { style = {}; decode = async () => {} },
+      requestAnimationFrame: queueMicrotask
+    })
     const owner = {
       isDestroyed: () => false,
       webContents: {
-        mainFrame: {},
+        mainFrame: { origin },
         getZoomFactor: () => 1,
-        getURL: () => 'http://127.0.0.1:43129/chat',
-        executeJavaScriptInIsolatedWorld: vi.fn(async (_world: number, sources: Array<{ code: string }>) => {
-          executed.push(sources)
-          return true
-        })
+        getURL: () => `${origin}/chat`,
+        executeJavaScriptInIsolatedWorld: vi.fn(async (_world: number, [{ code }]: [{ code: string }]) => runInContext(code, renderer))
       }
     } as unknown as Electron.BrowserWindow
     const view = {
@@ -2231,20 +2404,31 @@ describe('enterprise Chat presentation script deduplication', () => {
         }))
       }
     } as unknown as Electron.WebContentsView
-    const backdrop = new SettingsBackdrop(() => {})
+    const note = vi.fn()
+    const backdrop = new SettingsBackdrop(note)
     backdrop.ensure(owner, view, 12, () => {})
     await flush()
+    expect(mount).toHaveBeenCalledOnce()
+    expect(note).not.toHaveBeenCalled()
     expect(resize).not.toHaveBeenCalled()
     expect(toJPEG).toHaveBeenCalledWith(85)
-    expect(executed[0]?.[0]?.code).toContain('data:image/jpeg;base64,')
+    expect(mountImage).toHaveBeenLastCalledWith(expect.objectContaining({ src: 'data:image/jpeg;base64,anBlZy1ieXRlcw==' }))
     backdrop.clear()
+    expect(remove).toHaveBeenCalledOnce()
 
     toJPEG.mockClear()
-    executed.length = 0
     backdrop.ensure(owner, view, 12, () => {}, false)
     await flush()
+    expect(mount).toHaveBeenCalledTimes(2)
     expect(toJPEG).not.toHaveBeenCalled()
-    expect(executed[0]?.[0]?.code).toContain('data:image/png;base64,png-fallback')
+    expect(mountImage).toHaveBeenLastCalledWith(expect.objectContaining({ src: 'data:image/png;base64,png-fallback' }))
+    backdrop.clear()
+
+    location.origin = 'https://other.example'
+    backdrop.ensure(owner, view, 12, () => {})
+    await flush()
+    expect(mount).toHaveBeenCalledTimes(2)
+    expect(note).toHaveBeenCalledWith('[enterprise-settings] backdrop_failed stage=paint')
     backdrop.clear()
   })
 })

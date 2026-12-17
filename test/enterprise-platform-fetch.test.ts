@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createEnterpriseFetch } from '../src/main/enterprise/platform-fetch'
+import { createEnterpriseFetch } from '../packages/dsh-desktop-enterprise/desktop/platform-fetch'
 
 describe('enterprise platform fetch', () => {
   it('forces redirect error and rejects caller override', async () => {

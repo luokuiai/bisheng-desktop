@@ -1,3 +1,5 @@
+import type { DesktopLocale } from '../shared/desktop-locale'
+import { updateText } from '../shared/desktop-update-messages'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -32,11 +34,9 @@ export function bundledHarnessVersion(appPath: string): string | undefined {
 export function aboutDetail(
   desktopVersion: string,
   harnessVersion: string | undefined,
-  locale: 'en' | 'zh'
+  locale: DesktopLocale,
+  productName = 'DSH Desktop'
 ): string {
-  const harness = harnessVersion ?? (locale === 'zh' ? '未知' : 'Unknown')
-  if (locale === 'zh') {
-    return `TanTan-AI 版本：${desktopVersion}\n内置 Harness 版本：${harness}\n\nHarness 随 TanTan-AI 更新。`
-  }
-  return `TanTan-AI version: ${desktopVersion}\nBundled Harness version: ${harness}\n\nHarness is updated with TanTan-AI.`
+  const harness = harnessVersion ?? updateText(locale, 'unknown')
+  return `${updateText(locale, 'desktopVersion', { version: desktopVersion, app: productName })}\n${updateText(locale, 'harnessVersion', { version: harness })}\n\n${updateText(locale, 'harnessUpdated', { app: productName })}`
 }

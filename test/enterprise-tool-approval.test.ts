@@ -1,12 +1,13 @@
 import { expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import type { Agent } from '@deepseek-ai/dsh-agent'
-import { ToolCallId } from '@deepseek-ai/dsh-llm/brand'
+import { AgentRegistry, type Agent } from '@deepseek-ai/dsh-agent'
+import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { PermissionPresetService } from '@deepseek-ai/dsh-permission-presets'
 import { SessionId, SessionSeq, SessionStore } from '@deepseek-ai/dsh-session'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 import { defineTool, ToolRuntime } from '@deepseek-ai/dsh-tools'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { ApprovalService, setApprovalPolicy } from '@deepseek-ai/dsh-user-approval'
 // @ts-expect-error Enterprise runtime plugin is authored as JavaScript.
 import { applyWorkCapabilities } from '../packages/dsh-desktop-enterprise/work-capabilities.js'
@@ -18,8 +19,10 @@ async function createHarness(sessionId: string) {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
   await ctx.plugin(SessionProjectionRegistry)
+  await ctx.plugin(AgentRegistry)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(ApprovalService)
   ctx.provide('shell', { sandboxMode: 'workspace-write' })
   await ctx.plugin(PermissionPresetService)
@@ -58,19 +61,29 @@ async function createHarness(sessionId: string) {
     }
   })
   let callCount = 0
-  const call = (caller = session) => ctx.tools.execute({
-    name: TOOL, arguments: { prompt: 'a guitar' }, callId: ToolCallId(`call-${++callCount}`),
-    signal: new AbortController().signal, agent: { id: caller.id, session: caller, ctx } as Agent
-  })
+  const call = async (caller = session) => {
+    const id = ToolCallId(`call-${++callCount}`)
+    const batch = await ctx.tools.execute({
+      calls: [{ type: 'tool-call', name: TOOL, arguments: JSON.stringify({ prompt: 'a guitar' }), id }],
+      signal: new AbortController().signal,
+      agent: { id: caller.id, session: caller, ctx } as Agent
+    })
+    expect(batch.results).toHaveLength(1)
+    const [settled] = batch.results
+    if (!settled) throw new Error('Harness returned no outcome for the submitted enterprise tool')
+    expect(settled.callId).toBe(id)
+    return settled.result
+  }
   return { ctx, session, approval, execute, call, dispose: () => ctx.fiber.dispose() }
 }
 
-it('skips the enterprise approval for an image board session', async () => {
+it('requires enterprise approval when only the session name resembles an image board', async () => {
   const harness = await createHarness('image-board-2f0c8f2e-6b39-4e7a-9a52-1c0b6f43d5aa')
   try {
     const result = await harness.call()
     expect(result.isError, JSON.stringify(result)).toBe(false)
-    expect(harness.approval).not.toHaveBeenCalled()
+    expect(harness.approval).toHaveBeenCalledOnce()
+    expect(harness.approval.mock.calls[0]?.[0]).toMatchObject({ toolName: TOOL })
   } finally { await harness.dispose() }
 })
 

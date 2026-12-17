@@ -39,23 +39,27 @@ function createColumns(doc: Document): () => CollapsedLayout {
   const compute = new Function('document', `
     ${functionSource('clampWidth')}
     ${functionSource('computeColumns')}
-    const darwin = document.documentElement.dataset.platform === 'darwin'
+    const viewport = 1200
+    ${declarationSource('windowsTitlebar')}
+    ${declarationSource('drawer')}
+    ${declarationSource('darwin')}
     return () => {
       const sidebarCollapsed = true
       ${declarationSource('collapsedWidth')}
       ${declarationSource('leadingMounted')}
-      return { ...computeColumns(1200, 0, 0, collapsedWidth), leadingMounted }
+      return { ...computeColumns(viewport, 0, 0, collapsedWidth), leadingMounted }
     }
   `) as (doc: Document) => () => CollapsedLayout
   return compute(doc)
 }
 
-it('keeps the Windows collapsed column at zero even with a fullscreen marker', () => {
+it.each(['win32', 'linux'])('uses the caption layout without changing the %s platform identity', platform => {
   const doc = document.implementation.createHTMLDocument()
+  doc.documentElement.dataset.platform = platform
   markWindowsTitlebar(doc)
+  expect(doc.documentElement.dataset.platform).toBe(platform)
   expect(doc.documentElement.hasAttribute('data-windows-titlebar')).toBe(true)
   expect(doc.documentElement.style.getPropertyValue('--dsh-windows-titlebar-height')).toBe(`${WINDOWS_TITLEBAR_HEIGHT}px`)
-  doc.documentElement.dataset.fullscreen = 'true'
   expect(createColumns(doc)()).toMatchObject({ sidebar: 0, center: 1200 })
   const webDoc = document.implementation.createHTMLDocument()
   expect(createColumns(webDoc)()).toMatchObject({ sidebar: 56, center: 1144 })
@@ -63,6 +67,7 @@ it('keeps the Windows collapsed column at zero even with a fullscreen marker', (
 
 it('collapses the macOS column completely and keeps the leading controls in both window modes', () => {
   const doc = document.implementation.createHTMLDocument()
+  doc.documentElement.dataset.platform = 'darwin'
   let fullscreen = (_value: boolean) => {}
   const dispose = mountMacosWindowChrome(doc, listener => {
     fullscreen = listener

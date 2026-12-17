@@ -8,7 +8,7 @@ let source
 beforeAll(async () => {
   plugin = await loadDesktopClient()
   source = await readFile(
-    new URL('../packages/dsh-desktop-client-ui/client.js', import.meta.url),
+    new URL('../packages/dtt-desktop-ui/client.js', import.meta.url),
     'utf8'
   )
 })
@@ -105,7 +105,11 @@ describe('Work deliverable confirmation wiring', () => {
     expect(source).toContain('onCloseRef.current?.()')
     expect(source).toContain("rows.every(row => row.status === 'saved')")
     expect(source).not.toContain('onSavedRef')
-    expect(source).not.toContain('conversation.chat.turnTail')
+    const deliverableUi = source.slice(
+      source.indexOf('function installWorkDeliverableUI'),
+      source.indexOf('function installWorkCompletionNotifications')
+    )
+    expect(deliverableUi).not.toContain('conversation.chat.turnTail')
     expect(source).not.toContain('createWorkDeliverableNoticeStore')
     expect(source).not.toContain("input.for(scope).notify")
   })

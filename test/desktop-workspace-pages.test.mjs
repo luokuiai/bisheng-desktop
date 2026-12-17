@@ -2,17 +2,17 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { WorkspaceProvider } from '../packages/dsh-desktop-client-ui/workspace/host/context'
-import { ModelStatusPanel } from '../packages/dsh-desktop-client-ui/workspace/host/model-status'
-import { HarnessWorkspace } from '../packages/dsh-desktop-client-ui/workspace/app/harness/workspace'
-import { RightSidebarButton } from '../packages/dsh-desktop-client-ui/workspace/components/workspace/right-sidebar-control'
-import { ChatSidebar } from '../packages/dsh-desktop-client-ui/workspace/chat-sidebar'
-import { ChatSearch, HeroAgents, MultiAgentNavIcon } from '../packages/dsh-desktop-client-ui/workspace/chat-controls'
-import { WorkspacePages } from '../packages/dsh-desktop-client-ui/workspace/pages'
-import TemplatesPage from '../packages/dsh-desktop-client-ui/workspace/app/templates/page'
-import { PageBoundary } from '../packages/dsh-desktop-client-ui/workspace/host/page-boundary'
-import { inertWhen } from '../packages/dsh-desktop-client-ui/workspace/host/inert'
-import Links from '../packages/dsh-desktop-client-ui/workspace/host/link'
+import { WorkspaceProvider } from '../packages/dtt-desktop-ui/workspace/host/context'
+import { ModelStatusPanel } from '../packages/dtt-desktop-ui/workspace/host/model-status'
+import { HarnessWorkspace } from '../packages/dtt-desktop-ui/workspace/app/harness/workspace'
+import { RightSidebarButton } from '../packages/dtt-desktop-ui/workspace/components/workspace/right-sidebar-control'
+import { ChatSidebar } from '../packages/dtt-desktop-ui/workspace/chat-sidebar'
+import { ChatSearch, HeroAgents, MultiAgentNavIcon } from '../packages/dtt-desktop-ui/workspace/chat-controls'
+import { WorkspacePages } from '../packages/dtt-desktop-ui/workspace/pages'
+import TemplatesPage from '../packages/dtt-desktop-ui/workspace/app/templates/page'
+import { PageBoundary } from '../packages/dtt-desktop-ui/workspace/host/page-boundary'
+import { inertWhen } from '../packages/dtt-desktop-ui/workspace/host/inert'
+import Links from '../packages/dtt-desktop-ui/workspace/host/link'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 let root, container, host, navigate
@@ -199,7 +199,7 @@ it('uses the AI conversation sidebar icon and keeps toolbar focus across drawer 
 })
 
 it('keeps the original orange welcome character’s expression and texture in the navigation icon', async () => {
-  const avatar = await import('../packages/dsh-desktop-client-ui/workspace/components/application/agent-avatar/agent-avatar')
+  const avatar = await import('../packages/dtt-desktop-ui/workspace/components/application/agent-avatar/agent-avatar')
   const draw = vi.spyOn(avatar, 'AgentAvatar').mockImplementation(() => React.createElement('canvas'))
   await mount(HeroAgents)
   const orange = draw.mock.calls.map(([props]) => props).find(({ config }) => config.foldShape === 'pocket')
@@ -242,7 +242,7 @@ it('draws the navigation icon at its display resolution and stops animation when
 })
 
 it('keeps a transparent avatar grain tile when an offscreen canvas cannot allocate a 2D context', async () => {
-  const { grainTile } = await import('../packages/dsh-desktop-client-ui/workspace/components/application/agent-avatar/avatar-grain')
+  const { grainTile } = await import('../packages/dtt-desktop-ui/workspace/components/application/agent-avatar/avatar-grain')
   const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   try {
     const tile = grainTile()
@@ -255,7 +255,7 @@ it('keeps a transparent avatar grain tile when an offscreen canvas cannot alloca
 })
 
 it.each(['program', 'fragment shader'])('keeps the settings artwork visible when WebGL cannot create a %s', async missing => {
-  const { PlanArtFlame } = await import('../packages/dsh-desktop-client-ui/workspace/components/application/settings/plan-art-flame')
+  const { PlanArtFlame } = await import('../packages/dtt-desktop-ui/workspace/components/application/settings/plan-art-flame')
   const program = {}, shader = {}
   const gl = {
     VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, viewport: vi.fn(),
@@ -279,7 +279,7 @@ it.each(['program', 'fragment shader'])('keeps the settings artwork visible when
 })
 
 it('coalesces composer multiline checks and avoids toggling multiline attributes while already wrapped', async () => {
-  const { ChatComposerLoader } = await import('../packages/dsh-desktop-client-ui/workspace/chat-controls')
+  const { ChatComposerLoader } = await import('../packages/dtt-desktop-ui/workspace/chat-controls')
   vi.useFakeTimers()
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   try {

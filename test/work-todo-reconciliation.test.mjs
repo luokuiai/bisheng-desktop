@@ -5,10 +5,11 @@ import { createUserMessage, LlmRuntime } from '@deepseek-ai/dsh-llm'
 import { SessionId, SessionStore } from '@deepseek-ai/dsh-session'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
+import * as nativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import * as todoPlugin from '@deepseek-ai/dsh-tool-todo'
 import { defineTool, ToolRuntime } from '@deepseek-ai/dsh-tools'
 import { describe, expect, it } from 'vitest'
-import * as desktopPlugin from '../packages/dsh-desktop-client-ui/index.js'
+import * as desktopPlugin from '../packages/dtt-desktop-ui/index.js'
 import { EnterpriseLlmAdapter } from '../packages/dsh-desktop-enterprise/openai.js'
 
 const stale = [
@@ -41,8 +42,12 @@ async function runTurn(replies, { desktop = true, origin } = {}) {
     for (const service of [SessionStore, SessionProjectionRegistry, AgentRegistry, SystemPrompt, ToolRuntime, LlmRuntime, AgentLoop]) {
       await ctx.plugin(service)
     }
+    await ctx.plugin(nativeToolRegistry)
     await ctx.plugin(todoPlugin, { allowParallelInProgress: false })
-    if (desktop) await ctx.plugin(desktopPlugin)
+    if (desktop) {
+      ctx.provide('agentPresets', { register: async () => () => {} })
+      await ctx.plugin(desktopPlugin)
+    }
     ctx.on('session/event', (_session, event) => { events.push(event) })
     ctx.tools.register(defineTool({
       name: 'finish_work', description: 'Conclude the turn without another model request.',

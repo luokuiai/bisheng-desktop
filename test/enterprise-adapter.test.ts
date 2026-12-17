@@ -10,15 +10,15 @@ import { requestImageDimensions } from '@deepseek-ai/dsh-attachment'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFile } from 'node:fs/promises'
 import { apply as applyEnterprise, enterpriseGatewayFailure } from '../packages/dsh-desktop-enterprise/index.js'
-import { startEnterpriseCredentialBroker } from '../src/main/enterprise/credential-broker'
-import { createEnterpriseFetch } from '../src/main/enterprise/platform-fetch'
-import { EnterpriseService } from '../src/main/enterprise/enterprise-service'
+import { startEnterpriseCredentialBroker } from '../packages/dsh-desktop-enterprise/desktop/credential-broker'
+import { createEnterpriseFetch } from '../packages/dsh-desktop-enterprise/desktop/platform-fetch'
+import { EnterpriseService } from '../packages/dsh-desktop-enterprise/desktop/enterprise-service'
 import { createMockEnterpriseServer } from '../scripts/mock-bisheng-enterprise.mjs'
 import {
   ENTERPRISE_VAULT_FILENAME,
   type SafeStorageCryptoAdapter,
   SecureEnterpriseCredentialVault
-} from '../src/main/enterprise/secure-credential-vault'
+} from '../packages/dsh-desktop-enterprise/desktop/secure-credential-vault'
 
 type RegisteredRoute = {
   path: string
@@ -206,6 +206,53 @@ describe('enterprise adapter without a Broker', () => {
 })
 
 describe('enterprise adapter with a Broker', () => {
+  it('shares a burst of broker state reads, backs off resets and never returns a stale account', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'enterprise-state-'))
+    vi.stubEnv('DSH_HOME', home)
+    vi.stubEnv('DSH_DESKTOP_ENTERPRISE_BROKER_URL', 'http://127.0.0.1:43219')
+    vi.stubEnv('DSH_DESKTOP_ENTERPRISE_BROKER_CAPABILITY', 'state-fixture')
+    let reads = 0
+    let failing = true
+    let now = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const registerAdapter = vi.fn()
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const path = new URL(String(input)).pathname
+      if (path === '/v1/profile/refresh') return Response.json({ connected: false, revision: 3 })
+      if (path !== '/v1/state') throw new Error('Unexpected path')
+      reads++
+      if (failing) throw Object.assign(new Error('reset'), { code: 'ECONNRESET' })
+      return Response.json({ connected: false, revision: 2, modelsAvailable: true, models: [{ id: 'denied' }] })
+    })
+    adapterCleanups.push(async () => {
+      clock.mockRestore()
+      request.mockRestore()
+      vi.unstubAllEnvs()
+      await rm(home, { recursive: true, force: true })
+    })
+    const routes = createPluginContext({ registerAdapter })
+    const read = () => invoke(routes, '/api/enterprise.state')
+    const failed = await Promise.all(Array.from({ length: 100 }, read))
+    expect(failed.every(response => response.status === 503)).toBe(true)
+    expect(reads).toBe(1)
+    now += 999
+    expect((await read()).status).toBe(503)
+    expect(reads).toBe(1)
+    now += 1
+    expect((await read()).status).toBe(503)
+    expect(reads).toBe(2)
+    failing = false
+    now += 1999
+    expect((await read()).status).toBe(503)
+    now += 1
+    expect((await read()).status).toBe(200)
+    expect(reads).toBe(3)
+    expect(registerAdapter).not.toHaveBeenCalled()
+    expect((await invoke(routes, '/api/enterprise.profile.refresh', 'POST', { reason: 'account' })).status).toBe(200)
+    expect(reads).toBe(3)
+    expect((await read()).status).toBe(409)
+  })
+
   it('starts plugin authorization as soon as the account becomes connected', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'enterprise-market-login-'))
     vi.stubEnv('DSH_HOME', directory)
@@ -268,7 +315,7 @@ describe('enterprise adapter with a Broker', () => {
       const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {}
       if (request.url === '/v1/work-skills') calls.push({ operation: body.operation, authorization: request.headers.authorization })
       const payload = request.url === '/v1/state'
-        ? { connected: true, connectionKey: 'account-a', base: 'https://enterprise.example', tenant: { id: 2 }, user: { id: 3 }, models: [] }
+        ? { connected: true, revision: 1, connectionKey: 'account-a', base: 'https://enterprise.example', tenant: { id: 2 }, user: { id: 3 }, models: [] }
         : body.operation === 'list'
           ? [{ id: 7, name: 'office', display_name: 'Office', description: 'Create files', content_hash: version }]
           : body.operation === 'dependencies' ? [] : {}
@@ -305,7 +352,7 @@ describe('enterprise adapter with a Broker', () => {
     const loaded = await provider.get(skill, { signal: controller.signal })
     expect(loaded.content).toContain('Enterprise instructions')
     expect(await readFile(join(loaded.resourceBase.path, 'templates/file.bin'))).toEqual(files['templates/file.bin'])
-    expect(calls.map(call => call.operation)).toEqual(['list', 'list', 'list', 'bundle', 'dependencies'])
+    expect(calls.map(call => call.operation)).toEqual(['list', 'list', 'bundle', 'dependencies'])
     expect(calls.every(call => call.authorization === `Bearer ${capability}`)).toBe(true)
   })
 
@@ -318,7 +365,7 @@ describe('enterprise adapter with a Broker', () => {
       calls.push({ path: request.url ?? '', authorization: request.headers.authorization })
       request.resume()
       const payload = request.url === '/v1/state'
-        ? { connected: true, connectionKey: 'account-a', phase: 'connected', models: [] }
+        ? { connected: true, revision: 1, connectionKey: 'account-a', phase: 'connected', models: [] }
         : request.url === '/v1/market'
           ? { status_code: 200, data: {
             id, identity_kind: 'repository', workbench_key: 'company/workbench', legacy_id: null,
@@ -445,9 +492,10 @@ describe('enterprise image request target', () => {
   it('passes official pixel dimensions and the enterprise byte budget to readImageRequest', async () => {
     const calls: unknown[][] = []
     const broker = await listenJson({
-      connected: false,
-      secureStorageAvailable: false,
-      phase: 'idle',
+      connected: true,
+      connectionKey: 'image-fixture',
+      secureStorageAvailable: true,
+      phase: 'connected',
       revision: 1,
       modelsAvailable: true,
       models: [{ id: 'vision-model' }]
@@ -482,11 +530,12 @@ describe('enterprise image request target', () => {
     await read(small)
     await read(large)
 
-    const maxBytes = 5 * 1024 * 1024
-    const smallTarget = { ...requestImageDimensions(small.width, small.height, 4_194_304), maxBytes }
-    const largeTarget = { ...requestImageDimensions(large.width, large.height, 4_194_304), maxBytes }
+    const maxImageBytes = 5 * 1024 * 1024
+    const imageTargetBytes = 5 * 1024 * 1024
+    const smallTarget = { ...requestImageDimensions(small.width, small.height, 4_194_304), maxImageBytes, imageTargetBytes }
+    const largeTarget = { ...requestImageDimensions(large.width, large.height, 4_194_304), maxImageBytes, imageTargetBytes }
     expect(calls.map((call) => call[1])).toEqual([smallTarget, largeTarget])
-    expect(smallTarget).toEqual({ width: 100, height: 50, maxBytes })
+    expect(smallTarget).toEqual({ width: 100, height: 50, maxImageBytes, imageTargetBytes })
     expect(largeTarget.width).toBeLessThan(large.width)
     expect(largeTarget.height).toBeLessThan(large.height)
     expect(largeTarget.width * largeTarget.height).toBeLessThanOrEqual(4_194_304)

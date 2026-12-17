@@ -1,0 +1,68 @@
+// Reviewed secondary-fork deviations relative to upstream tag v1.4.2.
+// Every non-DTT-owned change requires an exact Git blob OID match here; zero-drift
+// zones (patches/, packages/dsh-desktop-client-ui/, src/host/) cannot be overridden.
+export const DTT_LEGACY_DELETIONS = new Set([
+  'build/windows-child-process-hide.d.mts',
+  'build/windows-hidden-console.d.mts',
+  'packages/dsh-plugin-gis/client/client.js.map'
+])
+
+export const DTT_UPSTREAM_OVERRIDES = [
+  { file: '.github/workflows/release.yml', mode: '100644', oid: '37628a635013d727eed6635be3e99206899ca2a9', reason: 'upstream release workflow with push tags disabled' },
+  { file: 'AGENTS.md', mode: '100644', oid: '637843303e833623f5478595d3adb9cff34c1e57', reason: 'DTT secondary-fork priority rules pointer to docs/dtt-fork-sync-standards.md' },
+  { file: 'packages/dsh-desktop-market-installer/client.js', mode: '100644', oid: 'a4a4679538928bc6cb869212c08ebd06a534ee8f', reason: 'DTT market installer client customization' },
+  { file: 'packages/dsh-desktop-market-installer/generations/installer.mjs', mode: '100644', oid: 'a4192511dd1a8f7e89aa3c3457c8476ec8688aaf', reason: 'DTT market installer customization' },
+  { file: 'packages/dsh-desktop-market-installer/generations/package-backend.mjs', mode: '100644', oid: '320c31629018dffa7e2d9f1ed0426c14e29dd913', reason: 'DTT market installer backend customization' },
+  { file: 'packages/dsh-desktop-market-installer/registry-view.mjs', mode: '100644', oid: 'e30a98fc32cfc9b3ba48b18e0ad2dba93ed43400', reason: 'DTT market registry customization' },
+  { file: 'packages/dsh-desktop-office/client.js', mode: '100644', oid: 'd80b08f3a2f9c3758efb60415216f4eb9c7a73f5', reason: 'DTT office dock customization' },
+  { file: 'packages/dsh-desktop-office/lib/docx-workflow.js', mode: '100644', oid: 'd132eb0979e359e5b02133e731c5bf101814e021', reason: 'DTT office workflow customization' },
+  { file: 'packages/dsh-desktop-office/lib/templates.js', mode: '100644', oid: '3335b5d0337355ed07c0529be659eaaa5c301c67', reason: 'DTT office template customization' },
+  { file: 'packages/dsh-desktop-onboarding/index.js', mode: '100644', oid: '5474ba4ebffd502bc8dfb896ea2e5d00b1da79f2', reason: 'DTT onboarding customization' },
+  { file: 'packages/dsh-desktop-workbenches/client.js', mode: '100644', oid: '3484cd4c9f9bac5de773e2834c82bdb1269ee516', reason: 'DTT workbench navigation customization' },
+  { file: 'packages/ppt-runtime/README.md', mode: '100644', oid: 'b41b26cade85b3025c2649984c1a9347ca9da01b', reason: 'DTT PPT runtime documentation adjustment' },
+  { file: 'packages/ppt-runtime/adapter/lib/client.js', mode: '100644', oid: '107fa09c76d8987b1e9eb187c359104204380d91', reason: 'DTT PPT adapter UI customization' },
+  { file: 'packages/ppt-runtime/core/lib/client.js', mode: '100644', oid: 'ba38e468352d3a023c51839ae42f4d61770746e4', reason: 'DTT PPT core client customization' },
+  { file: 'packages/ppt-runtime/core/lib/index.js', mode: '100644', oid: '82910e74f93e33d215e32a32e43d02b593671a7f', reason: 'DTT PPT core backend customization' },
+  { file: 'packages/ppt-runtime/core/lib/personal-template-profile.js', mode: '100644', oid: '6dbe488463a975bd5fb8b7c5de83a3c467e92ac5', reason: 'DTT PPT personal template profile customization' },
+  { file: 'packages/ppt-runtime/core/skills/dsh-ppt/SKILL.md', mode: '100644', oid: '2c8255b35a1fb92aa5a5298bc1e6ca8dc8c2ee70', reason: 'DTT PPT skill instructions' },
+  { file: 'packages/ppt-runtime/core/vendor/ppt-master/scripts/svg_finalize/crop_images.py', mode: '100644', oid: 'fc87f94ef04755e197c2c6ad2f50ec3f2528be15', reason: 'DTT PPT SVG script adjustment' },
+  { file: 'packages/ppt-runtime/core/vendor/ppt-master/scripts/svg_finalize/embed_icons.py', mode: '100644', oid: '3ce2562df1fa7790c7cc84cf9ba85c3f9769c4ad', reason: 'DTT PPT SVG script adjustment' },
+  { file: 'packages/ppt-runtime/core/vendor/ppt-master/scripts/svg_finalize/embed_images.py', mode: '100644', oid: '469a4b4920591975a37e413e0a993f3df9853bae', reason: 'DTT PPT SVG script adjustment' },
+  { file: 'packages/ppt-runtime/core/vendor/ppt-master/scripts/svg_finalize/fix_image_aspect.py', mode: '100644', oid: '30fd44a625b4f8afff6e81f046c68f0a7123cd30', reason: 'DTT PPT SVG script adjustment' },
+  { file: 'packages/ppt-runtime/core/vendor/ppt-master/scripts/svg_finalize/flatten_tspan.py', mode: '100644', oid: 'e5a7275e09fadbffbca8ead16a1904c0a66b3ce2', reason: 'DTT PPT SVG script adjustment' },
+  { file: 'packages/ppt-runtime/core/vendor/ppt-master/scripts/svg_finalize/svg_rect_to_path.py', mode: '100644', oid: '0474faf2483c2de0d9e73ae2033e139a6dfa338c', reason: 'DTT PPT SVG script adjustment' },
+  { file: 'src/main/application-locale.ts', mode: '100644', oid: '7a70741ce9790e177621298d3e0e7c9e6c9ff5d8', reason: 'DTT application locale extension' },
+  { file: 'src/main/main-window-recovery.ts', mode: '100644', oid: '064b69d2321967188f39da11656fa8d671d6470f', reason: 'DTT window recovery customization' },
+  { file: 'src/main/mobile/lan-mobile-bridge.ts', mode: '100644', oid: 'cd099ecdd125a628f19614a5c5b07cfcf6d7431b', reason: 'DTT mobile bridge customization' },
+  { file: 'src/main/mobile/lan-mobile-pages.ts', mode: '100644', oid: 'ad0a694b96bb8f45ed4a034530067693a082d977', reason: 'DTT mobile branding pages' },
+  { file: 'src/main/mobile/product-extension.ts', mode: '100644', oid: 'f9f3a53ad74e4a5c24dfe89e480baec0b2b51740', reason: 'DTT mobile extension contract' },
+  { file: 'src/main/plugin-recovery-market.ts', mode: '100644', oid: '9a1a2365d1abd4e87335a81c15864d445310be92', reason: 'DTT plugin recovery market helper' },
+  { file: 'src/main/profile/desktop-storage.ts', mode: '100644', oid: '4f5cdcd85ccc715b6ce30fcccacc4040bf500068', reason: 'DTT desktop storage bridge' },
+  { file: 'src/main/profile/host-plugin-sources.ts', mode: '100644', oid: '1732f805ab240d2e0c78f7390357511669c6cbcb', reason: 'DTT host plugin source handling' },
+  { file: 'src/main/safe-mode.ts', mode: '100644', oid: 'ea808a9941f4dd4796153f79cbf383655f845ad8', reason: 'DTT safe mode customization' },
+  { file: 'src/main/shell/app.ts', mode: '100644', oid: '9732389d1d97753fd30ecf486871bce76f96d5f4', reason: 'DTT shell customization and theme/window wiring' },
+  { file: 'src/main/shell/desktop-storage-bridge.ts', mode: '100644', oid: '06a0d52124c81857613bfc791c6d176e61618b27', reason: 'DTT storage bridge extension' },
+  { file: 'src/main/update/download-retry.ts', mode: '100644', oid: 'ffe76b694b14c77d24c66be38747fcd015e61db5', reason: 'DTT updater retry helper' },
+  { file: 'src/main/update/enterprise-feed.ts', mode: '100644', oid: 'b924afe59194fc81a1a4ec44e255aa17b880e6be', reason: 'DTT enterprise update feed' },
+  { file: 'src/main/update/http1-download.ts', mode: '100644', oid: 'da72c8f7af1cef984bf2e68b977b386b756aeae8', reason: 'DTT updater HTTP/1.1 download fallback' },
+  { file: 'src/main/update/mac-update-installer.ts', mode: '100644', oid: 'b8f52baca2c839ae84272fbf65a760b88e40260f', reason: 'DTT macOS updater installer' },
+  { file: 'src/main/update/mac-updater.ts', mode: '100644', oid: '5846b6bd49f5b8350c21ae91c6e2e49919900f67', reason: 'DTT macOS updater' },
+  { file: 'src/main/update/package-update-config.ts', mode: '100644', oid: '10fc3d505fb06fcdc7d48f9b60ebb03255af63ca', reason: 'DTT update config extension' },
+  { file: 'src/main/update/update-manager.ts', mode: '100644', oid: '1ddbb5c7b76e6b47535b4c66266f6c6944389269', reason: 'DTT update manager integration' },
+  { file: 'src/main/update/update-state.ts', mode: '100644', oid: '8c5cd8820b6f159ab9b13c80f46ff37497dd769c', reason: 'DTT update state machine' },
+  { file: 'src/main/update/windows-updater.ts', mode: '100644', oid: '52008d2b53a836339ef086a3823ee7409da941da', reason: 'DTT Windows updater' },
+  { file: 'src/main/window-raise.ts', mode: '100644', oid: 'b0028cd208f4e6d2b563e619f1903180353a3078', reason: 'DTT window raise handling' },
+  { file: 'src/preload/app-icon.ts', mode: '100644', oid: '5e07f3dca97b0ae3089ab82faa6751d8bbb57f18', reason: 'DTT preload app icon helper' },
+  { file: 'src/preload/desktop-update-ui.ts', mode: '100644', oid: 'd51ab1da3bea3d49908cacce9e3561663a47ac48', reason: 'DTT update UI preload' },
+  { file: 'src/preload/index.ts', mode: '100644', oid: '803680f9c75e1d59205dbf70a8e533a44dff3287', reason: 'DTT preload bridge extension' },
+  { file: 'src/preload/macos-window-chrome.ts', mode: '100644', oid: 'c6b31f085f530faed0a62c565b075356e2834e09', reason: 'DTT macOS window chrome preload' },
+  { file: 'src/preload/safe-mode-sidebar.ts', mode: '100644', oid: 'eed63d901ef6212ee9c89c4b7121f31db7339a9f', reason: 'DTT safe-mode sidebar preload' },
+  { file: 'src/preload/update-download-progress.ts', mode: '100644', oid: '267589e0bb8299d8a8f88dafe8d07b4faae33d95', reason: 'DTT update download progress UI' },
+  { file: 'src/preload/update-view.ts', mode: '100644', oid: '575e10e880939a74f8cafd813f934ed499af7f7a', reason: 'DTT update view preload' },
+  { file: 'src/preload/windows-menu-bar.ts', mode: '100644', oid: '876e2d3a3eaa9bb280ebd8c955d30d99ec60e9b4', reason: 'DTT Windows menu bar preload' },
+  { file: 'src/preload/windows-titlebar.ts', mode: '100644', oid: 'd65035b8d8a50b95f4ca25f66c49ff4fa6428af9', reason: 'DTT Windows titlebar preload' },
+  { file: 'src/shared/contracts.ts', mode: '100644', oid: '2ea263be5e50c31d9ebf5e18a15f4076b6a7750c', reason: 'DTT shared IPC contract extensions' },
+  { file: 'src/shared/window-theme.ts', mode: '100644', oid: '03409484f7b52a3f98333e49fd51b44bcc11c161', reason: 'DTT window theme shared contract' }
+]
+
+export const DTT_UPSTREAM_OVERRIDE_BY_FILE = new Map(DTT_UPSTREAM_OVERRIDES.map(entry => [entry.file, entry]))

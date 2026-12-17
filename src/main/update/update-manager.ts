@@ -1,11 +1,18 @@
-import { app, BrowserWindow, ipcMain, powerMonitor, type IpcMainInvokeEvent } from 'electron'
-import { readFileSync } from 'node:fs'
+import { CancellationToken } from 'builder-util-runtime'
+import type { DesktopLocale } from '../../shared/desktop-locale'
+import { encodePopupNotesMetadata } from '../../shared/update-release-notes'
 import { join } from 'node:path'
-import type { MacUpdater } from './mac-updater'
-import type { WindowsUpdater } from './windows-updater'
-import type { UpdateStatus } from '../../shared/contracts'
+import { ApplicationRollback, type ApplicationRollbackStatus } from './application-rollback'
+import { isPrereleaseVersion, isVersion } from '../desktop-service/service'
+import { app, BrowserWindow, ipcMain, net, powerMonitor, type IpcMainInvokeEvent } from 'electron'
+import { readPackageUpdateConfig, readPackageUpdateSource } from './package-update-config'
+import type { DesktopUpdateConfig } from './update-config'
 import { enterpriseUpdateFeed } from './enterprise-feed'
+import { MacUpdater } from './mac-updater'
+import { WindowsUpdater } from './windows-updater'
+import type { AvailableRelease, UpdateStatus } from '../../shared/contracts'
 import {
+  AUTO_INSTALL_ON_APP_QUIT,
   shouldCheckAfterResume,
   supportsAutoUpdates,
   UPDATE_CHECK_INTERVAL_MS,
@@ -24,66 +31,185 @@ import {
   skippedVersionPath,
   writeSkippedVersion
 } from './skipped-version'
+import {
+  archiveFeedUrl,
+  compareVersions,
+  fetchAvailableReleases,
+  type VersionIndexRequest
+} from './version-catalog'
+import { UpdateHttpExecutor } from './http-executor'
+import { setUpdateHttpExecutor } from './upstream-api'
 
 let autoUpdater: MacUpdater | WindowsUpdater
-let updaterReady = Promise.resolve()
-const TRANSIENT_STATUS_MS = 8_000
-const UPDATES_UNAVAILABLE_MESSAGE = 'Online updates are unavailable in this build.'
+let source: ReturnType<typeof readPackageUpdateSource> = 'disabled'
+let account: EnterpriseUpdateAccount | undefined
+let accountKey: string | undefined
+let accountGeneration = 0
+let selectedGeneration: number | undefined
+let activeDownload: CancellationToken | undefined
+
+interface EnterpriseUpdateState {
+  connected: boolean
+  base?: string
+  connectionKey?: string
+}
+
+interface EnterpriseUpdateAccount {
+  snapshot(): EnterpriseUpdateState
+  subscribe(listener: (state: EnterpriseUpdateState) => void): () => void
+}
+
+/** The authenticated product broker owns this binding for its lifetime. */
+export function bindEnterpriseUpdateAccount(next: EnterpriseUpdateAccount): () => void {
+  account = next
+  const onChange = (state: EnterpriseUpdateState): void => {
+    const key = state.connected && state.base && state.connectionKey
+      ? JSON.stringify([state.base, state.connectionKey]) : undefined
+    if (key === accountKey) return
+    accountKey = key
+    accountGeneration++
+    if (source !== 'enterprise') return
+    activeDownload?.cancel()
+    selectedUpdateVersion = undefined
+    transition({ type: 'reset' })
+    if (key && !checkPromise && !downloading) void checkForUpdates(false, 'startup')
+  }
+  const unsubscribe = next.subscribe(onChange)
+  onChange(next.snapshot())
+  return () => {
+    unsubscribe()
+    if (account === next) {
+      account = undefined
+      onChange({ connected: false })
+    }
+  }
+}
+
+function isCurrentUpdate(generation = selectedGeneration): boolean {
+  return source === 'packaged' || (source === 'enterprise' && !!accountKey && generation === accountGeneration)
+}
+
+function updateFeed(): string {
+  if (source === 'packaged') return readPackageUpdateConfig(app.getAppPath()).updatesBaseUrl
+  const state = account?.snapshot()
+  if (source !== 'enterprise' || !state?.connected || !accountKey) throw new Error('Connect to the enterprise service before checking for updates.')
+  return enterpriseUpdateFeed(state.base)
+}
+
+// Default-session Chromium fetch follows that session's proxy configuration.
+const requestVersionIndex: VersionIndexRequest = (url, init) => net.fetch(url, init)
+
+function fetchDesktopReleases(): Promise<AvailableRelease[]> {
+  if (source !== 'packaged') return Promise.resolve([])
+  return fetchAvailableReleases(app.getVersion(), requestVersionIndex, readPackageUpdateConfig(app.getAppPath()))
+}
 
 let status = initialUpdateStatus(app.getVersion())
+let prepareToInstall: (() => Promise<void>) | undefined
+let installFailed: (() => Promise<void>) | undefined
+let canCheckAutomatically: (() => boolean) | undefined
 let startupTimer: NodeJS.Timeout | undefined
 let intervalTimer: NodeJS.Timeout | undefined
 let checkPromise: Promise<unknown> | undefined
 let lastCheckedAt = 0
-let openingDownload = false
-let installQuitRequested = false
+let installing = false
+let downloading = false
 let started = false
 let handlersRegistered = false
-let updateLocale: (() => 'en' | 'zh') | undefined
+let updateLocale: (() => DesktopLocale) | undefined
 let skippedVersion: string | undefined
 let skipLoaded = false
 let manualCheck = false
 let manualCheckRequested = false
 let presentationId = 0
-let packagedFeedEnabled: boolean | undefined
-let usesEnterpriseFeed = false
-let enterpriseBase: (() => string | undefined) | undefined
-let checkedFeed: string | undefined
-interface EnterpriseUpdateAccount {
-  snapshot(): { connected: boolean; base?: string }
-  subscribe(listener: (state: { connected: boolean; base?: string }) => void): () => void
+let pendingDowngrade = false
+let selectedUpdateVersion: string | undefined
+let checkingFeed = false
+let rollbackLedger: ApplicationRollback | undefined
+let rollbackPromise: Promise<UpdateStatus> | undefined
+let rollbackTarget: string | undefined
+const ROLLBACK_OWNER = Symbol('application-rollback')
+let rollbackOwnsUpdater = false
+let rollbackCompatibility: ((targetVersion: string) => Promise<{ compatible: boolean; reason?: string }>) | undefined
+
+function applicationRollback(): ApplicationRollback {
+  return rollbackLedger ??= new ApplicationRollback(join(app.getPath('userData'), 'application-rollback.json'), {
+    version: app.getVersion(), platform: process.platform, arch: process.arch, packaged: app.isPackaged
+  })
 }
-let enterpriseAccount: EnterpriseUpdateAccount | undefined
-let unsubscribeEnterprise: (() => void) | undefined
+
+export async function getApplicationRollbackStatus(): Promise<ApplicationRollbackStatus> {
+  try {
+    const result = await applicationRollback().status()
+    if (!result.available || !result.targetVersion) return result
+    if (!rollbackCompatibility) return { ...result, available: false, reason: 'data-compatibility-unverified' }
+    const compatibility = await rollbackCompatibility(result.targetVersion)
+    if (!compatibility.compatible) return { ...result, available: false, reason: compatibility.reason ?? 'data-compatibility-unverified' }
+    const releases = await fetchDesktopReleases()
+    if (!releases.some(release => release.version === result.targetVersion)) {
+      return { ...result, available: false, reason: 'previous-version-archive-unavailable' }
+    }
+    return result
+  } catch (error) {
+    return { available: false, reason: errorMessage(error) }
+  }
+}
+
+/** No renderer-supplied version: recovery can only return to the actual prior installation. */
+export async function rollbackApplication(): Promise<UpdateStatus> {
+  if (rollbackPromise) return rollbackPromise
+  rollbackPromise = (async () => {
+    const available = await getApplicationRollbackStatus()
+    if (!available.available) throw new Error(available.reason ?? 'rollback-unavailable')
+    if (checkPromise || downloading || installing || ['checking', 'downloading', 'downloaded'].includes(status.phase)) {
+      throw new Error('updater-busy')
+    }
+    try {
+      rollbackOwnsUpdater = true
+      rollbackTarget = await applicationRollback().begin()
+      const result = await installSpecificVersionOwned(rollbackTarget, ROLLBACK_OWNER)
+      if (result.phase !== 'downloaded' || result.availableVersion !== rollbackTarget) {
+        throw new Error(result.message ?? 'rollback-download-failed')
+      }
+      const requested = await installDownloadedUpdateOwned(ROLLBACK_OWNER)
+      if (!requested) throw new Error(status.message ?? 'rollback-install-not-requested')
+      if (status.phase === 'error') throw new Error(status.message ?? 'rollback-install-failed')
+      return getUpdateStatus()
+    } catch (error) {
+      try { await applicationRollback().fail(errorMessage(error)) }
+      catch (journalError) {
+        throw new Error(`${errorMessage(error)}; rollback journal write failed: ${errorMessage(journalError)}`)
+      }
+      throw error
+    } finally {
+      rollbackTarget = undefined
+      rollbackOwnsUpdater = false
+    }
+  })()
+  try { return await rollbackPromise } finally { rollbackPromise = undefined }
+}
 
 export function getUpdateStatus(): UpdateStatus {
-  return { ...status, presentationId, locale: updateLocale?.(), downloadMode: 'in-app' }
+  return { ...status, locale: updateLocale?.() }
 }
 
-export function registerUpdateHandlers(options: { locale?: () => 'en' | 'zh'; assertTrusted?: (event: IpcMainInvokeEvent) => void } = {}): void {
+export function registerUpdateHandlers(options: { locale?: () => DesktopLocale; assertTrusted: (event: IpcMainInvokeEvent) => void }): void {
   updateLocale = options.locale ?? updateLocale
   if (handlersRegistered) return
   handlersRegistered = true
-  ipcMain.handle('updates:status', () => getUpdateStatus())
-  ipcMain.handle('updates:check', () => checkForUpdates(true))
-  ipcMain.handle('updates:open-download', event => {
-    if (!options.assertTrusted) throw new Error('The update download handler requires a trusted main-window sender.')
-    options.assertTrusted(event)
-    return openUpdateDownload()
-  })
-  ipcMain.handle('updates:quit-and-install', event => {
-    if (!options.assertTrusted) throw new Error('The update install handler requires a trusted main-window sender.')
-    options.assertTrusted(event)
-    if (status.phase !== 'downloaded') throw new Error('No downloaded update is ready to install.')
-    assertCurrentFeed()
-    if (installQuitRequested) return
-    installQuitRequested = true
-    return autoUpdater.installDownloadedUpdate().catch(error => {
-      installQuitRequested = false
-      throw error
+  function handle<T extends unknown[]>(channel: string, callback: (...args: T) => unknown): void {
+    ipcMain.handle(channel, (event, ...args: T) => {
+      options.assertTrusted(event)
+      return callback(...args)
     })
-  })
-  ipcMain.handle('updates:skip', (_event, version: unknown) => skipUpdate(version))
+  }
+  handle('updates:status', getUpdateStatus)
+  handle('updates:check', () => checkForUpdates(true))
+  handle('updates:install', installDownloadedUpdate)
+  handle('updates:skip', skipUpdate)
+  handle('updates:download', downloadAvailableUpdate)
+  handle('updates:list-versions', fetchDesktopReleases)
+  handle('updates:install-version', installSpecificVersion)
 }
 
 function skipFile(): string {
@@ -105,7 +231,7 @@ function currentSkippedVersion(): string | undefined {
  * version they skipped.
  */
 export function skipUpdate(version: unknown): UpdateStatus {
-  if (openingDownload || status.phase === 'downloaded') return getUpdateStatus()
+  if (rollbackOwnsUpdater || installing) return getUpdateStatus()
   if (typeof version !== 'string' || !version) return getUpdateStatus()
   skippedVersion = version
   skipLoaded = true
@@ -114,68 +240,60 @@ export function skipUpdate(version: unknown): UpdateStatus {
   return getUpdateStatus()
 }
 
-export function startUpdateManager(options: { enterpriseBase?: () => string | undefined; enterpriseAccount?: EnterpriseUpdateAccount } = {}): void {
+export function startUpdateManager(options: {
+  prepareToInstall: () => Promise<void>
+  installFailed?: () => Promise<void>
+  canCheckAutomatically?: () => boolean
+  rollbackCompatibility?: (targetVersion: string) => Promise<{ compatible: boolean; reason?: string }>
+}): void {
+  prepareToInstall = options.prepareToInstall
+  installFailed = options.installFailed
+  canCheckAutomatically = options.canCheckAutomatically
+  rollbackCompatibility = options.rollbackCompatibility
   if (started) return
-  enterpriseAccount = options.enterpriseAccount
-  enterpriseBase = options.enterpriseBase ?? (() => enterpriseAccount?.snapshot().base)
   started = true
 
   if (!supportsUpdates()) {
     transition({
       type: 'unsupported',
-      message: UPDATES_UNAVAILABLE_MESSAGE
+      message: 'Updates are available in installed macOS and Windows builds.'
     })
     return
   }
 
-  updaterReady = (async () => {
-    if (process.platform === 'win32') {
-      const { WindowsUpdater } = await import('./windows-updater')
-      autoUpdater = new WindowsUpdater()
-    } else {
-      const { MacUpdater } = await import('./mac-updater')
-      autoUpdater = new MacUpdater()
-    }
+  try {
+    source = readPackageUpdateSource(app.getAppPath())
+    if (source === 'disabled') return
+    autoUpdater = process.platform === 'win32' ? new WindowsUpdater() : new MacUpdater()
     configureUpdater()
-  })().catch(error => transition({ type: 'error', message: errorMessage(error) }))
-  if (usesEnterpriseFeed && enterpriseAccount) {
-    let connectedBase: string | undefined
-    const onAccountChange = (state: { connected: boolean; base?: string }): void => {
-      const nextBase = state.connected ? state.base : undefined
-      if (nextBase === connectedBase) return
-      connectedBase = nextBase
-      if (nextBase) void checkForUpdates(false, 'startup')
-    }
-    unsubscribeEnterprise = enterpriseAccount.subscribe(onAccountChange)
-    onAccountChange(enterpriseAccount.snapshot())
-  } else {
-    startupTimer = setTimeout(
-      () => void checkForUpdates(false, 'startup'),
-      UPDATE_STARTUP_DELAY_MS + Math.random() * UPDATE_STARTUP_JITTER_MS
-    )
+  } catch (error) {
+    source = 'disabled'
+    transition({ type: 'error', message: errorMessage(error) })
+    return
   }
+  startupTimer = setTimeout(
+    () => void checkForUpdates(false, 'startup'),
+    UPDATE_STARTUP_DELAY_MS + Math.random() * UPDATE_STARTUP_JITTER_MS
+  )
   intervalTimer = setInterval(() => void checkForUpdates(), UPDATE_CHECK_INTERVAL_MS)
   powerMonitor.on('resume', checkAfterResume)
 }
 
-export async function checkForUpdates(manual = false, source: UpdateStatus['source'] = manual ? 'manual' : 'runtime'): Promise<UpdateStatus> {
-  if (manual || source === 'startup') presentationId += 1
-  // Development builds never start this manager. Their menu/IPC entry points
-  // must not initialize an updater against the production feed.
-  if (!started || !supportsUpdates()) {
+export async function checkForUpdates(manual = false, reason: UpdateStatus['source'] = manual ? 'manual' : 'runtime'): Promise<UpdateStatus> {
+  if (rollbackOwnsUpdater || installing || (!manual && canCheckAutomatically?.() === false)) return getUpdateStatus()
+  if (manual) status.presentationId = ++presentationId
+  if (!supportsUpdates() || source === 'disabled') {
     transition(
       {
         type: 'unsupported',
-        message: UPDATES_UNAVAILABLE_MESSAGE
+        message: 'Update checks are only available in installed macOS and Windows builds.'
       },
       manual
     )
     return getUpdateStatus()
   }
 
-  await updaterReady
-  if (!autoUpdater) return getUpdateStatus()
-
+  if (downloading || (!manual && source === 'enterprise' && !accountKey)) return getUpdateStatus()
   if (checkPromise) {
     if (manual) {
       manualCheckRequested = true
@@ -184,26 +302,7 @@ export async function checkForUpdates(manual = false, source: UpdateStatus['sour
     await checkPromise
     return getUpdateStatus()
   }
-  // Wait for restored credentials or login before background checks. Manual
-  // checks remain available against the saved enterprise gateway address.
-  if (!manual && usesEnterpriseFeed && enterpriseAccount && !enterpriseAccount.snapshot().connected) {
-    return getUpdateStatus()
-  }
-  try {
-    if (usesEnterpriseFeed) {
-      const feed = enterpriseUpdateFeed(enterpriseBase?.())
-      if (feed !== checkedFeed) {
-        if (openingDownload) return getUpdateStatus()
-        autoUpdater.setFeedURL({ provider: 'generic', url: feed })
-        checkedFeed = feed
-        transition({ type: 'reset' })
-      }
-    }
-  } catch (error) {
-    transition({ type: 'error', message: errorMessage(error) }, manual)
-    return getUpdateStatus()
-  }
-  if (openingDownload || status.phase === 'downloaded' || (!manual && source !== 'startup' && status.phase === 'available')) {
+  if (['downloading', 'downloaded'].includes(status.phase) || (!manual && status.phase === 'available')) {
     if (manual) {
       manualCheck = true
       transition({ type: 'present-manual' })
@@ -211,61 +310,196 @@ export async function checkForUpdates(manual = false, source: UpdateStatus['sour
     return getUpdateStatus()
   }
 
-  transition({ type: 'check', manual, source })
+  if (!manual && reason === 'startup') status.presentationId = ++presentationId
+  transition({ type: 'check', manual, source: reason })
   manualCheck = manual
   manualCheckRequested = manual
   lastCheckedAt = Date.now()
+  selectedUpdateVersion = undefined
+  const generation = accountGeneration
   checkPromise = (async () => {
-    await autoUpdater.checkForUpdates()
-    assertCurrentFeed()
+    try {
+      const feed = updateFeed()
+      selectedGeneration = generation
+      checkingFeed = true
+      autoUpdater.setFeedURL({ provider: 'generic', url: feed })
+      autoUpdater.allowPrerelease = isPrereleaseVersion(app.getVersion())
+      autoUpdater.allowDowngrade = false
+      await autoUpdater.checkForUpdates()
+    } catch (error) {
+      // A synchronous metadata failure must release the lock after its promise is assigned.
+      await Promise.resolve()
+      if (source !== 'enterprise' || generation === accountGeneration) transition({ type: 'error', message: errorMessage(error) })
+    } finally {
+      checkingFeed = false
+      checkPromise = undefined
+      if (source === 'enterprise' && accountKey && generation !== accountGeneration) void checkForUpdates(false, 'startup')
+    }
   })()
+  await checkPromise
+
+  return getUpdateStatus()
+}
+
+/**
+ * Start the download the user just accepted. Consent and download are one
+ * action — an update sits at `available` until it is taken.
+ */
+export async function downloadAvailableUpdate(): Promise<UpdateStatus> {
+  return downloadAvailableUpdateOwned()
+}
+
+async function downloadAvailableUpdateOwned(owner?: symbol): Promise<UpdateStatus> {
+  if ((rollbackOwnsUpdater && owner !== ROLLBACK_OWNER) || installing) return getUpdateStatus()
+  if (status.phase !== 'available' || downloading) return getUpdateStatus()
+  const expectedVersion = status.availableVersion
+  const generation = selectedGeneration
+  // A queued manual check can replace an automatic offer. Consent to A must
+  // not download B; history installs already own this lock and cannot await it.
+  if (checkPromise && !pendingDowngrade) await checkPromise
+  if (generation !== selectedGeneration || !isCurrentUpdate(generation) || status.phase !== 'available' || status.availableVersion !== expectedVersion || downloading) {
+    return getUpdateStatus()
+  }
+  const cancellation = new CancellationToken()
+  activeDownload = cancellation
+  downloading = true
+  transition({ type: 'downloading' })
+
   try {
-    await checkPromise
+    await autoUpdater.downloadUpdate(cancellation)
+    if (isCurrentUpdate(generation) && !pendingDowngrade) await installDownloadedUpdate()
   } catch (error) {
-    transition({ type: 'error', message: errorMessage(error) })
+    if (isCurrentUpdate(generation)) transition({ type: 'error', message: errorMessage(error) })
   } finally {
-    checkPromise = undefined
+    activeDownload = undefined
+    downloading = false
+    if (source === 'enterprise' && accountKey && generation !== accountGeneration) void checkForUpdates(false, 'startup')
   }
 
   return getUpdateStatus()
 }
 
-/** Act only on the installer offered by the checked feed, after an explicit click. */
-export async function openUpdateDownload(): Promise<UpdateStatus> {
-  const canOpen = (): boolean => status.phase === 'available'
-  if (!canOpen() || openingDownload) return getUpdateStatus()
-  const expectedVersion = status.availableVersion
-  if (checkPromise) await checkPromise
-  if (!canOpen() || status.availableVersion !== expectedVersion || openingDownload) return getUpdateStatus()
-  openingDownload = true
-  try {
-    assertCurrentFeed()
-    transition({ type: 'downloading' })
-    await autoUpdater.downloadUpdate()
-    assertCurrentFeed()
-    transition({ type: 'downloaded' })
-  } catch (error) {
-    transition({ type: 'error', message: errorMessage(error) }, true)
-  } finally {
-    openingDownload = false
+/**
+ * Install a specific past release, downgrades included. The feed is pointed at
+ * that version's archive directory for one check + download, then restored to
+ * the stable channel. A successful install resumes normal `latest` auto-updates
+ * — there is no version pinning.
+ */
+export async function installSpecificVersion(version: unknown): Promise<UpdateStatus> {
+  return installSpecificVersionOwned(version)
+}
+
+async function installSpecificVersionOwned(version: unknown, owner?: symbol): Promise<UpdateStatus> {
+  if ((rollbackOwnsUpdater && owner !== ROLLBACK_OWNER) || installing) return getUpdateStatus()
+  if (!isVersion(version) || compareVersions(version, app.getVersion()) >= 0) return getUpdateStatus()
+  if (!supportsUpdates() || source !== 'packaged') return getUpdateStatus()
+  if (checkPromise || ['checking', 'downloading', 'downloaded'].includes(status.phase)) {
+    return getUpdateStatus()
   }
+
+  manualCheck = true
+  status.presentationId = ++presentationId
+  transition({ type: 'check', manual: true })
+  lastCheckedAt = Date.now()
+  checkPromise = (async () => {
+    let config: Readonly<DesktopUpdateConfig> | undefined
+    try {
+      config = readPackageUpdateConfig(app.getAppPath())
+      const releases = await fetchDesktopReleases()
+      if (!releases.some(release => release.version === version)) {
+        throw new Error('Selected version is not in the release history')
+      }
+      selectedUpdateVersion = version
+      pendingDowngrade = true
+      autoUpdater.setFeedURL({ provider: 'generic', url: archiveFeedUrl(version, config) })
+      autoUpdater.allowDowngrade = true
+      autoUpdater.allowPrerelease = isPrereleaseVersion(version)
+      const result = await autoUpdater.checkForUpdates()
+      if (result?.updateInfo.version !== version) throw new Error('Update archive does not match the selected version')
+      if (status.phase === 'available' && status.availableVersion === version) {
+        await downloadAvailableUpdateOwned(owner)
+      } else if (status.phase !== 'downloading' && status.phase !== 'downloaded') {
+        transition({ type: 'error', message: '在更新源未找到该版本' })
+      }
+    } catch (error) {
+      await Promise.resolve()
+      transition({ type: 'error', message: errorMessage(error) })
+    } finally {
+      checkPromise = undefined
+      if (config) autoUpdater.setFeedURL({ provider: 'generic', url: config.updatesBaseUrl })
+      autoUpdater.allowDowngrade = false
+      pendingDowngrade = false
+      autoUpdater.allowPrerelease = false
+    }
+  })()
+  await checkPromise
+
   return getUpdateStatus()
+}
+
+export async function installDownloadedUpdate(): Promise<void> {
+  await installDownloadedUpdateOwned()
+}
+
+async function installDownloadedUpdateOwned(owner?: symbol): Promise<boolean> {
+  if (rollbackOwnsUpdater && owner !== ROLLBACK_OWNER) return false
+  if (status.phase !== 'downloaded' || installing) return false
+  const version = status.availableVersion
+  if (!isCurrentUpdate() || !version || version !== selectedUpdateVersion || (rollbackTarget && version !== rollbackTarget)) {
+    transition({ type: 'error', message: 'downloaded-version-mismatch' }, true)
+    return false
+  }
+  const generation = selectedGeneration
+  const isAuthorized = (): boolean => isCurrentUpdate(generation) && status.phase === 'downloaded' && status.availableVersion === version
+  installing = true
+  let prepareStarted = false
+
+  try {
+    // Persist all fallible journal work before stopping the runtime. The
+    // installer state is not proof that the replacement application launched.
+    if (rollbackTarget) await applicationRollback().markInstalling()
+    else await applicationRollback().recordUpgrade(version)
+    if (!prepareToInstall) throw new Error('updater-not-initialized')
+    prepareStarted = true
+    await prepareToInstall()
+    if (!isAuthorized()) {
+      throw new Error('downloaded-update-changed-during-install')
+    }
+    await autoUpdater.installDownloadedUpdate(isAuthorized)
+    return true
+  } catch (error) {
+    let message = errorMessage(error)
+    if (prepareStarted && installFailed) {
+      try { await installFailed() }
+      catch (recoveryError) {
+        message += `; installation failure recovery failed: ${errorMessage(recoveryError)}`
+      }
+    }
+    installing = false
+    if (isCurrentUpdate(generation)) transition({ type: 'error', message }, true)
+    return false
+  }
 }
 
 export function stopUpdateManager(): void {
-  unsubscribeEnterprise?.()
-  unsubscribeEnterprise = undefined
   if (startupTimer) clearTimeout(startupTimer)
   if (intervalTimer) clearInterval(intervalTimer)
   startupTimer = undefined
   intervalTimer = undefined
-  if (started && app.isReady()) powerMonitor.removeListener('resume', checkAfterResume)
+  if (started && source !== 'disabled' && app.isReady()) powerMonitor.removeListener('resume', checkAfterResume)
 }
 
 function configureUpdater(): void {
+  setUpdateHttpExecutor(autoUpdater, new UpdateHttpExecutor(undefined, (authInfo, callback) => {
+    autoUpdater.emit('login', authInfo, callback)
+  }))
+  // The download is ours to start: an update the user skipped should not be
+  // fetched at all, and update-available is the only place that is known.
   autoUpdater.autoDownload = false
+  // Reset here too: `installSpecificVersion` turns this on transiently, and its
+  // `finally` may not run if the process is killed mid-flow.
   autoUpdater.allowDowngrade = false
-  autoUpdater.autoInstallOnAppQuit = false
+  autoUpdater.autoInstallOnAppQuit = AUTO_INSTALL_ON_APP_QUIT
   autoUpdater.allowPrerelease = false
   autoUpdater.logger = {
     info: (...args: unknown[]) => console.info('[updater]', ...args),
@@ -275,35 +509,56 @@ function configureUpdater(): void {
   }
 
   autoUpdater.on('checking-for-update', () =>
-    transition({ type: 'check', manual: status.manual, source: status.source })
+    isCurrentUpdate() && transition({ type: 'check', manual: status.manual, source: status.source })
   )
   autoUpdater.on('update-available', (info) => {
-    if (!shouldOfferUpdate(info.version, currentSkippedVersion(), manualCheck)) {
+    if (!isCurrentUpdate()) return
+    // Feed metadata selects the version; archive/policy checks still require an exact match.
+    if (checkingFeed && !selectedUpdateVersion && isVersion(info.version)) selectedUpdateVersion = info.version
+    if (info.version !== selectedUpdateVersion) {
+      transition({ type: 'error', message: 'Update archive does not match the selected version' })
+      return
+    }
+    if (!shouldOfferUpdate(info.version, currentSkippedVersion(), manualCheck || manualCheckRequested)) {
       console.info('[updater] skipping', info.version, 'at the user’s request')
       transition({ type: 'reset' })
       return
     }
-    transition({ type: 'available', version: info.version, releaseNotes: normalizeReleaseNotes(info.releaseNotes) })
-  })
-  autoUpdater.on('update-not-available', () => {
-    transition({ type: 'not-available' })
+    // Offered, not fetched: nothing leaves the network until the user accepts
+    // the update, which is the same click that starts the download.
+    transition({ type: 'available', version: info.version, releaseNotes: encodePopupNotesMetadata(info) ?? normalizeReleaseNotes(info.releaseNotes) })
   })
   autoUpdater.on('download-progress', (progress: unknown) => {
-    if (!openingDownload || status.phase !== 'downloading' || !progress || typeof progress !== 'object' ||
+    if (!downloading || status.phase !== 'downloading' || !isCurrentUpdate() ||
+        !progress || typeof progress !== 'object' ||
         !('percent' in progress) || typeof progress.percent !== 'number' || !Number.isFinite(progress.percent)) return
     transition({ type: 'download-progress', percent: progress.percent })
   })
+  autoUpdater.on('update-not-available', () => {
+    if (isCurrentUpdate()) transition({ type: 'not-available' })
+  })
+  autoUpdater.on('update-downloaded', (info) => {
+    if (!isCurrentUpdate()) return
+    if (info.version !== selectedUpdateVersion) {
+      transition({ type: 'error', message: 'Update archive does not match the selected version' })
+      return
+    }
+    transition({ type: 'downloaded', version: info.version })
+  })
   autoUpdater.on('error', (error) => {
-    installQuitRequested = false
-    if (!openingDownload) transition({ type: 'error', message: errorMessage(error) })
+    if (isCurrentUpdate()) transition({ type: 'error', message: errorMessage(error) })
   })
 }
 
 function transition(event: UpdateStateEvent, manualOverride?: boolean): void {
   status = reduceUpdateStatus(status, event)
-  if (manualOverride !== undefined) status.manual = manualOverride
+  if (manualOverride !== undefined) {
+    status.manual = manualOverride
+    if (manualOverride) status.source = 'manual'
+  }
+  if (pendingDowngrade && event.type !== 'reset') status.downgrade = true
 
-  console.info('[updater] status', status.phase)
+  console.info('[updater] status', status.phase, status.percent ?? '')
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) window.webContents.send('updates:status-changed', getUpdateStatus())
   }
@@ -314,26 +569,7 @@ function checkAfterResume(): void {
 }
 
 function supportsUpdates(): boolean {
-  if (!supportsAutoUpdates(app.isPackaged, process.platform)) return false
-  if (packagedFeedEnabled === undefined) {
-    try {
-      const metadata: unknown = JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))
-      packagedFeedEnabled = typeof metadata === 'object' && metadata !== null &&
-        'dshDesktopUpdatesEnabled' in metadata && metadata.dshDesktopUpdatesEnabled === true
-      usesEnterpriseFeed = packagedFeedEnabled && typeof metadata === 'object' && metadata !== null &&
-        'dshDesktopUpdateSource' in metadata && metadata.dshDesktopUpdateSource === 'enterprise'
-    } catch (error) {
-      console.warn('[updater] Could not read packaged update policy; online updates disabled.', error)
-      packagedFeedEnabled = false
-    }
-  }
-  return packagedFeedEnabled
-}
-
-function assertCurrentFeed(): void {
-  if (usesEnterpriseFeed && enterpriseUpdateFeed(enterpriseBase?.()) !== checkedFeed) {
-    throw new Error('The enterprise login URL changed. Check for updates again before downloading or installing.')
-  }
+  return supportsAutoUpdates(app.isPackaged, process.platform)
 }
 
 function errorMessage(error: unknown): string {

@@ -6,7 +6,10 @@
   },
   "include": [
     "electron.vite.config.ts",
+    "packages/dsh-desktop-enterprise/desktop/**/*.ts",
+    "packages/dtt-desktop-enterprise/desktop/**/*.ts",
     "src/main/**/*.ts",
+    "src/host/**/*.ts",
     "src/preload/**/*.ts",
     "src/shared/**/*.ts",
     "test/**/*.ts"

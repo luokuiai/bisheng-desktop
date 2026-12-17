@@ -24,6 +24,8 @@ def git_output(*args: str) -> str:
         return subprocess.check_output(
             ["git", *args],
             text=True,
+            encoding="utf-8",
+            errors="replace",
             stderr=subprocess.DEVNULL,
         ).strip()
     except subprocess.CalledProcessError:

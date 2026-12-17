@@ -134,7 +134,7 @@ describe('Work deliverable proposal replacement', () => {
 describe('Work deliverable tool view registration', () => {
   it('owns the bisheng_knowledge_save keyed tool view', async () => {
     const source = await readFile(
-      new URL('../packages/dsh-desktop-client-ui/client.js', import.meta.url),
+      new URL('../packages/dtt-desktop-ui/client.js', import.meta.url),
       'utf8'
     )
     expect(source).toContain("name: 'tool.call.toolview'")

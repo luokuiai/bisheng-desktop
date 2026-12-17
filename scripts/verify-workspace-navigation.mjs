@@ -11,13 +11,13 @@ import { build } from 'esbuild'
 const root = resolve(import.meta.dirname, '..')
 const temporary = await mkdtemp(join(tmpdir(), 'dsh-workspace-navigation-'))
 try {
-  const source = await readFile(join(root, 'packages/dsh-desktop-client-ui/client.js'), 'utf8')
+  const source = await readFile(join(root, 'packages/dtt-desktop-ui/client.js'), 'utf8')
   const styles = source.match(/function installDesktopModes\(ctx(?:, services)?\)[\s\S]*?style\.textContent = `([\s\S]*?)`/)
   assert.ok(styles, 'Desktop mode stylesheet is available')
-  const chrome = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css'), 'utf8')
-  const conversation = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/work-conversation.css'), 'utf8')
-  const pluginSurfaces = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/workspace-plugin-surfaces.css'), 'utf8')
-  const contentMotion = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/workspace-content-motion.css'), 'utf8')
+  const chrome = await readFile(join(root, 'packages/dtt-desktop-ui/workspace/static/workspace-chrome.css'), 'utf8')
+  const conversation = await readFile(join(root, 'packages/dtt-desktop-ui/workspace/static/work-conversation.css'), 'utf8')
+  const pluginSurfaces = await readFile(join(root, 'packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css'), 'utf8')
+  const contentMotion = await readFile(join(root, 'packages/dtt-desktop-ui/workspace/static/workspace-content-motion.css'), 'utf8')
   const sidebarFixture = join(temporary, 'sidebar.html')
   await writeFile(sidebarFixture, `<!doctype html><html data-platform="darwin"><head><style>
     ${chrome}\n${pluginSurfaces}\n${conversation}
@@ -111,8 +111,8 @@ try {
   await build({ stdin: { contents: `
     import assert from 'node:assert/strict'
     import { app, BrowserWindow, WebContentsView } from 'electron'
-    import { chatLayoutCss } from './src/main/enterprise/chat-layout'
-    import { animateEnterpriseContent } from './src/main/enterprise/workspace-content-arrival'
+    import { chatLayoutCss } from './packages/dsh-desktop-enterprise/desktop/chat-layout'
+    import { animateEnterpriseContent } from './packages/dtt-desktop-enterprise/desktop/workspace-content-arrival'
     app.setPath('userData', ${JSON.stringify(join(temporary, 'profile'))})
     app.whenReady().then(async () => {
       const win = new BrowserWindow({ width:1080,height:700,show:false,frame:false,

@@ -58,7 +58,7 @@ it.skipIf(process.platform === 'win32').each([
   const { run, output, app, calls } = await fixture(arch, config)
   expect(run().status).toBe(0)
   expect(await calls()).toEqual([
-    'node', 'scripts/verify-target.mjs', 'darwin', arch,
+    'node', 'scripts/verify/verify-target.mjs', 'darwin', arch,
     'npx', '--no-install', 'electron-builder', '--mac', `--${arch}`, '--publish', 'never',
     '--config', config, `--config.directories.output=${output}`,
     `--config.mac.identity=${teamId}`, '--config.mac.type=distribution', '--config.mac.notarize=true',
