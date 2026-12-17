@@ -61,6 +61,7 @@ test('allows DTT-owned packages, overlay patches, release workflow, and tests', 
   f.put('packages/dtt-desktop-enterprise/package.json', '{}\n')
   f.put('patches-dtt/dtt.patch', 'overlay\n')
   f.put('.github/workflows/dtt-release.yml', 'on:\n  push:\n    tags: ["dtt-v*"]\n')
+  f.put('.github/workflows/dtt-verify-boundary.yml', 'on:\n  pull_request:\n    branches: ["dtt**"]\n')
   f.put('CLAUDE.md', '@AGENTS.md\n')
   f.put('docs/dtt-fork-sync-standards.md', '# standards\n')
   f.put('.agents/skills/upstream-tag-sync/SKILL.md', '# skill\n')

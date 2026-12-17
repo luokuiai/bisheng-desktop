@@ -9,6 +9,10 @@ const { promisify } = require('node:util')
 
 const execFileAsync = promisify(execFile)
 
+function getExpectedTemplateCount(env = process.env) {
+  return env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1' ? 17 : 16
+}
+
 async function countFiles(root, suffix) {
   let count = 0
   for (const entry of await fs.readdir(root, { withFileTypes: true })) {
@@ -86,9 +90,10 @@ async function verifyRuntime(appRoot) {
   const { pptMasterEnabled } = await import(pathToFileURL(path.join(core, 'lib', 'ppt-master-tools.js')).href)
   if (!pptMasterEnabled) throw new Error('Packaged PPT Master cannot resolve its bundled scripts or Office Python')
 
+  const expectedTemplateCount = getExpectedTemplateCount()
   const { definitions } = await import(pathToFileURL(path.join(core, 'lib', 'catalog.js')).href)
-  if (!Array.isArray(definitions) || definitions.length !== 17) {
-    throw new Error('Packaged dsh-ppt catalog does not contain seventeen templates')
+  if (!Array.isArray(definitions) || definitions.length !== expectedTemplateCount) {
+    throw new Error(`Packaged dsh-ppt catalog contains ${Array.isArray(definitions) ? definitions.length : 'invalid'} templates; expected ${expectedTemplateCount}`)
   }
   for (const definition of definitions) {
     await fs.access(path.join(references, definition.referenceDirectory, 'source', 'deck.pptd'))
@@ -149,6 +154,7 @@ module.exports = async function verifyPackagedPptRuntime(context) {
 }
 
 module.exports.countPagePreviews = countPagePreviews
+module.exports.getExpectedTemplateCount = getExpectedTemplateCount
 
 if (require.main === module && process.argv[2] === '--verify-runtime') {
   verifyRuntime(path.resolve(process.argv[3])).catch(error => {

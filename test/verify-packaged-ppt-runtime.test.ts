@@ -16,6 +16,7 @@ const verifyPackagedPptRuntime = require('../scripts/verify/verify-packaged-ppt-
   }
 ) => Promise<void>) & {
   countPagePreviews(root: string): Promise<number>
+  getExpectedTemplateCount(env?: NodeJS.ProcessEnv): number
 }
 
 const cleanups: string[] = []
@@ -53,4 +54,10 @@ it('counts page previews without treating source media as gallery previews', asy
   await writeFile(join(root, 'business', 'template', 'pages', '02.jpg'), 'preview')
   await writeFile(join(root, 'business', 'template', 'source', 'media', 'brand.jpg'), 'media')
   expect(await verifyPackagedPptRuntime.countPagePreviews(root)).toBe(2)
+})
+
+it('expects 16 templates by default and 17 only when DTT_INCLUDE_GROUP_PPT_TEMPLATE=1', () => {
+  expect(verifyPackagedPptRuntime.getExpectedTemplateCount({})).toBe(16)
+  expect(verifyPackagedPptRuntime.getExpectedTemplateCount({ DTT_INCLUDE_GROUP_PPT_TEMPLATE: '0' })).toBe(16)
+  expect(verifyPackagedPptRuntime.getExpectedTemplateCount({ DTT_INCLUDE_GROUP_PPT_TEMPLATE: '1' })).toBe(17)
 })

@@ -84,7 +84,7 @@
    - 执行 `rm -rf node_modules && npm ci`，确认 `patches/` 与 `patches-dtt/` 重放顺序无报错；
    - 若上游升级 Harness 版本导致 `patches-dtt/` 中某补丁失效：依据 [patches-dtt/manifest.json](../patches-dtt/manifest.json) 记录的 `intent` 和 `testFiles` 定位新包源码目标，在仅完成 Pass 1 的干净 `node_modules` 中重新生成最小补丁，并同步更新 `manifest.json`（含新版本文件名与 `sha256`）。
 5. **刷新边界门禁基准与覆盖账本**
-   - 更新 [scripts/verify-dtt-boundary.mjs](../scripts/verify-dtt-boundary.mjs) 中 `getDttUpstreamBase` 的默认 tag ref；
+   - 更新 [scripts/verify-dtt-boundary.mjs](../scripts/verify-dtt-boundary.mjs) 中 `getDttUpstreamBase` 的默认 tag ref，并同步更新 [.github/workflows/dtt-verify-boundary.yml](../.github/workflows/dtt-verify-boundary.yml) 的基线 commit；
    - 用 `git hash-object <file>` 刷新 [scripts/dtt-upstream-overrides.mjs](../scripts/dtt-upstream-overrides.mjs) 的基准备注、保留修改条目的 OID，并删除已归零还清的条目；
    - 若默认基准 tag 断言发生变化，同步更新 [test/dtt-boundary-gate.test.mjs](../test/dtt-boundary-gate.test.mjs)，并复查 `electron.vite.config.ts` / `build/bisheng-product.ts` 的 `resolveId` 接缝。
 6. **运行四级自动化验证门禁**

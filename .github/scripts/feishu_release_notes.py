@@ -148,6 +148,8 @@ def git_output(*args: str, default: str = "") -> str:
         return subprocess.check_output(
             ["git", *args],
             text=True,
+            encoding="utf-8",
+            errors="replace",
             stderr=subprocess.DEVNULL,
         ).strip()
     except Exception:

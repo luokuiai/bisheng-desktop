@@ -17,7 +17,7 @@ export const DTT_ALLOWED_PATTERNS = [
   /^packages\/dtt-desktop-enterprise\//,
   /^packages\/dsh-desktop-enterprise\//,
   /^patches-dtt\//,
-  /^\.github\/workflows\/(?:dtt-release|desktop-build|bisheng-ci|verify-boundary)\.yml$/,
+  /^\.github\/workflows\/(?:dtt-release|dtt-verify-boundary|desktop-build|bisheng-ci|verify-boundary)\.yml$/,
   /^\.github\/scripts\//,
   /^build\/(?:bisheng-|app-icon|brand-mark|icon\.|logo-|dsh-desktop(?:-safe)?\.patch\.yml|installer\.nsh|mac-update-installer\.sh|plugin-recovery\.html|safe-mode\.html|web-import\.html|web-runtime\/)/,
   /^(?:openspec|\.agents|docs|scripts|test)\//,

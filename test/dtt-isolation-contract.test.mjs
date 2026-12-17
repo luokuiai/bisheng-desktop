@@ -78,4 +78,55 @@ describe('DTT secondary customization isolation contract', () => {
     expect(upstream.on?.workflow_dispatch).toBeDefined()
     expect(dtt.on?.push?.tags).toEqual(['dtt-v*'])
   })
+
+  it('separates upstream verify-boundary.yml from dtt-verify-boundary.yml for dtt PRs', () => {
+    const upstream = parseYaml(read('.github/workflows/verify-boundary.yml'))
+    const dtt = parseYaml(read('.github/workflows/dtt-verify-boundary.yml'))
+    expect(upstream.on?.pull_request?.branches).not.toContain('dtt-develop')
+    expect(dtt.permissions).toEqual({ contents: 'read' })
+    expect(dtt.on?.pull_request?.branches).toEqual(['dtt**'])
+    const steps = dtt.jobs['check-dtt-boundary'].steps
+    const autocrlf = steps.findIndex(step => step.run === 'git config --global core.autocrlf false')
+    const checkout = steps.findIndex(step => step.uses?.startsWith('actions/checkout@'))
+    expect(autocrlf).toBeGreaterThanOrEqual(0)
+    expect(autocrlf).toBeLessThan(checkout)
+    expect(steps[checkout].with['persist-credentials']).toBe(false)
+    expect(steps.some(step => step.run?.includes('71871496f42b53578e9143ac592a1a48b960fa08'))).toBe(true)
+    const gate = steps.find(step => step.run === 'npm run verify:dtt-boundary')
+    expect(gate).toBeDefined()
+    expect(gate.env.DTT_UPSTREAM_BASE).toBe('71871496f42b53578e9143ac592a1a48b960fa08')
+  })
+
+  it('prepares the exact-version Windows CUA native payload across DTT and CI Windows workflows', () => {
+    const source = JSON.parse(read('scripts/cua-windows/source.json'))
+    const checks = [
+      {
+        workflow: '.github/workflows/desktop-build.yml',
+        steps: parseYaml(read('.github/workflows/desktop-build.yml')).jobs.build.steps,
+        buildStepName: 'Build Windows application'
+      },
+      {
+        workflow: '.github/workflows/bisheng-ci.yml',
+        steps: parseYaml(read('.github/workflows/bisheng-ci.yml')).jobs['native-checks'].steps,
+        buildStepName: 'Verify Windows enterprise installation and path regressions'
+      },
+      {
+        workflow: '.github/workflows/dtt-release.yml',
+        steps: parseYaml(read('.github/workflows/dtt-release.yml')).jobs['windows-x64'].steps,
+        buildStepName: 'Build Windows application once'
+      }
+    ]
+
+    for (const { workflow, steps, buildStepName } of checks) {
+      const npmCiIndex = steps.findIndex(step => step.run?.includes('ops/ci/npm-ci.mjs'))
+      const sdkIndex = steps.findIndex(step => step.uses === 'actions/setup-dotnet@v4')
+      const prepareIndex = steps.findIndex(step => step.run?.includes('node scripts/cua-windows/prepare.mjs'))
+      const buildIndex = steps.findIndex(step => step.name === buildStepName)
+      expect(sdkIndex, workflow).toBeGreaterThan(npmCiIndex)
+      expect(steps[sdkIndex].with['dotnet-version'], workflow).toBe(source.sdkVersion)
+      expect(prepareIndex, workflow).toBeGreaterThan(sdkIndex)
+      expect(prepareIndex, workflow).toBeLessThan(buildIndex)
+      expect(steps[prepareIndex].run, workflow).toContain('if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }')
+    }
+  })
 })

@@ -35,7 +35,7 @@ Read [docs/dtt-fork-sync-standards.md](../../../docs/dtt-fork-sync-standards.md)
    - Merge `package.json` carefully, accept upstream deletions of obsolete files, and regenerate `package-lock.json` cleanly instead of hand-resolving lockfile conflicts.
 4. **Clean install & adapt `patches-dtt/`**: Run `rm -rf node_modules && npm ci`. When Harness versions bump and a `patches-dtt/` overlay fails, read its `intent` and `testFiles` in `patches-dtt/manifest.json`, patch cleanly on a fresh post-Pass-1 `node_modules`, update `manifest.json` (`sha256` via `shasum -a 256`), and verify its behavioral tests pass.
 5. **Re-baseline gatekeeper & overrides**:
-   - Update the default upstream base tag in [scripts/verify-dtt-boundary.mjs](../../../scripts/verify-dtt-boundary.mjs) (`getDttUpstreamBase`) and its error text.
+   - Update the default upstream base tag in [scripts/verify-dtt-boundary.mjs](../../../scripts/verify-dtt-boundary.mjs) (`getDttUpstreamBase`) and its error text, and sync the reviewed baseline commit in [.github/workflows/dtt-verify-boundary.yml](../../../.github/workflows/dtt-verify-boundary.yml).
    - Update header tag, remove paid-down entries, and refresh exact blob OIDs (`git hash-object <file>`) in [scripts/dtt-upstream-overrides.mjs](../../../scripts/dtt-upstream-overrides.mjs).
    - Update default-tag assertions in [test/dtt-boundary-gate.test.mjs](../../../test/dtt-boundary-gate.test.mjs) if present, and audit `resolveId` seams in `build/bisheng-product.ts` and `electron.vite.config.ts`.
 6. **Run full automated gates**:

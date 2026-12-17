@@ -77,6 +77,17 @@ jobs:
           $expectedTar = Join-Path $env:SystemRoot 'System32/tar.exe'
           if ((Get-Command tar.exe).Source -ne $expectedTar) { throw 'Expected Windows native tar, not Git Bash tar' }
           tar.exe --version
+      - name: Install pinned Windows CUA build SDK
+        if: matrix.platform == 'win32'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.404
+      - name: Prepare same-version Windows CUA native payload
+        if: matrix.platform == 'win32'
+        shell: pwsh
+        run: |
+          node scripts/cua-windows/prepare.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify Windows enterprise installation and path regressions
         if: matrix.platform == 'win32'
         run: node node_modules/vitest/vitest.mjs run test/enterprise-community-package.test.ts test/enterprise-market.test.ts test/enterprise-boundary-gate.test.mjs test/generation-build-approval.integration.test.js test/packaged-layout.test.mjs --maxWorkers=2
