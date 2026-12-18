@@ -107,6 +107,14 @@ body[data-dsh-workspace-scene] [data-plugin-panel] > div:first-child {
 body[data-dsh-workspace-scene] .dshWorkContent [data-plugin-panel] > header[data-plugin-more-head][data-window-drag] h1 {
   margin-block-start: -1px;
 }
+/* Keep the schedule page heading above its scrolling content as well. */
+body[data-dsh-workspace-scene] [data-testid="task-manager-page"] .t-XoWW_pageHeading {
+  position: sticky;
+  inset-block-start: 0;
+  /* Keep the opaque heading above filter controls that carry z-index: 10. */
+  z-index: 20;
+  background: var(--dsw-alias-bg-base);
+}
 
 /* Plugin panel toolbars use the same ghost buttons as the rest of the shell.
    Their inherited accent tint reads as a selected state, so keep them neutral. */

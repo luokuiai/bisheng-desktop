@@ -813,28 +813,61 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
 // Older workspace hosts omit this registration. Failing here used to skip
 // the enterprise menu sync, so More never received knowledge and the other pages.
           const hasNavigationHandler = typeof ctx.uiWorkspace.registerNavigationHandler === 'function'
-          const disposeNavigation = hasNavigationHandler
-            ? ctx.uiWorkspace.registerNavigationHandler((intent, workspaceId) => {
-              if (intent === 'new' && workspaceId === undefined) {
-                if (value.mode === 'chat') { void open('new'); return true }
-                if (value.workspacePath === '/chat' && value.nativeWork && !value.panelOpen) {
-                  const current = currentWorkSession(ctx.sessions.list.getSnapshot())
-                  const live = current && ctx.sessions.binding(current.id)?.session.getSnapshot()
-                  if (isBlankWorkSession(current, live)) return true
-                  return 'reuse-blank'
-                }
+          const startSessionNavigation = workspaceId => {
+            if (workspaceId === undefined && value.mode === 'chat') { void open('new'); return true }
+            if (workspaceId === undefined && value.mode === 'work' && value.workspacePath === '/chat' && value.nativeWork && !value.panelOpen) {
+              const current = currentWorkSession(ctx.sessions.list.getSnapshot())
+              const live = current && ctx.sessions.binding(current.id)?.session.getSnapshot()
+              if (isBlankWorkSession(current, live)) return true
+              return false
+            }
+            if (!value.workspacePath || value.mode === 'chat') select('work')
+            return false
+          }
+          let disposeStarter = () => {}
+          if (typeof ctx.uiWorkspace.registerSessionStarter === 'function') {
+            try {
+              disposeStarter = ctx.uiWorkspace.registerSessionStarter(startSessionNavigation)
+            } catch (error) {
+              // The enterprise work UI may register the same DTT starter first.
+              if (!/already registered/iu.test(String(error?.message ?? error))) throw error
+            }
+          } else if (hasNavigationHandler) {
+            disposeStarter = ctx.uiWorkspace.registerNavigationHandler((intent, workspaceId) => {
+              if (intent !== 'new') return undefined
+              if (workspaceId === undefined && value.mode === 'chat') { void open('new'); return true }
+              if (workspaceId === undefined && value.mode === 'work' && value.workspacePath === '/chat' && value.nativeWork && !value.panelOpen) {
+                const current = currentWorkSession(ctx.sessions.list.getSnapshot())
+                const live = current && ctx.sessions.binding(current.id)?.session.getSnapshot()
+                if (isBlankWorkSession(current, live)) return true
+                return 'reuse-blank'
               }
               if (!value.workspacePath || value.mode === 'chat') select('work')
+              return undefined
             })
-            : () => {}
+          }
+          const hasSessionOpener = typeof ctx.uiWorkspace.registerSessionOpener === 'function'
+          let disposeOpener = () => {}
+          if (hasSessionOpener) {
+            try {
+              disposeOpener = ctx.uiWorkspace.registerSessionOpener(() => {
+                if (value.mode === 'chat') select('work')
+                return false
+              })
+            } catch (error) {
+              // The enterprise work UI may register the same DTT opener first.
+              if (!/already registered/iu.test(String(error?.message ?? error))) throw error
+            }
+          }
+          const disposeNavigation = () => { disposeStarter(); disposeOpener() }
 // This host never notifies session opens. A history click still replaces
 // the work session, so reveal that column when chat is covering it.
 const originalOpenSession = ctx.uiWorkspace.openSession
-const revealWorkSession = hasNavigationHandler || typeof originalOpenSession !== 'function'
+const revealWorkSession = hasSessionOpener || hasNavigationHandler || typeof originalOpenSession !== 'function'
   ? null
-  : function (target, source) {
-    const result = originalOpenSession.call(this, target, source)
-    if (typeof target === 'string' && value.mode === 'chat') select('work')
+  : function (...args) {
+    const result = originalOpenSession.apply(this, args)
+    if (typeof args[0] === 'string' && value.mode === 'chat') select('work')
     return result
   }
 if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
@@ -4342,9 +4375,9 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         style.textContent = `
           [data-dsh-sidebar-brand-identity] { display:none !important; }
           body[data-dsh-desktop-ui="dsh"] {
-            --dsh-module-gutter: 18px;
+            --dsh-module-gutter: 28px;
             --dsh-module-top: 12px;
-            --dsh-module-title: 0.875rem;
+            --dsh-module-title: 1.25rem;
           }
           body[data-dsh-desktop-ui="dsh"] [data-plugin-panel] > header[data-window-drag] {
             padding-top: 0;
@@ -4353,14 +4386,31 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             max-inline-size: none;
             padding-inline: var(--dsh-module-gutter);
           }
+          /* Match the schedule page's compact title inset on the plugins and board pages. */
+          body[data-dsh-desktop-ui="dsh"] .dshWorkContent .X_2TxG_page {
+            --plugin-page-top-inset: 9px;
+          }
+          body[data-dsh-desktop-ui="dsh"] .dshWorkContent .sk-page[data-super-kanban="page"] {
+            padding-block-start: 9px;
+            padding-inline: var(--dsh-module-gutter);
+          }
           body[data-dsh-desktop-ui="dsh"] [data-plugin-panel] > * { max-inline-size: none; }
           body[data-dsh-desktop-ui="dsh"] .dshWorkContent :is([data-plugin-panel] > header[data-window-drag], [data-testid="task-manager-page"] .t-XoWW_pageHeading, .dshWbMarketHeader) {
             padding-block-start: var(--dsh-module-top);
           }
-          body[data-dsh-desktop-ui="dsh"] .dshWorkContent :is([data-plugin-panel] > header[data-window-drag], [data-testid="task-manager-page"] .t-XoWW_pageHeading, .dshWbMarketHeader, .dig-head) h1,
+          body[data-dsh-desktop-ui="dsh"] .dshWorkContent :is(
+            [data-plugin-panel] > header[data-window-drag],
+            [data-plugin-panel] header[data-window-drag],
+            [data-plugin-panel] header:has(h1[class*="_pageTitle"]),
+            [data-testid="task-manager-page"] .t-XoWW_pageHeading,
+            .dshWbMarketHeader, .dig-head, .bt-head, .cwl-conversation-header,
+            .sk-workspace-layout header
+          ) h1,
+          body[data-dsh-desktop-ui="dsh"] .dshWorkContent h1.sk-title-v3,
+          body[data-dsh-desktop-ui="dsh"] .dshWorkContent h1[class*="_pageTitle"],
           body[data-dsh-desktop-ui="dsh"] .dshWorkContent .workspace-template > header strong {
             font-size: var(--dsh-module-title);
-            line-height: 1.428571;
+            line-height: 1.3;
             font-weight: 600;
           }
           body[data-dsh-desktop-ui="dsh"] .dshWorkContent :is([data-plugin-panel] > header[data-window-drag], .dshWbMarketHeader) h1 {

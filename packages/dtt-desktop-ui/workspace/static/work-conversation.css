@@ -374,7 +374,12 @@ body[data-dsh-workspace-scene=chat] .uV2eYG_promptRow {
 body[data-dsh-workspace-scene=chat] .dshWorkComposerLoader {
   --dsw-corner-shape: round;
   position: absolute;
-  inset: 0;
+  position-anchor: --dsh-work-prompt;
+  inset: auto;
+  top: anchor(top);
+  left: anchor(left);
+  width: anchor-size(width);
+  height: anchor-size(height);
   pointer-events: none;
 }
 body[data-dsh-workspace-scene=chat] .uV2eYG_promptRow[data-dsh-multiline] {

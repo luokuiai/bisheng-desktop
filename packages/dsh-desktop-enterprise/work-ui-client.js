@@ -753,27 +753,55 @@ if (clearHistory) { historyRequest++; openRequest++; historyDirty = false; delet
 // Older workspace hosts omit this registration. Failing here used to skip
 // the enterprise menu sync, so More never received knowledge and the other pages.
 const hasNavigationHandler = typeof ctx.uiWorkspace.registerNavigationHandler === 'function'
-const disposeNavigation = hasNavigationHandler
-  ? ctx.uiWorkspace.registerNavigationHandler((intent, workspaceId) => {
+const startSessionNavigation = workspaceId => {
+  if (workspaceId === undefined && value.mode === 'chat') { void open('new'); return true }
+  if (value.mode === 'chat') select('work')
+  return false
+}
+let disposeStarter = () => {}
+if (typeof ctx.uiWorkspace.registerSessionStarter === 'function') {
+  try {
+    disposeStarter = ctx.uiWorkspace.registerSessionStarter(startSessionNavigation)
+  } catch (error) {
+    // The desktop UI may register the same DTT starter first.
+    if (!/already registered/iu.test(String(error?.message ?? error))) throw error
+  }
+} else if (hasNavigationHandler) {
+  disposeStarter = ctx.uiWorkspace.registerNavigationHandler((intent, workspaceId) => {
     if (intent === 'new' && workspaceId === undefined && value.mode === 'chat') { void open('new'); return true }
     select('work')
   })
-  : () => {}
+}
+const hasSessionOpener = typeof ctx.uiWorkspace.registerSessionOpener === 'function'
+let disposeOpener = () => {}
+if (hasSessionOpener) {
+  try {
+    disposeOpener = ctx.uiWorkspace.registerSessionOpener(() => {
+      if (value.mode === 'chat') select('work')
+      return false
+    })
+  } catch (error) {
+    // The desktop UI may register the same DTT opener first.
+    if (!/already registered/iu.test(String(error?.message ?? error))) throw error
+  }
+}
+const disposeNavigation = () => { disposeStarter(); disposeOpener() }
 // This host never notifies session opens. A history click still replaces
 // the work session, so reveal that column when chat is covering it.
 const originalOpenSession = ctx.uiWorkspace.openSession
-const revealWorkSession = hasNavigationHandler || typeof originalOpenSession !== 'function'
+const revealWorkSession = hasSessionOpener || hasNavigationHandler || typeof originalOpenSession !== 'function'
   ? null
-  : function (target, source) {
-    const result = originalOpenSession.call(this, target, source)
-    if (typeof target === 'string' && value.mode === 'chat') select('work')
+  : function (...args) {
+    const result = originalOpenSession.apply(this, args)
+    if (typeof args[0] === 'string' && value.mode === 'chat') select('work')
     return result
   }
 if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
 // Older hosts also start sessions without emitting navigation events. The sidebar
 // calls this same service, so reveal the host before it replaces the main session.
+const hasSessionStarter = typeof ctx.uiWorkspace.registerSessionStarter === 'function'
 const originalStartSession = ctx.uiWorkspace.startSession
-const revealNewWorkSession = hasNavigationHandler || typeof originalStartSession !== 'function'
+const revealNewWorkSession = hasSessionStarter || hasNavigationHandler || typeof originalStartSession !== 'function'
   ? null
   : function (...args) {
     if (value.mode === 'chat') select('work')

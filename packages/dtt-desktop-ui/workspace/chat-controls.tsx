@@ -155,9 +155,9 @@ export function ChatThinking({ label, elapsedLabel }: { label: string; elapsedLa
 export function ChatComposerLoader({ running }: { running: boolean }) {
   const decoration = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const prompt = decoration.current?.closest<HTMLElement>('.uV2eYG_promptRow')
+    const card = decoration.current?.closest<HTMLElement>('[data-composer-card]')
+    const prompt = card?.querySelector<HTMLElement>('.uV2eYG_promptRow')
     if (!prompt) return
-    const card = prompt.closest<HTMLElement>('[data-composer-card]')
     const disposeMenu = card && observeWorkComposerMenu(card)
     let width = -1
     let frame = 0
@@ -226,6 +226,6 @@ export function ChatComposerLoader({ running }: { running: boolean }) {
     }
   }, [])
   return <div ref={decoration} className="dshSettingsControl dshWorkComposerLoader" aria-hidden="true">
-    <ComposerLoader active={running} radius={24} surface={false} className="h-full">{null}</ComposerLoader>
+    <ComposerLoader active={running === true} radius={24} surface={false} className="h-full">{null}</ComposerLoader>
   </div>
 }
