@@ -8,7 +8,7 @@ it('queries enterprise tools through the actual authenticated Desktop MCP broker
     if (message.method.startsWith('notifications/')) return null
     const result = message.method === 'initialize'
       ? { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } }
-      : { tools: [{ name: 'bisheng_tool_1', description: 'Synthetic tool', inputSchema: { type: 'object' } }] }
+      : { tools: [{ name: 'tool_1', description: 'Synthetic tool', inputSchema: { type: 'object' } }] }
     return { jsonrpc: '2.0', id: message.id, result }
   })
   const broker = await startEnterpriseCredentialBroker({ workMcp })
@@ -16,7 +16,7 @@ it('queries enterprise tools through the actual authenticated Desktop MCP broker
     const client = new EnterpriseClient({ getBroker: () => ({ origin: broker.url, capability: broker.capability }) })
     const result = await withWorkMcp((body, signal) => client.handleWorkCapabilities(body, signal),
       'synthetic-account', undefined, mcp => mcp.listTools())
-    expect(result.tools.map(tool => tool.name)).toEqual(['bisheng_tool_1'])
+    expect(result.tools.map(tool => tool.name)).toEqual(['tool_1'])
     expect(workMcp.mock.calls.map(([body]) => body.message.method)).toEqual([
       'initialize', 'notifications/initialized', 'tools/list'
     ])

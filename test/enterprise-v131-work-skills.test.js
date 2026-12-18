@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createEnterpriseSkills, enterpriseSkillName, skillContentHash } from '../packages/dsh-desktop-enterprise/work-skills.js'
 const homes = []
 afterEach(async () => { for (const home of homes.splice(0)) await rm(home, { recursive: true, force: true }) })
-async function setup(resolveToolName = async () => 'mcp__bisheng__customer_query') {
+async function setup(resolveToolName = async () => 'mcp__work__customer_query') {
   const home = await mkdtemp(join(tmpdir(), 'work-skills-')); homes.push(home)
   let state = { connected: true, connectionKey: 'key-a', base: 'https://a.example', tenant: { id: 2 }, user: { id: 3 } }
   let files = { 'SKILL.md': Buffer.from('---\nname: office\ndescription: office\n---\nEnterprise instructions'), 'scripts/run.py': Buffer.from('print(42)'), 'templates/file.bin': Buffer.from([0, 255, 42]) }
@@ -22,7 +22,7 @@ describe('enterprise Work skill provider', () => {
     const [row] = await skills.catalog()
     const loaded = await skills.load(row.name)
     expect(loaded.content).toContain('unavailable in the current tool catalog')
-    expect(loaded.content).not.toContain('bisheng_tool_7')
+    expect(loaded.content).not.toContain('tool_7')
   })
   it('uses the enterprise display label for discovery while keeping isolated invocation keys', async () => {
     const { skills, request } = await setup()
@@ -31,25 +31,25 @@ describe('enterprise Work skill provider', () => {
       { id: 36, name: 'gov-doc-writing', display_name: '公文写作副本', description: '', content_hash: 'a'.repeat(64) }
     ])
     const rows = await skills.catalog()
-    expect(rows[0].name).toMatch(/^gov-doc-writing-bisheng-[a-f0-9]{24}-35$/)
-    expect(rows[1].name).toMatch(/^gov-doc-writing-bisheng-[a-f0-9]{24}-36$/)
+    expect(rows[0].name).toMatch(/^gov-doc-writing-[a-f0-9]{24}-35$/)
+    expect(rows[1].name).toMatch(/^gov-doc-writing-[a-f0-9]{24}-36$/)
     expect(rows.map(row => row.displayName)).toEqual(['公文写作', '公文写作副本'])
     expect(rows[1].description).toBe('公文写作副本')
     expect(rows[0].name).not.toBe(rows[1].name)
   })
   it.each(['', '公文写作', 'Office Skill', 'office_skill', '-office', 'office--skill', 'office\n'])('falls back safely for a non-invocable bundle name %j', name => {
-    expect(enterpriseSkillName('a'.repeat(64), 7, name)).toBe(`bisheng-${'a'.repeat(24)}-7`)
+    expect(enterpriseSkillName('a'.repeat(64), 7, name)).toBe(`${'a'.repeat(24)}-7`)
   })
   it('keeps local names independent and loads the complete verified bundle', async () => {
     const { skills } = await setup()
     const [row] = await skills.catalog()
     expect(row.name).not.toBe('office')
-    expect(row.name).toMatch(/^office-bisheng-[a-f0-9]{24}-7$/)
+    expect(row.name).toMatch(/^office-[a-f0-9]{24}-7$/)
     expect(row.locator.originalName).toBe('office')
     expect(row.locator.displayName).toBe('Office')
     const loaded = await skills.load(row.name)
     expect(loaded.content).toContain('Enterprise instructions')
-    expect(loaded.content).toContain('mcp__bisheng__customer_query')
+    expect(loaded.content).toContain('mcp__work__customer_query')
     expect(await readFile(join(loaded.resourceBase.path, 'templates/file.bin'))).toEqual(Buffer.from([0, 255, 42]))
     expect(await readFile(join(loaded.resourceBase.path, 'scripts/run.py'), 'utf8')).toBe('print(42)')
   })
@@ -134,8 +134,8 @@ it('coexists with a same-named local skill in the actual Harness registry', asyn
     })
     const catalog = await ctx.skills.list()
     expect(catalog).toHaveLength(2)
-    const enterprise = catalog.find(row => row.provider === 'bisheng-enterprise')
-    expect(enterprise.name).toMatch(/^office-bisheng-[a-f0-9]{24}-7$/)
+    const enterprise = catalog.find(row => row.provider === 'enterprise')
+    expect(enterprise.name).toMatch(/^office-[a-f0-9]{24}-7$/)
     expect(enterprise.displayName).toBe('Office')
     expect((await ctx.skills.get('office')).content).toBe('Local instructions')
     const loaded = await ctx.skills.get(enterprise.name)

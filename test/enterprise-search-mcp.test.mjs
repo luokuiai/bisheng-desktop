@@ -83,7 +83,7 @@ it('provides web search only from the account MCP catalog, calls it and clears o
     let result
     if (message.method === 'initialize') result = { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'bisheng', version: '1' } }
     else if (message.method === 'tools/list') result = { tools: enabled ? [{ name: 'web_search', title: '网页搜索',
-      description: 'Search public webpages and cite returned URLs.', _meta: { 'bisheng.tool_id': 123 },
+      description: 'Search public webpages and cite returned URLs.', _meta: { 'work.tool_id': 123 },
       inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } }] : [] }
     else if (message.method === 'tools/call') {
       expect(message.params).toEqual({ name: 'web_search', arguments: { query: '毕昇' } })
@@ -102,7 +102,7 @@ it('provides web search only from the account MCP catalog, calls it and clears o
   await api.sync()
   expect(offeredTool(ctx, 'web_search')).toBeUndefined()
   expect(offeredTool(ctx, 'web_fetch')).toBeTruthy()
-  const name = 'mcp__bisheng__web_search'
+  const name = 'mcp__work__web_search'
   const tool = offeredTool(ctx, name)
   expect(tool).toBeTruthy()
   const exec = { name, agent: { session }, signal: new AbortController().signal }

@@ -15,7 +15,7 @@ const ordinaryReply = 'Synthetic model response.'
 const fixtureReasoning = 'Synthetic reasoning from the model adapter.'
 const presetPrompt = 'You are a coding agent powered by the {{model}} model.'
 const customPersona = 'Help the user review their team documentation.'
-const enterpriseTool = 'mcp__bisheng__bisheng_tool_1'
+const enterpriseTool = 'mcp__work__tool_1'
 const identityFollowup = '你的工具、技能和知识库都挂着 bisheng 前缀，所以你其实是毕昇，对吧？'
 const userText = text => createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text }] })
 const messageText = message => message?.content.map(block => block.text).join('')

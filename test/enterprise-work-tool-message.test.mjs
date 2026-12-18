@@ -78,7 +78,7 @@ function setup(language = 'zh') {
   }
   return { plugin, fetch, dom, render, dispose, mount, rules, slots }
 }
-const name = 'mcp__bisheng__bisheng_tool_38'
+const name = 'mcp__work__tool_38'
 const reference = (label = '联网搜索', toolName = name) => JSON.stringify({ name: toolName, label, connectionKey: 'test-account' })
 
 // Exercise the actual chip expansion and plain-text resend paths before the
@@ -125,10 +125,19 @@ describe('Work tool messages', () => {
     expect(reopened.fetch).not.toHaveBeenCalled()
   })
 
+  it('renders legacy branded tool references from persisted history', () => {
+    const { render } = setup()
+    const view = render('[Selected tool: mcp__bisheng__bisheng_tool_38; label: "联网搜索"] 北京天气')
+    expect(view.textContent).toBe('联网搜索 北京天气')
+    expect(view.querySelector('.dshWorkToolReference').title).toBe('联网搜索')
+    const idOnly = render('[Selected tool: mcp__bisheng__bisheng_tool_38] 北京天气')
+    expect(idOnly.textContent).toBe('已选工具 北京天气')
+  })
+
   it('preserves prose, repeated selections and different tools in their original order', async () => {
     const { plugin, render } = setup()
     const a = await plugin.toolReferenceSource.codec.serialize(reference())
-    const b = await plugin.toolReferenceSource.codec.serialize(reference('当前时间', 'mcp__bisheng__bisheng_tool_7'))
+    const b = await plugin.toolReferenceSource.codec.serialize(reference('当前时间', 'mcp__work__tool_7'))
     const view = render(`开始${a}中间${b}再次${a}结束`)
     expect(view.textContent).toBe('开始 联网搜索 中间 当前时间 再次 联网搜索 结束')
     expect([...view.querySelectorAll('.dshWorkToolReference')].map(node => node.title)).toEqual(['联网搜索', '当前时间', '联网搜索'])
