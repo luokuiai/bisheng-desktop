@@ -38,6 +38,16 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+it('places the Windows workspace toggle before the caption menu and keeps the schedule heading sticky', async () => {
+  const chromeCss = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
+  expect(chromeCss).toContain('--dsh-toolbar-start: 15px;')
+  expect(chromeCss).toMatch(/body\[data-dsh-workspace-scene=chat\] \.dshWorkspaceToolbar\s*\{\s*--dsh-toolbar-start:\s*3px;/u)
+  expect(chromeCss).toContain('--dsh-windows-menu-start: 50px;')
+  expect(chromeCss).toMatch(/html\[data-windows-titlebar\] body\[data-dsh-workspace-scene\] \.hHd-Xa_toggle\s*\{\s*display:\s*none !important;/u)
+  const surfacesCss = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
+  expect(surfacesCss).toMatch(/\[data-testid="task-manager-page"\] \.t-XoWW_pageHeading\s*\{[^}]*position:\s*sticky;[^}]*inset-block-start:\s*0;/u)
+})
+
 it('bounds fixed navigation, account and sidebar fill above the shared bottom slot', async () => {
   const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
   expect(css).toMatch(/\[data-shell-bottom\]\s*\{\s*anchor-name:\s*--dsh-workspace-bottom;/)

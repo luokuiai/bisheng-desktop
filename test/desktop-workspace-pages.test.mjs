@@ -288,13 +288,16 @@ it('coalesces composer multiline checks and avoids toggling multiline attributes
     function Harness({ running }) {
       return React.createElement('div', { 'data-composer-card': '' },
         React.createElement('div', { className: 'uV2eYG_promptRow' },
-          React.createElement('div', { className: 'uV2eYG_input' }, 'hello'),
+          React.createElement('div', { className: 'uV2eYG_input' }, 'hello')),
+        React.createElement('div', { className: 'uV2eYG_row' },
           React.createElement(ChatComposerLoader, { running })))
     }
     if (!document.fonts) {
       Object.defineProperty(document, 'fonts', { configurable: true, value: new EventTarget() })
     }
-    await mount(Harness, { running: false })
+    // The slot renders inside the composer toolbar, not inside promptRow, and
+    // an omitted running flag must stay idle instead of enabling the loader.
+    await mount(Harness, {})
     await act(async () => { vi.advanceTimersByTime(500) })
     // Inactive ComposerLoader unmounts its feGaussianBlur GPU filters and CSS animations after fade-out while preserving SVG geometry.
     expect(container.querySelector('.dshWorkComposerLoader svg')).not.toBeNull()

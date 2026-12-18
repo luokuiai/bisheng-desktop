@@ -394,14 +394,22 @@ html[data-platform=darwin][data-fullscreen=true] .dshWorkspaceToolbar {
   --dsh-toolbar-start: calc((var(--dsh-workspace-compact-nav-width) - var(--dsh-toolbar-tool-width)) / 2);
 }
 html[data-windows-titlebar]:not([data-fullscreen]) .dshWorkspaceToolbar {
-  /* Sit the workspace toggle right after the caption menubar (8px inset plus
-     the ~98px menu) instead of leaving a wide empty gap. */
-  --dsh-toolbar-start: 118px;
+  /* Center the 30px toggle over the 60px workspace rail (x=15px, center=30px)
+     while leaving the caption menubar at x=50px. */
+  --dsh-toolbar-start: 15px;
   --dsh-toolbar-end: max(146px, calc(100vw - env(titlebar-area-width, 100vw)));
 }
+/* Chat keeps a zero-width drag hole as the first flex child; its 12px gap
+   would otherwise push the same toggle 12px right of the rail center. */
+html[data-windows-titlebar]:not([data-fullscreen]) body[data-dsh-workspace-scene=chat] .dshWorkspaceToolbar {
+  --dsh-toolbar-start: 3px;
+}
 html[data-windows-titlebar] body[data-dsh-workspace-scene] [data-dsh-windows-menu] {
-  --dsh-windows-menu-start: 8px;
+  --dsh-windows-menu-start: 50px;
   --dsh-windows-titlebar-height: var(--dsh-workspace-bar);
+}
+html[data-windows-titlebar] body[data-dsh-workspace-scene] .hHd-Xa_toggle {
+  display: none !important;
 }
 html[data-dsh-modal-open] .dshWorkspaceToolbar { -webkit-app-region: no-drag; }
 .dshWorkspaceToolbarStart,.dshWorkspaceToolbarEnd,.dshWorkspaceTools { display:flex; align-items:center; min-width:0; }

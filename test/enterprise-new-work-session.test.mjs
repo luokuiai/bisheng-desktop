@@ -84,3 +84,42 @@ it('reveals the host before the legacy sidebar starts a session and restores the
   expect(uiWorkspace.startSession).toBe(start)
   delete window.dshEnterpriseChat
 })
+
+it('uses the modern session starter to open a new cloud chat from Chat mode', () => {
+  let onChatState, starter
+  window.dshEnterpriseChat = {
+    state: () => new Promise(() => {}),
+    subscribe: callback => { onChatState = callback; return () => {} },
+    history: async () => ({ epoch: 1, items: [], hasMore: false }),
+    open: vi.fn(async () => {})
+  }
+  const projects = { setScope() {}, snapshot: () => ({ revision: 0 }), apply() {} }
+  const context = vm.createContext({ window, document, CustomEvent, createChatProjects: () => projects,
+    createSessionRequest: () => ({ reset() {} }) })
+  vm.runInContext(implementation, context)
+  const store = snapshot => ({ getSnapshot: () => snapshot, subscribe: () => () => {} })
+  const uiWorkspace = {
+    startSession: vi.fn(), openSession() {},
+    registerSessionStarter: handler => { starter = handler; return () => { starter = undefined } }
+  }
+  const navigation = context.createChatNavigation({
+    uiWorkspace, layout: { panelInfo: store({ activePanelId: null }) },
+    sessions: { list: store({ phase: 'ready', byId: {} }), binding: () => undefined }
+  })
+  const dispose = navigation.start()
+  try {
+    onChatState({ connected: true, epoch: 1, phase: 'idle', navigation: { entries: [] } })
+    expect(navigation.snapshot().mode).toBe('chat')
+    expect(starter()).toBe(true)
+    expect(window.dshEnterpriseChat.open).toHaveBeenCalledWith('new')
+    expect(uiWorkspace.startSession).not.toHaveBeenCalled()
+    expect(navigation.snapshot().mode).toBe('chat')
+    navigation.select('work')
+    expect(starter()).toBe(false)
+    expect(uiWorkspace.startSession).not.toHaveBeenCalled()
+  } finally {
+    dispose()
+  }
+  expect(starter).toBeUndefined()
+  delete window.dshEnterpriseChat
+})

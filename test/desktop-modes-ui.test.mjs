@@ -111,7 +111,12 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
       resizeObservers.delete(this)
     }
   })
-  let plugin, navigate
+  let plugin, sessionStarter, sessionOpener
+  const navigate = (intent, workspaceId) => {
+    if (intent === 'new') return sessionStarter?.(workspaceId)
+    if (intent === 'open') sessionOpener?.('local-a', 'explicit-session')
+    return undefined
+  }
   let sessionList = navigationOptions.sessionList ?? { phase: 'ready', byId: { draft: { id: 'draft', blank: true, retainedBy: { mainView: 1 } } } }
   let liveState = { blank: true, pendingSubmissions: [], running: false, awaitingFirstTurn: false }
   const liveListeners = new Set()
@@ -180,13 +185,14 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     navigationOptions.loadWorkspacePages ?? (async () => ({ WorkspacePages: () => React.createElement('main', { 'data-template-page': true }) }))
   )
   const uiWorkspaceStart = workspaceId => {
-    const decision = navigate('new', workspaceId)
+    const decision = sessionStarter ? sessionStarter(workspaceId) : navigate('new', workspaceId)
     navigationOptions.onNewDecision?.(decision)
-    if (decision === true) return
+    if (decision === true) return decision
     navigationOptions.startSession?.(workspaceId)
     liveState = { blank: true, pendingSubmissions: [], running: false, awaitingFirstTurn: false }
     setSessions({ phase: 'ready', byId: { draft: { id: 'draft', blank: true, retainedBy: { mainView: 1 } } } })
     setPanel(null)
+    return decision
   }
   plugin.apply({
     theme: { getTheme: () => ({ active: { colorScheme: 'light' } }) },
@@ -199,7 +205,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
       }
 
     },
-    uiWorkspace: { openWorkspace: navigationOptions.openWorkspace, openSession: navigationOptions.openSession, registerNavigationHandler: (fn) => { navigate = fn; return () => {} }, startSession: uiWorkspaceStart },
+    uiWorkspace: { openWorkspace: navigationOptions.openWorkspace, openSession: navigationOptions.openSession, registerSessionStarter: (fn) => { sessionStarter = fn; return () => { if (sessionStarter === fn) sessionStarter = undefined } }, registerSessionOpener: (fn) => { sessionOpener = fn; return () => { if (sessionOpener === fn) sessionOpener = undefined } }, startSession: uiWorkspaceStart },
     sessions: { binding: id => id === 'draft' ? { session: liveSession } : undefined, list: { getSnapshot: () => sessionList, subscribe: fn => { sessionListeners.add(fn); return () => sessionListeners.delete(fn) } } },
     layout: { selectPanel: setPanel, panelInfo: { getSnapshot: () => panelState, subscribe: fn => { panelListeners.add(fn); return () => panelListeners.delete(fn) } } },
     locale: { register: (ns, copy) => dictionaries.set(ns, copy), bind: ns => key => navigationOptions.localized || key.startsWith('hostedApp') || key.startsWith('hostedFile') || key.startsWith('navigation') || key === 'reorderNavigation' || key === 'multiAgentCollaboration' ? dictionaries.get(ns)?.[activeLocale]?.[key] : key, getSnapshot: () => ({ active: activeLocale }), subscribe: fn => { localeListeners.add(fn); return () => localeListeners.delete(fn) }, resolveText: text => typeof text === 'string' ? text : text[activeLocale] ?? text.en },
@@ -295,7 +301,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
       React.createElement(primary.component, {
         ...primary.props, wide: navigationOptions.wide ?? true, expandSidebar: navigationOptions.expandSidebar,
         renderAction: ({ id, label, onClick, expanded, active }) => React.createElement('button', { 'data-navigation-id': id, 'aria-expanded': expanded, 'aria-current': active ? 'page' : undefined, 'aria-label': label, onClick }, label),
-        panels, startSession: (...args) => { expect(args).toHaveLength(0); navigate('new') },
+        panels, startSession: (...args) => { expect(args).toHaveLength(0); uiWorkspaceStart() },
         selectPanel: setPanel, renderPanelIcon
       }),
       workspaces(), React.createElement(SidebarFooter),
@@ -312,7 +318,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
               ...sidebar.props, wide: navigationOptions.wide ?? true, shortcutKeys: ['⌘', 'N'],
               fallback: React.createElement('button', { 'data-navigation-id': 'new', 'aria-label': 'Start a new session', 'aria-keyshortcuts': 'Meta+N', onClick: () => uiWorkspaceStart() }, 'New session')
             }),
-            React.createElement(primary.component, { ...primary.props, wide: navigationOptions.wide ?? true, expandSidebar: navigationOptions.expandSidebar, renderAction: ({ id, label, onClick, expanded, active }) => React.createElement('button', { 'data-navigation-id': id, 'aria-expanded': expanded, 'aria-current': active ? 'page' : undefined, 'aria-label': label, onClick }, label), panels: [{ id: 'plugins', label: 'Plugins' }, ...(navigationOptions.panels || [])], startSession: (...args) => { expect(args).toHaveLength(0); navigate('new') }, selectPanel: setPanel, renderPanelIcon: () => null }),
+            React.createElement(primary.component, { ...primary.props, wide: navigationOptions.wide ?? true, expandSidebar: navigationOptions.expandSidebar, renderAction: ({ id, label, onClick, expanded, active }) => React.createElement('button', { 'data-navigation-id': id, 'aria-expanded': expanded, 'aria-current': active ? 'page' : undefined, 'aria-label': label, onClick }, label), panels: [{ id: 'plugins', label: 'Plugins' }, ...(navigationOptions.panels || [])], startSession: (...args) => { expect(args).toHaveLength(0); uiWorkspaceStart() }, selectPanel: setPanel, renderPanelIcon: () => null }),
             workspaces(), React.createElement(SidebarFooter),
             (navigationOptions.renderSettings ?? (() => React.createElement('button', null, 'Account')))())),
     React.createElement(content.component, { ...content.props, rightbarWidth: 420,
@@ -368,7 +374,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     localeListenerCount: () => localeListeners.size,
     async navigation(entries, path = '/skills') { snapshot = { ...snapshot, navigation: { entries, homeLabel: 'Welcome' }, path, conversationId: undefined }; await act(async () => chatListener(snapshot)) },
     navigate: (...args) => navigate(...args),
-    startSession: (...args) => act(async () => uiWorkspaceStart(...args)),
+    startSession: async (...args) => { let result; await act(async () => { result = uiWorkspaceStart(...args) }); return result },
     controller: registrations.get('desktop.mode.content')?.props.navigation,
     async click(mode) { await act(async () => container.querySelector(`#dsh-mode-${mode}`).click()) },
     async account(next, epoch = 1) {
@@ -961,10 +967,10 @@ it('keeps the current blank Work session and its draft across repeated New Sessi
   await view.workSession(false)
   onNewDecision.mockClear()
   await act(async () => { clickNew(); clickNew() })
-  expect(onNewDecision.mock.calls).toEqual([['reuse-blank'], [true]])
+  expect(onNewDecision.mock.calls).toEqual([[false], [true]])
   expect(startSession).toHaveBeenCalledOnce()
   await view.startSession('another-workspace')
-  expect(onNewDecision).toHaveBeenLastCalledWith(undefined)
+  expect(onNewDecision).toHaveBeenLastCalledWith(false)
   expect(startSession).toHaveBeenLastCalledWith('another-workspace')
 })
 
@@ -1428,7 +1434,18 @@ it('creates cloud chats through the shared New Session action and clears the vie
   expect(window.dshEnterpriseChat.present).toHaveBeenLastCalledWith(expect.objectContaining({ visible: true }))
   await ui.click('work')
   await act(async () => { handled = ui.navigate('new') })
-  expect(handled).toBeUndefined()
+  expect(handled).toBe(false)
+  expect(ui.selected()).toBe('work')
+})
+
+it('starts a new cloud chat when the shared New Session action runs in Chat mode', async () => {
+  const ui = await mount(true)
+  expect(ui.selected()).toBe('chat')
+  window.dshEnterpriseChat.open.mockClear()
+  const handled = await ui.startSession()
+  expect(handled).toBe(true)
+  expect(window.dshEnterpriseChat.open).toHaveBeenCalledWith('new')
+  expect(ui.selected()).toBe('chat')
 })
 
 it('interleaves recent cloud and unassigned local rows while projects appear once', async () => {

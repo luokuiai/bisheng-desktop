@@ -266,6 +266,11 @@ describe('TanTan-AI (dtt-desktop-ui) client slot occupants', () => {
     const moduleLayoutStyle = appended.find(node => node.id === 'dtt-desktop-module-layout-style')
     expect(moduleLayoutStyle?.textContent).toContain('[data-dsh-sidebar-brand-identity] { display:none !important; }')
     expect(moduleLayoutStyle?.textContent).toContain('[data-dsh-preset-search]')
+    expect(moduleLayoutStyle?.textContent).toContain('--dsh-module-title: 1.25rem;')
+    expect(moduleLayoutStyle?.textContent).toContain('--dsh-module-gutter: 28px;')
+    expect(moduleLayoutStyle?.textContent).toContain('--plugin-page-top-inset: 9px;')
+    expect(moduleLayoutStyle?.textContent).toContain('padding-block-start: 9px;')
+    expect(moduleLayoutStyle?.textContent).toContain('h1.sk-title-v3')
     const resetIndex = moduleLayoutStyle?.textContent?.indexOf('body[data-dsh-desktop-ui="dsh"] [data-plugin-panel] > header[data-window-drag]') ?? -1
     const workContentIndex = moduleLayoutStyle?.textContent?.indexOf('body[data-dsh-desktop-ui="dsh"] .dshWorkContent') ?? -1
     expect(resetIndex).toBeGreaterThan(-1)
