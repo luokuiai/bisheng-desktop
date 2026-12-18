@@ -3,13 +3,13 @@ import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { readBundleZip } from './offline-bundle.js'
 
-const PROVIDER = 'bisheng-enterprise'
+const PROVIDER = 'enterprise'
 const hash = value => createHash('sha256').update(value).digest('hex')
 const identity = state => state.connected && state.connectionKey && state.base && state.tenant?.id != null && state.user?.id != null
   ? hash(JSON.stringify([state.base, String(state.tenant.id), String(state.user.id)])) : null
 // Keep invocation keys valid and isolated even when API names collide or are legacy labels.
 export const enterpriseSkillName = (account, id, name) => {
-  const identifier = `bisheng-${account.slice(0, 24)}-${id}`
+  const identifier = `${account.slice(0, 24)}-${id}`
   return typeof name === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) ? `${name}-${identifier}` : identifier
 }
 
@@ -43,7 +43,7 @@ export function createEnterpriseSkills({ state, request, resolveToolName, home =
           !/^[a-f0-9]{64}$/.test(row.content_hash) || typeof row.description !== 'string' || typeof row.display_name !== 'string') throw new Error('Invalid enterprise skill metadata.')
       ids.add(row.id)
       return { name: enterpriseSkillName(key, row.id, row.name), displayName: row.display_name || row.name, description: row.description || row.display_name,
-        invocation: { modelInvocable: true, userInvocable: true }, source: 'bisheng', provider: PROVIDER, rank: 500,
+        invocation: { modelInvocable: true, userInvocable: true }, source: 'enterprise', provider: PROVIDER, rank: 500,
         locator: { id: row.id, key, connectionKey: account.connectionKey, version: row.content_hash, originalName: row.name, displayName: row.display_name, uploaded: row.source === 'personal' } }
     })
     snapshot = { key, connectionKey: account.connectionKey, revision: started, rows: mapped }

@@ -2316,10 +2316,17 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       return result
     }
     const TOOL_REFERENCE_SOURCE = 'desktop-tool'
+    const WORK_TOOL_PREFIX = 'mcp__work__'
+    const LEGACY_WORK_TOOL_PREFIX = 'mcp__bisheng__'
     const validToolLabel = label => typeof label === 'string' && label.trim().length > 0 && !/[\u0000-\u001f\u007f]/u.test(label)
+    const canonicalWorkToolName = name => {
+      const prefix = name.startsWith(WORK_TOOL_PREFIX) ? WORK_TOOL_PREFIX : LEGACY_WORK_TOOL_PREFIX
+      const raw = name.slice(prefix.length)
+      return WORK_TOOL_PREFIX + (raw.startsWith('bisheng_tool_') ? `tool_${raw.slice('bisheng_tool_'.length)}` : raw)
+    }
     const decodeToolReference = ref => {
       const tool = JSON.parse(ref)
-      if (!tool || !/^mcp__bisheng__bisheng_tool_[1-9][0-9]*$/.test(tool.name) || !validToolLabel(tool.label) || typeof tool.connectionKey !== 'string' || !tool.connectionKey) throw new Error('Invalid tool reference.')
+      if (!tool || !/^mcp__(?:work__tool_|bisheng__bisheng_tool_)[1-9][0-9]*$/.test(tool.name) || !validToolLabel(tool.label) || typeof tool.connectionKey !== 'string' || !tool.connectionKey) throw new Error('Invalid tool reference.')
       return tool
     }
     const toolReferenceSource = {
@@ -2328,8 +2335,9 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         clipboardText: ref => `/${decodeToolReference(ref).label}`,
         serialize: async (ref, signal) => {
           const tool = decodeToolReference(ref)
-          await workToolRequest({ operation: 'validate', names: [tool.name], connectionKey: tool.connectionKey }, signal)
-          return ` [Selected tool: ${tool.name}; label: ${JSON.stringify(tool.label)}] `
+          const name = canonicalWorkToolName(tool.name)
+          await workToolRequest({ operation: 'validate', names: [name], connectionKey: tool.connectionKey }, signal)
+          return ` [Selected tool: ${name}; label: ${JSON.stringify(tool.label)}] `
         }
       }
     }
@@ -2338,7 +2346,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
     const workToolMessageRule = {
       id: TOOL_REFERENCE_SOURCE, order: 20,
       match(text, from) {
-        const pattern = /\[Selected tool: (mcp__bisheng__bisheng_tool_[1-9][0-9]*)(?:; label: ("(?:[^"\\\r\n]|\\.)*"))?\]/gu
+        const pattern = /\[Selected tool: (mcp__(?:work__tool_|bisheng__bisheng_tool_)[1-9][0-9]*)(?:; label: ("(?:[^"\\\r\n]|\\.)*"))?\]/gu
         pattern.lastIndex = from
         for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
           let label

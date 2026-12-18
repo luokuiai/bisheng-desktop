@@ -12,7 +12,7 @@ import { ApprovalService, setApprovalPolicy } from '@deepseek-ai/dsh-user-approv
 // @ts-expect-error Enterprise runtime plugin is authored as JavaScript.
 import { applyWorkCapabilities } from '../packages/dsh-desktop-enterprise/work-capabilities.js'
 
-const TOOL = 'mcp__bisheng__bisheng_tool_43'
+const TOOL = 'mcp__work__tool_43'
 
 /** Load the enterprise capability layer with one fake enterprise tool and no broker. */
 async function createHarness(sessionId: string) {

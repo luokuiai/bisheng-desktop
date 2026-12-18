@@ -1,7 +1,15 @@
 import { createMcpToolDefinition } from '@deepseek-ai/dsh-mcp-client'
 import { createWorkMcpSession, readMcpPages } from './work-mcp.js'
 
-const PREFIX = 'mcp__bisheng__'
+const PREFIX = 'mcp__work__'
+const LEGACY_PREFIX = 'mcp__bisheng__'
+const brandFreeToolName = name => {
+  if (typeof name !== 'string') return name
+  const raw = name.startsWith(PREFIX) ? name.slice(PREFIX.length)
+    : name.startsWith(LEGACY_PREFIX) ? name.slice(LEGACY_PREFIX.length) : name
+  return raw.startsWith('bisheng_tool_') ? `tool_${raw.slice('bisheng_tool_'.length)}` : raw
+}
+const canonicalClientToolName = name => `${PREFIX}${brandFreeToolName(name)}`
 /** Account-bound enterprise tools; no credential reaches Agent context. */
 export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
   let generation = 0, connectionKey, stopped = false, syncing, ready = false
@@ -51,16 +59,19 @@ export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
     if (signature === nextSignature) { ready = true; return }
     const names = new Set()
     const definitions = catalog.tools.map(tool => {
-      if (typeof tool.name !== 'string' || !tool.name.trim() || tool.name.length > 128 || names.has(tool.name)) throw new Error('Invalid enterprise tool name.')
-      names.add(tool.name)
+      const rawName = tool.name
+      if (typeof rawName !== 'string' || !rawName.trim() || rawName.length > 128) throw new Error('Invalid enterprise tool name.')
+      const name = brandFreeToolName(rawName)
+      if (!name.trim() || names.has(name)) throw new Error('Invalid enterprise tool name.')
+      names.add(name)
       return createMcpToolDefinition(ctx, {
-        name: PREFIX + tool.name, rawName: tool.name, description: [tool.title, tool.description].filter(value => typeof value === 'string' && value.trim()).filter((value, index, values) => values.indexOf(value) === index).join(' — ') || tool.name,
+        name: PREFIX + name, rawName, description: [tool.title, tool.description].filter(value => typeof value === 'string' && value.trim()).filter((value, index, values) => values.indexOf(value) === index).join(' — ') || PREFIX + name,
         inputSchema: tool.inputSchema,
         call: async (args, exec) => {
           if (!mainSession(exec)) throw new Error('An active main Work task is required.')
           await refreshState()
           if (generation !== epoch) throw new Error('Enterprise capability authorization expired.')
-          return rpc(key, exec.signal, client => client.callTool({ name: tool.name, arguments: args }, { signal: exec.signal, timeout: 65_000 }))
+          return rpc(key, exec.signal, client => client.callTool({ name: rawName, arguments: args }, { signal: exec.signal, timeout: 65_000 }))
         }
       })
     })
@@ -70,10 +81,10 @@ export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
     catch (error) { clear(); throw error }
     toolNames.clear()
     for (const tool of catalog.tools) {
-      const id = tool._meta?.['bisheng.tool_id']
-      if (Number.isSafeInteger(id) && id > 0) toolNames.set(id, PREFIX + tool.name)
+      const id = tool._meta?.['work.tool_id'] ?? tool._meta?.['bisheng.tool_id']
+      if (Number.isSafeInteger(id) && id > 0) toolNames.set(id, PREFIX + brandFreeToolName(tool.name))
     }
-    pickerTools = catalog.tools.map(tool => ({ name: PREFIX + tool.name, label: tool.title || tool.name, description: tool.description || '' }))
+    pickerTools = catalog.tools.map(tool => ({ name: PREFIX + brandFreeToolName(tool.name), label: tool.title || brandFreeToolName(tool.name), description: tool.description || '' }))
     connectionKey = key; signature = nextSignature; ready = true
   }
   const sync = ({ force = false } = {}) => {
@@ -150,7 +161,7 @@ export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
         if (!connectionKey) throw new Error('Connect your enterprise account in Settings.')
         if (body.operation === 'validate') {
           if (body.connectionKey !== connectionKey) throw new Error('Enterprise account changed. Select tools again.')
-          if (!Array.isArray(body.names) || body.names.length > 50 || body.names.some(name => typeof name !== 'string' || !pickerTools.some(tool => tool.name === name))) throw new Error('A selected tool is unavailable. Enable it in Tools & Skills or update your selection.')
+          if (!Array.isArray(body.names) || body.names.length > 50 || body.names.some(name => typeof name !== 'string' || !pickerTools.some(tool => tool.name === canonicalClientToolName(name)))) throw new Error('A selected tool is unavailable. Enable it in Tools & Skills or update your selection.')
           return Response.json({ ok: true }, { headers: { 'cache-control': 'no-store' } })
         }
         return Response.json({ tools: pickerTools, connectionKey }, { headers: { 'cache-control': 'no-store' } })

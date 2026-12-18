@@ -11,7 +11,7 @@ afterEach(() => {
 
 const options = {
   skills: { id: JSON.stringify({ name: 'review', label: 'Review', enterprise: true }), label: 'Review' },
-  tools: { id: JSON.stringify({ name: 'mcp__bisheng__search', label: 'Search', connectionKey: 'fixture' }), label: 'Search' }
+  tools: { id: JSON.stringify({ name: 'mcp__work__search', label: 'Search', connectionKey: 'fixture' }), label: 'Search' }
 }
 
 function setup({ phase = 'plain', occurrences = [], resolved = true } = {}) {

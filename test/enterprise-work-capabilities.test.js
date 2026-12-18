@@ -12,13 +12,13 @@ function bundle() {
   const digest = createHash('sha256')
   for (const file of files) digest.update(file.path).update('\0').update(createHash('sha256').update(file.data).digest()).update('\0')
   const version = digest.digest('hex')
-  return { name: 'bisheng-2-9-report', uri: `bisheng-skill://2/9/${version}`, version,
+  return { name: '2-9-report', uri: `skill://2/9/${version}`, version,
     content: 'Use the template.', tool_ids: [7], files: files.map(file => ({ path: file.path,
       data: file.data.toString('base64'), sha256: createHash('sha256').update(file.data).digest('hex') })) }
 }
 
 function fixture() {
-  const skill = bundle(), messages = [], catalog = { tools: [{ name: 'customer_query', title: 'Customer lookup', _meta: { 'bisheng.tool_id': 7 }, description: 'Search customers',
+  const skill = bundle(), messages = [], catalog = { tools: [{ name: 'customer_query', title: 'Customer lookup', _meta: { 'work.tool_id': 7 }, description: 'Search customers',
     inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } }] }
   let failure = false
   const request = vi.fn(async ({ message, connectionKey }) => {
@@ -53,7 +53,7 @@ it('synchronizes at startup and on demand without a periodic catalog request', a
     await vi.advanceTimersByTimeAsync(120_000)
     expect(count()).toBe(1)
     const catalog = await (await routes[0].fetch(new Request('http://localhost/api/enterprise.work-tools', { method: 'POST', body: JSON.stringify({ operation: 'catalog' }) }))).json()
-    expect(catalog.tools).toEqual([{ name: 'mcp__bisheng__customer_query', label: 'Customer lookup', description: 'Search customers' }])
+    expect(catalog.tools).toEqual([{ name: 'mcp__work__customer_query', label: 'Customer lookup', description: 'Search customers' }])
     expect(count()).toBe(1)
     await routes[0].fetch(new Request('http://localhost/api/enterprise.work-tools', { method: 'POST', body: JSON.stringify({ operation: 'refresh' }) }))
     expect(count()).toBe(2)
@@ -70,7 +70,7 @@ it('keeps conversation preparation available on catalog failure but rejects stal
   const api = applyWorkCapabilities(ctx, { request: (...args) => failing ? Promise.reject(new Error('network unavailable')) : f.request(...args),
     state: () => ({ connected: true, connectionKey: 'account-a' }), refreshState: async () => {} })
   await api.sync()
-  const tool = registered.get('mcp__bisheng__customer_query')
+  const tool = registered.get('mcp__work__customer_query')
   failing = true
   await expect(events.get('system-prompt/prepare')({ agent: { session } })).resolves.toBeUndefined()
   expect(registered.size).toBe(0)
@@ -108,6 +108,41 @@ it.each(['', '   ', 'a'.repeat(129), 'duplicate'])('rejects invalid or duplicate
   expect(register).not.toHaveBeenCalled()
 })
 
+it('reads legacy branded catalog names and metadata while exposing brand-free tools', async () => {
+  const f = fixture(), tools = new Map(), routes = []
+  const session = { id: 'main', header: { delegationDepth: 0 } }
+  f.catalog.tools[0] = { ...f.catalog.tools[0], name: 'bisheng_tool_7', _meta: { 'bisheng.tool_id': 7 } }
+  const ctx = { connection: { fetch: { register: route => routes.push(route) } }, logger: { warn: vi.fn() }, sessions: { get: () => session },
+    tools: { register: tool => { tools.set(tool.name, tool); return () => tools.delete(tool.name) }, guard: vi.fn() },
+    on: vi.fn(), effect: fn => cleanups.push(fn()) }
+  const api = applyWorkCapabilities(ctx, { request: f.request, state: () => ({ connected: true, connectionKey: 'account-a' }), refreshState: async () => {} })
+  await api.sync()
+  expect(tools.has('mcp__work__tool_7')).toBe(true)
+  expect(await api.resolveToolName(7)).toBe('mcp__work__tool_7')
+  const send = body => routes[0].fetch(new Request('http://localhost/api/enterprise.work-tools', { method: 'POST', body: JSON.stringify(body) }))
+  expect((await (await send({ operation: 'catalog' })).json()).tools).toEqual([{ name: 'mcp__work__tool_7', label: 'Customer lookup', description: 'Search customers' }])
+  expect((await send({ operation: 'validate', connectionKey: 'account-a', names: ['mcp__bisheng__bisheng_tool_7'] })).status).toBe(200)
+  const tool = tools.get('mcp__work__tool_7')
+  await tool.execute({ query: 'customer' }, { name: tool.name, agent: { session }, signal: new AbortController().signal })
+  expect(f.messages.find(row => row.method === 'tools/call').params.name).toBe('bisheng_tool_7')
+})
+
+it('calls brand-free tool names from an updated backend unchanged', async () => {
+  const f = fixture(), tools = new Map()
+  const session = { id: 'main', header: { delegationDepth: 0 } }
+  f.catalog.tools[0] = { ...f.catalog.tools[0], name: 'tool_7' }
+  const ctx = { connection: { fetch: { register: vi.fn() } }, logger: { warn: vi.fn() }, sessions: { get: () => session },
+    tools: { register: tool => { tools.set(tool.name, tool); return () => tools.delete(tool.name) }, guard: vi.fn() },
+    on: vi.fn(), effect: fn => cleanups.push(fn()) }
+  const api = applyWorkCapabilities(ctx, { request: f.request, state: () => ({ connected: true, connectionKey: 'account-a' }), refreshState: async () => {} })
+  await api.sync()
+  const tool = tools.get('mcp__work__tool_7')
+  expect(tool).toBeTruthy()
+  expect(await api.resolveToolName(7)).toBe('mcp__work__tool_7')
+  await tool.execute({ query: 'customer' }, { name: tool.name, agent: { session }, signal: new AbortController().signal })
+  expect(f.messages.find(row => row.method === 'tools/call').params.name).toBe('tool_7')
+})
+
 it('accepts provider-defined MCP names using the MCP naming charset', async () => {
   const f = fixture(), tools = new Map()
   f.catalog.tools[0].name = 'weather.lookup-v2'
@@ -116,7 +151,7 @@ it('accepts provider-defined MCP names using the MCP naming charset', async () =
     on: vi.fn(), effect: fn => cleanups.push(fn()) }
   const api = applyWorkCapabilities(ctx, { request: f.request, state: () => ({ connected: true, connectionKey: 'account-a' }), refreshState: async () => {} })
   await api.sync()
-  expect(tools.has('mcp__bisheng__weather.lookup-v2')).toBe(true)
+  expect(tools.has('mcp__work__weather.lookup-v2')).toBe(true)
 })
 
 it('negotiates the real SDK protocol and follows all catalog pages', async () => {
@@ -142,8 +177,8 @@ it('registers native tools, isolates children, preserves permission decisions an
   }
   const api = applyWorkCapabilities(ctx, { request: f.request, state: () => account, refreshState: async () => {} })
   await api.sync()
-  const tool = tools.get('mcp__bisheng__customer_query')
-  expect(await api.resolveToolName(7)).toBe('mcp__bisheng__customer_query')
+  const tool = tools.get('mcp__work__customer_query')
+  expect(await api.resolveToolName(7)).toBe('mcp__work__customer_query')
   expect(await api.resolveToolName(8)).toBeUndefined()
   expect(tool.description).toContain('Customer lookup')
   const exec = { name: tool.name, agent: { session }, signal: new AbortController().signal }
@@ -179,7 +214,7 @@ it('serves fresh picker entries and rejects disabled tools and old-account draft
   const send = body => route.fetch(new Request('http://localhost/api/enterprise.work-tools', { method: 'POST', body: JSON.stringify(body) }))
   const catalog = await (await send({ operation: 'catalog' })).json()
   expect(catalog.connectionKey).toBe('account-a')
-  expect(catalog.tools).toEqual([{ name: 'mcp__bisheng__customer_query', label: 'Customer lookup', description: 'Search customers' }])
+  expect(catalog.tools).toEqual([{ name: 'mcp__work__customer_query', label: 'Customer lookup', description: 'Search customers' }])
   const selection = { operation: 'validate', connectionKey: 'account-a', names: [catalog.tools[0].name] }
   expect((await send(selection)).status).toBe(200)
   expect((await send({ ...selection, connectionKey: 'old-account' })).status).toBe(400)
