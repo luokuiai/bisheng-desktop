@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { session, shell, webFrameMain, WebContentsView, type BrowserWindow, type Rectangle, type Session } from 'electron'
 import type { EnterpriseHostedAppState, EnterprisePalette } from './shared/enterprise-chat-view'
 import { FRAME_DARK_CSS, MODULE_THEME_CSS, hostedAppThemeScript, moduleThemeScript } from './chat-module-theme'
+import { READER_FRAME_LAYOUT_CSS } from './chat-layout'
 import { enterpriseChatPathname } from './shared/enterprise-chat-path'
 import type { EnterpriseWebSession } from './web-session'
 
@@ -44,7 +45,46 @@ interface OpenApplication {
   timer?: NodeJS.Timeout
   focused?: boolean
   theme?: string
+  contentInset?: number
+  measuredWidth?: number
+  measuringWidth?: number
+  measureRevision?: number
 }
+
+/**
+ * Hosted applications own their layout, so their content column is measured
+ * instead of assuming one global max-width. This only reads the centered
+ * top-level max-width wrapper, matching both the 1000px template and wider
+ * custom app shells such as the 1180px leadership app.
+ */
+const HOSTED_CONTENT_INSET_SCRIPT = `(async () => {
+  /* dsh-hosted-content-inset */
+  const read = () => {
+    const width = window.innerWidth
+    const candidates = []
+    for (const element of document.querySelectorAll('body *')) {
+      const style = getComputedStyle(element)
+      if (style.display === 'none' || style.visibility === 'hidden') continue
+      const maxWidth = parseFloat(style.maxWidth)
+      if (!Number.isFinite(maxWidth) || maxWidth < width * 0.35) continue
+      const rect = element.getBoundingClientRect()
+      if (rect.width < width * 0.35 || rect.height <= 0) continue
+      if (Math.abs(rect.left + rect.width / 2 - width / 2) > 2.5) continue
+      const inset = Math.round(rect.left + (parseFloat(style.paddingLeft) || 0))
+      if (inset < 0 || inset > width / 2) continue
+      candidates.push({ inset, width: rect.width, top: rect.top })
+    }
+    const best = candidates.filter(item => item.top <= 120).sort((a, b) => b.width - a.width)[0] ??
+      candidates.sort((a, b) => b.width - a.width)[0]
+    return best ? best.inset : null
+  }
+  let inset = read()
+  for (let attempt = 0; attempt < 30 && inset === null; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 100))
+    inset = read()
+  }
+  return inset
+})()`
 
 /**
  * Applications open through their `/apps/<slug>` proxy. Knowledge files open the platform's
@@ -59,8 +99,9 @@ export function hostedApplication(origin: string, source: string, destination: s
   const toPath = enterpriseChatPathname(to.pathname, basePath)
   if (from.origin !== origin || !/^\/workspace(?:\/|$)/u.test(fromPath)) return
   if (to.origin !== origin || to.username || to.password || to.hash) return
-  if (!to.search && /^\/workspace\/(?:apps|square)(?:\/|$)/u.test(fromPath)) {
-    const slug = /^\/apps\/([a-z0-9][a-z0-9-]{0,95})\/?$/u.exec(toPath)?.[1]
+  const route = (pathname: string): string => pathname.replace(/^\/workspace(?=\/|$)/u, '') || '/'
+  if (!to.search && /^\/(?:apps|square)(?:\/|$)/u.test(route(fromPath))) {
+    const slug = /^\/apps\/([a-z0-9][a-z0-9-]{0,95})\/?$/u.exec(route(toPath))?.[1]
     if (slug) return { kind: 'app', slug, origin, path: `${prefix}/apps/${slug}`, query: '' }
   }
   const fileId = /^\/workspace\/knowledge\/file\/([A-Za-z0-9_-]{1,128})\/?$/u.exec(toPath)?.[1]
@@ -118,7 +159,12 @@ export class HostedAppView {
   ) {}
 
   snapshot(): EnterpriseHostedAppState | undefined {
-    return this.active && { kind: this.active.target.kind, slug: this.active.target.slug, phase: this.active.phase }
+    return this.active && {
+      kind: this.active.target.kind,
+      slug: this.active.target.slug,
+      phase: this.active.phase,
+      ...(this.active.contentInset === undefined ? {} : { contentInset: this.active.contentInset })
+    }
   }
 
   visibleView(): WebContentsView | undefined {
@@ -209,6 +255,11 @@ export class HostedAppView {
     // re-delivered on every completed load and theme changes still reuse the guard.
     contents.on('did-finish-load', () => {
       if (this.active !== active || active.view !== view) return
+      active.measuredWidth = undefined
+      active.measuringWidth = undefined
+      active.measureRevision = (active.measureRevision ?? 0) + 1
+      if (active.phase === 'ready') this.measureContent(active)
+      void contents.insertCSS(READER_FRAME_LAYOUT_CSS).catch(() => this.note('[enterprise-app] reader_layout_failed'))
       // A new document starts without the host dataset, and `present()` may have
       // stamped the summary while it was still loading, so an application always
       // receives the current theme once per finished load instead of using the cache.
@@ -245,6 +296,7 @@ export class HostedAppView {
       clearTimeout(active.timer)
       active.phase = 'ready'
       this.changed()
+      this.measureContent(active)
     }).catch(() => this.fail(active, 'load'))
   }
 
@@ -259,6 +311,33 @@ export class HostedAppView {
       active.focused = true
       active.view.webContents.focus()
     }
+    if (active.phase === 'ready' && bounds && bounds.width > 0) this.measureContent(active)
+  }
+
+  private measureContent(active: OpenApplication): void {
+    const view = active.view
+    const contents = view?.webContents
+    if (!view || !contents || contents.isDestroyed() || active.phase !== 'ready') return
+    const width = Math.round(view.getBounds()?.width ?? 0)
+    if (!width || active.measuredWidth === width || active.measuringWidth === width) return
+    active.measuringWidth = width
+    const revision = (active.measureRevision ?? 0) + 1
+    active.measureRevision = revision
+    void contents.executeJavaScript(HOSTED_CONTENT_INSET_SCRIPT).then(value => {
+      if (this.active !== active || active.view !== view || active.measureRevision !== revision) return
+      active.measuringWidth = undefined
+      if (typeof value !== 'number' || !Number.isFinite(value)) return
+      const inset = Math.round(value)
+      if (inset < 0 || inset > 2000) return
+      active.measuredWidth = width
+      if (active.contentInset === inset) return
+      active.contentInset = inset
+      this.changed()
+    }).catch(() => {
+      if (this.active !== active || active.measureRevision !== revision) return
+      active.measuringWidth = undefined
+      this.note('[enterprise-app] content_inset_failed')
+    })
   }
 
   async retry(refresh: () => Promise<boolean>): Promise<void> {

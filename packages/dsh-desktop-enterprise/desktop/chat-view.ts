@@ -15,7 +15,7 @@ import { EnterpriseSettingsView } from './settings-view'
 import { SettingsBackdrop } from '../../dtt-desktop-enterprise/desktop/settings-backdrop'
 import { EnterpriseRailTooltip, intersectsHint } from '../../dtt-desktop-enterprise/desktop/rail-hint'
 import { chatLocaleScript } from './chat-locale'
-import { chatLayoutCss } from './chat-layout'
+import { FULLSCREEN_MODULE_CAPTION_CSS, chatLayoutCss } from './chat-layout'
 import { closeTransientOverlaysScript } from '../../dtt-desktop-enterprise/desktop/dismiss-overlays'
 import { animateEnterpriseContent } from '../../dtt-desktop-enterprise/desktop/workspace-content-arrival'
 import workspaceContentMotion from '../../dtt-desktop-ui/workspace/static/workspace-content-motion.css?raw'
@@ -202,6 +202,9 @@ export class EnterpriseChatView {
   private deliveredLocale?: string
   private navigatingMainFrame = false
   private landingTextMotionRevision = 0
+  private deliveredFullscreen = false
+  private fullscreenRevision = 0
+  private fullscreenCssKey?: string
 
   private webCredential?: EnterpriseWebSession
   private readonly hostedApp!: HostedAppView
@@ -825,12 +828,44 @@ export class EnterpriseChatView {
     if (nextWidth !== bounds.width || nextHeight !== bounds.height) view.setBounds({ ...bounds, width: nextWidth, height: nextHeight })
   }
 
+  /** macOS fullscreen removes the traffic-light row, so module titles use the 32px shell bar. */
+  private syncFullscreen(): void {
+    if (process.platform !== 'darwin' || !this.view || !this.owner || this.owner.isDestroyed() || this.state.phase !== 'ready') return
+    const fullscreen = this.owner.isFullScreen?.() === true
+    if (this.deliveredFullscreen === fullscreen) return
+    this.deliveredFullscreen = fullscreen
+    const view = this.view
+    const contents = view.webContents
+    const revision = ++this.fullscreenRevision
+    if (contents.isDestroyed()) { this.deliveredFullscreen = false; return }
+    if (fullscreen) {
+      const generation = this.generation
+      void contents.insertCSS(FULLSCREEN_MODULE_CAPTION_CSS).then(key => {
+        if (generation === this.generation && this.view === view && this.deliveredFullscreen && revision === this.fullscreenRevision) {
+          this.fullscreenCssKey = key
+          return
+        }
+        if (!contents.isDestroyed()) void contents.removeInsertedCSS(key).catch(() => {})
+      }).catch(() => {
+        if (generation === this.generation && this.view === view && revision === this.fullscreenRevision) this.deliveredFullscreen = false
+        this.note('[enterprise-chat] fullscreen_style_failed')
+      })
+      return
+    }
+    if (this.fullscreenCssKey) {
+      const key = this.fullscreenCssKey
+      this.fullscreenCssKey = undefined
+      void contents.removeInsertedCSS(key).catch(() => {})
+    }
+  }
+
   private layout(measureHiddenLanding = false): void {
     if (!this.view || !this.owner || this.owner.isDestroyed() || !this.presentation) return
     // A WebContentsView has independent Chromium zoom. Resize alone only changes
     // its native bounds, leaving remote text and controls at their original size.
     const zoom = this.owner.webContents.getZoomFactor()
     if (this.view.webContents.getZoomFactor() !== zoom) this.view.webContents.setZoomFactor(zoom)
+    this.syncFullscreen()
     const { bounds, visible, theme } = this.presentation
     const { hostedAppBounds, backdrop, settings, railHint } = this.presentation
     const pathname = this.pageURL(this.view.webContents.getURL() || 'about:blank').pathname
@@ -1220,6 +1255,9 @@ export class EnterpriseChatView {
         view.webContents.on('did-finish-load', () => {
           if (generation !== this.generation || this.view !== view) return
           this.navigatingMainFrame = false
+          this.deliveredFullscreen = false
+          this.fullscreenCssKey = undefined
+          this.fullscreenRevision += 1
           if (this.pageURL(view.webContents.getURL()).pathname.match(/^\/workspace(?:\/|$)/u) !== null) {
             // Host-owned module styles live in this document until the next full load replaces it.
             void view.webContents.insertCSS(`${MODULE_THEME_CSS}\n${chatLayoutCss(process.platform, credential.base)}`).catch(() => this.note('[enterprise-chat] module_style_failed'))
@@ -1446,6 +1484,9 @@ export class EnterpriseChatView {
     this.deliveredNavigationToggle = undefined
     this.deliveredThemeScript = undefined
     this.deliveredLocale = undefined
+    this.deliveredFullscreen = false
+    this.fullscreenCssKey = undefined
+    this.fullscreenRevision += 1
     this.navigatingMainFrame = false
     this.dialogViewport = undefined
     this.preparingLanding = undefined

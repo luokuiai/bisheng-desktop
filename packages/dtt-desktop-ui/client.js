@@ -1255,8 +1255,10 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       }
       const file = app.kind === 'knowledge-file'
       const backLabel = file || /^\/knowledge\/space(?:\/|$)/u.test(sourcePath ?? '') ? 'hostedFileBack' : /^\/(?:square|apps\/explore)(?:\/|$)/u.test(sourcePath ?? '') ? 'hostedAppBackToSquare' : 'hostedAppBack'
+      const headerStyle = typeof app.contentInset === 'number' && Number.isFinite(app.contentInset)
+        ? { '--dsh-hosted-content-inset': `${app.contentInset}px` } : undefined
       return React.createElement(React.Fragment, null,
-        React.createElement('header', { className: 'dshHostedAppHeader' },
+        React.createElement('header', { className: 'dshHostedAppHeader', style: headerStyle },
           React.createElement('button', { className: 'dshHostedAppBack', type: 'button', disabled: command === 'pending', onClick: () => { void run(() => window.dshEnterpriseChat.closeHostedApp()) } },
             React.createElement(IconChevronLeftOutlineRegular, { size: 16, 'aria-hidden': true }),
             React.createElement('span', null, t(backLabel))),
@@ -1497,14 +1499,19 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             ? Math.max(contentLeft, chrome.right) : contentLeft
           // The native enterprise view paints above HTML, so start it below the host's mode switch.
           const pickerBottom = nativeChat && modePicker.current ? modePicker.current.getBoundingClientRect().bottom : rect.y
-          const y = Math.max(rect.y, pickerBottom)
+          const remotePage = mode === 'chat' && Boolean(state.remotePageId)
+          const macWindowed = document.documentElement.dataset.platform === 'darwin' &&
+            document.documentElement.dataset.fullscreen !== 'true'
+          // Remote enterprise pages own their title and back rows. Let those
+          // rows occupy the native caption band on macOS so they align with
+          // the shell collapse control instead of starting below it.
+          const y = remotePage && macWindowed ? 0 : Math.max(rect.y, pickerBottom)
           const height = Math.max(0, rect.height - (y - rect.y))
           const modalPresent = surfaceOpen || Boolean(document.querySelector('[data-dsh-settings-overlay], .dshApprovalsDialog, .dshAccountDialog'))
           const remote = modalPresent && state.settingsProtocolVersion === 1 && settingsSurface
           const safeModePageOpen = document.documentElement.hasAttribute('data-dsh-safe-mode-page')
           const hostOverlayOpen = overlays.isModalOpen(remote?.element) || appRoot?.inert || document.documentElement.hasAttribute('data-dsh-about-open')
           const workspaceCard = inChatWorkspace && nativeChat && !remote
-          const remotePage = mode === 'chat' && Boolean(state.remotePageId)
           const palette = hostPalette(workspaceCard || (remotePage && !remote))
           const card = workspaceCard ? panel.current : modes
           const cardStyle = card && typeof getComputedStyle === 'function' ? getComputedStyle(card) : undefined
@@ -2252,13 +2259,13 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           .dshChatSignInActions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
           .dshChatStatus{margin:auto;text-align:center;font-size:14px;color:var(--dsw-alias-label-secondary)}
           .dshChatStatus button{font:inherit;color:inherit;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:8px 16px;cursor:pointer}
-          .dshHostedAppHeader{display:flex;align-items:center;flex-wrap:wrap;gap:12px;min-block-size:var(--dsh-workspace-bar);box-sizing:border-box;padding:8px 16px;padding-inline-start:calc(16px + var(--dsh-hosted-start-offset, 0px));border-bottom:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);-webkit-app-region:drag}
+          .dshHostedAppHeader{display:flex;align-items:center;flex-wrap:wrap;gap:12px;min-block-size:var(--dsh-workspace-bar);box-sizing:border-box;padding:0 max(16px, calc(var(--dsh-hosted-start-offset, 0px) + var(--dsh-hosted-content-inset, calc((100% - 1000px) / 2 + 24px))));padding-inline-start:max(16px, calc(var(--dsh-hosted-start-offset, 0px) + var(--dsh-hosted-content-inset, calc((100% - 1000px) / 2 + 24px))), calc(16px + var(--dsh-hosted-start-offset, 0px)));border-bottom:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);-webkit-app-region:drag}
           .dshHostedAppHeader > *{-webkit-app-region:no-drag}
-          .dshHostedAppBack{display:inline-flex;align-items:center;gap:4px;padding:4px 0;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:bold;font-size:var(--dsh-module-title);cursor:pointer}
+          .dshHostedAppBack{display:inline-flex;align-items:center;gap:4px;padding:4px 0;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:bold;font-size:1.125rem;line-height:24px;cursor:pointer}
           .dshHostedAppBack:hover{color:var(--dsw-alias-label-primary)}
           .dshHostedAppBack:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:3px;border-radius:4px}
           .dshHostedAppBack:disabled{cursor:default;opacity:.6}
-          html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-nav-density=compact] .dshHostedAppHeader{padding-inline-start:calc(var(--dsh-workspace-compact-nav-width) - 28px)}
+          html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-nav-density=compact] .dshHostedAppHeader{padding-inline-start:max(calc(var(--dsh-workspace-compact-nav-width) - 28px), calc(var(--dsh-hosted-start-offset, 0px) + var(--dsh-hosted-content-inset, calc((100% - 1000px) / 2 + 24px))), calc(16px + var(--dsh-hosted-start-offset, 0px)))}
         `
         document.head.appendChild(style)
         return () => style.remove()
@@ -4390,13 +4397,13 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           body[data-dsh-desktop-ui="dsh"] [data-plugin-panel] > header[data-window-drag] {
             padding-top: 0;
           }
-          body[data-dsh-desktop-ui="dsh"] .dshWorkContent :is([data-plugin-panel], [data-testid="task-manager-page"] .t-XoWW_pageContent) {
+          body[data-dsh-desktop-ui="dsh"] .dshWorkContent [data-plugin-panel] {
             max-inline-size: none;
             padding-inline: var(--dsh-module-gutter);
           }
           /* Match the schedule page's compact title inset on the plugins and board pages. */
           body[data-dsh-desktop-ui="dsh"] .dshWorkContent .X_2TxG_page {
-            --plugin-page-top-inset: 9px;
+            --plugin-page-top-inset: calc((var(--dsh-workspace-bar, 50px) - 32px) / 2);
           }
           body[data-dsh-desktop-ui="dsh"] .dshWorkContent .sk-page[data-super-kanban="page"] {
             padding-block-start: 9px;
@@ -4405,6 +4412,56 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           body[data-dsh-desktop-ui="dsh"] [data-plugin-panel] > * { max-inline-size: none; }
           body[data-dsh-desktop-ui="dsh"] .dshWorkContent :is([data-plugin-panel] > header[data-window-drag], [data-testid="task-manager-page"] .t-XoWW_pageHeading, .dshWbMarketHeader) {
             padding-block-start: var(--dsh-module-top);
+          }
+          /* Plugin headers share the centered 960px column with the content
+             below, and keep their top rows fixed while the body scrolls. */
+          body[data-dsh-desktop-ui="dsh"] .dshWorkContent .X_2TxG_detail > [data-plugin-detail-top],
+          body[data-dsh-desktop-ui="dsh"] .dshWorkContent .X_2TxG_moreHead {
+            box-sizing: border-box;
+            position: sticky;
+            inset-block-start: 0;
+            z-index: 20;
+            background: var(--dsw-alias-bg-base, #ffffff);
+          }
+          body[data-dsh-desktop-ui="dsh"] .dshWorkContent .X_2TxG_detail > [data-plugin-detail-top] > .X_2TxG_crumb {
+            align-self: flex-start;
+          }
+          /* The plugin manager measures its scroll-linked header parts from a
+             resting clone, so the caption-row inset, title line height and the
+             compact-navigation clearing inset must all be part of that layout. */
+          @media (max-width: 1127px) {
+            html[data-platform="darwin"]:not([data-fullscreen="true"]) body[data-dsh-desktop-ui="dsh"][data-dsh-workspace-scene="workspace"][data-dsh-workspace-nav-density="compact"] .dshWorkContent .X_2TxG_pageHeading {
+              margin-inline-start: 16px;
+            }
+            html[data-platform="darwin"]:not([data-fullscreen="true"]) body[data-dsh-desktop-ui="dsh"][data-dsh-workspace-scene="workspace"][data-dsh-workspace-nav-density="compact"] .dshWorkContent .X_2TxG_pageTabs {
+              padding-inline-start: 16px;
+            }
+          }
+          body[data-dsh-desktop-ui="dsh"] .dshWorkContent .X_2TxG_pageTitle {
+            margin-block: 0;
+            font-size: var(--dsh-module-title);
+            font-weight: 600;
+          }
+          html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"][data-dsh-workspace-scene="workspace"] .dshWorkContent .X_2TxG_pageTitle {
+            line-height: 32px !important;
+            margin-block: 0 !important;
+          }
+          html[data-platform="darwin"]:not([data-fullscreen="true"]) body[data-dsh-desktop-ui="dsh"] .dshWorkContent :is(
+            [data-plugin-panel] > header[data-window-drag],
+            [data-testid="task-manager-page"] .t-XoWW_pageHeading,
+            .dshWbMarketHeader,
+            .cwl-conversation-header,
+            .dig-studio-crumb,
+            .bt-head,
+            .sk-workspace-layout main header > div:has(h1)
+          ) {
+            min-block-size: var(--dsh-workspace-bar);
+            padding-block: 0;
+            align-items: center;
+            position: sticky;
+            inset-block-start: 0;
+            z-index: 20;
+            background: var(--dsw-alias-bg-layer-1);
           }
           body[data-dsh-desktop-ui="dsh"] .dshWorkContent :is(
             [data-plugin-panel] > header[data-window-drag],
@@ -4427,9 +4484,13 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           body[data-dsh-desktop-ui="dsh"] .dshWorkContent :is(.dshWbMarketHeader, .workspace-template > header, .dig-head) {
             padding-inline: var(--dsh-module-gutter);
           }
-          body[data-dsh-desktop-ui="dsh"] .dshWorkContent [data-testid="task-manager-page"] .t-XoWW_pageHeading {
+          body[data-dsh-desktop-ui="dsh"] .dshWorkContent [data-testid="task-manager-page"] .t-XoWW_pageHeading h1 {
+            line-height: 28px !important;
+          }
+          html[data-platform="darwin"]:not([data-fullscreen="true"]) body[data-dsh-desktop-ui="dsh"] .dshWorkContent [data-testid="task-manager-page"] .t-XoWW_pageHeading {
             box-sizing: border-box;
-            min-block-size: 44px;
+            min-block-size: var(--dsh-workspace-bar);
+            padding-block: 0 !important;
           }
           /* Windows keeps the page title directly under the caption bar. */
           body[data-dsh-desktop-ui="dsh"] .dshWorkContent .t-XoWW_pageHeading {
