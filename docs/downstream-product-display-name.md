@@ -1,6 +1,6 @@
 # 企业产品显示名称
 
-桌面沿用已同步的 upstream #954：应用身份解析 `dshDesktopIdentity.productName`，由 `app.getName()` 生成正式名称 `BISHENG` 或开发名称 `BISHENG Dev`。主进程通过 `--dsh-product-name` 参数传给 preload，通过 `__DSH_PRODUCT_NAME__` 传给客户端插件，通过 `DSH_DESKTOP_PRODUCT_NAME` 传给 Host 插件。
+桌面沿用已同步的 upstream #954：应用身份解析 `dshDesktopIdentity.productName`。上游默认实现会在开发构建追加 `Dev` 后缀；DTT 通过 `build/bisheng-product.ts` 将壳入口的 `./product-identity` 指向 `packages/dtt-desktop-enterprise/desktop/product-identity.ts`，使 `app.getName()` 在所有构建中统一返回 `TanTan-AI`，开发 Profile 仍通过独立 `userData` 目录隔离。主进程通过 `--dsh-product-name` 参数传给 preload，通过 `__DSH_PRODUCT_NAME__` 传给客户端插件，通过 `DSH_DESKTOP_PRODUCT_NAME` 传给 Host 插件。
 
 企业设置版本标签、登录回调成功页、授权设备名称和市场兼容提示消费同一身份。手机页面已由 runtime 将 `app.getName()` 传给 mobile extension。独立 Web 无 Electron preload 时保留企业默认 `BISHENG`，服务端可显式设置 `DSH_DESKTOP_PRODUCT_NAME`；市场缺少桌面授权能力时使用“桌面客户端”提示，避免把 Web 用户引导回同一 Web 页面。动态名称进入 HTML 时必须转义。
 

@@ -18,7 +18,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it.each(['TanTan-AI', 'TanTan-AI Dev'])('renders %s with the authoritative logo across built dialog surfaces', async productName => {
+it.each(['TanTan-AI', 'Example Desktop'])('renders %s with the authoritative logo across built dialog surfaces', async productName => {
   const config = await loadConfigFromFile({ command: 'build', mode: 'production' }, 'electron.vite.config.ts')
   const bundle = await build({
     configFile: false, logLevel: 'silent', resolve: config.config.preload.resolve,

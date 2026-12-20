@@ -25,7 +25,7 @@ npm run dev
 
 Development builds use the separate application name `DSH Desktop Dev` and the separate user-data directory `dsh-desktop-dev`, so they do not reuse production DSH Desktop data. Multiple development worktrees still share that development profile by default; avoid running them at the same time when testing profile, plugin, migration, or recovery changes.
 
-All installers, including `package:dev:*`, `package:test:*` and branch CI builds, use the application name `TanTan-AI`, application ID `com.tantanai.eai`, login protocol `tantanai://login`, and `tantanai` in the OS application-data directory. Installers share the release installation identity and Profile. Packaged development and test builds enable online updates through the enterprise address; unpackaged `npm run dev` remains unsupported for online updates and uses `tantanai-dev://login` with the isolated `tantanai-dev` data directory.
+All installers, including `package:dev:*`, `package:test:*` and branch CI builds, use the application name `TanTan-AI` without a `Dev` suffix, application ID `com.tantanai.eai`, login protocol `tantanai://login`, and `tantanai` in the OS application-data directory. Installers share the release installation identity and Profile. Packaged development and test builds enable online updates through the enterprise address; unpackaged `npm run dev` also displays `TanTan-AI` but remains unsupported for online updates and uses `tantanai-dev://login` with the isolated `tantanai-dev` data directory.
 
 To run another worktree concurrently, set `BISHENG_DEV_USER_DATA` to a distinct profile path and use `BISHENG_DEV_PORT_OFFSET` to select a free port pair. For example, on macOS:
 

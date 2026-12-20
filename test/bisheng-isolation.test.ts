@@ -20,7 +20,6 @@ describe('TanTan-AI installation identity', () => {
       'utf8'
     )
 
-    expect(workflow).toContain('SMOKE_USERDATA:')
-    expect(workflow).toContain("'tantanai'")
+    expect(workflow).toContain('SMOKE_USERDATA: tantanai')
   })
 })

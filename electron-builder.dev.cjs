@@ -6,30 +6,18 @@ const prefix = desktopArtifactPrefix(process.env.DESKTOP_ARTIFACT_PREFIX ?? 'tan
 
 module.exports = {
   ...build,
-  appId: 'com.tantanai.eai.dev',
-  productName: 'TanTan-AI Dev',
-  protocols: [{ name: 'TanTan-AI Dev Enterprise Login', schemes: ['tantanai-dev'] }],
   directories: {
-    ...packageJson.build.directories,
+    ...build.directories,
     output: 'dist-dev'
   },
   extraMetadata: {
     ...build.extraMetadata,
     dshDesktopUpdatesEnabled: true,
-    dshDesktopUpdateSource: 'enterprise',
-    name: 'tantan-ai-dev',
-    productName: 'TanTan-AI Dev',
-    dshDesktopChannel: 'development'
+    dshDesktopUpdateSource: 'enterprise'
   },
   artifactName: prefix + '-${os}-${arch}.${ext}',
-  linux: {
-    ...packageJson.build.linux,
-    executableName: 'tantan-ai-dev',
-    artifactName: 'tantan-ai-dev-linux-${arch}-${version}.${ext}'
-  },
-  deb: { ...packageJson.build.deb, packageName: 'tantan-ai-dev' },
   nsis: {
-    ...packageJson.build.nsis,
+    ...build.nsis,
     artifactName: prefix + '-windows-${arch}-setup.${ext}'
   },
   win: { ...build.win, ...getWindowsSigningConfig() },
