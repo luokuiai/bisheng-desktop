@@ -12,6 +12,7 @@ import { ensureSafeModeProfile, SAFE_MODE_PROFILE } from '../../src/main/recover
 import { SAFE_MODE_RENDERER_FLAG } from '../../src/main/shell/mobile-pairing'
 import { savedDesktopLocaleValue } from '../../src/main/shell/desktop-locale-preference'
 import { installDesktopShortcuts } from '../../src/main/shell/keyboard'
+import { refreshDesktopBoot } from '../../packages/dtt-desktop-enterprise/desktop/boot-refresh'
 
 const root = process.env.DSH_AUTH_UI_ROOT
 const temporary = process.env.DSH_AUTH_UI_TEMP
@@ -42,11 +43,16 @@ ipcMain.handle('desktop-titlebar:set-theme', () => undefined)
 ipcMain.handle(DESKTOP_IPC.mobileStatus, () => ({ connected: false }))
 ipcMain.handle(DESKTOP_IPC.repairDraftGet, () => ({}))
 const shortcuts = installDesktopShortcuts(() => window, app.getPath('userData'), process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux', () => undefined)
-ipcMain.handle(DESKTOP_IPC.boot, event => {
+ipcMain.handle(DESKTOP_IPC.boot, async event => {
   assertDesktopSender(event, ['app'])
   assert.equal(event.sender.id, window?.webContents.id)
   assert.equal(event.senderFrame, event.sender.mainFrame)
-  return boot.readBoot()
+  const payload = await boot.readBoot()
+  const ready = boot.ready
+  if (ready === undefined || new URL(ready.url).origin !== payload.streamBaseUrl) {
+    throw new Error('Desktop Host is unavailable')
+  }
+  return refreshDesktopBoot(payload, { url: ready.url, cookie: ready.cookie })
 })
 ipcMain.handle(DESKTOP_IPC.bootFailed, (event, message: unknown) => {
   assertDesktopSender(event, ['app'])
