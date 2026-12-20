@@ -30,6 +30,8 @@ import {
 import { defaultWebHome, type WebHomePreview } from '../profile/web-home-import'
 import { skipBlockingWindowsDevHmr } from '../development-environment'
 import { resolveDesktopIdentity } from './product-identity'
+import { resolveDesktopStartupName } from '../../../packages/dtt-desktop-enterprise/desktop/product-identity'
+import { refreshDesktopBoot } from '../../../packages/dtt-desktop-enterprise/desktop/boot-refresh'
 import { loadDesktopProductEntry } from './product-entry'
 import { desktopBrandLogoPaths } from './brand-logo'
 import { workspaceDirectoryPrompt } from './directory-picker'
@@ -152,15 +154,29 @@ function desktopDevelopmentBuild(metadata: unknown = readDesktopPackageMetadata(
 // False until userData points at the configured identity. Fatal handling must not
 // write recovery or crash records while paths still resolve to Electron defaults.
 let desktopIdentityConfigured = false
+let desktopDisplayName: string | undefined
+let desktopLogsPath: string | undefined
 
 function configureDesktopIdentity(): void {
-  const identity = resolveDesktopIdentity(readDesktopPackageMetadata(), app.isPackaged, app.getPath('appData'))
-  app.setName(identity.name)
+  const metadata = readDesktopPackageMetadata()
+  const identity = resolveDesktopIdentity(metadata, app.isPackaged, app.getPath('appData'))
+  desktopDisplayName = identity.name
+  app.setName(resolveDesktopStartupName(metadata, app.isPackaged, identity.name))
   app.setPath('userData', identity.userData)
+  if (process.platform === 'darwin' && app.getName() !== identity.name) {
+    // Keep logs under the user-facing product directory while the startup name
+    // is only retained for the legacy Keychain service.
+    desktopLogsPath = join(app.getPath('home'), 'Library', 'Logs', identity.name)
+  }
   if (process.platform === 'win32') {
     app.setAppUserModelId(desktopDevelopmentBuild() ? 'com.tantanai.eai.dev' : 'com.tantanai.eai')
   }
   desktopIdentityConfigured = true
+}
+
+function restoreDesktopDisplayName(): void {
+  if (desktopDisplayName === undefined || app.getName() === desktopDisplayName) return
+  app.setName(desktopDisplayName)
 }
 
 // The lock owner must answer later launches from the moment it holds the lock;
@@ -526,7 +542,8 @@ async function main(): Promise<void> {
   const platform = adapter.platform
   try {
     configureDesktopIdentity()
-    app.setAppLogsPath()
+    if (desktopLogsPath) app.setAppLogsPath(desktopLogsPath)
+    else app.setAppLogsPath()
     applyPersistedGpuFallback(app.getPath('userData'), app.commandLine, () => { app.disableHardwareAcceleration() })
     if (!app.requestSingleInstanceLock()) {
       app.quit()
@@ -538,6 +555,7 @@ async function main(): Promise<void> {
     }
   } catch (error: unknown) {
     await app.whenReady()
+    restoreDesktopDisplayName()
     await reportFatal(error, 'main')
     app.exit(1)
     return
@@ -565,11 +583,13 @@ async function main(): Promise<void> {
   } catch (error: unknown) {
     reportStartupFailure(error)
     await app.whenReady()
+    restoreDesktopDisplayName()
     await reportFatal(error, 'main')
     app.exit(1)
     return
   }
   await app.whenReady()
+  restoreDesktopDisplayName()
   // Cocoa has already consumed its argument domain. A saved choice therefore
   // needs one fresh process on a Dock/Finder launch, not a late --lang switch.
   const nativeLocaleValue = app.getLocale()
@@ -1326,7 +1346,12 @@ async function main(): Promise<void> {
   })
   ipcMain.handle(DESKTOP_IPC.boot, async event => {
     assertDesktopSender(event, ['app'])
-    return bootSession.readBoot()
+    const payload = await bootSession.readBoot()
+    const ready = bootSession.ready
+    if (ready === undefined || new URL(ready.url).origin !== payload.streamBaseUrl) {
+      throw new Error('Desktop Host is unavailable')
+    }
+    return refreshDesktopBoot(payload, { url: ready.url, cookie: ready.cookie })
   })
   restartDesktop = async () => {
     if (quitting || window.isDestroyed()) return false

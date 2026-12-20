@@ -18,10 +18,13 @@ it('keeps the DTT installed identity and the ad-hoc macOS / unsigned Windows rel
   expect(manifest.build.afterSign).toBeUndefined()
   expect(manifest.build.win.signtoolOptions?.publisherName).toBeUndefined()
   expect(development).toMatchObject({
-    appId: 'com.tantanai.eai.dev', productName: 'TanTan-AI Dev',
-    protocols: [{ schemes: ['tantanai-dev'] }], publish: [{ provider: 'generic', url: '' }],
+    appId: 'com.tantanai.eai', productName: 'TanTan-AI',
+    protocols: [{ schemes: ['tantanai'] }], publish: [{ provider: 'generic', url: '' }],
     extraMetadata: { dshDesktopUpdatesEnabled: true, dshDesktopUpdateSource: 'enterprise' }
   })
+  expect(development.extraMetadata.productName).toBe('TanTan-AI')
+  expect(development.extraMetadata.name).toBeUndefined()
+  expect(development.extraMetadata.dshDesktopChannel).toBeUndefined()
 })
 
 it('keeps formal tags and legacy dispatches separate from the isolated artifact workflow', async () => {

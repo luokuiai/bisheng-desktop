@@ -4,6 +4,7 @@ import type { Plugin } from 'rollup'
 // Select only the product inputs used by the desktop entry. The adapters
 // delegate to the original shell, so imports from the adapters must not alias.
 const shell = resolve('src/main/shell/app.ts')
+const productIdentity = resolve('packages/dtt-desktop-enterprise/desktop/product-identity.ts')
 const modules = new Map([
   ['./product-patch', 'product-overlay'],
   ['./window/web-document', 'product-document'],
@@ -23,6 +24,7 @@ export function desktopProduct(): Plugin & { enforce: 'pre' } {
     name: 'tantan-product',
     enforce: 'pre',
     resolveId(id, importer) {
+      if (importer === shell && id === './product-identity') return productIdentity
       const product = importer === shell && modules.get(id)
       return product ? resolve('packages/dtt-desktop-enterprise/desktop', product + '.ts') : null
     },

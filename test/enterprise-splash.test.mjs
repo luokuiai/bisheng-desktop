@@ -36,10 +36,10 @@ describe('TanTan-AI startup page', () => {
     })
     try {
       const { document } = window
-      expect(document.title).toBe('TanTan-AI Dev')
+      expect(document.title).toBe('TanTan-AI')
       expect(document.documentElement.lang).toBe(lang)
       expect(document.documentElement.dataset.theme).toBe(theme)
-      expect(document.querySelector('h1')?.textContent).toBe(copy + ' Dev')
+      expect(document.querySelector('h1')?.textContent).toBe(copy)
       window.dispatchEvent(new window.Event('tantan-keychain'))
       expect(document.getElementById('status').textContent).toContain(locale === 'zh' ? '钥匙串' : 'Keychain')
       expect(document.querySelector('img')?.src).toBe('file:///resources/icon.png')

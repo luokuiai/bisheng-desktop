@@ -35,11 +35,14 @@ describe('Linux native packaging', () => {
     expect(manifest.build.asarUnpack).toContain('node_modules/@deepseek-ai/libreoffice-kit-*/**/*')
   })
 
-  it('keeps development executable and desktop identity separate', () => {
-    expect(development.appId).not.toBe(manifest.build.appId)
-    expect(development.linux.executableName).toBe('tantan-ai-dev')
-    expect(development.deb.packageName).toBe('tantan-ai-dev')
-    expect(development.extraMetadata.dshDesktopChannel).toBe('development')
+  it('uses the unified TanTan-AI executable and desktop identity for development packages', () => {
+    expect(development.appId).toBe(manifest.build.appId)
+    expect(development.productName).toBe('TanTan-AI')
+    expect(development.linux.executableName).toBe('tantan-ai')
+    expect(development.deb.packageName).toBe('tantan-ai')
+    expect(development.linux.artifactName).toBe(manifest.build.linux.artifactName)
+    expect(development.extraMetadata.productName).toBe('TanTan-AI')
+    expect(development.extraMetadata.dshDesktopChannel).toBeUndefined()
     expect(development.linux.target).toEqual(manifest.build.linux.target)
     expect(development.afterPack).toBe(manifest.build.afterPack)
   })

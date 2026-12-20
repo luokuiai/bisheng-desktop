@@ -24,6 +24,23 @@ it('removes the desktop Chat section row and its reserved height without changin
   expect(getComputedStyle(document.querySelector('article')!).display).not.toBe('none')
 })
 
+it('renders the desktop Chat landing on a white surface without a border', () => {
+  document.documentElement.dataset.bishengSurface = 'desktop'
+  const style = document.createElement('style')
+  style.textContent = `.dsh-chat-surface .dsh-chat-landing {
+    background-color: rgb(248, 249, 250);
+    border: 1px solid rgb(232, 233, 235);
+    border-radius: 16px;
+  }
+  ${CHAT_LAYOUT_CSS}`
+  document.head.append(style)
+  document.body.innerHTML = `<main class="dsh-chat-surface"><div class="dsh-chat-landing">Welcome</div></main>`
+  const landing = document.querySelector('.dsh-chat-landing')!
+  expect(getComputedStyle(landing).backgroundColor).toBe('rgb(255, 255, 255)')
+  expect(getComputedStyle(landing).borderTopWidth).toBe('0px')
+  expect(getComputedStyle(landing).borderStyle).toBe('none')
+})
+
 it('uses Work composer dimensions in embedded Chat only', () => {
   const style = document.createElement('style')
   style.textContent = `

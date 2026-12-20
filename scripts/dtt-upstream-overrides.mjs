@@ -40,7 +40,7 @@ export const DTT_UPSTREAM_OVERRIDES = [
   { file: 'src/main/profile/desktop-storage.ts', mode: '100644', oid: '4f5cdcd85ccc715b6ce30fcccacc4040bf500068', reason: 'DTT desktop storage bridge' },
   { file: 'src/main/profile/host-plugin-sources.ts', mode: '100644', oid: '1732f805ab240d2e0c78f7390357511669c6cbcb', reason: 'DTT host plugin source handling' },
   { file: 'src/main/safe-mode.ts', mode: '100644', oid: 'ea808a9941f4dd4796153f79cbf383655f845ad8', reason: 'DTT safe mode customization' },
-  { file: 'src/main/shell/app.ts', mode: '100644', oid: '9732389d1d97753fd30ecf486871bce76f96d5f4', reason: 'DTT shell customization and theme/window wiring' },
+  { file: 'src/main/shell/app.ts', mode: '100644', oid: 'af1febcaf57ff4d25f40746917960a60164febe7', reason: 'DTT shell customization, theme/window wiring, legacy Keychain startup identity, and live desktop boot refresh' },
   { file: 'src/main/shell/desktop-storage-bridge.ts', mode: '100644', oid: '06a0d52124c81857613bfc791c6d176e61618b27', reason: 'DTT storage bridge extension' },
   { file: 'src/main/update/download-retry.ts', mode: '100644', oid: 'ffe76b694b14c77d24c66be38747fcd015e61db5', reason: 'DTT updater retry helper' },
   { file: 'src/main/update/enterprise-feed.ts', mode: '100644', oid: 'b924afe59194fc81a1a4ec44e255aa17b880e6be', reason: 'DTT enterprise update feed' },

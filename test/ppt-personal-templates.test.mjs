@@ -414,7 +414,7 @@ describe('personal PPT templates in the shipped runtime', () => {
     await expect(f.tool('ppt_template_create_project', { template_id: template.id, output_directory: '../escape' })).rejects.toThrow();
   }, NATIVE_TEMPLATE_TEST_TIMEOUT_MS);
 
-  it.runIf(process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1')('copies the selected built-in group template into an editable project', async () => {
+  it('copies the selected built-in group template into an editable project', async () => {
     const f = await fixture();
     const templateId = 'dsh-group-ppt-template';
     await f.request('template/select', { templateId, mode: 'ppt' }, 'session-b');
@@ -446,7 +446,7 @@ describe('personal PPT templates in the shipped runtime', () => {
     const project = path.join(f.workspace, 'group-ai-assistant');
     const manifest = await readFile(path.join(project, 'deck.pptd'), 'utf8');
     expect(manifest).toContain('dsh-group-ppt-template');
-    expect(manifest).toContain('集团PPT模板');
+    expect(manifest).toContain('PPT模板（第七版）');
     expect((await readdir(path.join(project, 'pages'))).filter(name => name.endsWith('.page'))).toHaveLength(22);
     expect(await readdir(path.join(project, 'media'))).not.toHaveLength(0);
     const largePage = await f.tool('pptd_read_file', { project_path: 'group-ai-assistant', file_path: 'pages/page-19.page' });

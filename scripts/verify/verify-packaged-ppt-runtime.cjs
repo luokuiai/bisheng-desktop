@@ -9,8 +9,8 @@ const { promisify } = require('node:util')
 
 const execFileAsync = promisify(execFile)
 
-function getExpectedTemplateCount(env = process.env) {
-  return env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1' ? 17 : 16
+function getExpectedTemplateCount() {
+  return 17
 }
 
 async function countFiles(root, suffix) {

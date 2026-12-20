@@ -6,7 +6,6 @@ import yaml from 'js-yaml'
 
 const templateRoot = path.resolve(process.env.DSH_PPT_TEMPLATE_OUTPUT ?? '.build/ppt-runtime/templates')
 const seedRoot = path.resolve('scripts/ppt/imported-templates')
-if (process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE !== '1') throw new Error('Customer template projection requires DTT_INCLUDE_GROUP_PPT_TEMPLATE=1')
 
 async function readJson(file) {
   return JSON.parse(await fs.readFile(file, 'utf8'))
@@ -28,7 +27,7 @@ try {
 }
 
 for (const entry of entries) {
-  if (!entry.isDirectory() || entry.name !== 'group-ppt-template') continue
+  if (!entry.isDirectory()) continue
   const seed = path.join(seedRoot, entry.name)
   const metadata = await readJson(path.join(seed, 'metadata.json'))
   const definition = metadata.definition

@@ -528,7 +528,7 @@ jobs:
         shell: pwsh
         env:
           SMOKE_EXE: ${{ (github.ref_type == 'tag' || inputs.mode == 'signed' || inputs.mode == 'prerelease') && 'dist\win-unpacked\TanTan-AI.exe' || 'dist-dev\win-unpacked\TanTan-AI.exe' }}
-          SMOKE_USERDATA: ${{ (github.ref_type == 'tag' || inputs.mode == 'signed' || inputs.mode == 'prerelease') && 'tantanai' || 'tantanai-dev' }}
+          SMOKE_USERDATA: tantanai
         run: |
           # Run outside the checkout: otherwise Node can silently resolve a
           # missing packaged dependency from the repository's node_modules.

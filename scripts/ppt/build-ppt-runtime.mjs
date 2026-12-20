@@ -38,7 +38,7 @@ for (const category of await fs.readdir(templateRoot)) {
 }
 const galleryOrder = definition => Number.isInteger(definition.galleryOrder) ? definition.galleryOrder : Number.MAX_SAFE_INTEGER
 specs.sort((a, b) => galleryOrder(a.definition) - galleryOrder(b.definition) || a.definition.id.localeCompare(b.definition.id))
-const expectedTemplateCount = process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1' ? 17 : 16
+const expectedTemplateCount = 17
 if (specs.length !== expectedTemplateCount) throw Error(`Expected exactly ${expectedTemplateCount} maintained templates`)
 
 const fullPreviews = {}

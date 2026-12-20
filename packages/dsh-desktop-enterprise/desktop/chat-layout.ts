@@ -25,6 +25,15 @@ html[data-bisheng-surface="desktop"] {
 /** Shared content layout for the isolated enterprise document. */
 export const CHAT_LAYOUT_CSS = `
 ${READER_FRAME_LAYOUT_CSS}
+/* The embedded Chat landing should read as the same white page surface as the desktop shell. */
+html[data-bisheng-surface="desktop"] .dsh-chat-surface .dsh-chat-landing {
+  background-color: #fff !important;
+  border: 0 !important;
+}
+html[data-bisheng-surface="desktop"][data-dsh-host-theme="dark"] .dsh-chat-surface .dsh-chat-landing {
+  background-color: rgb(var(--bg-page, 20 20 22)) !important;
+}
+
 /* The cached Apps panel sits inside auto-height KeepAlive wrappers.
    Use the desktop seat height so a short list cannot expose the backing. */
 html[data-dsh-chat-viewport][data-dsh-page="apps"] .dsh-web-chat [data-workbench-panel] {

@@ -182,6 +182,36 @@ it('centers the Work header at message width and removes the inset before the ti
   }
 })
 
+it('aligns the Work trajectory view with the centered header and tabs width', async () => {
+  const style = document.head.appendChild(document.createElement('style'))
+  const frame = document.body.appendChild(document.createElement('div'))
+  try {
+    style.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
+    document.body.dataset.dshWorkspaceScene = 'chat'
+    frame.innerHTML = `
+      <section id="dsh-panel-work">
+        <div class="wSkVaW_viewArea" data-dsh-conversation-view="trajectory">
+          <div data-slot="conversation.view">
+            <div data-plugin="@deepseek-ai/dsh-client-ui-trajectory" data-slot-item>
+              <div class="qBU-ya_root" data-conversation-composer-overlay></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="dsh-panel-chat"><div data-conversation-composer-overlay></div></section>`
+    const view = getComputedStyle(frame.querySelector('#dsh-panel-work [data-conversation-composer-overlay]'))
+    const chat = getComputedStyle(frame.querySelector('#dsh-panel-chat [data-conversation-composer-overlay]'))
+    expect(view.maxInlineSize).toBe('clamp(680px, calc(100% * .64), 920px)')
+    expect(view.marginInline).toBe('auto')
+    expect(view.boxSizing).toBe('border-box')
+    expect(chat.maxInlineSize).toBe('none')
+  } finally {
+    frame.remove()
+    style.remove()
+    delete document.body.dataset.dshWorkspaceScene
+  }
+})
+
 it('insets question headings and their controls without changing the aligned Work header', async () => {
   const style = document.head.appendChild(document.createElement('style'))
   const frame = document.body.appendChild(document.createElement('div'))

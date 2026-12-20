@@ -52,7 +52,7 @@
         ? requestedLocale
         : navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en'
       document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en'
-      const product = query.get('productName') === 'TanTan-AI Dev' ? 'TanTan-AI Dev' : 'TanTan-AI'
+      const product = 'TanTan-AI'
       document.title = product
       document.getElementById('title').textContent = locale === 'zh' ? '正在启动 ' + product : 'Starting ' + product
       if (locale === 'zh') {

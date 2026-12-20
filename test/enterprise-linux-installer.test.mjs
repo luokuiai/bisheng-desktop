@@ -23,7 +23,7 @@ function linuxContext(config) {
 }
 
 // These execute POSIX permission and shell semantics; the Linux CI job runs both.
-it.skipIf(process.platform === 'win32').each([['production', packageJson.build, 'TanTan-AI'], ['development', devConfig, 'TanTan-AI Dev']])(
+it.skipIf(process.platform === 'win32').each([['production', packageJson.build, 'TanTan-AI'], ['development', devConfig, 'TanTan-AI']])(
   'configures a root-owned SUID helper in the generated %s installer', async (_name, config, product) => {
     const { packager } = linuxContext(config)
     let sequence = 0
