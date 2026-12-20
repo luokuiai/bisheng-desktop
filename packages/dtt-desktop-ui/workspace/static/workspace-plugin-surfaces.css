@@ -56,6 +56,29 @@ body[data-dsh-workspace-native=image] .dig-studio > .dig-center {
   border-radius: 0;
   background: var(--dsh-workspace-main-surface);
 }
+/* Fullscreen places the image submenu title in the same caption band as the
+   studio breadcrumb; keep both lines centered on the 32px bar. */
+html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-native=image]
+  .dig-project-nav .dig-project-surface {
+  padding-block-start: 0;
+}
+html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-native=image]
+  .dig-project-nav .dig-project-surface > header {
+  box-sizing: border-box;
+  height: var(--dsh-workspace-bar);
+  min-block-size: var(--dsh-workspace-bar);
+  padding-block: 0;
+  align-items: center;
+}
+/* The code workbench submenu title shares the same fullscreen caption row as
+   its conversation breadcrumb. */
+html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-native=code]
+  .cwl-embedded .cwl-projects > .cwl-projects-top {
+  box-sizing: border-box;
+  height: var(--dsh-workspace-bar);
+  min-height: var(--dsh-workspace-bar);
+  margin-block-start: 0;
+}
 
 body[data-dsh-workspace-native=board][data-dsh-workspace-density=expanded] .sk-workspace-layout > [data-luokui-board-nav] {
   anchor-name: --dsh-workspace-list;
@@ -69,6 +92,24 @@ body[data-dsh-workspace-native=board] .sk-workspace-layout > [data-luokui-board-
   border-radius: 0;
   box-shadow: none;
   background: var(--dsh-workspace-sidebar-surface);
+}
+/* The collapsed board rail is 64px wide; center its 56px surface inside it. */
+html body[data-dsh-workspace-native=board][data-dsh-workspace-density=expanded]
+  .sk-workspace-layout > [data-luokui-board-nav][data-sk-nav-rail="true"] > div {
+  margin-inline-start: 4px;
+  margin-inline-end: 4px;
+}
+/* Keep the board title close to the collapsed rail instead of the page gutter. */
+body[data-dsh-workspace-native=board]
+  .sk-workspace-layout > [data-luokui-board-nav][data-sk-nav-rail="true"] + .sk-page {
+  padding-inline-start: 8px;
+}
+body[data-dsh-workspace-native=board] .sk-workspace-layout .sk-project-grid {
+  align-items: stretch;
+  grid-auto-rows: 1fr;
+}
+body[data-dsh-workspace-native=board] .sk-workspace-layout .sk-project-card {
+  height: 100%;
 }
 body[data-dsh-workspace-native=board] .sk-workspace-layout > .sk-page,
 body[data-dsh-workspace-native=board] [data-luokui-board] [dir] > main {

@@ -52,6 +52,21 @@ it('places the Windows workspace toggle before the caption menu and keeps the sc
   expect(surfacesCss).toMatch(/\[data-testid="task-manager-page"\] \.t-XoWW_pageHeading\s*\{[^}]*position:\s*sticky;[^}]*inset-block-start:\s*0;/u)
 })
 
+it('centers the image and code submenu titles with the fullscreen breadcrumb', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
+  expect(css).toMatch(/\[data-platform=darwin\]\[data-fullscreen=true\] body\[data-dsh-workspace-native=image\][\s\S]*?\.dig-project-nav \.dig-project-surface\s*\{[^}]*padding-block-start:\s*0;/u)
+  expect(css).toMatch(/\[data-platform=darwin\]\[data-fullscreen=true\] body\[data-dsh-workspace-native=image\][\s\S]*?\.dig-project-nav \.dig-project-surface > header\s*\{[^}]*height:\s*var\(--dsh-workspace-bar\);[^}]*padding-block:\s*0;[^}]*align-items:\s*center;/u)
+  expect(css).toMatch(/\[data-platform=darwin\]\[data-fullscreen=true\] body\[data-dsh-workspace-native=code\][\s\S]*?\.cwl-embedded \.cwl-projects > \.cwl-projects-top\s*\{[^}]*height:\s*var\(--dsh-workspace-bar\);[^}]*min-height:\s*var\(--dsh-workspace-bar\);[^}]*margin-block-start:\s*0;/u)
+})
+
+it('centers the collapsed board rail, pulls its title left, and equalizes project cards', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
+  expect(css).toMatch(/\[data-luokui-board-nav\]\[data-sk-nav-rail="true"\] > div\s*\{[^}]*margin-inline-start:\s*4px;[^}]*margin-inline-end:\s*4px;/u)
+  expect(css).toMatch(/\[data-luokui-board-nav\]\[data-sk-nav-rail="true"\] \+ \.sk-page\s*\{[^}]*padding-inline-start:\s*8px;/u)
+  expect(css).toMatch(/\.sk-project-grid\s*\{[^}]*align-items:\s*stretch;[^}]*grid-auto-rows:\s*1fr;/u)
+  expect(css).toMatch(/\.sk-project-card\s*\{[^}]*height:\s*100%;/u)
+})
+
 it('keeps a 10px gap above macOS fullscreen page headers and the mode switch', async () => {
   const chromeCss = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
   expect(chromeCss).toContain(`html[data-platform=darwin][data-fullscreen=true] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshModes:has(> :is(.dshRemoteContent, #dsh-panel-work:not([hidden]))) {
