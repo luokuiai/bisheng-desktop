@@ -28,8 +28,7 @@ function run(script) {
   })
 }
 
-const includeCustomerTemplate = process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1'
-const fingerprint = (await fingerprintInputs(process.cwd())) + ':' + (includeCustomerTemplate ? 'customer' : 'standard')
+const fingerprint = await fingerprintInputs(process.cwd())
 // DSH_PPT_FORCE_BUILD=1 bypasses the cache, e.g. after editing a staged file by hand.
 const plan = process.env.DSH_PPT_FORCE_BUILD === '1'
   ? 'full'
@@ -48,7 +47,7 @@ if (plan === 'fresh') {
     'scripts/ppt/generate-zara-ppt-templates.mjs',
     'scripts/ppt/localize-ppt-templates.mjs',
     'scripts/ppt/enrich-ppt-templates.mjs',
-    ...(includeCustomerTemplate ? ['scripts/ppt/prepare-imported-ppt-templates.mjs'] : []),
+    'scripts/ppt/prepare-imported-ppt-templates.mjs',
     'scripts/ppt/build-ppt-runtime.mjs'
   ]) {
     await run(script)

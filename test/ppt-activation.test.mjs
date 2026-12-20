@@ -311,9 +311,8 @@ describe('PPT catalog migration', () => {
     await mkdir(path.join(dir, 'outputs'))
     await writeFile(path.join(dir, 'outputs/user.pptx'), 'unchanged user output')
     const state = (await f.rpc('state', { sessionId })).value.data
-    const expectedCount = process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1' ? 17 : 16
-    expect(state.templates).toHaveLength(expectedCount)
-    if (expectedCount === 17) expect(state.templates[0]?.id).toBe('dsh-group-ppt-template')
+    expect(state.templates).toHaveLength(17)
+    expect(state.templates[0]?.id).toBe('dsh-group-ppt-template')
     expect(state.templates.map(t => t.id)).not.toContain('dsh-green-pulse')
     expect(state.templates.map(t => t.id)).not.toContain('kimi-business-curated-vitality-blue')
     expect(state.selectedTemplateId).toBe('dsh-engineering-blueprint')
@@ -341,9 +340,8 @@ describe('PPT identity compatibility', () => {
     expect(state.selectedTemplateId).toBe('dsh-work-curated-modular-logistics-system')
     expect(state.presentationMode).toBe('ppt')
     expect(state.templateMigration).toBeUndefined()
-    const expectedCount = process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1' ? 17 : 16
-    expect(state.templates).toHaveLength(expectedCount)
-    if (expectedCount === 17) expect(state.templates[0]?.id).toBe('dsh-group-ppt-template')
+    expect(state.templates).toHaveLength(17)
+    expect(state.templates[0]?.id).toBe('dsh-group-ppt-template')
   })
 
   it('retires a persisted Green Pulse selection onto the engineering blueprint', async () => {

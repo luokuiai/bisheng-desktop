@@ -56,8 +56,8 @@ it('counts page previews without treating source media as gallery previews', asy
   expect(await verifyPackagedPptRuntime.countPagePreviews(root)).toBe(2)
 })
 
-it('expects 16 templates by default and 17 only when DTT_INCLUDE_GROUP_PPT_TEMPLATE=1', () => {
-  expect(verifyPackagedPptRuntime.getExpectedTemplateCount({})).toBe(16)
-  expect(verifyPackagedPptRuntime.getExpectedTemplateCount({ DTT_INCLUDE_GROUP_PPT_TEMPLATE: '0' })).toBe(16)
+it('expects all 17 maintained templates including the imported group template', () => {
+  expect(verifyPackagedPptRuntime.getExpectedTemplateCount({})).toBe(17)
+  expect(verifyPackagedPptRuntime.getExpectedTemplateCount({ DTT_INCLUDE_GROUP_PPT_TEMPLATE: '0' })).toBe(17)
   expect(verifyPackagedPptRuntime.getExpectedTemplateCount({ DTT_INCLUDE_GROUP_PPT_TEMPLATE: '1' })).toBe(17)
 })

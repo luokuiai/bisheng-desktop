@@ -137,7 +137,7 @@ describe('DSH PPT built-in plugin', () => {
       ['work/dsh-engineering-blueprint', 12],
       ['academic/dsh-course-workshop', 12],
       ['editorial/dsh-editorial-notebook', 12],
-      ...(process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1' ? [['business/dsh-group-ppt-template', 22] as const] : []),
+      ['business/dsh-group-ppt-template', 22],
       ...[["editorial/dsh-soft-editorial", 12], ["work/dsh-editorial-forest", 12], ["consulting/dsh-signal", 12], ["business/dsh-blue-professional", 12], ["promotion/dsh-broadside", 12], ["academic/dsh-monochrome", 12], ["business/dsh-neo-grid-bold", 12], ["promotion/dsh-sakura-chroma", 12], ["promotion/dsh-playful", 12], ["consulting/dsh-cartesian", 12]]
     ] as const
     expect(designs).toHaveLength(expected.length)
@@ -155,29 +155,27 @@ describe('DSH PPT built-in plugin', () => {
     expect(entries.get('package/THIRD_PARTY_NOTICES.md')?.toString()).toContain('Apache-2.0')
     const catalogSource = entries.get('package/lib/catalog.js')!.toString('utf8')
     const definitions = JSON.parse(/export const definitions = (.*);\nexport const semantics =/u.exec(catalogSource)![1]!) as { id: string }[]
-    if (process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1') {
-      expect(definitions[0]?.id).toBe('dsh-group-ppt-template')
-      const groupRoot = 'package/skills/dsh-ppt/references/business/dsh-group-ppt-template'
-      const groupMetadata = JSON.parse(await readFile(path.join(projectRoot, '.build/ppt-runtime/templates/business/dsh-group-ppt-template/metadata.json'), 'utf8')) as {
-        definition: { designSha256: string; fonts: { zh: { title: string; body: string } } }
-        semantics: { palette: { background: string; text: string; muted: string; accent: string }; source: { sha256: string } }
-      }
-      const groupDesignSha = createHash('sha256').update(entries.get(`${groupRoot}/design.md`)!).digest('hex')
-      expect(groupMetadata.definition.designSha256).toBe(groupDesignSha)
-      expect(groupMetadata.semantics.source.sha256).toBe(groupDesignSha)
-      const groupDeck = jsYaml.load(entries.get(`${groupRoot}/source/deck.pptd`)!.toString('utf8')) as {
-        theme: { colors: Record<string, string>; textStyles: { title: { fontFamily: string }; body: { fontFamily: string } } }
-      }
-      expect(groupDeck.theme.colors).toMatchObject({
-        primary: `#${groupMetadata.semantics.palette.accent}`,
-        accent: `#${groupMetadata.semantics.palette.accent}`,
-        text: `#${groupMetadata.semantics.palette.text}`,
-        muted: `#${groupMetadata.semantics.palette.muted}`,
-        background: `#${groupMetadata.semantics.palette.background}`
-      })
-      expect(groupDeck.theme.textStyles.title.fontFamily).toBe(groupMetadata.definition.fonts.zh.title)
-      expect(groupDeck.theme.textStyles.body.fontFamily).toBe(groupMetadata.definition.fonts.zh.body)
+    expect(definitions[0]?.id).toBe('dsh-group-ppt-template')
+    const groupRoot = 'package/skills/dsh-ppt/references/business/dsh-group-ppt-template'
+    const groupMetadata = JSON.parse(await readFile(path.join(projectRoot, '.build/ppt-runtime/templates/business/dsh-group-ppt-template/metadata.json'), 'utf8')) as {
+      definition: { designSha256: string; fonts: { zh: { title: string; body: string } } }
+      semantics: { palette: { background: string; text: string; muted: string; accent: string }; source: { sha256: string } }
     }
+    const groupDesignSha = createHash('sha256').update(entries.get(`${groupRoot}/design.md`)!).digest('hex')
+    expect(groupMetadata.definition.designSha256).toBe(groupDesignSha)
+    expect(groupMetadata.semantics.source.sha256).toBe(groupDesignSha)
+    const groupDeck = jsYaml.load(entries.get(`${groupRoot}/source/deck.pptd`)!.toString('utf8')) as {
+      theme: { colors: Record<string, string>; textStyles: { title: { fontFamily: string }; body: { fontFamily: string } } }
+    }
+    expect(groupDeck.theme.colors).toMatchObject({
+      primary: `#${groupMetadata.semantics.palette.accent}`,
+      accent: `#${groupMetadata.semantics.palette.accent}`,
+      text: `#${groupMetadata.semantics.palette.text}`,
+      muted: `#${groupMetadata.semantics.palette.muted}`,
+      background: `#${groupMetadata.semantics.palette.background}`
+    })
+    expect(groupDeck.theme.textStyles.title.fontFamily).toBe(groupMetadata.definition.fonts.zh.title)
+    expect(groupDeck.theme.textStyles.body.fontFamily).toBe(groupMetadata.definition.fonts.zh.body)
   })
 
   it('excludes withdrawn bytes and shares build-listed local preview assets without embedded copies', async () => {
@@ -186,7 +184,7 @@ describe('DSH PPT built-in plugin', () => {
     const core = await artifact('core')
     const referenceImages = [...core].filter(([name]) => /^package\/skills\/dsh-ppt\/references\/[^/]+\/[^/]+\/pages\/[^/]+\.jpg$/u.test(name))
     const allowed = new Set(referenceImages.map(([, bytes]) => createHash('sha256').update(bytes).digest('hex')))
-    expect(allowed.size).toBe(process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1' ? 214 : 192)
+    expect(allowed.size).toBe(214)
     expect([...core.keys()].filter(name => name.startsWith('package/lib/bundled-template-projects/'))).toHaveLength(0)
     expect([...core.keys()].join('\n')).not.toContain('dsh-green-pulse')
     expect(core.get('package/skills/dsh-ppt/SKILL.md')!.toString()).toContain('DSH-PPT-AUTHORING-20261130-V9')
@@ -194,7 +192,7 @@ describe('DSH PPT built-in plugin', () => {
     expect(core.get('package/skills/dsh-ppt/SKILL.md')!.toString()).not.toContain('带可编辑工程的内置模板')
     const manifestSource = core.get('package/lib/preview-manifest.js')!.toString()
     const manifest = JSON.parse(/export const previewFiles = (.*);/u.exec(manifestSource)![1]!) as Record<string, string>
-    expect(Object.keys(manifest)).toHaveLength(process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1' ? 214 : 192)
+    expect(Object.keys(manifest)).toHaveLength(214)
     for (const [hash, relative] of Object.entries(manifest)) {
       const image = core.get(`package/skills/dsh-ppt/references/${relative}`)!
       expect(createHash('sha256').update(image).digest('hex')).toBe(hash)
@@ -210,9 +208,9 @@ describe('DSH PPT built-in plugin', () => {
       expect(client).not.toContain('data:image/jpeg;base64,')
       // The shared picker state API adds about 2 KB; keep the bundle bounded
       // while the separate assertions below prohibit embedded preview bytes.
-      expect(Buffer.byteLength(client)).toBeLessThan(125_000)
+      expect(Buffer.byteLength(client)).toBeLessThan(128_000)
       const urls = [...client.matchAll(/\/dsh-ppt\/previews\/([a-f0-9]{64})\.jpg/gu)]
-      expect(urls).toHaveLength(process.env.DTT_INCLUDE_GROUP_PPT_TEMPLATE === '1' ? 214 : 192)
+      expect(urls).toHaveLength(214)
       for (const url of urls) expect(allowed.has(url[1]!)).toBe(true)
       if (name === 'adapter') expect([...entries.keys()].some(file => file.endsWith('.jpg'))).toBe(false)
     }
@@ -352,12 +350,12 @@ describe('opening PPT template card', () => {
     expect(adapter).toContain('"templates.fidelity.strictTemplate": "Strict template"')
   })
 
-  it('ships all 16 built-in native PPTX templates in both staged and installed dsh-ppt packages', async () => {
+  it('ships all 17 built-in native PPTX templates in both staged and installed dsh-ppt packages', async () => {
     const catalogMod = await import(pathToFileURL(path.join(projectRoot, 'node_modules', 'dsh-ppt', 'lib', 'catalog.js')).href)
     const expectedFiles = catalogMod.definitions.map((d: { id: string }) =>
       d.id === 'dsh-work-curated-nordic-operating-report' ? 'nordic-operating-report.pptx' : `${d.id}.pptx`
     )
-    expect(expectedFiles).toHaveLength(16)
+    expect(expectedFiles).toHaveLength(17)
     for (const rootDir of [
       path.join(projectRoot, '.build', 'ppt-runtime', 'packages', 'dsh-ppt', 'native-templates'),
       path.join(projectRoot, 'node_modules', 'dsh-ppt', 'native-templates'),
