@@ -592,7 +592,9 @@ window.__ModuleLoader__.load({
       install: '安装', update: '更新',
       installed: '已安装', uninstall: '卸载', enable: '启用', disable: '停用', disabled: '已停用',
       version: '版本', incompatible: '当前系统或版本暂不支持',
-      installing: '安装中…', updating: '更新中…', enabling: '启用中…', disabling: '停用中…', uninstalling: '卸载中…', unsupported: '暂不支持', setup: '企业市场暂未就绪，可联系管理员完成配置。'
+      installing: '安装中…', updating: '更新中…', enabling: '启用中…', disabling: '停用中…', uninstalling: '卸载中…', unsupported: '暂不支持', setup: '企业市场暂未就绪，可联系管理员完成配置。',
+      cancel: '取消', confirmDisableTitle: '停用「{name}」？', confirmDisableBody: '停用后该插件提供的功能将暂时不可用，你可以随时重新启用。', confirmDisable: '确认停用',
+      confirmUninstallTitle: '卸载「{name}」？', confirmUninstallBody: '卸载后该插件将从当前工作台移除，之后可以重新安装。', confirmUninstall: '确认卸载'
     }
     const marketEn = {
       tab: 'Enterprise Market', summary: 'Browse and manage plugins provided by your enterprise.', intro: 'Install plugins provided for your current enterprise account.', refresh: 'Refresh',
@@ -604,7 +606,9 @@ window.__ModuleLoader__.load({
       install: 'Install', update: 'Update',
       installed: 'Installed', uninstall: 'Uninstall', enable: 'Enable', disable: 'Disable', disabled: 'Disabled',
       version: 'Version', incompatible: 'Unsupported system or Desktop version',
-      installing: 'Installing…', updating: 'Updating…', enabling: 'Enabling…', disabling: 'Disabling…', uninstalling: 'Uninstalling…', unsupported: 'Unavailable', setup: 'The enterprise market is not ready. Contact your administrator.'
+      installing: 'Installing…', updating: 'Updating…', enabling: 'Enabling…', disabling: 'Disabling…', uninstalling: 'Uninstalling…', unsupported: 'Unavailable', setup: 'The enterprise market is not ready. Contact your administrator.',
+      cancel: 'Cancel', confirmDisableTitle: 'Disable “{name}”?', confirmDisableBody: 'Its features will be temporarily unavailable until you enable it again.', confirmDisable: 'Disable',
+      confirmUninstallTitle: 'Uninstall “{name}”?', confirmUninstallBody: 'This removes the plugin from this workspace. You can install it again later.', confirmUninstall: 'Uninstall'
     }
 
     let marketTranslate
@@ -630,14 +634,25 @@ window.__ModuleLoader__.load({
       style.textContent = `
         .dshEnterpriseMarket{color:var(--dsw-alias-label-primary);display:grid;gap:18px;min-width:0;container-type:inline-size}
         .dshEnterpriseMarketHead{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.dshEnterpriseMarketHead strong{font-size:15px;overflow-wrap:anywhere}.dshEnterpriseMarket p{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1.6}.dshEnterpriseMarketHead p{margin-top:5px}.dshEnterpriseMarketHead button{flex-shrink:0}
-        .dshEnterpriseMarketList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}.dshEnterpriseMarketCard{box-sizing:border-box;min-width:0;min-height:180px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;padding:16px;background:var(--dsw-alias-bg-layer-3);display:flex;flex-direction:column;gap:12px}.dshEnterpriseMarketCardHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.dshEnterpriseMarketCardTitle{min-width:0;flex:1}.dshEnterpriseMarketCard h3{margin:2px 0 4px;font-size:15px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dshEnterpriseMarketPublisher{font-size:12px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dshEnterpriseMarketCardControls{display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0;gap:6px}.dshEnterpriseMarketCardControls>.primary{min-width:62px;text-align:center}.dshEnterpriseMarketDescription{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;min-height:42px}.dshEnterpriseMarketCardFooter{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto}.dshEnterpriseMarketVersion{font-size:11px;color:var(--dsw-alias-label-secondary);border:1px solid var(--dsw-alias-border-l2);border-radius:4px;padding:2px 6px}.dshEnterpriseMarketInstalled{font-size:12px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
+        .dshEnterpriseMarketList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}.dshEnterpriseMarketCard{box-sizing:border-box;min-width:0;min-height:180px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;padding:16px;background:var(--dsw-alias-bg-layer-3);display:flex;flex-direction:column;gap:12px}.dshEnterpriseMarketCardHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.dshEnterpriseMarketCardTitle{min-width:0;flex:1}.dshEnterpriseMarketCard h3{margin:2px 0 4px;font-size:15px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dshEnterpriseMarketPublisher{font-size:12px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dshEnterpriseMarketCardControls{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;flex-shrink:0;gap:6px;flex-wrap:nowrap}.dshEnterpriseMarketCardControls>.primary{min-width:62px;text-align:center}.dshEnterpriseMarketDescription{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;min-height:42px}.dshEnterpriseMarketCardFooter{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto}.dshEnterpriseMarketVersion{font-size:11px;color:var(--dsw-alias-label-secondary);border:1px solid var(--dsw-alias-border-l2);border-radius:4px;padding:2px 6px}.dshEnterpriseMarketInstalled{font-size:12px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
         .dshEnterpriseMarketActions{display:flex;align-items:center;gap:6px}
         .dshEnterpriseMarket button:not(.dshSettingsControl *){font:inherit;font-size:12px;cursor:pointer;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;padding:7px 12px;background:transparent;color:inherit}
         .dshEnterpriseMarket button.primary{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);border-color:transparent}
         .dshEnterpriseMarket button:not(.dshSettingsControl *):disabled{opacity:.5;cursor:default}
         .dshEnterpriseMarket button:not(.dshSettingsControl *):focus-visible{outline:2px solid var(--dsw-alias-border-l3);outline-offset:2px}
         .dshEnterpriseMarket .dshEnterpriseMarketError{color:var(--dsw-alias-state-error-primary);font-size:12px;overflow-wrap:anywhere}
-        .dshEnterpriseMarketActions button:not(.dshSettingsControl *){padding:4px 8px;white-space:nowrap}
+        .dshEnterpriseMarketCardControls button:not(.dshSettingsControl *){padding:4px 8px;white-space:nowrap}
+        .dshEnterpriseMarketConfirmText{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1.6}
+        .dshEnterpriseMarketConfirmActions{display:flex;justify-content:flex-end;gap:8px}
+        .dshEnterpriseMarketConfirmActions button{font:inherit;font-size:12px;cursor:pointer;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;padding:7px 12px;background:transparent;color:var(--dsw-alias-label-primary)}
+        .dshEnterpriseMarketConfirmActions button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
+        .dshEnterpriseMarketConfirmActions button:disabled{opacity:.5;cursor:default}
+        .dshEnterpriseMarketConfirmActions button.dshEnterpriseMarketConfirmPrimary{border-color:transparent;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground)}
+        .dshEnterpriseMarketConfirmActions button.dshEnterpriseMarketConfirmDanger{border-color:transparent;background:var(--dsw-alias-state-error-primary);color:#fff}
+        .dshEnterpriseMarketConfirmBackdrop{position:fixed;inset:0;z-index:1100;display:grid;place-items:center;padding:24px;background:var(--dsw-alias-bg-mask-1)}
+        .dshEnterpriseMarketConfirmFallback{box-sizing:border-box;width:min(420px,100%);border-radius:14px;padding:20px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent)}
+        .dshEnterpriseMarketConfirmFallback h2{margin:0 0 10px;font-size:16px;line-height:24px}
+        .dshEnterpriseMarketConfirmFallback .dshEnterpriseMarketConfirmActions{margin-top:20px}
         @container(max-width:480px){.dshEnterpriseMarketList{grid-template-columns:minmax(0,1fr)}}
       `
       document.head.appendChild(style)
@@ -656,6 +671,7 @@ window.__ModuleLoader__.load({
       const [catalog, setCatalog] = useState(null)
       const [loading, setLoading] = useState(true)
       const [operations, setOperations] = useState({})
+      const [confirmation, setConfirmation] = useState(null)
       const pendingPlugins = React.useRef(new Set())
       const [error, setError] = useState('')
       const request = React.useRef(null)
@@ -761,15 +777,45 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dshEnterpriseMarketCardControls' },
                 (!local || update) && current ? h(Button, { type: 'button', ...(primitives.Button ? { variant: 'primary' } : { className: 'primary' }), title: supported ? undefined : marketCopy.incompatible, disabled: busy || !supported || !catalog.installReady, 'aria-busy': activeAction === 'install', onClick: () => operate('install', plugin, current) }, activeAction === 'install' ? (update ? marketCopy.updating : marketCopy.installing) : supported ? (update ? marketCopy.update : marketCopy.install) : marketCopy.unsupported) : null,
                 local ? h('div', { className: 'dshEnterpriseMarketActions' },
-                  h(Button, { type: 'button', disabled: busy || (!local.enabled && !catalog.installReady), 'aria-busy': activeAction === 'enable' || activeAction === 'disable', onClick: () => operate(local.enabled ? 'disable' : 'enable', plugin) }, activeAction === 'enable' ? marketCopy.enabling : activeAction === 'disable' ? marketCopy.disabling : local.enabled ? marketCopy.disable : marketCopy.enable),
-                  h(Button, { type: 'button', variant: primitives.Button ? 'danger' : undefined, disabled: busy, 'aria-busy': activeAction === 'uninstall', onClick: () => operate('uninstall', plugin) }, activeAction === 'uninstall' ? marketCopy.uninstalling : marketCopy.uninstall)) : null)),
+                  h(Button, { type: 'button', disabled: busy || (!local.enabled && !catalog.installReady), 'aria-busy': activeAction === 'enable' || activeAction === 'disable', onClick: () => { if (local.enabled) { setConfirmation({ action: 'disable', plugin, name: plugin.display_name }); return } void operate('enable', plugin) } }, activeAction === 'enable' ? marketCopy.enabling : activeAction === 'disable' ? marketCopy.disabling : local.enabled ? marketCopy.disable : marketCopy.enable),
+                  h(Button, { type: 'button', variant: primitives.Button ? 'danger' : undefined, disabled: busy, 'aria-busy': activeAction === 'uninstall', onClick: () => setConfirmation({ action: 'uninstall', plugin, name: plugin.display_name }) }, activeAction === 'uninstall' ? marketCopy.uninstalling : marketCopy.uninstall)) : null)),
             h('p', { className: 'dshEnterpriseMarketDescription', title: plugin.description }, plugin.description),
             (operation?.error || local?.error) ? h('p', { role: 'alert', className: 'dshEnterpriseMarketError' }, operation?.error || local.error) : null,
             h('div', { className: 'dshEnterpriseMarketCardFooter' },
               h('span', { className: 'dshEnterpriseMarketVersion' }, `${marketCopy.version} ${current?.version || local?.version || '—'}`),
               local ? h('span', { className: 'dshEnterpriseMarketInstalled' }, local.enabled ? marketCopy.installed : marketCopy.disabled) : null))
 
-        })))
+        })),
+        h(EnterpriseMarketConfirmDialog, {
+          confirmation,
+          copy: marketCopy,
+          onCancel: () => setConfirmation(null),
+          onConfirm: () => {
+            const pending = confirmation
+            if (!pending) return
+            setConfirmation(null)
+            void operate(pending.action, pending.plugin)
+          }
+        }))
+    }
+
+    function EnterpriseMarketConfirmDialog({ confirmation, copy, onCancel, onConfirm }) {
+      if (!confirmation) return null
+      const uninstall = confirmation.action === 'uninstall'
+      const title = (uninstall ? copy.confirmUninstallTitle : copy.confirmDisableTitle).replace('{name}', confirmation.name)
+      const body = h('p', { className: 'dshEnterpriseMarketConfirmText' }, uninstall ? copy.confirmUninstallBody : copy.confirmDisableBody)
+      const footer = h('div', { className: 'dshEnterpriseMarketConfirmActions' },
+        h('button', { type: 'button', onClick: onCancel }, copy.cancel),
+        h('button', { type: 'button', className: uninstall ? 'dshEnterpriseMarketConfirmDanger' : 'dshEnterpriseMarketConfirmPrimary', onClick: onConfirm }, uninstall ? copy.confirmUninstall : copy.confirmDisable))
+      if (primitives.Modal) {
+        return h(Modal, {
+          open: true, title, closeLabel: copy.cancel, tone: 'warning', className: 'dshEnterpriseMarketConfirm',
+          footer, onClose: onCancel
+        }, body)
+      }
+      return h('div', { className: 'dshEnterpriseMarketConfirmBackdrop' },
+        h('div', { className: 'dshEnterpriseMarketConfirmFallback', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+          h('h2', null, title), body, footer))
     }
 
     function bindEnterpriseMarketTab(ctx) {
@@ -1828,7 +1874,7 @@ window.__ModuleLoader__.load({
           const rect = node.getBoundingClientRect()
           const clip = node.closest('[data-dsh-settings-content], [data-dsh-approvals-content]')?.getBoundingClientRect() || rect
           const x = Math.max(rect.x, clip.x), y = Math.max(rect.y, clip.y)
-          window.dispatchEvent(new CustomEvent('dsh-desktop:settings-surface', { detail: { token, section, bounds: { x: Math.max(0, x), y: Math.max(0, y), width: Math.max(0, Math.min(rect.right, clip.right) - x), height: Math.max(0, Math.min(rect.bottom, clip.bottom) - y) } } }))
+          window.dispatchEvent(new CustomEvent('dsh-desktop:settings-surface', { detail: { token, section, element: node, bounds: { x: Math.max(0, x), y: Math.max(0, y), width: Math.max(0, Math.min(rect.right, clip.right) - x), height: Math.max(0, Math.min(rect.bottom, clip.bottom) - y) } } }))
         }
         const resize = new ResizeObserver(publish)
         resize.observe(node)

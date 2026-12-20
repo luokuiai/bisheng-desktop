@@ -121,11 +121,11 @@ window.__ModuleLoader__.load({
     }
 
     let workModelPickerRequest
-    function WorkModelPickerSeat({ navigation, fallback, t, ...props }) {
+    function WorkModelPickerSeat({ navigation, t, directory, available, load, select, locked }) {
       const inWork = React.useSyncExternalStore(navigation.subscribe, () => navigation.snapshot().workspacePath === '/chat')
       const [Picker, setPicker] = React.useState(null)
       React.useEffect(() => {
-        if (!inWork || Picker) return
+        if (!inWork || !available || Picker) return
         let active = true
         workModelPickerRequest ??= bindWorkspaceHost().then(() => import('/desktop-workspace/work-model-picker.js')).catch(error => {
           workModelPickerRequest = undefined
@@ -134,18 +134,54 @@ window.__ModuleLoader__.load({
         })
         void workModelPickerRequest.then(module => { if (active && module) setPicker(() => module.WorkModelPicker) })
         return () => { active = false }
-      }, [inWork, Picker])
-      if (!inWork || !Array.isArray(props.groups)) return fallback ?? null
-      const groups = props.groups.filter(group => !group.id?.startsWith('local-') ||
-        !group.models.some(model => model.id === 'default' && model.name === 'CLI default'))
-      const hasAgentRoutes = groups.length !== props.groups.length
-      if (Picker && (hasAgentRoutes || groups.some(group => group.models.length > 0))) {
-        return React.createElement(Picker, {
-          ...props, groups, enterpriseModelsLabel: t('workEnterpriseModels'),
-          title: t('workModelPickerTitle'), searchActionLabel: t('workModelSearch'), closeSearchLabel: t('workModelSearchClose')
-        })
+      }, [inWork, available, Picker])
+      const subscribe = React.useCallback(listener => directory?.subscribe?.(listener) ?? (() => {}), [directory])
+      const snapshot = React.useCallback(() => directory?.getSnapshot?.(), [directory])
+      const state = React.useSyncExternalStore(subscribe, snapshot, snapshot)
+      React.useEffect(() => {
+        if (inWork && available) load?.()
+      }, [inWork, available, load])
+      if (!inWork || !available || !Picker || !state) return null
+      const groups = state.groups
+        .filter(group => !group.id?.startsWith('local-') ||
+          !group.models.some(model => model.id === 'default' && model.name === 'CLI default'))
+        .map(group => ({
+          ...group,
+          provider: {
+            id: group.id,
+            name: group.id === 'deepseek-account' ? t('workModelAccountProvider') : group.name
+          }
+        }))
+      if (groups.length === 0 && state.groups.length > 0) return null
+      const current = state.current
+      let currentModel
+      for (const group of groups) {
+        for (const model of group.models) {
+          if (current && current.provider === group.id && current.model === model.id) currentModel = model
+        }
       }
-      return hasAgentRoutes ? null : fallback
+      const reasoning = currentModel?.reasoning
+      const effectiveEffort = current?.reasoningEffort ?? reasoning?.defaultEffort
+      const effortLabel = reasoning?.efforts?.find(level => level.id === effectiveEffort)?.name ?? state.retainedEffort
+      const modelLabel = currentModel?.name ?? state.retainedEffort
+      const caption = modelLabel
+        ? `${modelLabel}${currentModel && effortLabel ? ` · ${effortLabel}` : ''}`
+        : t('workModelSelect')
+      const label = modelLabel ? t('workModelSelectCurrent', { model: caption }) : t('workModelSelect')
+      const efforts = (reasoning?.efforts ?? []).map(level => ({ effort: level.id, label: level.name }))
+      const busy = state.pending !== null || state.status === 'selecting'
+      return React.createElement(Picker, {
+        groups, current, disabled: Boolean(locked) || !available, busy, caption, label,
+        providersLabel: t('workModelProviders'), effortLabel: t('workModelEffort'),
+        emptyLabel: t('workModelEmpty'), efforts, currentEffort: effectiveEffort,
+        select, reload: () => load?.(),
+        retryLabel: t('workModelRetry'),
+        catalogWarning: state.status === 'error' ? state.error ?? '' : '',
+        formatError: error => error?.message ? String(error.message) : t('workModelSelectFailed'),
+        searchLabel: t('workModelSearch'), closeSearchLabel: t('workModelSearchClose'),
+        enterpriseModelsLabel: t('workModelEnterpriseModels'),
+        title: t('workModelPickerTitle'), searchActionLabel: t('workModelSearch')
+      })
     }
 
     function ChatSessionAction({ navigation, wide, fallback, t, shortcutKeys }) {
@@ -277,6 +313,14 @@ window.__ModuleLoader__.load({
         workModelPickerTitle: '模型选择',
         workModelSearch: '搜索',
         workModelSearchClose: '关闭搜索',
+        workModelSelect: '选择模型',
+        workModelSelectCurrent: '选择模型，当前 {model}',
+        workModelSelectFailed: '模型切换失败，请重试。',
+        workModelProviders: '模型服务商',
+        workModelEffort: '推理强度',
+        workModelEmpty: '暂无可用的模型',
+        workModelRetry: '重试',
+        workModelAccountProvider: 'DeepSeek 账号',
         workIntro: '对话使用已配置的模型。历史记录保存在当前工作区。',
         workAsk1: '介绍这个工作台能做什么',
         workAsk2: '用三句话写一份产品更新',
@@ -313,6 +357,14 @@ window.__ModuleLoader__.load({
         workModelPickerTitle: 'Model selection',
         workModelSearch: 'Search',
         workModelSearchClose: 'Close search',
+        workModelSelect: 'Select model',
+        workModelSelectCurrent: 'Select model, current {model}',
+        workModelSelectFailed: 'Could not switch models. Try again.',
+        workModelProviders: 'Model providers',
+        workModelEffort: 'Reasoning effort',
+        workModelEmpty: 'No models available',
+        workModelRetry: 'Retry',
+        workModelAccountProvider: 'DeepSeek Account',
         workIntro: 'Chat with your configured model. History is saved in this workspace.',
         workAsk1: 'What can this workspace do?',
         workAsk2: 'Write a product update in three sentences',
@@ -859,7 +911,20 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
               if (!/already registered/iu.test(String(error?.message ?? error))) throw error
             }
           }
-          const disposeNavigation = () => { disposeStarter(); disposeOpener() }
+          const originalStartSession = ctx.uiWorkspace.startSession
+          const startChatSession = typeof originalStartSession === 'function'
+            ? function (...args) {
+              if (args[0] === undefined && value.mode === 'chat') {
+                return startSessionNavigation(undefined)
+              }
+              return originalStartSession.apply(this, args)
+            }
+            : undefined
+          if (startChatSession) ctx.uiWorkspace.startSession = startChatSession
+          const disposeNavigation = () => {
+            disposeStarter(); disposeOpener()
+            if (startChatSession) ctx.uiWorkspace.startSession = originalStartSession
+          }
 // This host never notifies session opens. A history click still replaces
 // the work session, so reveal that column when chat is covering it.
 const originalOpenSession = ctx.uiWorkspace.openSession
@@ -2283,8 +2348,21 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         name: 'conversation.input.activity', id: 'desktop-work-composer-decoration', priority: -10, inject: () => ({ navigation })
       }, WorkComposerDecoration))
       ctx.slots.inject('conversation.input.model', () => ctx.slots.register({
-        name: 'conversation.input.model', id: 'desktop-work-model-picker', priority: 10,
-        inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS) })
+        name: 'conversation.input.model', id: 'desktop-work-model-picker', priority: -10,
+        inject: sessionId => {
+          const modelDirectories = ctx.get?.('modelDirectories')
+          const address = ctx.sessions?.subagentAddress?.(sessionId)
+          const allowed = address === undefined || address.mode === 'continuable'
+          const directory = modelDirectories?.directoryFor?.(sessionId)
+          return {
+            navigation, t: ctx.locale.bind(MODES_NS),
+            directory: directory?.store, available: allowed && Boolean(directory),
+            load: () => { if (allowed && directory) directory.load().catch(() => {}) },
+            select: selection => allowed && directory
+              ? directory.select(selection)
+              : Promise.resolve({ ok: false, error: { code: 'unavailable', message: '' } })
+          }
+        }
       }, WorkModelPickerSeat))
       ctx.slots.inject('sidebar.workspaces.title', () => ctx.slots.register({ name: 'sidebar.workspaces.title', inject: () => ({ t: ctx.locale.bind(MODES_NS) }) }, ({ flat, t }) => t(flat ? 'all' : 'projects')))
       ctx.slots.inject('desktop.mode.content', () => ctx.slots.register({ name: 'desktop.mode.content', id: 'desktop-chat-work', inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS), locale: ctx.locale, slots: ctx.slots, shortcuts: ctx.get?.('shortcuts'), botSidebarText: ctx.locale.bind(BOT_SIDEBAR_NS) }) }, DesktopModeSeat))

@@ -430,4 +430,8 @@ describe('enterprise client desktop bridge behavior', () => {
     const client = loadClient()
     expect(() => client.effects.get('enterprise: desktop settings events')()()).not.toThrow()
   })
+
+  it('reports the owning settings surface element with its bounds', () => {
+    expect(source).toContain("window.dispatchEvent(new CustomEvent('dsh-desktop:settings-surface', { detail: { token, section, element: node, bounds:")
+  })
 })

@@ -183,6 +183,10 @@ it.each([
 ])('keeps $label progress on the selected plugin until the operation completes', async options => {
   const { card, click, finish, requests } = await mountMarket(options)
   await click(options.label)
+  if (options.action === 'disable' || options.action === 'uninstall') {
+    expect(requests.filter(item => item.path === '/api/enterprise.market.action')).toHaveLength(0)
+    await click(options.action === 'disable' ? '确认停用' : '确认卸载')
+  }
   const selected = card('JSON 格式化')
   const other = card('URL 编码').querySelector('button')
   expect(other.textContent).toBe('安装')
@@ -197,6 +201,38 @@ it.each([
   expect(card('URL 编码').querySelector('button').textContent).toBe('安装')
   expect(card('URL 编码').querySelector('button').disabled).toBe(false)
   expect(document.querySelectorAll('button[aria-busy="true"]')).toHaveLength(0)
+})
+
+it('places update, disable and uninstall controls on one row', async () => {
+  const { card } = await mountMarket({ action: 'install', update: true })
+  const controls = card('JSON 格式化').querySelector('.dshEnterpriseMarketCardControls')
+  expect([...controls.querySelectorAll('button')].map(button => button.textContent)).toEqual(['更新', '停用', '卸载'])
+  const style = document.getElementById('dsh-enterprise-market-style').textContent
+  expect(style).toContain('.dshEnterpriseMarketCardControls{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;flex-shrink:0;gap:6px;flex-wrap:nowrap}')
+  expect(style).toContain('.dshEnterpriseMarketCardControls button:not(.dshSettingsControl *){padding:4px 8px;white-space:nowrap}')
+})
+
+it('asks for confirmation before disabling or uninstalling and cancels without sending a request', async () => {
+  const { click, finish, requests, plugin } = await mountMarket({ action: 'disable' })
+  await click('停用')
+  expect(document.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('停用「JSON 格式化」？')
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('停用后该插件提供的功能将暂时不可用')
+  expect(requests.filter(item => item.path === '/api/enterprise.market.action')).toHaveLength(0)
+  await click('取消')
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
+  expect(requests.filter(item => item.path === '/api/enterprise.market.action')).toHaveLength(0)
+
+  await click('停用')
+  await click('确认停用')
+  expect(requests.find(item => item.path === '/api/enterprise.market.action').body).toEqual({ action: 'disable', plugin_id: plugin.id })
+  await finish()
+
+  await click('卸载')
+  expect(document.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('卸载「JSON 格式化」？')
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('卸载后该插件将从当前工作台移除')
+  await click('确认卸载')
+  expect(requests.filter(item => item.path === '/api/enterprise.market.action').map(item => item.body.action)).toEqual(['disable', 'uninstall'])
+  await finish()
 })
 
 it('clears only the failed operation and restores the install controls for retry', async () => {

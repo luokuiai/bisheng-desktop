@@ -237,7 +237,7 @@ describe('TanTan-AI (dtt-desktop-ui) client slot occupants', () => {
     expect(priorityOf('sidebar.workspaces.session.menu.item', 'desktop-unread-session')).toBe(-100)
     expect(registrations.find(({ config }) => config.id === 'desktop-unread-session')!.component({})).toBeNull()
     expect(priorityOf('sidebar.quickSwitcher')).toBe(10)
-    expect(priorityOf('conversation.input.model')).toBe(10)
+    expect(priorityOf('conversation.input.model')).toBe(-10)
     expect(priorityOf('conversation.input.activity')).toBe(-10)
 
     expect(appended).toHaveLength(4)

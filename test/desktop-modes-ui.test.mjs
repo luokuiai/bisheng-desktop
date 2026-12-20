@@ -111,7 +111,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
       resizeObservers.delete(this)
     }
   })
-  let plugin, sessionStarter, sessionOpener
+  let plugin, sessionStarter = navigationOptions.sessionStarter, sessionOpener
   const navigate = (intent, workspaceId) => {
     if (intent === 'new') return sessionStarter?.(workspaceId)
     if (intent === 'open') sessionOpener?.('local-a', 'explicit-session')
@@ -194,6 +194,17 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     setPanel(null)
     return decision
   }
+  const uiWorkspace = {
+    openWorkspace: navigationOptions.openWorkspace,
+    openSession: navigationOptions.openSession,
+    registerSessionStarter: (fn) => {
+      if (sessionStarter !== undefined) throw new Error('uiWorkspace session starter already registered')
+      sessionStarter = fn
+      return () => { if (sessionStarter === fn) sessionStarter = undefined }
+    },
+    registerSessionOpener: (fn) => { sessionOpener = fn; return () => { if (sessionOpener === fn) sessionOpener = undefined } },
+    startSession: (...args) => uiWorkspaceStart(...args)
+  }
   plugin.apply({
     theme: { getTheme: () => ({ active: { colorScheme: 'light' } }) },
     on: () => () => {},
@@ -205,7 +216,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
       }
 
     },
-    uiWorkspace: { openWorkspace: navigationOptions.openWorkspace, openSession: navigationOptions.openSession, registerSessionStarter: (fn) => { sessionStarter = fn; return () => { if (sessionStarter === fn) sessionStarter = undefined } }, registerSessionOpener: (fn) => { sessionOpener = fn; return () => { if (sessionOpener === fn) sessionOpener = undefined } }, startSession: uiWorkspaceStart },
+    uiWorkspace,
     sessions: { binding: id => id === 'draft' ? { session: liveSession } : undefined, list: { getSnapshot: () => sessionList, subscribe: fn => { sessionListeners.add(fn); return () => sessionListeners.delete(fn) } } },
     layout: { selectPanel: setPanel, panelInfo: { getSnapshot: () => panelState, subscribe: fn => { panelListeners.add(fn); return () => panelListeners.delete(fn) } } },
     locale: { register: (ns, copy) => dictionaries.set(ns, copy), bind: ns => key => navigationOptions.localized || key.startsWith('hostedApp') || key.startsWith('hostedFile') || key.startsWith('navigation') || key === 'reorderNavigation' || key === 'multiAgentCollaboration' ? dictionaries.get(ns)?.[activeLocale]?.[key] : key, getSnapshot: () => ({ active: activeLocale }), subscribe: fn => { localeListeners.add(fn); return () => localeListeners.delete(fn) }, resolveText: text => typeof text === 'string' ? text : text[activeLocale] ?? text.en },
@@ -296,12 +307,12 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     return React.createElement(React.Fragment, null,
       React.createElement(sidebar.component, {
         ...props, wide: navigationOptions.wide ?? true, shortcutKeys: ['⌘', 'N'],
-        fallback: React.createElement('button', { 'data-navigation-id': 'new', 'aria-label': 'Start a new session', 'aria-keyshortcuts': 'Meta+N', onClick: () => uiWorkspaceStart() }, 'New session')
+        fallback: React.createElement('button', { 'data-navigation-id': 'new', 'aria-label': 'Start a new session', 'aria-keyshortcuts': 'Meta+N', onClick: () => uiWorkspace.startSession() }, 'New session')
       }),
       React.createElement(primary.component, {
         ...primary.props, wide: navigationOptions.wide ?? true, expandSidebar: navigationOptions.expandSidebar,
         renderAction: ({ id, label, onClick, expanded, active }) => React.createElement('button', { 'data-navigation-id': id, 'aria-expanded': expanded, 'aria-current': active ? 'page' : undefined, 'aria-label': label, onClick }, label),
-        panels, startSession: (...args) => { expect(args).toHaveLength(0); uiWorkspaceStart() },
+        panels, startSession: (...args) => { expect(args).toHaveLength(0); uiWorkspace.startSession() },
         selectPanel: setPanel, renderPanelIcon
       }),
       workspaces(), React.createElement(SidebarFooter),
@@ -316,9 +327,9 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
         : React.createElement(React.Fragment, null,
             React.createElement(sidebar.component, {
               ...sidebar.props, wide: navigationOptions.wide ?? true, shortcutKeys: ['⌘', 'N'],
-              fallback: React.createElement('button', { 'data-navigation-id': 'new', 'aria-label': 'Start a new session', 'aria-keyshortcuts': 'Meta+N', onClick: () => uiWorkspaceStart() }, 'New session')
+              fallback: React.createElement('button', { 'data-navigation-id': 'new', 'aria-label': 'Start a new session', 'aria-keyshortcuts': 'Meta+N', onClick: () => uiWorkspace.startSession() }, 'New session')
             }),
-            React.createElement(primary.component, { ...primary.props, wide: navigationOptions.wide ?? true, expandSidebar: navigationOptions.expandSidebar, renderAction: ({ id, label, onClick, expanded, active }) => React.createElement('button', { 'data-navigation-id': id, 'aria-expanded': expanded, 'aria-current': active ? 'page' : undefined, 'aria-label': label, onClick }, label), panels: [{ id: 'plugins', label: 'Plugins' }, ...(navigationOptions.panels || [])], startSession: (...args) => { expect(args).toHaveLength(0); uiWorkspaceStart() }, selectPanel: setPanel, renderPanelIcon: () => null }),
+            React.createElement(primary.component, { ...primary.props, wide: navigationOptions.wide ?? true, expandSidebar: navigationOptions.expandSidebar, renderAction: ({ id, label, onClick, expanded, active }) => React.createElement('button', { 'data-navigation-id': id, 'aria-expanded': expanded, 'aria-current': active ? 'page' : undefined, 'aria-label': label, onClick }, label), panels: [{ id: 'plugins', label: 'Plugins' }, ...(navigationOptions.panels || [])], startSession: (...args) => { expect(args).toHaveLength(0); uiWorkspace.startSession() }, selectPanel: setPanel, renderPanelIcon: () => null }),
             workspaces(), React.createElement(SidebarFooter),
             (navigationOptions.renderSettings ?? (() => React.createElement('button', null, 'Account')))())),
     React.createElement(content.component, { ...content.props, rightbarWidth: 420,
@@ -374,7 +385,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     localeListenerCount: () => localeListeners.size,
     async navigation(entries, path = '/skills') { snapshot = { ...snapshot, navigation: { entries, homeLabel: 'Welcome' }, path, conversationId: undefined }; await act(async () => chatListener(snapshot)) },
     navigate: (...args) => navigate(...args),
-    startSession: async (...args) => { let result; await act(async () => { result = uiWorkspaceStart(...args) }); return result },
+    startSession: async (...args) => { let result; await act(async () => { result = uiWorkspace.startSession(...args) }); return result },
     controller: registrations.get('desktop.mode.content')?.props.navigation,
     async click(mode) { await act(async () => container.querySelector(`#dsh-mode-${mode}`).click()) },
     async account(next, epoch = 1) {
@@ -523,30 +534,52 @@ it('uses the Board UI in Work and keeps CLI agent routes out without hiding conf
   navigation.navigate('/model')
   container = document.body.appendChild(document.createElement('div'))
   root = createRoot(container)
+  const readers = new Set()
   const groups = [
-    { id: 'bisheng-enterprise', models: [{ id: 'server-model' }] },
-    { id: 'local-ollama', models: [{ id: 'default', name: 'Local model' }] }
+    { id: 'bisheng-enterprise', name: 'Bisheng', models: [
+      { id: 'server-model', name: 'DeepSeek / deepseek/deepseek-flash' }
+    ] },
+    { id: 'local-ollama', name: 'Ollama', models: [{ id: 'default', name: 'Local model' }] }
   ]
-  const agents = ['local-claude-code', 'local-codex-cli'].map(id => ({ id, models: [{ id: 'default', name: 'CLI default' }] }))
-  const render = catalog => act(async () => root.render(React.createElement(modelPickerSeat.component, {
-    ...modelPickerSeat.props, groups: catalog, fallback: 'Native picker'
+  let directoryState = {
+    current: { provider: 'bisheng-enterprise', model: 'server-model' },
+    routable: true, groups, failures: [], status: 'ready', pending: null, error: null
+  }
+  const directory = {
+    subscribe(listener) { readers.add(listener); return () => readers.delete(listener) },
+    getSnapshot: () => directoryState
+  }
+  const updateDirectory = next => act(async () => {
+    directoryState = { ...directoryState, ...next }
+    readers.forEach(listener => listener())
+  })
+  const load = vi.fn()
+  const select = vi.fn(async () => ({ ok: true, value: undefined }))
+  const agents = ['local-claude-code', 'local-codex-cli'].map(id => ({
+    id, name: id, models: [{ id: 'default', name: 'CLI default' }]
+  }))
+  const render = () => act(async () => root.render(React.createElement(modelPickerSeat.component, {
+    ...modelPickerSeat.props, directory, available: true, load, select, locked: false
   })))
-  await render(groups)
-  expect(container.textContent).toBe('Native picker')
+  await render()
+  expect(load).not.toHaveBeenCalled()
   expect(loadWorkModelPicker).not.toHaveBeenCalled()
   await act(async () => navigation.navigate('/chat'))
-  expect(container.textContent).toBe('Native picker')
-  await render([...agents, ...groups])
+  await render()
+  expect(load).toHaveBeenCalled()
+  await updateDirectory({ groups: [...agents, ...groups] })
   expect(container.textContent).toBe('')
-  await act(async () => resolvePicker({ WorkModelPicker: ({ groups }) => `Board UI picker: ${groups.map(group => group.id).join(', ')}` }))
-  expect(container.textContent).toBe('Board UI picker: bisheng-enterprise, local-ollama')
-  await render(agents)
-  expect(container.textContent).toBe('Board UI picker: ')
-  await render([])
-  expect(container.textContent).toBe('Native picker')
-  await render(groups)
+  await act(async () => resolvePicker({
+    WorkModelPicker: ({ groups, caption }) => `Board UI picker: ${groups.map(group => group.id).join(', ')} | ${caption}`
+  }))
+  expect(container.textContent).toBe('Board UI picker: bisheng-enterprise, local-ollama | DeepSeek / deepseek/deepseek-flash')
+  await updateDirectory({ groups: agents })
+  expect(container.textContent).toBe('')
+  await updateDirectory({ groups: [] })
+  expect(container.textContent).toBe('Board UI picker:  | workModelSelect')
+  await updateDirectory({ groups })
   await act(async () => navigation.navigate('/model'))
-  expect(container.textContent).toBe('Native picker')
+  expect(container.textContent).toBe('')
   expect(loadWorkModelPicker).toHaveBeenCalledOnce()
 })
 
@@ -930,6 +963,23 @@ it.each([false, true])('keeps macOS session actions in the Work panel with fulls
   await act(async () => view.controller.navigate('/model'))
   expect(container.querySelector('[data-workspace-session-toolbar]')).toBeNull()
   expect(inlineAction()?.textContent).toBe('Session action')
+})
+
+it.each([false, true])('opens a new cloud chat in Chat mode when another starter is already registered (%s)', async existingDecision => {
+  const startSession = vi.fn()
+  const existingStarter = vi.fn(() => existingDecision)
+  const view = await mount(true, {}, false, undefined, false, {
+    workspaceRoutes: true, renderWorkspace: true, startSession, sessionStarter: existingStarter
+  })
+  await view.click('chat')
+  expect(view.selected()).toBe('chat')
+  window.dshEnterpriseChat.open.mockClear()
+  const button = container.querySelector('.dshChatSidebarNew button')
+  expect(button).not.toBeNull()
+  await act(async () => button.click())
+  expect(window.dshEnterpriseChat.open).toHaveBeenLastCalledWith('new')
+  expect(existingStarter).not.toHaveBeenCalled()
+  expect(startSession).not.toHaveBeenCalled()
 })
 
 it('passes the native new session action and shortcut to the Board UI sidebar button', async () => {

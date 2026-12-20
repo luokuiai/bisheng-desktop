@@ -1,12 +1,28 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { UNSAFE_PortalProvider } from 'react-aria'
-import type { ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
-import type { ModelPickerOwner } from '@deepseek-ai/dsh-client-ui-model-selection/client'
+import type { ModelProviderGroup, ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
 import { MODEL_PROVIDERS, ModelPicker, type ModelProvider } from '@/components/application/composer-panel/model-picker'
 
-type WorkModelPickerProps = Omit<ModelPickerOwner, 'fallback'> & {
+type WorkModelPickerProps = {
+  groups: readonly (ModelProviderGroup & { provider: { id: string; name: string } })[]
+  current: ModelSelection | null
+  disabled: boolean
+  busy: boolean
+  caption: string
+  label: string
+  providersLabel: string
+  effortLabel: string
+  emptyLabel: string
+  efforts: readonly { effort: string; label: string }[]
+  currentEffort?: string
+  select: (selection: ModelSelection) => Promise<{ ok: boolean; error?: { message?: string } } | undefined>
+  reload: () => void
+  retryLabel: string
+  catalogWarning?: string
+  formatError: (error?: { message?: string } | Error | null) => string
   title: string
+  searchLabel: string
   searchActionLabel: string
   closeSearchLabel: string
   enterpriseModelsLabel: string

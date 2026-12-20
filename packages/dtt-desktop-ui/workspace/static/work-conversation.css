@@ -662,3 +662,13 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_header {
      as dead space before the title, so the title now starts on the edge. */
   padding-inline: 0;
 }
+/* The trajectory view is full-bleed upstream, while the Work header and tabs
+   above it stay in a centered column. Keep the toolbar and table in that same
+   column so both edges line up under the tabs. */
+body[data-dsh-workspace-scene=chat] #dsh-panel-work
+  .wSkVaW_viewArea > [data-slot="conversation.view"] > [data-plugin="@deepseek-ai/dsh-client-ui-trajectory"] > [data-conversation-composer-overlay] {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: clamp(680px, calc(100% * .64), 920px);
+  margin-inline: auto;
+}
