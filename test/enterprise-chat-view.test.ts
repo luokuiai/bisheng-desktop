@@ -187,9 +187,9 @@ describe('native navigation tooltip', () => {
     } finally { f.host.dispose() }
   })
 
-  it('keeps late presentations hidden after native window blur and rechecks focus after painting', async () => {
+  it('shows hover hints on an inactive visible window and keeps queued paints hidden after dismissal', async () => {
     const f = connectedOwner()
-    let focused = true
+    let focused = false
     f.owner.isFocused = () => focused
     try {
       f.host.present(f.owner, remote)
@@ -198,27 +198,23 @@ describe('native navigation tooltip', () => {
       f.host.present(f.owner, hovered)
       await flush()
       expect(tooltip.show).toHaveBeenCalledTimes(1)
-      focused = false
+      // Blur dismisses the hovered label; a fresh hover can still show above the native view.
       f.owner.emit('blur')
       f.host.present(f.owner, hovered)
       await flush()
       expect(tooltip.hide).toHaveBeenCalledTimes(1)
-      expect(tooltip.paint).toHaveBeenCalledTimes(1)
-      expect(tooltip.show).toHaveBeenCalledTimes(1)
+      expect(tooltip.paint).toHaveBeenCalledTimes(2)
+      expect(tooltip.show).toHaveBeenCalledTimes(2)
 
-      focused = true
       let finishPaint: () => void = () => { throw new Error('Tooltip has not painted') }
       tooltip.paint.mockImplementationOnce(() => new Promise<void>(resolve => { finishPaint = resolve }))
-      f.host.present(f.owner, hovered)
+      f.host.present(f.owner, { ...remote, railHint: { ...railHint, text: '下一项' } })
       await flush()
-      focused = false
+      f.owner.emit('blur')
       finishPaint()
       await flush()
-      expect(tooltip.show).toHaveBeenCalledTimes(1)
-      focused = true
-      f.host.present(f.owner, hovered)
-      await flush()
       expect(tooltip.show).toHaveBeenCalledTimes(2)
+      expect(tooltip.hide).toHaveBeenCalledTimes(2)
     } finally { f.host.dispose() }
   })
 })
@@ -251,7 +247,8 @@ describe('enterprise hosted app popup', () => {
       expect(hostedTheme(hosted)[0]).toContain("detail: { theme: 'dark' }")
       expect(hostedTheme(hosted)[0]).not.toContain('dsh-module-dark')
       expect(hostedTheme(hosted)[0]).not.toContain('palette')
-      expect(hosted.webContents.insertCSS).not.toHaveBeenCalled()
+      expect(hosted.webContents.insertCSS).toHaveBeenCalledWith(expect.stringContaining('dialog.reader .reader-frame'))
+      expect(hosted.webContents.insertCSS.mock.calls.flat().join(' ')).not.toContain('--dsw-alias')
 
       f.host.present(f.owner, { ...presentation, hostedAppBounds })
       await flush()
@@ -316,6 +313,49 @@ describe('enterprise hosted app popup', () => {
       expect(note).toHaveBeenCalledWith('[enterprise-app] theme_delivery_failed')
       expect(host.snapshot().hostedApp).toEqual({ kind: 'app', slug: 'writing-assistant', phase: 'ready' })
     } finally { host.dispose() }
+  })
+
+  it('measures the hosted app content column and re-measures when the view width changes', async () => {
+    const f = fixture()
+    try {
+      const popup = await prepareHostedPopup(f)
+      popup(popupDetails(hostedAppUrl))
+      await flush()
+      const hosted = fake.views[1]
+      hosted.webContents.executeJavaScript.mockImplementation(async (script: string) =>
+        String(script).includes('dsh-hosted-content-inset') ? 550 : undefined)
+      f.host.present(f.owner, { ...presentation, hostedAppBounds })
+      await flush()
+      expect(f.host.snapshot().hostedApp).toEqual({
+        kind: 'app', slug: 'writing-assistant', phase: 'ready', contentInset: 550
+      })
+      hosted.webContents.executeJavaScript.mockImplementation(async (script: string) =>
+        String(script).includes('dsh-hosted-content-inset') ? 688 : undefined)
+      f.host.present(f.owner, { ...presentation, hostedAppBounds: { ...hostedAppBounds, width: 900 } })
+      await flush()
+      expect(f.host.snapshot().hostedApp).toEqual({
+        kind: 'app', slug: 'writing-assistant', phase: 'ready', contentInset: 688
+      })
+    } finally { f.host.dispose() }
+  })
+
+  it('opens relative app links from both the Apps and Square catalogs in the hosted view', async () => {
+    for (const [sourcePath, destination] of [
+      ['/workspace/apps', 'https://enterprise.example/apps/writing-assistant'],
+      ['/workspace/square', 'https://enterprise.example/workspace/apps/writing-assistant']
+    ] as const) {
+      fake.views.length = 0
+      fake.sessions.length = 0
+      const f = fixture()
+      try {
+        const popup = await prepareHostedPopup(f, sourcePath)
+        vi.mocked(shell.openExternal).mockClear()
+        expect(popup(popupDetails(destination))).toEqual({ action: 'deny' })
+        await flush()
+        expect(shell.openExternal).not.toHaveBeenCalled()
+        expect(f.host.snapshot().hostedApp).toMatchObject({ kind: 'app', slug: 'writing-assistant', phase: 'ready' })
+      } finally { f.host.dispose() }
+    }
   })
 
   it('opens in a separate native view and restores the existing application list on return', async () => {

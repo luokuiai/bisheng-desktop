@@ -7,6 +7,7 @@ const shell = resolve('src/main/shell/app.ts')
 const modules = new Map([
   ['./product-patch', 'product-overlay'],
   ['./window/web-document', 'product-document'],
+  ['./window/window-state', 'window-state'],
   ['./enterprise-menu', 'product-menu'],
   ['../desktop-service', 'product-diagnostics']
 ])

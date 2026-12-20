@@ -257,9 +257,12 @@ describe('TanTan-AI (dtt-desktop-ui) client slot occupants', () => {
     const fullscreenScope = 'html[data-platform="darwin"][data-fullscreen="true"] body[data-dsh-desktop-ui="dsh"]'
     expect(uiStyle?.textContent).toContain(`${fullscreenScope} .pI_x6G_frame:not([data-sidebar-collapsed]) .hHd-Xa_topStrip {\n        position: absolute;\n        inset: 11px 12px auto auto;`)
     expect(uiStyle?.textContent).toContain(`${fullscreenScope} .pI_x6G_frame[data-sidebar-collapsed]:not([data-dsh-sidebar-preview]) .hHd-Xa_topStrip {\n        display: flex;\n        justify-content: center;`)
+    const hostedStyle = appended.find(node => node.textContent?.includes('.dshHostedAppHeader'))
+    expect(hostedStyle?.textContent).toContain('var(--dsh-hosted-content-inset, calc((100% - 1000px) / 2 + 24px))')
 
     const toolbarStyle = appended.find(node => node.textContent?.includes('.dshPrimaryNavigation'))
     expect(toolbarStyle?.textContent).toContain('.dshPrimaryNavigation{display:flex;flex-direction:column;flex:none;gap:4px;padding:0 0 12px}')
+    expect(toolbarStyle?.textContent).toContain('font-size:1.125rem')
     expect(toolbarStyle?.textContent).toContain('.dshPrimaryNavigation[data-wide=false]{gap:12px}')
     expect(toolbarStyle?.textContent).toContain('.dshNavigationMenu .dshNavigationMenuList{width:100%;min-width:0;max-width:100%;box-sizing:border-box}')
 
@@ -268,9 +271,18 @@ describe('TanTan-AI (dtt-desktop-ui) client slot occupants', () => {
     expect(moduleLayoutStyle?.textContent).toContain('[data-dsh-preset-search]')
     expect(moduleLayoutStyle?.textContent).toContain('--dsh-module-title: 1.25rem;')
     expect(moduleLayoutStyle?.textContent).toContain('--dsh-module-gutter: 28px;')
-    expect(moduleLayoutStyle?.textContent).toContain('--plugin-page-top-inset: 9px;')
+    expect(moduleLayoutStyle?.textContent).toContain('--plugin-page-top-inset: calc((var(--dsh-workspace-bar, 50px) - 32px) / 2);')
     expect(moduleLayoutStyle?.textContent).toContain('padding-block-start: 9px;')
     expect(moduleLayoutStyle?.textContent).toContain('h1.sk-title-v3')
+    expect(moduleLayoutStyle?.textContent).toContain('.X_2TxG_pageTitle')
+    expect(moduleLayoutStyle?.textContent).toContain('@media (max-width: 1127px)')
+    expect(moduleLayoutStyle?.textContent).toContain('line-height: 32px !important;')
+    expect(moduleLayoutStyle?.textContent).toContain('min-block-size: var(--dsh-workspace-bar);')
+    expect(moduleLayoutStyle?.textContent).toContain('padding-block: 0 !important;')
+    expect(moduleLayoutStyle?.textContent).toContain('.X_2TxG_detail > [data-plugin-detail-top]')
+    expect(moduleLayoutStyle?.textContent).toContain('line-height: 28px !important;')
+    expect(moduleLayoutStyle?.textContent).not.toContain('max-width: 960px;')
+    expect(moduleLayoutStyle?.textContent).not.toContain('[data-testid="task-manager-page"] .t-XoWW_pageContent')
     const resetIndex = moduleLayoutStyle?.textContent?.indexOf('body[data-dsh-desktop-ui="dsh"] [data-plugin-panel] > header[data-window-drag]') ?? -1
     const workContentIndex = moduleLayoutStyle?.textContent?.indexOf('body[data-dsh-desktop-ui="dsh"] .dshWorkContent') ?? -1
     expect(resetIndex).toBeGreaterThan(-1)

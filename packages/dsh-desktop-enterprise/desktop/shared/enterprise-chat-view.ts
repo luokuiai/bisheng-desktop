@@ -138,6 +138,8 @@ export interface EnterpriseHostedAppState {
   /** App slug or knowledge file id; the host uses it as the surface identity. */
   slug: string
   phase: 'loading' | 'ready' | 'error'
+  /** Measured left edge of the hosted document's centered content column, in CSS px. */
+  contentInset?: number
 }
 
 function parseViewBounds(value: unknown): EnterpriseViewBounds {

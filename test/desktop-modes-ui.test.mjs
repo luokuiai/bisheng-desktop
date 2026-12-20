@@ -672,9 +672,10 @@ it('keeps navigation mounted and operable across native plugins, enterprise apps
   await open('/apps')
   expect(window.dshEnterpriseChat.openPage).toHaveBeenLastCalledWith('apps')
   expect(container.querySelector('#dsh-panel-remote').dataset.dshRemoteModule).toBe('apps')
-  await view.pushState({ path: '/apps', hostedApp: { slug: 'fixture-app', phase: 'ready' } })
+  await view.pushState({ path: '/apps', hostedApp: { slug: 'fixture-app', phase: 'ready', contentInset: 550 } })
   const hostedHeader = container.querySelector('#dsh-panel-remote .dshHostedAppHeader')
   expect(hostedHeader).not.toBeNull()
+  expect(hostedHeader.style.getPropertyValue('--dsh-hosted-content-inset')).toBe('550px')
   expect(hostedHeader.querySelector('.dshHostedAppBack')).not.toBeNull()
   expect(hostedHeader.querySelector('.dshHostedAppBack span').textContent).toBe('Back to App Center')
   await open('/apps')
@@ -2843,7 +2844,9 @@ it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the 
     await act(async () => ui.controller.openRemoteModule('knowledge'))
   }
   const present = window.dshEnterpriseChat.present
-  const original = { visible: true, bounds: { x: 60, y: 64, width: 900, height: 650 } }
+   const original = surface === 'knowledge'
+     ? { visible: true, bounds: { x: 60, y: 0, width: 900, height: 714 } }
+     : { visible: true, bounds: { x: 60, y: 64, width: 900, height: 650 } }
   expect(present.mock.lastCall[0]).toMatchObject(original)
   present.mockClear()
    const button = container.querySelector(`.dshWorkspaceRail [data-workspace-route="/${surface === 'knowledge' ? 'knowledge' : 'chat'}"]`)
@@ -2883,7 +2886,9 @@ it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the 
   await ui.resize(container.querySelector(surface === 'chat' ? '#dsh-panel-chat' : '#dsh-panel-remote'))
   await act(async () => button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })))
   expect(document.body.querySelector('[role=tooltip] [data-workspace-rail-hint]').textContent).toBe(button.getAttribute('aria-label'))
-  expect(present.mock.lastCall[0]).toMatchObject({ visible: true, bounds: { x: 288, y: 64, width: 672, height: 650 } })
+   expect(present.mock.lastCall[0]).toMatchObject(surface === 'knowledge'
+     ? { visible: true, bounds: { x: 288, y: 0, width: 672, height: 714 } }
+     : { visible: true, bounds: { x: 288, y: 64, width: 672, height: 650 } })
    expect(present.mock.lastCall?.[0]?.railHint).toBeUndefined()
 })
 

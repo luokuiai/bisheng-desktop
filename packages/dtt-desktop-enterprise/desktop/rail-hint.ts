@@ -30,9 +30,10 @@ export class EnterpriseRailTooltip {
   constructor(private readonly note: (line: string) => void) {}
 
   present(owner: BrowserWindow, hint: EnterpriseRailHint, bounds: Rectangle, presentation: EnterpriseChatPresentation, zoom: number): void {
-    // A focused guest WebContentsView still belongs to the focused native
-    // window. A queued presentation from an inactive desktop must stay hidden.
-    const ownerCanShow = () => owner.isVisible() && !owner.isMinimized() && owner.isFocused()
+    // Hover can land on a visible but inactive window; show the hint there too
+    // instead of leaving the DOM tooltip clipped behind the native view. The
+    // host still dismisses rail hints on blur, hide, move and resize.
+    const ownerCanShow = () => owner.isVisible() && !owner.isMinimized()
     if (!ownerCanShow()) {
       this.hide()
       return

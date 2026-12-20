@@ -67,6 +67,10 @@ html[data-platform=darwin] body[data-dsh-workspace-scene=chat] .dshModes > .dshW
    /* Above the shell overlay layer (z-index 20) that hosts the toolbar. */
   z-index: 30;
 }
+/* macOS fullscreen keeps the mode switch 10px below the window edge. */
+html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
+  top: calc(anchor(top) - var(--dsh-workspace-bar) + 10px);
+}
 html[data-platform=darwin][data-dsh-modal-open] .dshWorkspaceModePicker { display: none; }
 /* The switch sits above the toolbar but outside its drag region, so a real
    mouse press started a window drag instead of a click. Carve a matching hole

@@ -7,8 +7,24 @@ const DESKTOP_CHAT = ':root[data-bisheng-surface="desktop"] .dsh-chat-surface'
 const DESKTOP_COMPOSER = `${DESKTOP_CHAT} .dsh-chat-composer`
 const DESKTOP_MODEL_TRIGGER = `${DESKTOP_CHAT} .dsh-composer-toolbar ${CHAT_MODEL_TRIGGER}`
 
+/** Reader iframes share the dialog title's inline inset, including raw JSON error output. */
+export const READER_FRAME_LAYOUT_CSS = `
+dialog.reader .reader-frame {
+  box-sizing: border-box !important;
+  padding-inline: 20px !important;
+}
+`
+
+/** macOS fullscreen has no traffic-light row; keep page titles on the 32px shell bar. */
+export const FULLSCREEN_MODULE_CAPTION_CSS = `
+html[data-bisheng-surface="desktop"] {
+  --dsh-module-caption-height: 32px !important;
+}
+`
+
 /** Shared content layout for the isolated enterprise document. */
 export const CHAT_LAYOUT_CSS = `
+${READER_FRAME_LAYOUT_CSS}
 /* The cached Apps panel sits inside auto-height KeepAlive wrappers.
    Use the desktop seat height so a short list cannot expose the backing. */
 html[data-dsh-chat-viewport][data-dsh-page="apps"] .dsh-web-chat [data-workbench-panel] {
@@ -109,30 +125,118 @@ const CHANNEL_SWITCHER = '.h-10.gap-6'
 
 const MACOS_CHAT_LAYOUT_CSS = `
 html[data-bisheng-surface="desktop"] {
-  --dsh-module-caption-height: 40px;
+  --dsh-module-caption-height: 50px;
 }
 .dsh-chat-surface .dsh-chat-header { -webkit-app-region: drag; }
 /* The channel title shares the caption row with the sidebar toggle. The page
    header keeps its Back button in the first track, and both centre on the
-   compact 40px row. */
+   50px row that matches the macOS traffic lights and shell toggle. */
 html[data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat .space-y-4:has(
   > :first-child > .relative > ${CHANNEL_SWITCHER} > .shrink-0.gap-3:last-child
-) { grid-template-rows: var(--dsh-module-caption-height, 40px) auto; }
+) { grid-template-rows: var(--dsh-module-caption-height, 50px) auto; }
 html[data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat .space-y-4:has(
   > :first-child > .relative > ${CHANNEL_SWITCHER} > div > span${CHANNEL_TITLE_CLASSES},
   > :first-child > .relative > h1${CHANNEL_TITLE_CLASSES}
-) > :first-child > .relative { min-block-size: var(--dsh-module-caption-height, 40px); align-items: center; }
+) > :first-child > .relative { min-block-size: var(--dsh-module-caption-height, 50px); align-items: center; }
+html[data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat [class~="text-[32px]"][class~="leading-[40px]"] {
+  font-size: 20px !important;
+  line-height: 28px !important;
+  font-weight: 600 !important;
+}
+/* Every embedded page back control uses the same borderless chevron-left
+   glyph as the desktop shell, including article readers and sheets portaled
+   outside #root. */
+html[data-bisheng-surface="desktop"] :is(.dsh-web-chat, [data-slot="sheet-content"], [data-slot="sheet-overlay"], dialog) button:is([aria-label^="返回"], [aria-label="back"], [aria-label="Back"]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html[data-bisheng-surface="desktop"] :is(.dsh-web-chat, [data-slot="sheet-content"], [data-slot="sheet-overlay"], dialog) button:is([aria-label^="返回"], [aria-label="back"], [aria-label="Back"]) > svg {
+  display: none !important;
+}
+html[data-bisheng-surface="desktop"] :is(.dsh-web-chat, [data-slot="sheet-content"], [data-slot="sheet-overlay"], dialog) button:is([aria-label^="返回"], [aria-label="back"], [aria-label="Back"])::before {
+  content: "";
+  display: block;
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='1 1 14 14' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 4L6.70711 7.29289C6.31658 7.68342 6.31658 8.31658 6.70711 8.70711L10 12'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='1 1 14 14' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 4L6.70711 7.29289C6.31658 7.68342 6.31658 8.31658 6.70711 8.70711L10 12'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* Create/edit forms place their back control and title in the caption row
+   and keep the title close to the collapsed rail toggle. */
+html[data-bisheng-surface="desktop"] .dsh-web-chat header[class*="_header_"]:has(> button[aria-label="back"], > button[aria-label^="返回"]) {
+  box-sizing: border-box;
+  height: var(--dsh-module-caption-height, 50px) !important;
+  min-height: var(--dsh-module-caption-height, 50px);
+  align-items: center;
+  gap: 2px !important;
+  padding-inline: 0;
+}
+html[data-bisheng-surface="desktop"] .dsh-web-chat header[class*="_header_"]:has(> button[aria-label="back"], > button[aria-label^="返回"]) > button:first-child {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+  padding: 2px;
+  margin: 0;
+}
+html[data-bisheng-surface="desktop"] .dsh-web-chat header[class*="_header_"]:has(> button[aria-label="back"], > button[aria-label^="返回"]) > span[class~="w-px"] {
+  display: none !important;
+}
+/* Module detail headers and article toolbars place their first row in the
+   same caption band, leaving their filter/action rows below it. */
+html[data-bisheng-surface="desktop"] .dsh-web-chat [class*="_header_"]:has(button[aria-label="返回"]) {
+  padding-block-start: 0 !important;
+}
+html[data-bisheng-surface="desktop"] .dsh-web-chat [class*="_header_"]:has(button[aria-label="返回"]) > :first-child {
+  box-sizing: border-box;
+  min-block-size: var(--dsh-module-caption-height, 50px);
+  align-items: center;
+}
+html[data-bisheng-surface="desktop"] [class*="_articleToolbar_"] {
+  padding-block-start: 9px !important;
+  padding-block-end: 16px !important;
+}
+html[data-bisheng-surface="desktop"] [class*="_articleToolbar_"] > :nth-child(2) {
+  margin-block-start: 9px;
+}
+/* Channel detail keeps the back control and title next to the collapsed rail
+   toggle instead of centring the title in the content seat. */
+html[data-bisheng-surface="desktop"] .dsh-web-chat [class*="_header_"]:has(button[aria-label="返回"]) button[aria-label="返回"] {
+  margin-inline-start: 0 !important;
+}
+html[data-bisheng-surface="desktop"] .dsh-web-chat [class*="_header_"]:has(button[aria-label="返回"]) .relative > .h-10 > .absolute {
+  position: static !important;
+  transform: none !important;
+  translate: none !important;
+  flex: 0 1 auto !important;
+  min-width: 0;
+  max-width: min(60%, 600px) !important;
+  margin-inline-start: 12px;
+}
+/* Square -> Subscriptions opens a full-height sheet. Its first row shares the
+   caption band with the traffic lights and rail toggle. */
+html[data-bisheng-surface="desktop"] [data-slot="sheet-content"] {
+  padding-block-start: 0 !important;
+}
+html[data-bisheng-surface="desktop"] [data-slot="sheet-content"] > div > div:has(> div > h2) {
+  padding-block-start: 0 !important;
+}
+html[data-bisheng-surface="desktop"] [data-slot="sheet-content"] > div > div:has(> div > h2) > div:has(> h2) {
+  box-sizing: border-box;
+  min-block-size: var(--dsh-module-caption-height, 50px);
+  align-items: center;
+}
+html[data-bisheng-surface="desktop"] [data-slot="sheet-content"] [class*="_article_"] {
+  padding-block-start: 0 !important;
+}
 /* Embedded modules paint the caption themselves. The strip has no pointer
    overlay, while their own controls carve out native click regions. */
 #dsh-module-caption-drag { display: none; }
-/* The in-page Back control follows the collapsed rail toggle, then the title.
-   This carries one more attribute than the content-edge rule above, so it wins
-   without changing the expanded layout. */
-html[data-dsh-module-navigation-toggle][data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat .space-y-4.pt-5:has(
-  > :first-child > .relative > ${CHANNEL_SWITCHER} > div > span${CHANNEL_TITLE_CLASSES},
-  > :first-child > .relative > h1${CHANNEL_TITLE_CLASSES}
-) > :first-child > .relative > button.size-8 { margin-inline-start: 48px; }
-html[data-bisheng-surface="desktop"][data-dsh-page]:not([data-dsh-page="settings"]):not(:has(dialog[open], [aria-modal="true"])) #dsh-module-caption-drag {
+html[data-bisheng-surface="desktop"][data-dsh-page]:not([data-dsh-page="settings"]):not(:has(dialog[open], [aria-modal="true"], [data-slot="sheet-content"][data-state="open"], [role="dialog"][data-state="open"])) #dsh-module-caption-drag {
   display: block;
   position: fixed;
   inset: 0 0 auto;
@@ -144,10 +248,17 @@ html[data-bisheng-surface="desktop"][data-dsh-page] #root :is(
   button, a[href], input, textarea, select, [role="button"], [role="link"], [role="tab"], [role="menuitem"],
   [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])
 ) { -webkit-app-region: no-drag; }
+html[data-bisheng-surface="desktop"][data-dsh-page] :is([data-slot="sheet-content"], [data-slot="sheet-overlay"]) {
+  -webkit-app-region: no-drag;
+}
+html[data-bisheng-surface="desktop"][data-dsh-page] [data-slot="sheet-content"] :is(
+  button, a[href], input, textarea, select, [role="button"], [role="link"], [role="tab"], [role="menuitem"],
+  [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])
+) { -webkit-app-region: no-drag; }
 #dsh-module-navigation-toggle { display: none; }
 html[data-bisheng-surface="desktop"][data-dsh-page]:not([data-dsh-page="settings"]):not(:has(dialog[open], [aria-modal="true"])) #dsh-module-navigation-toggle:not([hidden]) {
   position: fixed;
-  inset: 5px auto auto 10px;
+  inset: calc((var(--dsh-module-caption-height, 50px) - 29px) / 2) auto auto 10px;
   z-index: 10;
   display: grid;
   place-items: center;
@@ -165,16 +276,28 @@ html[data-bisheng-surface="desktop"][data-dsh-page]:not([data-dsh-page="settings
 html:has(> body > #dsh-module-navigation-toggle:not([hidden])) .dsh-web-chat :is(
   header:has(> [data-module-home-title]), .luokui-app-catalog-heading
 ) { padding-inline-start: max(var(--dsh-module-gutter), 48px); }
-html[data-bisheng-surface="desktop"] .dsh-web-chat :has(> header > [data-module-home-title]) {
-  padding-block-start: 0;
+/* Module frames start at the window top; the shell caption row replaces the
+   web app's 56px desktop top offset so their title rows align with the rail. */
+html[data-bisheng-surface="desktop"] .dsh-web-chat :has(> header > [data-module-home-title]),
+html[data-bisheng-surface="desktop"][data-dsh-page]:not([data-dsh-page="settings"]) .dsh-web-chat [class*="_frame_"] {
+  padding-block-start: 0 !important;
 }
 html[data-bisheng-surface="desktop"] .dsh-web-chat :is(header:has(> [data-module-home-title]), .luokui-app-catalog-heading) {
   box-sizing: border-box;
-  min-block-size: var(--dsh-module-caption-height, 40px);
-  align-items: center;
-  padding-block: 0;
+  min-block-size: var(--dsh-module-caption-height, 50px) !important;
+  align-items: center !important;
+  padding-block: 0 !important;
 }
 html[data-bisheng-surface="desktop"] .luokui-app-catalog-heading-copy { padding-block-start: 0; }
+/* The App Center and tools pages use a one-step smaller title than the other
+   module homes. */
+html[data-bisheng-surface="desktop"][data-dsh-page="apps"] .dsh-web-chat header:has(> [data-module-home-title]) > h1,
+html[data-bisheng-surface="desktop"][data-dsh-page="capabilities"] .dsh-web-chat header:has(> [data-module-home-title]) > h1,
+html[data-bisheng-surface="desktop"][data-dsh-page="skills"] .dsh-web-chat header:has(> [data-module-home-title]) > h1 {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 500;
+}
 /* The embedded desktop pane can be narrower than the mobile breakpoint. */
 html[data-bisheng-surface="desktop"][data-dsh-page="apps"] .luokui-app-catalog[data-catalog="mine"] .luokui-app-catalog-heading {
   flex-direction: row;
@@ -190,8 +313,8 @@ html[data-bisheng-surface="desktop"][data-dsh-page="apps"] .luokui-app-catalog[d
 html[data-bisheng-surface="desktop"][data-dsh-page="square"] .dsh-web-chat [class~="pt-[18px]"]:has(> div [role="radiogroup"]),
 html[data-bisheng-surface="desktop"][data-dsh-page="square"] .dsh-web-chat [class~="pt-[18px]"]:has(> div [role="tablist"]) {
   box-sizing: border-box;
-  min-block-size: var(--dsh-module-caption-height, 40px);
-  padding-block: 0;
+  min-block-size: var(--dsh-module-caption-height, 50px) !important;
+  padding-block: 0 !important;
   align-items: center;
 }
 `

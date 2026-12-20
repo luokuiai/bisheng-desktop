@@ -102,6 +102,29 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
     node?.toggleAttribute('inert', inactive)
   }
 
+  // Hosted panel icons arrive as 16px outline sprites with one-pixel,
+  // non-scaling strokes. Match their optical size and weight to the filled
+  // shell glyphs without changing the original icons used outside the rail.
+  const normalizeRailIcons = () => {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return
+    for (const use of document.querySelectorAll('.dshWorkspaceRail [data-workspace-route] svg[data-icon] use')) {
+      const iconId = use.closest?.('svg[data-icon]')?.getAttribute('data-icon')
+      if (!iconId) continue
+      const normalizedId = `${iconId}-rail-normalized`
+      let symbol = document.getElementById?.(normalizedId)
+      if (!symbol) {
+        const source = document.getElementById?.(iconId)
+        if (!source || typeof source.cloneNode !== 'function') continue
+        symbol = source.cloneNode(true)
+        symbol.id = normalizedId
+        symbol.setAttribute('stroke-width', '1.35')
+        for (const element of symbol.querySelectorAll('[vector-effect]')) element.removeAttribute('vector-effect')
+        source.parentNode?.appendChild(symbol)
+      }
+      use.setAttribute('href', `#${normalizedId}`)
+    }
+  }
+
   function DirectoryNav({ id, compact, destinations, activeId, t, navigate, openRemote, navRef, inactive }) {
     return h('aside', {
       id, ref: navigationRef(navRef, inactive), className: compact ? 'dshWorkspaceRail' : 'dshWorkspaceDirectory',
@@ -156,6 +179,22 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
         delete body.dataset.dshWorkspaceDensity
       }
     }, [scene, surface])
+    React.useLayoutEffect(() => { normalizeRailIcons() })
+    React.useEffect(() => {
+      if (scene !== 'workspace' || typeof MutationObserver !== 'function' || typeof document === 'undefined') return
+      const clearInert = () => {
+        for (const part of document.querySelectorAll?.('[data-plugin-bar] [data-plugin-header-part][inert]') ?? []) {
+          part.removeAttribute('inert')
+        }
+      }
+      clearInert()
+      const observer = new MutationObserver(records => {
+        if (records.some(record => record.type === 'attributes' && record.attributeName === 'inert' &&
+          record.target?.matches?.('[data-plugin-bar] [data-plugin-header-part]'))) clearInert()
+      })
+      observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['inert'] })
+      return () => observer.disconnect()
+    }, [scene])
     React.useLayoutEffect(() => {
       document.body.dataset.dshWorkspaceNavDensity = compact ? 'compact' : 'expanded'
       return () => { delete document.body.dataset.dshWorkspaceNavDensity }

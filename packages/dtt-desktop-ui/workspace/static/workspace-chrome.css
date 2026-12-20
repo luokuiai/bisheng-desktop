@@ -31,6 +31,11 @@ html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-s
   /* Keep a little space beyond the macOS traffic lights in windowed mode. */
   --dsh-workspace-compact-nav-width: calc(80px * var(--dsh-caption-scale, 1));
 }
+/* The desktop shell places workspace page titles in the caption row, so the
+   upstream frame's 48px clearance would push those rows below the controls. */
+html[data-platform=darwin] body[data-dsh-workspace-scene=workspace] {
+  --dsh-frame-top-clearance: 0px;
+}
 body[data-dsh-workspace-nav-density=compact] {
   --dsh-workspace-nav-width: var(--dsh-workspace-compact-nav-width);
 }
@@ -242,6 +247,12 @@ html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scen
   margin-block-start: calc(-1 * var(--dsh-workspace-bar));
   height: calc(100% + var(--dsh-workspace-bar));
 }
+/* macOS fullscreen drops the traffic-light row; keep a 10px gap before the
+   page headers while the 32px caption band stays reserved for window chrome. */
+html[data-platform=darwin][data-fullscreen=true] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshModes:has(> :is(.dshRemoteContent, #dsh-panel-work:not([hidden]))) {
+  margin-block-start: calc(-1 * var(--dsh-workspace-bar) + 10px);
+  height: calc(100% + var(--dsh-workspace-bar) - 10px);
+}
 html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-scene=chat]::after {
   right: anchor(--dsh-workspace-list right, calc(100% - var(--dsh-workspace-nav-width) - var(--dsh-workspace-context-width)));
 }
@@ -322,6 +333,14 @@ body[data-dsh-workspace-scene] :is(.dshWorkspaceToolbar,.dshWorkspaceDirectory,.
 html[data-platform=darwin]:not([data-fullscreen=true]) .dshWorkspaceToolbar {
   --dsh-toolbar-start: calc(90px * var(--dsh-caption-scale, 1));
 }
+/* Keep the macOS caption controls and every title row on one baseline. The
+   toolbar owns the native traffic-light row, so page headers use the same
+   block size instead of adding a second visual band below it. */
+html[data-platform=darwin]:not([data-fullscreen=true]) .dshWorkspaceToolbar,
+html[data-platform=darwin]:not([data-fullscreen=true]) .dshWorkspaceModePicker {
+  align-items: center;
+  block-size: var(--dsh-workspace-bar);
+}
 html[data-platform=darwin] body[data-dsh-workspace-scene=workspace]:has(.dshModes > :is(.dshRemoteContent, #dsh-panel-work:not([hidden]))) .dshWorkspaceToolbar {
   pointer-events: none;
 }
@@ -364,19 +383,33 @@ html[data-platform=darwin] body[data-dsh-workspace-scene=workspace] .dshWorkCont
   min-block-size: var(--dsh-workspace-bar);
 }
 html[data-platform=darwin] body[data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-panel] > header[data-window-drag] {
-  padding-block-start: 9px;
+  padding-block: 0;
+  align-items: center;
 }
 html[data-platform=darwin] body[data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-panel] > header[data-plugin-more-head][data-window-drag] {
-  padding-block-start: 13px;
+  padding-block: 0;
 }
 html[data-platform=darwin] body[data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-panel] > header[data-window-drag] {
-  min-block-size: 0;
+  min-block-size: var(--dsh-workspace-bar);
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  background: var(--dsw-alias-bg-layer-1);
 }
 html[data-platform=darwin] body[data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-panel] > header[data-window-drag] h1 {
-  line-height: unset;
+  margin-block: 0;
+  line-height: 1.3;
 }
 html[data-platform=darwin] body[data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-panel] header[data-window-drag] > button:first-child {
-  margin-left: 20px !important;
+  margin-left: 0 !important;
+}
+@media (max-width: 1127px) {
+  html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-scene=workspace][data-dsh-workspace-nav-density=compact] .dshWorkContent [data-plugin-panel] header[data-window-drag] > button:first-child {
+    margin-left: 16px !important;
+  }
+}
+html[data-platform=darwin] body[data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-panel] [data-plugin-detail-top] {
+  padding-top: calc((var(--dsh-workspace-bar, 50px) - 28px) / 2);
 }
 html[data-platform=darwin] body[data-dsh-workspace-scene=workspace][data-dsh-workspace-nav-density=expanded] .dshWorkContent [data-plugin-panel] [data-plugin-detail-top] > button:first-child {
   margin-left: 0 !important;
@@ -385,13 +418,62 @@ html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=w
   margin-left: 0 !important;
 }
 html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-scene=workspace][data-dsh-workspace-nav-density=compact] .dshWorkContent :is(
-  [data-plugin-panel] > header[data-window-drag], [data-testid=task-manager-page] .t-XoWW_pageHeading, .dshWbMarketHeader,
+  [data-plugin-panel] > header[data-window-drag], .dshWbMarketHeader,
   .cwl-conversation-header, .dig-studio-crumb, .bt-head, .sk-workspace-layout main header > div:has(h1)
 ) {
   padding-inline-start: max(var(--dsh-module-gutter, 18px), calc(132px * var(--dsh-caption-scale, 1) - var(--dsh-workspace-nav-width)));
 }
 html[data-platform=darwin][data-fullscreen=true] .dshWorkspaceToolbar {
   --dsh-toolbar-start: calc((var(--dsh-workspace-compact-nav-width) - var(--dsh-toolbar-tool-width)) / 2);
+}
+/* The plugin list header stays fully visible while the list scrolls. Upstream
+   collapses the title, intro and tabs with scroll-linked inline styles; freeze
+   them at their resting geometry inside our sticky header bar. */
+body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-bar][data-natural] {
+  height: var(--plugin-header-rest-height) !important;
+}
+body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-bar][data-natural] > header[data-window-drag] {
+  height: var(--plugin-header-rest-height) !important;
+  clip-path: none !important;
+}
+body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-bar][data-natural]::before {
+  height: var(--plugin-header-rest-height) !important;
+}
+body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-bar][data-natural][data-compact]::after {
+  display: none !important;
+}
+body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-bar] [data-plugin-header-part] {
+  translate: none !important;
+  width: var(--plugin-part-width) !important;
+  clip-path: none !important;
+}
+html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-scene=workspace] .dshWorkContent :is(
+  [data-testid=task-manager-page] .t-XoWW_pageHeading,
+  .dshWbMarketHeader,
+  .cwl-conversation-header,
+  .dig-studio-crumb,
+  .bt-head,
+  .sk-workspace-layout main header > div:has(h1)
+) {
+  box-sizing: border-box;
+  min-block-size: var(--dsh-workspace-bar);
+  padding-block: 0;
+  align-items: center;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  background: var(--dsw-alias-bg-layer-1);
+}
+html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-scene=workspace] .dshWorkContent :is(
+  [data-testid=task-manager-page] .t-XoWW_pageHeading h1,
+  .dshWbMarketHeader h1,
+  .cwl-conversation-header h1,
+  .dig-studio-crumb h1,
+  .bt-head h1,
+  .sk-workspace-layout main header > div:has(h1) h1
+) {
+  margin-block: 0;
+  line-height: 1.3;
 }
 html[data-windows-titlebar]:not([data-fullscreen]) .dshWorkspaceToolbar {
   /* Center the 30px toggle over the 60px workspace rail (x=15px, center=30px)
@@ -688,15 +770,18 @@ body[data-dsh-workspace-scene=chat] .dshWorkPickerBelow:dir(rtl) { transform-ori
 }
 .dshWorkspaceRail .dshWorkspaceRoute:hover { color:var(--dsh-rail-row-color); }
 .dshWorkspaceRail .dshWorkspaceRoute > :is(svg, img) { inline-size: 21px; block-size: 21px; }
-/* Panel slots wrap their SVGs, so those icons use the 17px shell size. */
-.dshWorkspaceRail .dshWorkspaceRoute > :not(svg) svg[viewBox="0 0 16 16"][fill="none"][stroke-width="1"] {
-  stroke-width: 1.36;
+/* Panel slots wrap their SVGs, so scale those icons to the rail box. */
+.dshWorkspaceRail .dshWorkspaceRoute > :not(svg) svg {
+  inline-size: 21px;
+  block-size: 21px;
 }
 .dshWorkspaceRail .dshWorkspaceMultiAgentIcon { scale: 1.15; }
 .dshWorkspaceRail .dshWorkspaceNavBrand img { inline-size: 27px; block-size: 27px; }
 :is(.dshWorkspaceRail,.dshWorkspaceDirectory)[aria-hidden=true] { transform:translateX(-100%); visibility:hidden; }
 @media (max-width:1023px) {
-  body[data-dsh-workspace-scene=chat] { --dsh-workspace-context-width:clamp(156px,21vw,216px); }
+  /* Keep the session menu wide enough to retain its labels on compact laptop
+     windows. The main conversation remains flexible through the grid track. */
+  body[data-dsh-workspace-scene=chat] { --dsh-workspace-context-width:260px; }
 }
 @media (max-height:735px) {
   .dshWorkspaceRail :is(.dshWorkspaceRoute,.dshWorkspaceNavBrand) { height:30px; }
