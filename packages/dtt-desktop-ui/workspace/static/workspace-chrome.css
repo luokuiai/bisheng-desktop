@@ -598,9 +598,9 @@ body[data-dsh-workspace-scene]:not(:has(.dshWorkspaceAccount > *))
   white-space: nowrap;
 }
 .dshWorkspaceDirectory .dshWorkspaceRoute svg { width:16px; height:16px; }
-/* Match the workspace sprite's 1.65-unit stroke on its 24-unit viewBox. */
+/* Match the workspace sprite's 2-unit stroke on its 24-unit viewBox. */
 .dshWorkspaceRoute svg[viewBox="0 0 16 16"][fill="none"][stroke-width="1"] {
-  stroke-width: 1.1;
+  stroke-width: 1.33;
 }
 .dshWorkspaceDirectory .dshWorkspaceMultiAgentIcon { margin-inline: -2px; }
 .dshWorkspaceDirectory .dshWorkspaceNavBrand img { width:20px; height:20px; flex:none; object-fit:contain; }
@@ -775,7 +775,8 @@ body[data-ds-dark-theme] [role=tooltip][data-portal]:has([data-workspace-rail-hi
   transform: translateY(-50%) rotate(45deg);
 }
 body[data-dsh-rail-hint-native] [role=tooltip][data-portal]:has([data-workspace-rail-hint]) {
-  opacity: 0;
+  opacity: 0 !important;
+  animation: none !important;
 }
 [data-workspace-rail-hint] {
   display: block;
@@ -805,6 +806,10 @@ body[data-dsh-rail-hint-native] [role=tooltip][data-portal]:has([data-workspace-
 .dshWorkspaceRail .dshWorkspaceRoute > :not(svg) svg {
   inline-size: 21px;
   block-size: 21px;
+}
+/* Hosted outline icons use the shell rail's optical weight in both states. */
+:is(.dshWorkspaceRail,.dshWorkspaceDirectory) .dshWorkspaceRoute svg[data-icon] {
+  stroke-width: 1.35;
 }
 .dshWorkspaceRail .dshWorkspaceMultiAgentIcon { scale: 1.15; }
 .dshWorkspaceRail .dshWorkspaceNavBrand img { inline-size: 27px; block-size: 27px; }

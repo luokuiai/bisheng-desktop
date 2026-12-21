@@ -107,7 +107,7 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
   // shell glyphs without changing the original icons used outside the rail.
   const normalizeRailIcons = () => {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return
-    for (const use of document.querySelectorAll('.dshWorkspaceRail [data-workspace-route] svg[data-icon] use')) {
+    for (const use of document.querySelectorAll(':is(.dshWorkspaceRail,.dshWorkspaceDirectory) [data-workspace-route] svg[data-icon] use')) {
       const iconId = use.closest?.('svg[data-icon]')?.getAttribute('data-icon')
       if (!iconId) continue
       const normalizedId = `${iconId}-rail-normalized`
@@ -117,8 +117,13 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
         if (!source || typeof source.cloneNode !== 'function') continue
         symbol = source.cloneNode(true)
         symbol.id = normalizedId
-        symbol.setAttribute('stroke-width', '1.35')
-        for (const element of symbol.querySelectorAll('[vector-effect]')) element.removeAttribute('vector-effect')
+        // The rail stylesheet owns the stroke weight so every hosted outline icon
+        // matches the filled shell glyphs in both collapsed and expanded navigation.
+        symbol.removeAttribute('stroke-width')
+        for (const element of symbol.querySelectorAll('[stroke-width], [vector-effect]')) {
+          element.removeAttribute('stroke-width')
+          element.removeAttribute('vector-effect')
+        }
         source.parentNode?.appendChild(symbol)
       }
       use.setAttribute('href', `#${normalizedId}`)

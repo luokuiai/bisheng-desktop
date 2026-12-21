@@ -18,7 +18,7 @@ export const DTT_UPSTREAM_OVERRIDES = [
   { file: 'packages/dsh-desktop-office/lib/docx-workflow.js', mode: '100644', oid: 'd132eb0979e359e5b02133e731c5bf101814e021', reason: 'DTT office workflow customization' },
   { file: 'packages/dsh-desktop-office/lib/templates.js', mode: '100644', oid: '3335b5d0337355ed07c0529be659eaaa5c301c67', reason: 'DTT office template customization' },
   { file: 'packages/dsh-desktop-onboarding/index.js', mode: '100644', oid: '5474ba4ebffd502bc8dfb896ea2e5d00b1da79f2', reason: 'DTT onboarding customization' },
-  { file: 'packages/dsh-desktop-workbenches/client.js', mode: '100644', oid: '3484cd4c9f9bac5de773e2834c82bdb1269ee516', reason: 'DTT workbench navigation customization' },
+  { file: 'packages/dsh-desktop-workbenches/client.js', mode: '100644', oid: '66f43c787f22cc77cf6c45bc046f52104297f47d', reason: 'DTT workbench navigation customization' },
   { file: 'packages/ppt-runtime/README.md', mode: '100644', oid: 'b41b26cade85b3025c2649984c1a9347ca9da01b', reason: 'DTT PPT runtime documentation adjustment' },
   { file: 'packages/ppt-runtime/adapter/lib/client.js', mode: '100644', oid: '107fa09c76d8987b1e9eb187c359104204380d91', reason: 'DTT PPT adapter UI customization' },
   { file: 'packages/ppt-runtime/core/lib/client.js', mode: '100644', oid: 'ba38e468352d3a023c51839ae42f4d61770746e4', reason: 'DTT PPT core client customization' },

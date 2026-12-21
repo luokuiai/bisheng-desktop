@@ -1512,10 +1512,14 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         frame.style.setProperty('--dsh-workspace-dock-preference', `${rightbarWidth ?? 0}px`)
         return () => frame.style.removeProperty('--dsh-workspace-dock-preference')
       }, [nativeWorkDock, rightbarWidth])
+      React.useLayoutEffect(() => {
+        if (!window.dshEnterpriseChat) return
+        document.body.dataset.dshRailHintNative = ''
+        return () => { delete document.body.dataset.dshRailHintNative }
+      }, [])
       React.useEffect(() => {
         const bridge = window.dshEnterpriseChat
         if (!bridge) return
-        document.body.dataset.dshRailHintNative = ''
         const appRoot = document.getElementById('root')
         const modes = panel.current?.closest('.dshModes')
         const railSelector = '.bt-leftcol'
@@ -1739,7 +1743,6 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         window.addEventListener('resize', present)
         present()
         return () => {
-          delete document.body.dataset.dshRailHintNative
           modes?.removeAttribute('data-workspace-narrow-dock')
           railMount.disconnect()
           accountMenuMount.disconnect()

@@ -85,8 +85,8 @@ Start by asking for the first piece of information still missing.`,
     }
     const RESTART_NS = 'dsh-desktop-restart'
     const restartCopy = {
-      zh: { title: '有更改需重启 Harness 后生效', description: '会话记录和数据将保留', restart: '重启 Harness', restarting: '正在重启…', details: '查看详情', hide: '收起详情', close: '关闭', operationFailed: '工作台操作未完成', registrationFailed: '有工作台加载失败', reloadPage: '重新加载页面', registrationRecovery: '请查看详情。修复后，保存未提交的内容，再重新加载页面。', diagnostics: '查看详情以获取完整原因；修复后重新加载工作台。', failed: '无法重启 Harness，请重试。', unavailable: '请从菜单 Harness → 重启 Harness。', workbenches: '工作台安装变更', market: '插件市场安装变更', interrupted: '重启将中断正在执行的任务。', installationDrift: '安装状态异常', installationDriftDescription: '检测到安装目录被外部修改，重启无法修复。请停止外部更新并备份需要保留的文件，然后从插件管理器重新安装。', installationDriftDetails: '安装状态异常详情' },
-      en: { title: 'Restart Harness to apply changes', description: 'Session history and data will be preserved', restart: 'Restart Harness', restarting: 'Restarting…', details: 'View details', hide: 'Hide details', close: 'Close', operationFailed: 'Workbench operation incomplete', registrationFailed: 'A workbench failed to load', reloadPage: 'Reload page', registrationRecovery: 'View the details. After fixing the issue, save any unsaved work and reload the page.', diagnostics: 'View details for the full cause, then reload the workbench after fixing it.', failed: 'Could not restart Harness. Please try again.', unavailable: 'Use Harness → Restart Harness in the menu.', workbenches: 'Workbench installation changes', market: 'Plugin market installation changes', interrupted: 'Restarting interrupts running tasks.', installationDrift: 'Installation state is abnormal', installationDriftDescription: 'The installation directory was modified externally. Restarting cannot fix this. Stop external updates, back up files you need, then reinstall from Plugin Manager.', installationDriftDetails: 'Installation state details' }
+      zh: { title: '有更改需重启后生效', description: '会话记录和数据将保留', restart: '重启', restarting: '正在重启…', details: '查看详情', hide: '收起详情', close: '关闭', operationFailed: '工作台操作未完成', registrationFailed: '有工作台加载失败', reloadPage: '重新加载页面', registrationRecovery: '请查看详情。修复后，保存未提交的内容，再重新加载页面。', diagnostics: '查看详情以获取完整原因；修复后重新加载工作台。', failed: '无法重启，请重试。', unavailable: '请从应用菜单中重启。', workbenches: '工作台安装变更', market: '插件市场安装变更', interrupted: '重启将中断正在执行的任务。', installationDrift: '安装状态异常', installationDriftDescription: '检测到安装目录被外部修改，重启无法修复。请停止外部更新并备份需要保留的文件，然后从插件管理器重新安装。', installationDriftDetails: '安装状态异常详情' },
+      en: { title: 'Restart to apply changes', description: 'Session history and data will be preserved', restart: 'Restart', restarting: 'Restarting…', details: 'View details', hide: 'Hide details', close: 'Close', operationFailed: 'Workbench operation incomplete', registrationFailed: 'A workbench failed to load', reloadPage: 'Reload page', registrationRecovery: 'View the details. After fixing the issue, save any unsaved work and reload the page.', diagnostics: 'View details for the full cause, then reload the workbench after fixing it.', failed: 'Could not restart. Please try again.', unavailable: 'Use the application menu to restart.', workbenches: 'Workbench installation changes', market: 'Plugin market installation changes', interrupted: 'Restarting interrupts running tasks.', installationDrift: 'Installation state is abnormal', installationDriftDescription: 'The installation directory was modified externally. Restarting cannot fix this. Stop external updates, back up files you need, then reinstall from Plugin Manager.', installationDriftDetails: 'Installation state details' }
     }
     const registrationText = (ctx, key) => ctx.locale?.bind
       ? ctx.locale.bind(REGISTRATION_NS)(key)
@@ -1862,8 +1862,19 @@ Start by asking for the first piece of information still missing.`,
       /* Version updates and workbench notifications share the lower-right corner. */
       html:has([data-dsh-update-corner-visible][data-update-phase="downloading"]) .dshRestartNotice,
       html:has([data-dsh-update-corner-visible][data-update-phase="downloaded"]) .dshRestartNotice { display:none; }
-      .dshRestartDialog .dshRestartDetails { max-height:55vh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
-      .dshRestartDialog h2 { margin:0; font-size:18px; line-height:26px; }
+      .dshWbModal.dshRestartDialog {
+        box-sizing:border-box; display:flex; flex-direction:column; align-items:center;
+        width:min(420px, calc(100vw - 48px)); max-width:420px; padding:28px 24px 24px;
+        text-align:center;
+      }
+      .dshRestartDialog .dshRestartDetails {
+        width:100%; margin-top:14px; max-height:45vh; overflow:auto; text-align:center;
+        white-space:pre-wrap; overflow-wrap:anywhere;
+      }
+      .dshRestartDialog .dshRestartDetails ul { display:inline-block; margin:0; padding-left:20px; text-align:left; }
+      .dshWbModal.dshRestartDialog h2 { margin:0; font-size:18px; line-height:26px; text-align:center; }
+      .dshRestartDialogFooter { display:flex; justify-content:center; width:100%; margin-top:22px; }
+      .dshRestartDialogFooter button { min-width:88px; }
       .dshRestartDialog button:focus-visible { outline:2px solid var(--dsw-alias-label-primary); outline-offset:3px; }
       .dshRestartRow { display:flex; gap:12px; align-items:center; }
       .dshRestartIcon {
@@ -2155,8 +2166,7 @@ Start by asking for the first piece of information still missing.`,
       const dialog = expanded && (hasFailure || restartNeeded) && require('react-dom').createPortal(
         h('div', { className: 'dshWbModalBackdrop', 'data-window-drag-exclude': true, onClick: closeDetails },
           h('section', { ref: dialogRef, id: details, className: 'dshWbModal dshRestartDialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': `${details}-title`, 'data-dsh-workbench-notice': '', tabIndex: -1, onClick: event => event.stopPropagation() },
-            h('div', { className: 'dshWbActions' }, h('h2', { id: `${details}-title` }, t(driftVisible ? 'installationDrift' : hasFailure ? (operationError ? 'operationFailed' : 'registrationFailed') : 'title')),
-              h(Button, { disabled: busy, onClick: closeDetails }, t('close'))),
+            h('h2', { id: `${details}-title` }, t(driftVisible ? 'installationDrift' : hasFailure ? (operationError ? 'operationFailed' : 'registrationFailed') : 'title')),
             h('div', { className: 'dshRestartDetails', tabIndex: 0 },
               operationError && h('p', null, tr(operationError)),
               !driftVisible && operationError && errorDiagnostic && h('p', null, `${service.ctx.locale.bind(DOWNLOAD_NS)('diagnostic')}: ${errorDiagnostic}`),
@@ -2164,7 +2174,9 @@ Start by asking for the first piece of information still missing.`,
                 h('p', null, registrationText(service.ctx, 'guidance')),
                 ...registrationFailures.map(failure => h('p', { key: `${failure.sourcePackage}:${failure.stage}` }, `${failure.sourcePackage} · ${registrationText(service.ctx, failure.stage)}: ${failure.message}`))),
               restartNeeded && h(React.Fragment, null,
-                h('ul', null, ...restartReasons.map(reason => h('li', { key: reason }, ['workbenches', 'market'].includes(reason) ? t(reason) : reason))), h('p', null, t('interrupted')))))), document.body)
+                h('ul', null, ...restartReasons.map(reason => h('li', { key: reason }, ['workbenches', 'market'].includes(reason) ? t(reason) : reason))), h('p', null, t('interrupted')))),
+            h('div', { className: 'dshRestartDialogFooter' },
+              h(Button, { disabled: busy, onClick: closeDetails }, t('close'))))), document.body)
       React.useEffect(() => { live.current = true; return () => { live.current = false } }, [])
       const restart = async () => {
         if (pending.current) return

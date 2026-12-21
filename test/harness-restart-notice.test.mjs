@@ -34,7 +34,7 @@ describe('global Harness restart notice', () => {
       run: promise => void promise,
       dismissError: () => publish({ ...snapshot, errorDismissed: true })
     }
-    const copy = { installationDrift: '安装状态异常', installationDriftDescription: '停止外部更新并通过插件管理器修复。重启无法修复。', close: '关闭', operationFailed: '工作台操作未完成', registrationFailed: '有工作台加载失败', registrationRecovery: '请查看详情。修复后，保存未提交的内容，再重新加载页面。', reloadPage: '重新加载页面', diagnostics: '查看详情以获取完整原因；修复后重新加载工作台。', title: '有更改需重启 Harness 后生效', description: '会话记录和数据将保留', restart: '重启 Harness', restarting: '正在重启…', details: '查看详情', hide: '收起详情', failed: '无法重启 Harness，请重试。', market: '插件市场安装变更', interrupted: '重启将中断正在执行的任务。' }
+    const copy = { installationDrift: '安装状态异常', installationDriftDescription: '停止外部更新并通过插件管理器修复。重启无法修复。', close: '关闭', operationFailed: '工作台操作未完成', registrationFailed: '有工作台加载失败', registrationRecovery: '请查看详情。修复后，保存未提交的内容，再重新加载页面。', reloadPage: '重新加载页面', diagnostics: '查看详情以获取完整原因；修复后重新加载工作台。', title: '有更改需重启后生效', description: '会话记录和数据将保留', restart: '重启', restarting: '正在重启…', details: '查看详情', hide: '收起详情', failed: '无法重启，请重试。', market: '插件市场安装变更', interrupted: '重启将中断正在执行的任务。' }
     const root = createRoot(dom.window.document.getElementById('root'))
     try {
       await React.act(async () => root.render(React.createElement(Notice, { service, t: key => copy[key] })))
@@ -103,6 +103,7 @@ describe('global Harness restart notice', () => {
       expect(doc.querySelector('[role="dialog"]').textContent).toContain('重启后可恢复。')
       expect(doc.querySelector('.dshRestartDetails').textContent).toContain('@team/plugin')
       expect(doc.querySelector('.dshRestartDetails').textContent).toContain(copy.market)
+      expect(doc.querySelector('.dshRestartDialogFooter button')?.textContent).toBe(copy.close)
       await React.act(async () => doc.querySelector('[role="dialog"] button').click())
       const action = doc.querySelector('.dshRestartPrimary')
       await React.act(async () => { action.click(); action.click() })
@@ -116,8 +117,8 @@ describe('global Harness restart notice', () => {
       await React.act(async () => resolveRestart({ ok: true }))
       expect(service.refreshRestartStatus).toHaveBeenCalledTimes(1)
       expect(doc.querySelector('.dshRestartNotice')).not.toBeNull() // IPC acknowledgement is not runtime replacement.
-      await React.act(async () => root.render(React.createElement(Notice, { service, t: key => key === 'title' ? 'Restart Harness to apply changes' : copy[key] })))
-      expect(doc.querySelector('.dshRestartTitle').textContent).toBe('Restart Harness to apply changes')
+      await React.act(async () => root.render(React.createElement(Notice, { service, t: key => key === 'title' ? 'Restart to apply changes' : copy[key] })))
+      expect(doc.querySelector('.dshRestartTitle').textContent).toBe('Restart to apply changes')
       await React.act(async () => { snapshot = { restartNeeded: false, restartReasons: [] }; for (const listener of listeners) listener() })
       expect(doc.querySelector('.dshRestartNotice')).toBeNull()
       expect(doc.querySelector('[data-dsh-workbench-notice]')).toBeNull()
@@ -151,7 +152,6 @@ describe('global Harness restart notice', () => {
       expect(doc.querySelector('[data-dsh-workbench-notice]')).not.toBeNull()
       await React.act(async () => publish({ restartNeeded: false, installationDrift: [{ name: 'fixture-plugin', code: 'external-modification', path: '/temporary/plugin' }] }))
       expect(doc.querySelector('.dshRestartTitle').textContent).toBe(copy.installationDrift)
-      expect(doc.querySelector('.dshRestartNotice').textContent).not.toContain(copy.restart)
       expect(doc.querySelector('.dshRestartPrimary')).toBeNull()
       const driftClose = doc.querySelector('.dshWbOperationNotice .dshRestartClose')
       expect(driftClose.getAttribute('aria-label')).toBe(copy.close)
@@ -169,11 +169,10 @@ describe('global Harness restart notice', () => {
       await React.act(async () => publish({ restartNeeded: false, installationDrift: [{ name: 'fixture-plugin', code: 'external-modification', path: '/temporary/plugin' }] }))
       expect(doc.querySelector('.dshRestartNotice')).toBeNull()
       await React.act(async () => publish({ restartNeeded: true, restartReasons: ['@team/other'], installationDrift: [{ name: 'fixture-plugin', code: 'external-modification', path: '/temporary/plugin' }] }))
-      expect(doc.querySelector('.dshRestartTitle').textContent).toBe('Restart Harness to apply changes')
+      expect(doc.querySelector('.dshRestartTitle').textContent).toBe('Restart to apply changes')
       expect(doc.querySelector('.dshRestartPrimary').textContent).toBe(copy.restart)
       await React.act(async () => publish({ restartNeeded: true, restartReasons: ['@team/other'], installationDrift: [{ name: 'fixture-plugin', code: 'external-modification', path: '/temporary/other' }] }))
       expect(doc.querySelector('.dshRestartTitle').textContent).toBe(copy.installationDrift)
-      expect(doc.querySelector('.dshRestartNotice').textContent).not.toContain(copy.restart)
       const swapped = [
         { name: 'zeta-plugin', code: 'external-modification', path: '/temporary/zeta' },
         { name: 'alpha-plugin', code: 'external-modification', path: '/temporary/alpha' }

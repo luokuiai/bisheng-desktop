@@ -255,7 +255,7 @@ it('keeps compact routes as icon-only controls', async () => {
   const rail = container.querySelector('.dshWorkspaceRail')
   expect(css).not.toContain('.dshWorkspaceRail .dshWorkspaceRoute:hover::after')
   expect(css).not.toContain('anchor-name: --dsh-rail-item')
-  expect(css).toContain('body[data-dsh-rail-hint-native] [role=tooltip][data-portal]:has([data-workspace-rail-hint]) {\n  opacity: 0;\n}')
+  expect(css).toContain('body[data-dsh-rail-hint-native] [role=tooltip][data-portal]:has([data-workspace-rail-hint]) {\n  opacity: 0 !important;\n  animation: none !important;\n}')
   expect(css).toContain('[role=tooltip][data-portal]:has([data-workspace-rail-hint])::after')
   expect(css).toContain('transform: translateY(-50%) rotate(45deg);')
   expect(css).toContain('background: var(--dsw-alias-bg-layer-3);')
@@ -730,6 +730,7 @@ it('normalizes hosted outline icons only inside workspace routes', async () => {
   try {
     style.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
     expect(style.textContent).toMatch(/\.dshWorkspaceRail \.dshWorkspaceRoute > :not\(svg\) svg\s*\{\s*inline-size:\s*21px;\s*block-size:\s*21px;/u)
+    expect(style.textContent).toMatch(/:is\(\.dshWorkspaceRail,\.dshWorkspaceDirectory\) \.dshWorkspaceRoute svg\[data-icon\]\s*\{\s*stroke-width:\s*1\.35;/u)
     sprite.innerHTML = `<symbol id="thin-icon" viewBox="0 0 16 16" fill="none" stroke-width="1">
       <path vector-effect="non-scaling-stroke" d="M0 0h10v10z" stroke="currentColor"></path>
     </symbol>`
@@ -750,7 +751,8 @@ it('normalizes hosted outline icons only inside workspace routes', async () => {
     expect(use.getAttribute('href')).toBe('#thin-icon-rail-normalized')
     expect(document.getElementById('thin-icon-rail-normalized-rail-normalized')).toBeNull()
     const normalized = document.getElementById('thin-icon-rail-normalized')
-    expect(normalized?.getAttribute('stroke-width')).toBe('1.35')
+    expect(normalized?.getAttribute('stroke-width')).toBeNull()
+    expect(normalized?.querySelector('[stroke-width]')).toBeNull()
     expect(normalized?.querySelector('[vector-effect]')).toBeNull()
     const original = document.getElementById('thin-icon')
     expect(original?.getAttribute('stroke-width')).toBe('1')
