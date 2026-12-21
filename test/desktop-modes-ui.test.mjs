@@ -222,7 +222,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     locale: { register: (ns, copy) => dictionaries.set(ns, copy), bind: ns => key => navigationOptions.localized || key.startsWith('hostedApp') || key.startsWith('hostedFile') || key.startsWith('navigation') || key === 'reorderNavigation' || key === 'multiAgentCollaboration' ? dictionaries.get(ns)?.[activeLocale]?.[key] : key, getSnapshot: () => ({ active: activeLocale }), subscribe: fn => { localeListeners.add(fn); return () => localeListeners.delete(fn) }, resolveText: text => typeof text === 'string' ? text : text[activeLocale] ?? text.en },
     effect(fn) { const dispose = fn(); if (typeof dispose === 'function') disposers.push(dispose) },
     slots: {
-      inject(name, fn) { if ([footerSlot, 'shell.overlay', 'desktop.mode.content', 'sidebar.session.action', 'sidebar.workspaces.collection', 'sidebar.primaryNavigation', 'conversation.session.header.toolbar', 'conversation.input.model', 'conversation.hero.brand.title'].includes(name)) return fn() },
+      inject(name, fn) { if ([footerSlot, 'shell.overlay', 'desktop.mode.content', 'sidebar.session.action', 'sidebar.workspaces.collection', 'sidebar.primaryNavigation', 'conversation.session.header.toolbar', 'conversation.input.model', 'conversation.input.activity', 'conversation.hero.brand.title'].includes(name)) return fn() },
       register(options, component) {
         if (options.name === footerSlot) return slotCore.register(options, component)
         if (options.name === 'shell.overlay' && !['desktop-bot-sidebar-back', 'desktop-workspace-chrome'].includes(options.id)) return
@@ -261,6 +261,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
       navigation,
       uiWorkspace,
       modelPickerSeat: registrations.get('conversation.input.model'),
+      composerDecoration: registrations.get('conversation.input.activity'),
       brandTitle: registrations.get('conversation.hero.brand.title'),
       registerPanel: key => slotCore.register({ name: 'main', key }, () => null),
       registerBot,
@@ -526,6 +527,36 @@ it('renders the shared agents above the Work welcome only on a blank Harness con
   expect(container.querySelectorAll('.dshWorkWelcomeArt canvas')).toHaveLength(3)
   await act(async () => navigation.navigate('/model'))
   expect(container.querySelector('.dshWorkWelcomeArt')).toBeNull()
+})
+
+it('lights the Work composer loader from the active session running state', async () => {
+  const seen = []
+  function Loader({ running }) {
+    seen.push(running)
+    return React.createElement('span', { 'data-composer-loader-running': String(running) })
+  }
+  const { navigation, composerDecoration } = await mount(false, {}, false, undefined, false, {
+    workspaceRoutes: true,
+    chatControls: { ChatComposerLoader: Loader }
+  })
+  await act(async () => navigation.navigate('/chat'))
+  container = document.body.appendChild(document.createElement('div'))
+  root = createRoot(container)
+  const render = running => act(async () => {
+    root.render(React.createElement(composerDecoration.component, {
+      ...composerDecoration.props,
+      useSession: select => select({ running }),
+      locked: false,
+      onActiveChange: () => {}
+    }))
+    await new Promise(resolve => setTimeout(resolve, 0))
+  })
+  await render(true)
+  expect(container.querySelector('[data-composer-loader-running]')?.getAttribute('data-composer-loader-running')).toBe('true')
+  expect(seen.at(-1)).toBe(true)
+  await render(false)
+  expect(container.querySelector('[data-composer-loader-running]')?.getAttribute('data-composer-loader-running')).toBe('false')
+  expect(seen.at(-1)).toBe(false)
 })
 
 it('uses the Board UI in Work and keeps CLI agent routes out without hiding configured local providers', async () => {

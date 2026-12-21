@@ -114,8 +114,11 @@ window.__ModuleLoader__.load({
       return React.createElement(controls.ChatThinking, { label: t('workThinking'), elapsedLabel: elapsedLabel ?? turn?.elapsedLabel })
     }
 
-    function WorkComposerDecoration({ navigation, running }) {
+    function WorkComposerDecoration({ navigation, useSession }) {
       const inWork = React.useSyncExternalStore(navigation.subscribe, () => navigation.snapshot().workspacePath === '/chat')
+      // The activity slot only owns the toolbar interaction, not the Session run
+      // state; read it from the session standard hook supplied to session slots.
+      const running = typeof useSession === 'function' ? useSession(state => state.running === true) : false
       const controls = useChatControls(inWork)
       return inWork && controls ? React.createElement(controls.ChatComposerLoader, { running }) : null
     }
