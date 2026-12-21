@@ -2406,15 +2406,27 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
     const TOOL_REFERENCE_SOURCE = 'desktop-tool'
     const WORK_TOOL_PREFIX = 'mcp__work__'
     const LEGACY_WORK_TOOL_PREFIX = 'mcp__bisheng__'
+    const WORK_TOOL_NAME_MAX_LENGTH = 128
     const validToolLabel = label => typeof label === 'string' && label.trim().length > 0 && !/[\u0000-\u001f\u007f]/u.test(label)
+    const workToolPrefix = name => {
+      if (typeof name !== 'string') return undefined
+      if (name.startsWith(WORK_TOOL_PREFIX)) return WORK_TOOL_PREFIX
+      return name.startsWith(LEGACY_WORK_TOOL_PREFIX) ? LEGACY_WORK_TOOL_PREFIX : undefined
+    }
+    const validWorkToolName = name => {
+      const prefix = workToolPrefix(name)
+      if (!prefix) return false
+      const raw = name.slice(prefix.length)
+      return raw.length > 0 && raw.length <= WORK_TOOL_NAME_MAX_LENGTH && !/[\u0000-\u0020\u007f;\[\]]/u.test(raw)
+    }
     const canonicalWorkToolName = name => {
-      const prefix = name.startsWith(WORK_TOOL_PREFIX) ? WORK_TOOL_PREFIX : LEGACY_WORK_TOOL_PREFIX
+      const prefix = workToolPrefix(name) ?? LEGACY_WORK_TOOL_PREFIX
       const raw = name.slice(prefix.length)
       return WORK_TOOL_PREFIX + (raw.startsWith('bisheng_tool_') ? `tool_${raw.slice('bisheng_tool_'.length)}` : raw)
     }
     const decodeToolReference = ref => {
       const tool = JSON.parse(ref)
-      if (!tool || !/^mcp__(?:work__tool_|bisheng__bisheng_tool_)[1-9][0-9]*$/.test(tool.name) || !validToolLabel(tool.label) || typeof tool.connectionKey !== 'string' || !tool.connectionKey) throw new Error('Invalid tool reference.')
+      if (!tool || !validWorkToolName(tool.name) || !validToolLabel(tool.label) || typeof tool.connectionKey !== 'string' || !tool.connectionKey) throw new Error('Invalid tool reference.')
       return tool
     }
     const toolReferenceSource = {
@@ -2434,9 +2446,10 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
     const workToolMessageRule = {
       id: TOOL_REFERENCE_SOURCE, order: 20,
       match(text, from) {
-        const pattern = /\[Selected tool: (mcp__(?:work__tool_|bisheng__bisheng_tool_)[1-9][0-9]*)(?:; label: ("(?:[^"\\\r\n]|\\.)*"))?\]/gu
+        const pattern = /\[Selected tool: ((?:mcp__work__|mcp__bisheng__)[^;\]\r\n]+)(?:; label: ("(?:[^"\\\r\n]|\\.)*"))?\]/gu
         pattern.lastIndex = from
         for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
+          if (!validWorkToolName(match[1])) continue
           let label
           if (match[2] !== undefined) {
             try { label = JSON.parse(match[2]) } catch { continue }
