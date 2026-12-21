@@ -1212,6 +1212,9 @@ it.each(['bisheng', 'dtt'] as const)('loads %s module pages as a new document in
     await f.host.openPage('capabilities')
     expect(view.webContents.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/capabilities?embed=dsh&dshTheme=dark')
     expect(view.webContents.executeJavaScript.mock.calls.some(([script]: [string]) => String(script).includes('dsh:navigate'))).toBe(false)
+    await f.host.openPage('square')
+    expect(view.webContents.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/square?embed=dsh&dshTheme=dark')
+    expect(view.webContents.executeJavaScript.mock.calls.some(([script]: [string]) => String(script).includes('dsh:navigate'))).toBe(false)
   } finally { f.host.dispose() }
 })
 
