@@ -639,11 +639,19 @@ body[data-dsh-workspace-scene=chat] .wSkVaW_root .Sixlwa_bubble { border: none; 
 body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_header {
   box-sizing: border-box;
   inline-size: 100%;
-  max-inline-size: clamp(680px, calc(100% * .64), 920px);
+  max-inline-size: clamp(680px, calc(100% * .64), 880px);
   margin-inline: auto;
   /* The old full-width bar relied on this inset; at column width it showed up
      as dead space before the title, so the title now starts on the edge. */
   padding-inline: 0;
+}
+/* Match the transcript column's left edge: the current title and the tab row
+   both carried an 8px inset that put them beside, not on, the message border. */
+body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_crumbs {
+  margin-inline-start: -8px;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_tabs {
+  padding-left: 0;
 }
 /* The trajectory view is full-bleed upstream, while the Work header and tabs
    above it stay in a centered column. Keep the toolbar and table in that same
@@ -652,6 +660,6 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-work
   .wSkVaW_viewArea > [data-slot="conversation.view"] > [data-plugin="@deepseek-ai/dsh-client-ui-trajectory"] > [data-conversation-composer-overlay] {
   box-sizing: border-box;
   inline-size: 100%;
-  max-inline-size: clamp(680px, calc(100% * .64), 920px);
+  max-inline-size: clamp(680px, calc(100% * .64), 880px);
   margin-inline: auto;
 }

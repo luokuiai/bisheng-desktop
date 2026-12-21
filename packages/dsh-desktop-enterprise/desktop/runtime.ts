@@ -11,6 +11,7 @@ import { enterpriseLoginBuild } from '../../dtt-desktop-enterprise/desktop/login
 import { EnterpriseChatView } from './chat-view'
 import { createElectronEnterpriseUpload } from '../../dtt-desktop-enterprise/desktop/platform-upload'
 import { createWorkDeliverableSurfaceStore, registerWorkDeliverableSurfaceHandlers, type WorkDeliverableSurfaceAccount } from '../../dtt-desktop-enterprise/desktop/work-deliverable-surface'
+import { registerFileActionHandlers } from '../../dtt-desktop-enterprise/desktop/file-actions'
 import { createElectronEnterpriseFetch } from './platform-fetch'
 import { assertEnterpriseSender, isEnterpriseAppUrl } from './ipc-policy'
 import { parseDesktopSettingsAction } from './shared/desktop-settings'
@@ -291,8 +292,13 @@ export async function createEnterpriseProductRuntime(context: EnterpriseProductC
     window.webContents.removeListener('did-start-navigation', onCloudNavigation)
   }
   let disposeWorkSurface: (() => void) | undefined
+  let disposeFileActions: (() => void) | undefined
   try {
     disposeWorkSurface = registerWorkDeliverableSurfaceHandlers({ surface: workSurface, assertTrusted: assertTrustedMainWindowEvent })
+    disposeFileActions = registerFileActionHandlers({
+      assertTrusted: assertTrustedMainWindowEvent,
+      note: line => console.warn(line)
+    })
     registerEnterpriseChatHandlers()
     for (const channel of ['enterprise:settings-info', 'enterprise:settings-action']) channels.add(channel)
     ipcMain.handle('enterprise:settings-info', event => {
@@ -313,6 +319,7 @@ export async function createEnterpriseProductRuntime(context: EnterpriseProductC
     if (link) pendingLoginUrl = link.url
   } catch (error) {
     disposeWorkSurface?.()
+    disposeFileActions?.()
     for (const channel of channels) ipcMain.removeHandler(channel)
     unsubscribeCloud()
     await enterpriseDesktop.stop()
@@ -356,6 +363,7 @@ export async function createEnterpriseProductRuntime(context: EnterpriseProductC
       disposed = true
       unsubscribeUpdates()
       disposeWorkSurface?.()
+      disposeFileActions?.()
       loginListeners.delete(onLogin)
       for (const channel of channels) ipcMain.removeHandler(channel)
       releaseMainWindow(mainWindow)
