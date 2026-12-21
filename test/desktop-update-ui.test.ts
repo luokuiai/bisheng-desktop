@@ -366,7 +366,7 @@ describe('desktop update presentation at the IPC boundary', () => {
     expect(ui.shadow.querySelector('[role="dialog"]')?.textContent).toContain('Checking for updates')
   })
 
-  it('follows the desktop theme and recopies theme tokens when it changes', async () => {
+  it('follows the desktop theme and recopies theme tokens only for visible hosts', async () => {
     const ui = await mount(Promise.resolve(status('idle', { manual: false })))
     const about = required(document.getElementById('dsh-desktop-about-root'))
     const stylesheet = required(ui.shadow.querySelector('style')).textContent ?? ''
@@ -379,23 +379,40 @@ describe('desktop update presentation at the IPC boundary', () => {
     expect(darkRules).toContain('#34363b')
     expect(darkRules).not.toContain('#f0f2f5')
 
+    const computed = vi.spyOn(dom!.window, 'getComputedStyle')
     document.body.style.setProperty('--dsw-alias-bg-layer-1', '#112233')
     document.body.setAttribute('data-ds-dark-theme', '')
     await Promise.resolve()
+    // Both overlays are hidden, so a heavy panel rewriting body tokens must not
+    // force a full-document computed-style flush just to update hidden hosts.
+    expect(computed).not.toHaveBeenCalled()
+    expect(ui.host.dataset.dshTheme).toBe('light')
+    expect(about.dataset.dshTheme).toBe('light')
+
+    ui.emit(status('checking', { presentationId: 11 }))
+    await Promise.resolve()
     expect(ui.host.dataset.dshTheme).toBe('dark')
-    expect(about.dataset.dshTheme).toBe('dark')
     expect(ui.host.style.getPropertyValue('color-scheme')).toBe('dark')
-    expect(about.style.getPropertyValue('color-scheme')).toBe('dark')
     expect(ui.host.style.getPropertyValue('--dsw-alias-bg-layer-1')).toBe('#112233')
+    expect(about.dataset.dshTheme).toBe('light')
+
+    ui.showAbout()
+    expect(about.dataset.dshTheme).toBe('dark')
+    expect(about.style.getPropertyValue('color-scheme')).toBe('dark')
     expect(about.style.getPropertyValue('--dsw-alias-bg-layer-1')).toBe('#112233')
 
     document.body.style.removeProperty('--dsw-alias-bg-layer-1')
     document.body.removeAttribute('data-ds-dark-theme')
-    await Promise.resolve()
-    expect(ui.host.dataset.dshTheme).toBe('light')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    // About owns the foreground now, so only it updates; the hidden update host
+    // refreshes the next time it becomes visible.
     expect(about.dataset.dshTheme).toBe('light')
-    expect(ui.host.style.getPropertyValue('--dsw-alias-bg-layer-1')).toBe('')
     expect(about.style.getPropertyValue('--dsw-alias-bg-layer-1')).toBe('')
+    expect(ui.host.dataset.dshTheme).toBe('dark')
+    ui.emit(status('error', { presentationId: 12, message: 'Manual check failed' }))
+    expect(ui.host.dataset.dshTheme).toBe('light')
+    expect(ui.host.style.getPropertyValue('--dsw-alias-bg-layer-1')).toBe('')
+    computed.mockRestore()
   })
 
   it('focuses the About container initially and preserves visible keyboard controls', async () => {

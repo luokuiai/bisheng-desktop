@@ -1270,7 +1270,16 @@ function observeCloudHostOcclusion() {
       }
       const start = () => {
         if (disposed || stop) return
-        let surface, surfaceId, presenter
+        let surface, surfaceId, presenter, overlays, syncQueued = false
+        const stopOverlays = () => { overlays?.dispose(); overlays = undefined }
+        const scheduleSync = () => {
+          if (disposed || syncQueued) return
+          syncQueued = true
+          queueMicrotask(() => {
+            syncQueued = false
+            if (!disposed) sync()
+          })
+        }
         const sync = () => {
           if (disposed) return
           const next = document.querySelector('[data-dsh-cloud-surface]')
@@ -1287,36 +1296,35 @@ function observeCloudHostOcclusion() {
               }, () => target)
             }
           }
+          // Host-overlay tracking is only needed while a cloud surface exists.
+          // Creating it for every page switch forced synchronous style/layout work
+          // on heavy panels (Bot, plugin manager, Chat) and made navigation lag.
+          if (!surface) stopOverlays()
+          else if (!overlays) overlays = observeHostOverlays(sync, { gateName: 'cloud', gateModals: true })
           const html = document.documentElement
           const rect = surface?.getBoundingClientRect()
           const bounds = rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
             : { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight }
-          const occluded = Boolean(document.getElementById('root')?.inert ||
+          const occluded = surface ? Boolean(document.getElementById('root')?.inert ||
             html.hasAttribute('data-dsh-about-open') || html.hasAttribute('data-dsh-safe-mode-page') ||
-            overlays.isModal(surface) || overlays.intersects(bounds, surface))
+            overlays?.isModal(surface) || overlays?.intersects(bounds, surface)) : false
           // Preserve the cloud page under host menus/settings before yielding the native sibling.
-          if (presenter) presenter.present({ visible: true, bounds }, occluded, () => overlays.defer(bounds, surface))
+          if (presenter && surface) presenter.present({ visible: true, bounds }, occluded, () => overlays?.defer(bounds, surface))
           else send(occluded)
         }
         resync = sync
         // Sidebar/layout changes can resize the cloud seat without resizing the window.
-        const seatResize = new ResizeObserver(sync)
-        // Cloud and Chat have separate handoff gates; neither may release the other's paint.
-        const overlays = observeHostOverlays(sync, { gateName: 'cloud', gateModals: true })
-        const interaction = new MutationObserver(sync)
+        const seatResize = new ResizeObserver(scheduleSync)
+        const interaction = new MutationObserver(scheduleSync)
         interaction.observe(document.documentElement, { subtree: true, attributes: true,
           attributeFilter: ['inert', 'data-dsh-about-open', 'data-dsh-safe-mode-page'] })
         // Track seat ownership independently of overlay changes; a workbench can unmount
         // while settings stay open. Ignore ordinary streamed text/content mutations.
-        const seats = new MutationObserver(records => {
-          if (surface && (!surface.isConnected || !surface.hasAttribute('data-dsh-cloud-surface')) || records.some(record =>
-            record.type === 'attributes' || [...record.addedNodes].some(node => node instanceof Element &&
-              (node.matches('[data-dsh-cloud-surface]') || node.querySelector('[data-dsh-cloud-surface]'))))) sync()
-        })
+        const seats = new MutationObserver(scheduleSync)
         seats.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-dsh-cloud-surface'] })
-        window.addEventListener('resize', sync)
+        window.addEventListener('resize', scheduleSync)
         window.addEventListener('dsh-cloud-surface-ready', sync)
-        stop = () => { resync = undefined; seatResize.disconnect(); seats.disconnect(); presenter?.dispose(); interaction.disconnect(); overlays.dispose(); window.removeEventListener('resize', sync); window.removeEventListener('dsh-cloud-surface-ready', sync) }
+        stop = () => { resync = undefined; seatResize.disconnect(); seats.disconnect(); presenter?.dispose(); interaction.disconnect(); stopOverlays(); window.removeEventListener('resize', scheduleSync); window.removeEventListener('dsh-cloud-surface-ready', sync) }
         sync()
       }
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true })
