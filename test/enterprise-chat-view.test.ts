@@ -1155,6 +1155,45 @@ it('opens only account-published module entries and clears them with the identit
   } finally { f.host.dispose() }
 })
 
+it.each(['bisheng', 'dtt'] as const)('loads %s module pages as a new document instead of trusting in-page event routing', async mode => {
+  const f = fixture(mode)
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const view = fake.views[0]
+    const entries = ['capabilities', 'square'].map(id => ({ id, label: id, path: `/${id}`, primary: true, active: false }))
+    view.webContents.emit('ipc-message', { senderFrame: view.webContents.mainFrame }, 'enterprise-chat:navigation', { path: '/workspace/', navigation: { entries } })
+    view.webContents.executeJavaScript.mockImplementation(async (script: string) => script.includes('dsh:navigate') ? true : undefined)
+    view.webContents.loadURL.mockClear()
+    await f.host.openPage('capabilities')
+    expect(view.webContents.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/capabilities?embed=dsh&dshTheme=dark')
+    expect(view.webContents.executeJavaScript.mock.calls.some(([script]: [string]) => String(script).includes('dsh:navigate'))).toBe(false)
+    await f.host.openPage('square')
+    expect(view.webContents.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/square?embed=dsh&dshTheme=dark')
+    expect(view.webContents.executeJavaScript.mock.calls.some(([script]: [string]) => String(script).includes('dsh:navigate'))).toBe(false)
+  } finally { f.host.dispose() }
+})
+
+it.each(['bisheng', 'dtt'] as const)('connects before opening a module page when the %s view is not ready yet', async mode => {
+  const f = fixture(mode)
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const view = fake.views[0].webContents
+    const entries = [{ id: 'knowledge', label: 'Knowledge', path: '/knowledge', primary: true, active: false }]
+    view.emit('ipc-message', { senderFrame: view.mainFrame }, 'enterprise-chat:navigation', { path: '/workspace/', navigation: { entries } })
+    const host = f.host as any
+    host.view = undefined
+    host.origin = undefined
+    host.state = { phase: 'ready' }
+    const before = fake.views.length
+    await f.host.openPage('knowledge')
+    expect(fake.views.length).toBe(before + 1)
+    expect(fake.views.at(-1).webContents.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/knowledge?embed=dsh&dshTheme=dark')
+    expect(f.host.snapshot().phase).toBe('ready')
+  } finally { f.host.dispose() }
+})
+
 it('plays a workspace arrival only for the confirmed, current module and releases its stylesheet', async () => {
   const f = fixture()
   try {

@@ -607,6 +607,22 @@ it('opens only account-published module entries and clears them with the identit
   } finally { f.host.dispose() }
 })
 
+it('replaces the remote document when opening a module page instead of relying on in-page event routing', async () => {
+  const f = fixture()
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const view = fake.views[0]
+    const entries = ['capabilities', 'square'].map(id => ({ id, label: id, path: `/${id}`, primary: true, active: false }))
+    view.webContents.emit('ipc-message', { senderFrame: view.webContents.mainFrame }, 'enterprise-chat:navigation', { path: '/workspace/', navigation: { entries } })
+    view.webContents.executeJavaScript.mockImplementation(async (script: string) => script.includes('dsh:navigate') ? true : undefined)
+    view.webContents.loadURL.mockClear()
+    await f.host.openPage('capabilities')
+    expect(view.webContents.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/capabilities?embed=dsh&dshTheme=dark')
+    expect(view.webContents.executeJavaScript.mock.calls.some(([script]: [string]) => String(script).includes('dsh:navigate'))).toBe(false)
+  } finally { f.host.dispose() }
+})
+
 it('publishes a reported approval backlog and rejects a malformed one without dropping the identity', async () => {
   const f = fixture()
   try {

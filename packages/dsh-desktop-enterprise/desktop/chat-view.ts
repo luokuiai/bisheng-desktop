@@ -721,8 +721,13 @@ export class EnterpriseChatView {
     const id = parseChatId(input)
     const entry = this.navigation?.entries.find(item => item.id === id)
     if (!entry || !this.enterprise.snapshot().connected) throw new Error('Enterprise page unavailable.')
+    const epoch = this.generation
+    if (this.state.phase !== 'ready' || !this.view || !this.origin) await this.connect()
+    if (epoch !== this.generation || !this.view || !this.origin) throw new Error('Enterprise page unavailable.')
     this.closeHostedApp(false)
-    await this.navigate(`/workspace${entry.path}`)
+    // Module pages must replace the remote document. Their SPA/event navigation can
+    // race an earlier module transition and leave the old screen under the new URL.
+    await this.navigate(`/workspace${entry.path}`, false, false)
   }
 
   /** Keep the identity-owned Chat document and its draft mounted while Settings is open. */
@@ -747,7 +752,7 @@ export class EnterpriseChatView {
     settings.load(section, this.entryURL(`/workspace/settings/${section}?dshSettings=1`, base))
   }
 
-  private async navigate(route: string, resetDraft = false): Promise<void> {
+  private async navigate(route: string, resetDraft = false, allowInPage = true): Promise<void> {
     const view = this.view, origin = this.origin, epoch = this.generation
     if (!view || !origin) throw new Error('Enterprise page unavailable.')
     const current = this.pageURL(view.webContents.getURL())
@@ -761,15 +766,17 @@ export class EnterpriseChatView {
     this.dismissRailHint()
     await this.closeTransientOverlays(view)
     if (request !== this.navigationRequest || epoch !== this.generation || this.view !== view) return
-    const accepted = await view.webContents.executeJavaScript(`(() => {
-      const event = new CustomEvent('dsh:navigate', { detail: { path: ${JSON.stringify(route.slice('/workspace'.length))}, resetDraft: ${resetDraft} }, cancelable: true });
-      window.dispatchEvent(event);
-      return event.defaultPrevented;
-    })()`)
-    if (request !== this.navigationRequest || epoch !== this.generation || this.view !== view) return
-    // Navigation may unmount the old composer after the first dismissal.
-    void this.closeTransientOverlays(view)
-    if (accepted === true) return
+    if (allowInPage) {
+      const accepted = await view.webContents.executeJavaScript(`(() => {
+        const event = new CustomEvent('dsh:navigate', { detail: { path: ${JSON.stringify(route.slice('/workspace'.length))}, resetDraft: ${resetDraft} }, cancelable: true });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      })()`)
+      if (request !== this.navigationRequest || epoch !== this.generation || this.view !== view) return
+      // Navigation may unmount the old composer after the first dismissal.
+      void this.closeTransientOverlays(view)
+      if (accepted === true) return
+    }
     this.state = { phase: 'loading' }
     this.layout()
     try {
