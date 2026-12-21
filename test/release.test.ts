@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 const projectRoot = path.resolve(import.meta.dirname, '..')
 
-it('prepares only the PPT runtime before focused Windows regressions', async () => {
+it('prepares only the PPT runtime before release packaging', async () => {
   const packageJson = JSON.parse(
     await readFile(path.join(projectRoot, 'package.json'), 'utf8')
   ) as { scripts: Record<string, string> }
@@ -16,37 +16,21 @@ it('prepares only the PPT runtime before focused Windows regressions', async () 
   expect(buildScript).toContain("['workspace:prepare', 'office:prepare', 'ppt:build']")
 })
 
-it('defaults Windows to focused regressions and makes recovery UI an explicit dispatch check', async () => {
+it('keeps regression tests out of the release workflow', async () => {
   const yaml = createRequire(import.meta.url)('js-yaml') as {
     load: (source: string) => {
-      on: { workflow_dispatch: { inputs: Record<string, { default: boolean }> } }
+      on: { workflow_dispatch: { inputs: Record<string, unknown> } }
       jobs: Record<string, { steps: Array<{ name?: string; if?: string; run?: string }> }>
     }
   }
   const workflow = yaml.load(await readFile(path.join(projectRoot, '.github/workflows/dtt-release.yml'), 'utf8'))
-  const steps = workflow.jobs['windows-x64']?.steps ?? []
-  const focused = steps.find(step => step.name === 'Run focused Windows regressions')
-  const complete = steps.find(step => step.name === 'Run complete Windows test suite')
-  const recovery = steps.find(step => step.name === 'Check recovery UI on native Windows at three display scales')
-  expect(focused?.run).toBe('npx --no-install vitest run --config vitest.windows.config.ts')
-  expect(complete?.run).toBe('npx --no-install vitest run')
-  const buildIndex = steps.findIndex(step => step.name === 'Build Windows application once')
-  expect(buildIndex).toBeGreaterThan(-1)
-  expect(buildIndex).toBeLessThan(steps.findIndex(step => step === focused))
-  expect(buildIndex).toBeLessThan(steps.findIndex(step => step === complete))
-  expect(workflow.on.workflow_dispatch.inputs.windows_full_tests?.default).toBe(false)
-  expect(workflow.on.workflow_dispatch.inputs.windows_recovery_ui?.default).toBe(false)
-  const evaluate = (expression: string | undefined, event: string, inputs: Record<string, boolean>) =>
-    new Function('github', 'inputs', `return (${expression})`)({ event_name: event }, inputs) as boolean
-  for (const event of ['push', 'workflow_dispatch']) {
-    expect(evaluate(focused?.if, event, {})).toBe(true)
-    expect(evaluate(complete?.if, event, {})).toBe(false)
-    expect(evaluate(recovery?.if, event, {})).toBe(false)
+  const releaseSteps = Object.values(workflow.jobs).flatMap(job => job.steps)
+  for (const step of releaseSteps) {
+    expect(step.run ?? '').not.toContain('vitest run')
+    expect(step.name ?? '').not.toMatch(/regressions|test suite|recovery UI/i)
   }
-  expect(evaluate(focused?.if, 'workflow_dispatch', { windows_full_tests: true })).toBe(false)
-  expect(evaluate(complete?.if, 'workflow_dispatch', { windows_full_tests: true })).toBe(true)
-  expect(evaluate(recovery?.if, 'workflow_dispatch', { windows_recovery_ui: true })).toBe(true)
-  expect(evaluate(recovery?.if, 'push', { windows_recovery_ui: true })).toBe(false)
+  expect(workflow.on.workflow_dispatch.inputs.windows_full_tests).toBeUndefined()
+  expect(workflow.on.workflow_dispatch.inputs.windows_recovery_ui).toBeUndefined()
 })
 
 it('builds Windows only for release tags or an explicit manual platform selection', async () => {
