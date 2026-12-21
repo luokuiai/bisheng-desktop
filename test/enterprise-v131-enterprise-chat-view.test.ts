@@ -1331,6 +1331,7 @@ it('refreshes tools only after a current account browser completes an availabili
     const view = fake.views[0], isolated = fake.sessions[0]
     const [filter, completed] = isolated.webRequest.onCompleted.mock.calls[0]
     expect(filter.urls).toContain('https://enterprise.example/api/v1/dsh/capabilities/*/availability')
+    expect(filter.urls).toContain('https://enterprise.example/workspace/api/v1/dsh/capabilities/*/availability')
     const saved = { url: 'https://enterprise.example/api/v1/dsh/capabilities/38/availability',
       method: 'PUT', statusCode: 200, webContentsId: view.webContents.id }
     f.owner.webContents.send.mockClear()
@@ -1340,6 +1341,9 @@ it('refreshes tools only after a current account browser completes an availabili
       { url: 'https://enterprise.example/api/v1/dsh/capabilities/38/run' }]) completed({ ...saved, ...change })
     expect(f.owner.webContents.send).toHaveBeenCalledTimes(0)
     completed(saved)
+    expect(f.owner.webContents.send).toHaveBeenCalledExactlyOnceWith('enterprise-chat:tools-changed')
+    f.owner.webContents.send.mockClear()
+    completed({ ...saved, url: 'https://enterprise.example/workspace/api/v1/dsh/capabilities/38/availability' })
     expect(f.owner.webContents.send).toHaveBeenCalledExactlyOnceWith('enterprise-chat:tools-changed')
     f.change({ connected: true, connectionKey: 'tenant-b' })
     expect(isolated.webRequest.onCompleted).toHaveBeenLastCalledWith(null)

@@ -69,6 +69,7 @@ async function fixture() {
     reads: () => reads,
     holdNext() { hold = { started: deferred(), finish: deferred() }; return hold },
     refresh: () => route.fetch(new Request('http://localhost/api/enterprise.work-tools', { method: 'POST', body: JSON.stringify({ operation: 'refresh' }) })),
+    catalog: () => route.fetch(new Request('http://localhost/api/enterprise.work-tools', { method: 'POST', body: JSON.stringify({ operation: 'catalog' }) })),
     async send(handle) {
       handle.agent.send(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '北京天气' }] }), 'next-turn', true)
       await handle.agent.whenIdle()
@@ -106,6 +107,21 @@ it('refreshes immediately after save and waits past a pre-save catalog response'
   expect((await assembly).tools.map(tool => tool.name)).toEqual([])
   expect(f.ctx.tools.getAll()).toEqual([])
   expect(f.reads()).toBe(3)
+})
+
+it('waits for an in-flight forced refresh before returning the picker catalog', async () => {
+  const f = await fixture()
+  const hold = f.holdNext()
+  // A background read captured the enabled tool before the user's save.
+  const background = f.api.sync({ force: true })
+  await hold.started.promise
+  f.setEnabled(false)
+  const refreshed = f.refresh()
+  const catalog = f.catalog()
+  hold.finish.resolve()
+  const [refreshResponse, catalogResponse] = await Promise.all([refreshed, catalog])
+  expect(refreshResponse.status).toBe(200)
+  expect((await catalogResponse.json()).tools).toEqual([])
 })
 
 it('clears stale registrations on catalog failure and retries on the next request', async () => {

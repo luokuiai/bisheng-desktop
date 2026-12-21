@@ -918,6 +918,7 @@ export class DttEnterpriseChatView {
         // server's current profile and permissions rather than request data.
         isolated.webRequest.onCompleted({ urls: [
           resolveEnterpriseUrl('/api/v1/dsh/capabilities/*/availability', credential.base).href,
+          resolveEnterpriseUrl('/workspace/api/v1/dsh/capabilities/*/availability', credential.base).href,
           ...[...PROFILE_WRITE_METHODS.keys()].flatMap(path => [resolveEnterpriseUrl(path, credential.base).href, resolveEnterpriseUrl('/workspace' + path, credential.base).href])
         ] }, details => {
           if (generation !== this.generation || this.view !== view || this.key !== key) return
@@ -927,7 +928,7 @@ export class DttEnterpriseChatView {
           const apiPath = saved.pathname.replace(/^\/workspace\//u, '/')
           if (PROFILE_WRITE_METHODS.get(apiPath) === details.method) {
             void this.enterprise.profileUpdated(key).catch(() => this.note('[enterprise-chat] saved_profile_refresh_failed'))
-          } else if (details.method === 'PUT' && /^\/api\/v1\/dsh\/capabilities\/[1-9][0-9]*\/availability$/u.test(saved.pathname)) {
+          } else if (details.method === 'PUT' && /^\/api\/v1\/dsh\/capabilities\/[1-9][0-9]*\/availability$/u.test(apiPath)) {
             if (this.owner && !this.owner.isDestroyed()) this.owner.webContents.send('enterprise-chat:tools-changed')
           }
         })

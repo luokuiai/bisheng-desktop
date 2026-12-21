@@ -22,12 +22,19 @@ function loadDttClient(source: string, windowEvents: EventTarget, options?: {
   removeStyle?: () => void
   menuOpen?: () => boolean
   setMenuOpen?: (next: boolean) => void
+  fetch?: (input: unknown, init?: RequestInit) => Promise<Response>
 }) {
   let definition: {
     id: string
     factory: (require: (id: string) => unknown) => {
       apply: (ctx: unknown) => void
       inject: string[]
+      toolReferenceSource: {
+        codec: {
+          clipboardText: (ref: string) => string
+          serialize: (ref: string, signal?: AbortSignal) => Promise<string>
+        }
+      }
     }
   } | undefined
   const appended = options?.appended ?? []
@@ -44,6 +51,7 @@ function loadDttClient(source: string, windowEvents: EventTarget, options?: {
   }
   vm.runInNewContext(source, {
     document,
+    fetch: options?.fetch,
     setTimeout,
     clearTimeout,
     navigator: { language: 'en-US' },
@@ -441,5 +449,70 @@ describe('TanTan-AI (dtt-desktop-ui) client slot occupants', () => {
     expect(activeUnread).toHaveLength(1)
     expect(activeUnread[0]?.options.priority).toBe(-100)
     expect(activeUnread[0]?.component({})).toBeNull()
+  })
+
+  it('accepts stable tool identities and renders them in history', async () => {
+    const source = await readFile(path.join(projectRoot, 'packages', 'dtt-desktop-ui', 'client.js'), 'utf8')
+    const fetch = vi.fn(async (_url: unknown, _init?: RequestInit) => Response.json({ ok: true }))
+    const windowEvents = new EventTarget()
+    const { plugin } = loadDttClient(source, windowEvents, { fetch })
+    let installConversation: ((ctx: unknown) => void) | undefined
+    plugin.apply({
+      theme: { getTheme: () => ({ active: { colorScheme: 'light' } }) },
+      on: vi.fn(),
+      slots: { inject: () => undefined, register: () => () => undefined },
+      sessions: { list: { getSnapshot: () => ({ byId: {} }), subscribe: () => () => undefined }, binding: () => undefined },
+      get: () => undefined,
+      locale: { register: () => () => undefined, bind: () => (key: string) => key },
+      remote: { session: { openWorkspacePath: () => Promise.resolve({ ok: true }) } },
+      effect: (setup: () => (() => void) | undefined) => { setup() },
+      inject: (deps: string[], callback: (ctx: unknown) => void) => {
+        if (deps.length === 1 && deps[0] === 'uiConversation') installConversation = callback
+      }
+    })
+    expect(installConversation).toBeTypeOf('function')
+
+    const ref = (name: string, label: string) => JSON.stringify({ name, label, connectionKey: 'account-a' })
+    for (const [input, canonical] of [
+      ['mcp__work__calculator', 'mcp__work__calculator'],
+      ['mcp__work__web_read', 'mcp__work__web_read'],
+      ['mcp__work__weather.lookup-v2', 'mcp__work__weather.lookup-v2'],
+      ['mcp__bisheng__bisheng_tool_7', 'mcp__work__tool_7']
+    ] as const) {
+      expect(await plugin.toolReferenceSource.codec.serialize(ref(input, '当前时间'))).toBe(
+        ` [Selected tool: ${canonical}; label: "当前时间"] `
+      )
+      expect(JSON.parse(String(fetch.mock.calls.at(-1)?.[1]?.body))).toEqual({
+        operation: 'validate',
+        names: [canonical],
+        connectionKey: 'account-a'
+      })
+    }
+
+    interface MessageRule {
+      id: string
+      match: (text: string, from: number) => { data?: { name?: string; label?: string } } | undefined
+    }
+    const rules: MessageRule[] = []
+    installConversation!({
+      effect: (setup: () => (() => void) | undefined) => { setup() },
+      locale: { register: () => () => undefined, bind: () => (key: string) => key },
+      uiConversation: { userText: { register: (rule: MessageRule) => { rules.push(rule); return () => undefined } } },
+      slots: { inject: () => undefined, register: () => () => undefined }
+    })
+    const rule = rules.find(item => item.id === 'desktop-tool')!
+    expect(rule.match('[Selected tool: mcp__work__calculator; label: "计算器"] 1+1', 0)?.data).toEqual({
+      name: 'mcp__work__calculator',
+      label: '计算器'
+    })
+    expect(rule.match('[Selected tool: mcp__work__web_read; label: "网页读取"]', 0)?.data).toEqual({
+      name: 'mcp__work__web_read',
+      label: '网页读取'
+    })
+    expect(rule.match('[Selected tool: mcp__bisheng__bisheng_tool_38]', 0)?.data).toEqual({
+      name: 'mcp__bisheng__bisheng_tool_38'
+    })
+    expect(rule.match('[Selected tool: bash; label: "Bash"]', 0)).toBeUndefined()
+    expect(rule.match('[Selected tool: mcp__work__bad name; label: "bad"]', 0)).toBeUndefined()
   })
 })

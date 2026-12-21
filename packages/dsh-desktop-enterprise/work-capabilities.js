@@ -12,7 +12,7 @@ const brandFreeToolName = name => {
 const canonicalClientToolName = name => `${PREFIX}${brandFreeToolName(name)}`
 /** Account-bound enterprise tools; no credential reaches Agent context. */
 export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
-  let generation = 0, connectionKey, stopped = false, syncing, ready = false
+  let generation = 0, connectionKey, stopped = false, syncing, refreshing, ready = false
   let signature = '', disposeTools = [], pickerTools = []
   const toolNames = new Map()
   let lifetime = new AbortController()
@@ -111,8 +111,13 @@ export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
   // Join it, then start a fresh read shared by callers at this boundary.
   const refresh = async () => {
     preparedTurns = new WeakMap()
-    if (syncing) await syncing.catch(() => undefined)
-    await sync({ force: true })
+    ready = false
+    const operation = (async () => {
+      if (syncing) await syncing.catch(() => undefined)
+      await sync({ force: true })
+    })()
+    refreshing = operation
+    try { await operation } finally { if (refreshing === operation) refreshing = undefined }
   }
   const turnIdentity = (agent, key) => `${agent?.phase?.kind === 'running' ? agent.phase.turn : ''}:${key}`
   ctx.on('system-prompt/prepare', async ({ agent, signal }) => {
@@ -150,6 +155,7 @@ export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
         // Opening the picker repeats the full MCP handshake. Reuse the catalog warmed
         // at sign-in; validation and explicit refresh still read the server again.
         if (body.operation === 'catalog') {
+          if (refreshing) await refreshing.catch(() => undefined)
           const current = ready && connectionKey === state().connectionKey
           if (!current) {
             if (syncing) await syncing
