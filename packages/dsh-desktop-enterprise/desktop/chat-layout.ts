@@ -45,6 +45,13 @@ html[data-dsh-chat-viewport][data-dsh-page="apps"] .dsh-web-chat [data-workbench
    briefly when the embedded viewport crosses the mobile breakpoint. */
 :root[data-bisheng-surface="desktop"] .dsh-web-chat button.nav-mask { display: none; }
 
+/* The subscription reader adds a 24px desktop gutter to its detail pane. The
+   collapse handle has no horizontal inset, so its absolute static position
+   starts after that gutter. Pin the wrapper to the pane edge instead. */
+html[data-bisheng-surface="desktop"][data-dsh-page="channel"] .dsh-web-chat :has(> #toggle-right-nav) {
+  inset-inline-start: 0 !important;
+}
+
 .dsh-chat-surface .dsh-chat-header .dsh-chat-section-row { display: none !important; }
 .dsh-chat-surface .dsh-chat-header {
   grid-template-rows: 30px !important;

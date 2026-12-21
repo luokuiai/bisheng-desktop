@@ -652,6 +652,26 @@ describe('enterprise knowledge file preview', () => {
     } finally { f.host.dispose() }
   })
 
+  it('measures the knowledge preview content column again when the view width changes', async () => {
+    const f = fixture()
+    try {
+      const popup = await prepareHostedPopup(f, '/workspace/knowledge/space/3')
+      popup(popupDetails(knowledgeFileUrl))
+      await flush()
+      const preview = fake.views[1]
+      let inset = 94
+      preview.webContents.executeJavaScript.mockImplementation(async (script: string) =>
+        script.includes('dsh-hosted-content-inset') ? inset : undefined)
+      f.host.present(f.owner, { ...presentation, hostedAppBounds })
+      await flush()
+      expect(f.host.snapshot().hostedApp).toEqual({ kind: 'knowledge-file', slug: 'file-42', phase: 'ready', contentInset: 94 })
+      inset = 24
+      f.host.present(f.owner, { ...presentation, hostedAppBounds: { ...hostedAppBounds, width: 900 } })
+      await flush()
+      expect(f.host.snapshot().hostedApp).toEqual({ kind: 'knowledge-file', slug: 'file-42', phase: 'ready', contentInset: 24 })
+    } finally { f.host.dispose() }
+  })
+
   it('keeps the enterprise cookie on preview requests and passes signed storage URLs through', async () => {
     const f = fixture()
     try {

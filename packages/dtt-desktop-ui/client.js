@@ -1320,7 +1320,10 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       }
       const file = app.kind === 'knowledge-file'
       const backLabel = file || /^\/knowledge\/space(?:\/|$)/u.test(sourcePath ?? '') ? 'hostedFileBack' : /^\/(?:square|apps\/explore)(?:\/|$)/u.test(sourcePath ?? '') ? 'hostedAppBackToSquare' : 'hostedAppBack'
-      const headerStyle = typeof app.contentInset === 'number' && Number.isFinite(app.contentInset)
+      // Hosted application content can report its own column after the host
+      // toolbar has already painted. Keep the application return action in
+      // the host coordinate system so that late measurement cannot move it.
+      const headerStyle = file && typeof app.contentInset === 'number' && Number.isFinite(app.contentInset)
         ? { '--dsh-hosted-content-inset': `${app.contentInset}px` } : undefined
       return React.createElement(React.Fragment, null,
         React.createElement('header', { className: 'dshHostedAppHeader', style: headerStyle },
