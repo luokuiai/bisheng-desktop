@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, desktopCapturer } from 'electron'
+import { app, BrowserWindow, ipcMain, desktopCapturer } from 'electron'
 import { strict as assert } from 'node:assert'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,8 +16,6 @@ app.commandLine.appendSwitch('force-device-scale-factor', scale)
 app.on('window-all-closed', () => {})
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 const results: unknown[] = []
-const external: string[] = []
-shell.openExternal = async url => { external.push(url) }
 ipcMain.on('dsh:storage-load-sync', event => { event.returnValue = {} })
 ipcMain.on('dsh:storage-sync', () => {})
 ipcMain.handle('updates:status', () => ({ phase: 'idle', currentVersion: '0.0.0', manual: false }))
@@ -98,24 +96,22 @@ async function main(): Promise<void> {
       // full-height layout's bottom edge does not, so edges are compared
       // against the visual viewport's exact size.
       const layout = await contents.executeJavaScript(`(() => {
-        const content=document.querySelector('.content'), list=document.querySelector('.plugins'), footer=document.querySelector('.footer');
-        const cr=content.getBoundingClientRect(), fr=footer.getBoundingClientRect();
+        const content=document.querySelector('.content'), list=document.querySelector('.plugins');
+        const cr=content.getBoundingClientRect();
         const vw=visualViewport.width, vh=visualViewport.height, epsilon=0.5;
         return { width:innerWidth, height:innerHeight, viewport:[vw,vh], dpr:devicePixelRatio,
           outerScroll:document.documentElement.scrollHeight>vh+epsilon || document.documentElement.scrollWidth>vw+epsilon,
           contentScroll:content.scrollHeight>content.clientHeight,
           listScroll:list ? list.scrollHeight>list.clientHeight : false,
           buttonsVisible:[...document.querySelectorAll('.actions button:not([hidden])')].filter(b=>b.getBoundingClientRect().height).every(b=>{const r=b.getBoundingClientRect();return r.top>=cr.top-epsilon&&r.bottom<=cr.bottom+epsilon&&r.right<=vw+epsilon}),
-          footerBottom:fr.bottom,
-          footerVisible:fr.bottom<=vh+epsilon,
+          hasCommunity:Boolean(document.querySelector('.footer, .community, #community-wechat, #community-discord, #wechat-popover')),
           headerTop:document.querySelector('.header').getBoundingClientRect().top,
-          captionBottom:document.querySelector('[data-dsh-windows-menu]').getBoundingClientRect().bottom,
-          wechatLabel:document.querySelector('#community-wechat').innerText }
+          captionBottom:document.querySelector('[data-dsh-windows-menu]').getBoundingClientRect().bottom }
       })()`)
       const where = `${scenario} ${locale} ${theme} ${width}x${height} -> ${JSON.stringify(layout)}`
       assert.ok(layout.headerTop >= layout.captionBottom - 0.5, `page header must stay below Windows caption menus: ${where}`)
       assert.equal(layout.outerScroll, false, `page must not scroll as a whole: ${where}`)
-      assert.equal(layout.footerVisible, true, `footer must end inside the viewport: ${where}`)
+      assert.equal(layout.hasCommunity, false, `community footer must stay removed: ${where}`)
       if (page === 'safe-mode') {
         assert.equal(layout.contentScroll, false, `content must not scroll: ${where}`)
         assert.equal(layout.buttonsVisible, true, `actions must stay inside the content: ${where}`)
@@ -139,21 +135,6 @@ async function main(): Promise<void> {
       }
       const prefix = `${scenario}-${locale}-${theme}-${width}`
       await capture(contents, join(output, `${prefix}.png`))
-      const before = contents.getURL()
-      await contents.executeJavaScript("document.getElementById('community-wechat').dispatchEvent(new PointerEvent('pointerenter'))")
-      await delay(60)
-      const popup = await contents.executeJavaScript(`(()=>{const p=document.getElementById('wechat-popover'),r=p.getBoundingClientRect(),img=document.getElementById('wechat-qr');return {open:p.matches(':popover-open'),image:img.complete&&img.naturalWidth===400,visible:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight}})()`)
-      assert.deepEqual(popup, { open: true, image: true, visible: true })
-      await capture(contents, join(output, `${prefix}-qr.png`))
-      contents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
-      contents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' })
-      await delay(60)
-      assert.equal(await contents.executeJavaScript("document.getElementById('wechat-popover').matches(':popover-open')"), false)
-      assert.equal(external.length, 0, 'WeChat must not open an external page')
-      await contents.executeJavaScript("document.getElementById('community-discord').click()")
-      await delay(60)
-      assert.equal(contents.getURL(), before)
-      assert.deepEqual(external.splice(0), ['https://discord.gg/7Xgf3qe3Qp'])
       if (scenario === 'unidentified-plugin') {
         const action = await contents.executeJavaScript(`(() => {
           let action;
@@ -172,7 +153,7 @@ async function main(): Promise<void> {
         })()`)
         assert.equal(repair, 'auto-process')
       }
-      results.push({ page, scenario, locale, theme, requestedSize: [width,height], layout, popup })
+      results.push({ page, scenario, locale, theme, requestedSize: [width,height], layout })
     }
     assert.deepEqual(rendererErrors, [])
   }

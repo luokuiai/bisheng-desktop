@@ -77,19 +77,33 @@ it('follows navigation titles without changing the session name or document body
 it('routes only shell imports through product adapters and preserves the native version picker', async () => {
   const { config } = await loadConfigFromFile({ command: 'build', mode: 'production' })
   const plugin = config.main.plugins.find(entry => entry.name === 'tantan-product')
-  const shell = resolve('src/main/shell/app.ts')
+  const posix = value => value.replaceAll('\\', '/')
+  const shell = posix(resolve('src/main/shell/app.ts'))
   const adapter = plugin.resolveId('./product-patch', shell)
-  expect(adapter).toBe(resolve('packages/dtt-desktop-enterprise/desktop/product-overlay.ts'))
+  expect(posix(adapter)).toBe(posix(resolve('packages/dtt-desktop-enterprise/desktop/product-overlay.ts')))
   expect(plugin.resolveId('./product-patch', adapter)).toBeNull()
-  const identity = resolve('packages/dtt-desktop-enterprise/desktop/product-identity.ts')
-  expect(plugin.resolveId('./product-identity', shell)).toBe(identity)
+  const identity = posix(resolve('packages/dtt-desktop-enterprise/desktop/product-identity.ts'))
+  expect(posix(plugin.resolveId('./product-identity', shell))).toBe(identity)
   expect(plugin.resolveId('../../../src/main/shell/product-identity', identity)).toBeNull()
-  const about = resolve('src/preload/desktop-update-ui.ts')
+  // Windows-normalized importer ids must take the same product alias path.
+  const windowsShell = shell.replaceAll('/', '\\')
+  expect(posix(plugin.resolveId('./product-identity', windowsShell))).toBe(identity)
+  expect(posix(plugin.resolveId('./product-patch', windowsShell))).toBe(posix(adapter))
+  const about = posix(resolve('src/preload/desktop-update-ui.ts'))
   const { code } = plugin.transform(await readFile(about, 'utf8'), about)
   expect(code).toContain('version.textContent = `v${info.desktopVersion}`')
   expect(code).toContain('if (versionPickerOpen)')
   expect(code).not.toContain('harness-version-hint')
+  expect(plugin.transform(await readFile(about, 'utf8'), about.replaceAll('/', '\\')).code).toContain('version.textContent = `v${info.desktopVersion}`')
   expect(plugin.transform(await readFile(shell, 'utf8'), shell).code).toContain('恢复报告已保存')
+  expect(plugin.transform(await readFile(shell, 'utf8'), windowsShell).code).toContain('恢复报告已保存')
+  const webImport = posix(resolve('src/main/web-import-view.ts'))
+  expect(plugin.transform("'DeepSeek Harness 网页版数据', 'Web Harness data'", webImport.replaceAll('/', '\\')).code).toBe("'网页版数据', 'Web data'")
+  const preloadApp = posix(resolve('src/preload/app.ts'))
+  const preloadSource = "import { contextBridge } from 'electron'\ncontextBridge.exposeInMainWorld('dshDesktop', desktopBridge)"
+  const transformedPreload = plugin.transform(preloadSource, preloadApp.replaceAll('/', '\\')).code
+  expect(transformedPreload).toContain('createFileActionsBridge')
+  expect(transformedPreload).toContain("if (appDocument) Object.assign(desktopBridge, { fileActions: createFileActionsBridge() })")
 })
 
 it('reveals the current workspace through the session API and refuses a removed session', async () => {
