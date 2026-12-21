@@ -679,7 +679,12 @@ export class DttEnterpriseChatView {
     const id = parseChatId(input)
     const entry = this.navigation?.entries.find(item => item.id === id)
     if (!entry || !this.enterprise.snapshot().connected) throw new Error('Enterprise page unavailable.')
-    await this.navigate(`/workspace${entry.path}`)
+    const epoch = this.generation
+    if (this.state.phase !== 'ready' || !this.view || !this.origin) await this.connect()
+    if (epoch !== this.generation || !this.view || !this.origin) throw new Error('Enterprise page unavailable.')
+    // Module pages must replace the remote document; in-page event routing can
+    // race an earlier module transition and leave the old screen under the new URL.
+    await this.navigate(`/workspace${entry.path}`, false, false)
   }
 
   /** Only enumerated settings pages share the existing identity-owned document. */
@@ -724,7 +729,7 @@ export class DttEnterpriseChatView {
     }
   }
 
-  private async navigate(route: string, resetDraft = false): Promise<void> {
+  private async navigate(route: string, resetDraft = false, allowInPage = true): Promise<void> {
     const view = this.view, origin = this.origin, epoch = this.generation
     if (!view || !origin) throw new Error('Enterprise page unavailable.')
     const current = this.pageURL(view.webContents.getURL())
@@ -735,13 +740,15 @@ export class DttEnterpriseChatView {
     // Existing conversations and module pages retain their idempotent navigation.
     if (!resetDraft && current.pathname + current.search === route) return
     const request = ++this.navigationRequest
-    const accepted = await view.webContents.executeJavaScript(`(() => {
-      const event = new CustomEvent('dsh:navigate', { detail: { path: ${JSON.stringify(route.slice('/workspace'.length))}, resetDraft: ${resetDraft} }, cancelable: true });
-      window.dispatchEvent(event);
-      return event.defaultPrevented;
-    })()`)
-    if (request !== this.navigationRequest || epoch !== this.generation || this.view !== view) return
-    if (accepted === true) return
+    if (allowInPage) {
+      const accepted = await view.webContents.executeJavaScript(`(() => {
+        const event = new CustomEvent('dsh:navigate', { detail: { path: ${JSON.stringify(route.slice('/workspace'.length))}, resetDraft: ${resetDraft} }, cancelable: true });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      })()`)
+      if (request !== this.navigationRequest || epoch !== this.generation || this.view !== view) return
+      if (accepted === true) return
+    }
     this.state = { phase: 'loading' }
     this.layout()
     try {

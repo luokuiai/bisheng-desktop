@@ -259,6 +259,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     disposers.push(navigation.start())
     return {
       navigation,
+      uiWorkspace,
       modelPickerSeat: registrations.get('conversation.input.model'),
       brandTitle: registrations.get('conversation.hero.brand.title'),
       registerPanel: key => slotCore.register({ name: 'main', key }, () => null),
@@ -1280,6 +1281,16 @@ it('opens only the latest session after a superseded workbench exit', async () =
     await Promise.all([abandoned, current])
     expect(openSession).toHaveBeenCalledExactlyOnceWith('current-session')
   } finally { unbind() }
+})
+
+it('switches from Chat to Work when a workspace session is opened', async () => {
+  const openSession = vi.fn()
+  const { navigation, uiWorkspace } = await mount(true, {}, false, undefined, false, { workspaceRoutes: true, openSession })
+  navigation.select('chat')
+  expect(navigation.snapshot()).toMatchObject({ mode: 'chat' })
+  uiWorkspace.openSession('local-session')
+  expect(openSession).toHaveBeenCalledExactlyOnceWith('local-session')
+  expect(navigation.snapshot()).toMatchObject({ mode: 'work', workspacePath: '/chat' })
 })
 
 it('lands in AI chat in Work mode on enterprise startup and releases the Bot for explicit enterprise Chat', async () => {
@@ -2880,7 +2891,7 @@ it('captures the remote page under the account menu instead of resizing it', asy
   expect(present.mock.lastCall[0].backdrop).toBeUndefined()
 })
 
-it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the native %s view without moving its content', async surface => {
+it.each(['chat', 'knowledge', 'capabilities'])('presents a compact navigation tooltip above the native %s view without moving its content', async surface => {
   document.documentElement.dataset.platform = 'darwin'
   vi.stubGlobal('matchMedia', query => ({ matches: query === '(any-hover: hover)' }))
   const Tooltip = await installedWorkspaceTooltip(disposers)
@@ -2900,20 +2911,21 @@ it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the 
   const ui = await mount(true, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true, Tooltip })
   if (surface === 'chat') await ui.click('chat')
   else {
-    await ui.navigation([{ id: 'knowledge', label: 'Knowledge', path: '/knowledge', primary: true }], '/knowledge')
-    await act(async () => ui.controller.openRemoteModule('knowledge'))
+    await ui.navigation([{ id: surface, label: surface, path: '/' + surface, primary: true }], '/' + surface)
+    await act(async () => ui.controller.openRemoteModule(surface))
   }
   const present = window.dshEnterpriseChat.present
-   const original = surface === 'knowledge'
-     ? { visible: true, bounds: { x: 60, y: 0, width: 900, height: 714 } }
-     : { visible: true, bounds: { x: 60, y: 64, width: 900, height: 650 } }
+   const original = surface === 'chat'
+     ? { visible: true, bounds: { x: 60, y: 64, width: 900, height: 650 } }
+     : { visible: true, bounds: { x: 60, y: 0, width: 900, height: 714 } }
   expect(present.mock.lastCall[0]).toMatchObject(original)
   present.mockClear()
-   const button = container.querySelector(`.dshWorkspaceRail [data-workspace-route="/${surface === 'knowledge' ? 'knowledge' : 'chat'}"]`)
+   const button = container.querySelector(`.dshWorkspaceRail [data-workspace-route="/${surface === 'chat' ? 'chat' : surface}"]`)
   const expectHint = () => {
     const tip = document.body.querySelector('[role=tooltip][data-portal]')
     expect(tip.querySelector('[data-workspace-rail-hint]').textContent).toBe(button.getAttribute('aria-label'))
      expect(tip.style.getPropertyValue('--dsh-sidebar-overlay-offset')).toBe('')
+     expect(document.body.hasAttribute('data-dsh-rail-hint-native')).toBe(true)
      const hint = present.mock.lastCall?.[0]?.railHint
      expect(hint.text).toBe(button.getAttribute('aria-label'))
      expect(hint.bounds).toMatchObject({ x: 48, y: 195, height: 33 })
@@ -2940,16 +2952,17 @@ it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the 
   expectDismissed()
   for (const [presentation] of present.mock.calls) expect(presentation).toMatchObject(original)
 
-  // A wider session list can contain the whole tooltip in the host document.
+  // The native tooltip remains active even when the wider session list could
+  // contain the DOM label, so every menu uses the same top-layer rendering.
   await act(async () => container.querySelector('[data-workspace-sidebar-toggle]').click())
   content = new DOMRect(288, 64, 672, 650)
   await ui.resize(container.querySelector(surface === 'chat' ? '#dsh-panel-chat' : '#dsh-panel-remote'))
   await act(async () => button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })))
   expect(document.body.querySelector('[role=tooltip] [data-workspace-rail-hint]').textContent).toBe(button.getAttribute('aria-label'))
-   expect(present.mock.lastCall[0]).toMatchObject(surface === 'knowledge'
-     ? { visible: true, bounds: { x: 288, y: 0, width: 672, height: 714 } }
-     : { visible: true, bounds: { x: 288, y: 64, width: 672, height: 650 } })
-   expect(present.mock.lastCall?.[0]?.railHint).toBeUndefined()
+   expect(present.mock.lastCall[0]).toMatchObject(surface === 'chat'
+     ? { visible: true, bounds: { x: 288, y: 64, width: 672, height: 650 } }
+     : { visible: true, bounds: { x: 288, y: 0, width: 672, height: 714 } })
+   expect(present.mock.lastCall?.[0]?.railHint).toMatchObject({ text: button.getAttribute('aria-label') })
 })
 
 it('fits the bundled workspace hover card inside the sidebar without resizing Chat', async () => {

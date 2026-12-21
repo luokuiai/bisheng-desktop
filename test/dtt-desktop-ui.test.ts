@@ -222,7 +222,8 @@ describe('TanTan-AI (dtt-desktop-ui) client slot occupants', () => {
       'conversation.chat.assistant-actions',
       'conversation.hero.brand.title',
       'sidebar.workspaces.session.menu.item',
-      'sidebar.workspaces.session.menu.item'
+      'sidebar.workspaces.session.menu.item',
+      'conversation.session.header.corner'
     ])
 
     // Non-duplicate upstream-owned slots stay in dsh-desktop-client-ui; desktop-unread-session
@@ -243,7 +244,9 @@ describe('TanTan-AI (dtt-desktop-ui) client slot occupants', () => {
     expect(priorityOf('conversation.hero.brand.title')).toBe(-100)
     expect(priorityOf('sidebar.workspaces.session.menu.item', 'desktop-delete-session')).toBe(-100)
     expect(priorityOf('sidebar.workspaces.session.menu.item', 'desktop-unread-session')).toBe(-100)
+    expect(priorityOf('conversation.session.header.corner')).toBe(-100)
     expect(registrations.find(({ config }) => config.id === 'desktop-unread-session')!.component({})).toBeNull()
+    expect(registrations.find(({ config }) => config.name === 'conversation.session.header.corner')!.component({})).toBeNull()
     expect(priorityOf('sidebar.quickSwitcher')).toBe(10)
     expect(priorityOf('conversation.input.model')).toBe(-10)
     expect(priorityOf('conversation.input.activity')).toBe(-10)

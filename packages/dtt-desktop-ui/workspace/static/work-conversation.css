@@ -104,23 +104,6 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-work > [data-rightbar-col] {
   margin-block: 0;
   anchor-name: --dsh-workspace-dock;
 }
-/* Windows keeps the collapsed right-panel control in the same seat as the
-   panel's own collapse control (the top-right strip of the card), so toggling
-   the panel does not move the button. The strip places its controls 10px below
-   the card top and 6px from its trailing edge; the conversation header is the
-   containing block and starts one switch band below the card. */
-html[data-windows-titlebar] body[data-dsh-workspace-scene=chat]
-.dshModes:has(> .dshWorkspaceModePicker) #dsh-panel-work:has([data-conversation-header-corner] [data-sidebar-right-expand]) {
-  position: relative;
-}
-html[data-windows-titlebar] body[data-dsh-workspace-scene=chat]
-.dshModes:has(> .dshWorkspaceModePicker) #dsh-panel-work [data-conversation-header-corner]:has([data-sidebar-right-expand]) {
-  position: absolute;
-  inset-block-start: calc(10px - var(--dsh-mode-header-height));
-  inset-inline-end: 6px;
-  z-index: 3;
-  margin: 0;
-}
 body[data-dsh-workspace-scene=chat] .dshModes[data-workspace-native-dock] #dsh-panel-work > [data-rightbar-col] {
   grid-column: extension / end;
 }

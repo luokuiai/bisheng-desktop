@@ -52,6 +52,9 @@ body[data-dsh-workspace-native=image] .dig-page .dig-studio {
   padding: 0;
   background: var(--dsh-workspace-main-surface);
 }
+body[data-dsh-workspace-native=image] .dig-page {
+  background: var(--dsh-workspace-main-surface);
+}
 body[data-dsh-workspace-native=image] .dig-studio > .dig-center {
   border-radius: 0;
   background: var(--dsh-workspace-main-surface);
@@ -154,7 +157,12 @@ body[data-dsh-workspace-scene] [data-testid="task-manager-page"] .t-XoWW_pageHea
   inset-block-start: 0;
   /* Keep the opaque heading above filter controls that carry z-index: 10. */
   z-index: 20;
-  background: var(--dsw-alias-bg-base);
+  background: var(--dsh-workspace-main-surface);
+}
+/* The schedule page paints its own bg-base canvas and detail panes; keep the
+   whole workspace on the shared main surface like the plugins page. */
+body[data-dsh-workspace-scene] .dshWorkContent :is(.t-XoWW_page, .t-XoWW_detail, .t-XoWW_saveFooter) {
+  background: var(--dsh-workspace-main-surface);
 }
 
 /* Plugin panel toolbars use the same ghost buttons as the rest of the shell.

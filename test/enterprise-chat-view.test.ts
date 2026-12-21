@@ -61,7 +61,7 @@ vi.mock('electron', async () => {
         }), navigateInPage: (next: string) => {
           url = next
           this.webContents.emit('did-navigate-in-page', {}, url, true)
-        }, capturePage: vi.fn(async () => ({ isEmpty: () => false, resize: () => ({ toDataURL: () => 'data:image/png;base64,fixture' }) })) })
+        }, capturePage: vi.fn(async () => ({ isEmpty: () => false, toDataURL: () => 'data:image/png;base64,fixture' })) })
         fake.views.push(this)
       }
     }
@@ -104,14 +104,12 @@ describe('native navigation tooltip', () => {
     ]) expect(() => parseChatPresentation({ ...remote, railHint: hint })).toThrow()
   })
 
-  it('paints only in a local mouse-transparent child where a visible native view overlaps, respecting host zoom and screen origin', async () => {
+  it('paints every rail hint in a local mouse-transparent child, respecting host zoom and screen origin', async () => {
     const f = connectedOwner()
     try {
       f.owner.webContents.getZoomFactor = () => 1.5
       f.host.present(f.owner, remote)
       await flush()
-      f.host.present(f.owner, { ...remote, railHint: { ...railHint, bounds: { ...railHint.bounds, x: 1, width: 20 } } })
-      expect(tooltip.create).not.toHaveBeenCalled()
       const view = fake.views[0]
       f.host.present(f.owner, { ...remote, railHint })
       await flush()
@@ -125,18 +123,63 @@ describe('native navigation tooltip', () => {
       expect(tooltip.show).toHaveBeenCalledOnce()
       expect(tooltip.paint).toHaveBeenCalledWith(expect.stringContaining(railHint.text))
       expect(tooltip.paint).toHaveBeenCalledWith(expect.stringContaining('Object.assign(label.style,'))
+      const tooltipDocument = decodeURIComponent(String(tooltip.load.mock.calls[0]?.[0]))
+      expect(tooltipDocument).toContain('border-left: 1px solid var(--rail-border)')
+      expect(tooltipDocument).toContain('border-bottom: 1px solid var(--rail-border)')
       expect(view.webContents.executeJavaScript.mock.calls.flat().join(' ')).not.toContain(railHint.text)
       f.host.present(f.owner, { ...remote, railHint })
       await flush()
       expect(tooltip.paint).toHaveBeenCalledTimes(1)
+      // Host-owned pages present with visible=false, but their rail tooltip is
+      // still painted by the native child above the shell document.
+      f.host.present(f.owner, { ...remote, visible: false, railHint: { ...railHint, text: '应用' } })
+      await flush()
+      expect(tooltip.paint).toHaveBeenCalledTimes(2)
+      expect(tooltip.paint).toHaveBeenLastCalledWith(expect.stringContaining('应用'))
+      expect(tooltip.show).toHaveBeenCalledTimes(2)
       f.host.present(f.owner, remote)
-      expect(tooltip.hide).toHaveBeenCalledOnce()
+      expect(tooltip.hide).toHaveBeenCalled()
       f.host.present(f.owner, { ...remote, railHint })
       f.owner.emit('hide')
       await flush()
-      expect(tooltip.show).toHaveBeenCalledTimes(1)
+      expect(tooltip.show).toHaveBeenCalledTimes(2)
     } finally { f.host.dispose() }
     expect(tooltip.destroy).toHaveBeenCalledOnce()
+  })
+
+  it('paints the rail hint with the active light or dark host palette and distinct border/shadow', async () => {
+    const f = connectedOwner()
+    try {
+      const dark = {
+        surface: [44, 45, 46], raised: [53, 54, 56], strong: [97, 102, 107],
+        labelPrimary: [249, 250, 251], labelSecondary: [207, 211, 214], labelTertiary: [173, 178, 184],
+        borderBase: [71, 71, 73], borderDeep: [85, 85, 87]
+      }
+      const light = {
+        surface: [245, 246, 247], raised: [255, 255, 255], strong: [255, 255, 255],
+        labelPrimary: [15, 17, 21], labelSecondary: [100, 105, 110], labelTertiary: [130, 135, 140],
+        borderBase: [225, 227, 230], borderDeep: [217, 219, 222]
+      }
+      f.host.present(f.owner, { ...remote, theme: 'light', palette: light, railHint })
+      await flush()
+      const lightScript = String(tooltip.paint.mock.lastCall?.[0])
+      expect(lightScript).toContain(`--rail-fill', "rgb(255,255,255)"`)
+      expect(lightScript).toContain(`--rail-ink', "rgb(15,17,21)"`)
+      expect(lightScript).toContain(`--rail-border', "rgb(217,219,222)"`)
+      expect(lightScript).toContain('0 4px 12px rgb(0 0 0 / 0.16)')
+
+      f.host.present(f.owner, { ...remote, theme: 'dark', palette: dark, railHint })
+      await flush()
+      const darkScript = String(tooltip.paint.mock.lastCall?.[0])
+      expect(darkScript).toContain(`--rail-fill', "rgb(53,54,56)"`)
+      expect(darkScript).toContain(`--rail-ink', "rgb(249,250,251)"`)
+      expect(darkScript).toContain(`--rail-border', "rgb(85,85,87)"`)
+      expect(darkScript).toContain('0 4px 12px rgb(0 0 0 / 0.36)')
+      const paints = tooltip.paint.mock.calls.length
+      f.host.present(f.owner, { ...remote, theme: 'dark', palette: dark, railHint })
+      await flush()
+      expect(tooltip.paint).toHaveBeenCalledTimes(paints)
+    } finally { f.host.dispose() }
   })
 
   it('follows the visible hosted application, clearing stale labels on close, settings, or document navigation', async () => {
@@ -147,9 +190,8 @@ describe('native navigation tooltip', () => {
       await flush()
       const app = { ...remote, hostedAppBounds: { ...hostedAppBounds, x: 240 }, railHint }
       f.host.present(f.owner, app)
-      expect(tooltip.create).not.toHaveBeenCalled()
-      f.host.present(f.owner, { ...app, hostedAppBounds })
       await flush()
+      expect(tooltip.create).toHaveBeenCalledTimes(1)
       expect(tooltip.show).toHaveBeenCalledOnce()
       f.host.closeHostedApp(false)
       expect(tooltip.hide).toHaveBeenCalledOnce()
@@ -157,10 +199,12 @@ describe('native navigation tooltip', () => {
       expect(tooltip.show).toHaveBeenCalledTimes(1)
       f.host.present(f.owner, { ...remote, railHint })
       await flush()
+      expect(tooltip.show).toHaveBeenCalledTimes(2)
       f.host.present(f.owner, { ...remote, railHint, settings: 'notifications' })
       expect(tooltip.hide).toHaveBeenCalledTimes(2)
       f.host.present(f.owner, { ...remote, railHint })
       await flush()
+      expect(tooltip.show).toHaveBeenCalledTimes(3)
       fake.views[0].webContents.navigateInPage('https://enterprise.example/workspace/square')
       expect(tooltip.hide).toHaveBeenCalledTimes(3)
     } finally { f.host.dispose() }
@@ -1155,6 +1199,42 @@ it('opens only account-published module entries and clears them with the identit
   } finally { f.host.dispose() }
 })
 
+it.each(['bisheng', 'dtt'] as const)('loads %s module pages as a new document instead of trusting in-page event routing', async mode => {
+  const f = fixture(mode)
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const view = fake.views[0]
+    const entries = ['capabilities', 'square'].map(id => ({ id, label: id, path: `/${id}`, primary: true, active: false }))
+    view.webContents.emit('ipc-message', { senderFrame: view.webContents.mainFrame }, 'enterprise-chat:navigation', { path: '/workspace/', navigation: { entries } })
+    view.webContents.executeJavaScript.mockImplementation(async (script: string) => script.includes('dsh:navigate') ? true : undefined)
+    view.webContents.loadURL.mockClear()
+    await f.host.openPage('capabilities')
+    expect(view.webContents.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/capabilities?embed=dsh&dshTheme=dark')
+    expect(view.webContents.executeJavaScript.mock.calls.some(([script]: [string]) => String(script).includes('dsh:navigate'))).toBe(false)
+  } finally { f.host.dispose() }
+})
+
+it.each(['bisheng', 'dtt'] as const)('connects before opening a module page when the %s view is not ready yet', async mode => {
+  const f = fixture(mode)
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const view = fake.views[0].webContents
+    const entries = [{ id: 'knowledge', label: 'Knowledge', path: '/knowledge', primary: true, active: false }]
+    view.emit('ipc-message', { senderFrame: view.mainFrame }, 'enterprise-chat:navigation', { path: '/workspace/', navigation: { entries } })
+    const host = f.host as any
+    host.view = undefined
+    host.origin = undefined
+    host.state = { phase: 'ready' }
+    const before = fake.views.length
+    await f.host.openPage('knowledge')
+    expect(fake.views.length).toBe(before + 1)
+    expect(fake.views.at(-1).webContents.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/knowledge?embed=dsh&dshTheme=dark')
+    expect(f.host.snapshot().phase).toBe('ready')
+  } finally { f.host.dispose() }
+})
+
 it('plays a workspace arrival only for the confirmed, current module and releases its stylesheet', async () => {
   const f = fixture()
   try {
@@ -1387,6 +1467,8 @@ it.each(['close', 'logout', 'timeout'])('discards a delayed settings backdrop on
     else if (action === 'logout') f.change({ connected: false, connectionKey: 'tenant-a' })
     else {
       await elapse(300)
+      expect(background.setVisible).not.toHaveBeenLastCalledWith(false)
+      await elapse(1_200)
       expect(background.setVisible).toHaveBeenLastCalledWith(false)
     }
     finishCapture(image)
@@ -2432,7 +2514,7 @@ describe('enterprise Chat presentation script deduplication', () => {
   it.each(['http://127.0.0.1:43129', 'dsh-app://app'])('paints settings backdrops in the Chromium frame at %s', async (origin) => {
     const { SettingsBackdrop } = await import('../packages/dtt-desktop-enterprise/desktop/settings-backdrop')
     const resize = vi.fn()
-    const toJPEG = vi.fn(() => Buffer.from('jpeg-bytes'))
+    const toDataURL = vi.fn(() => 'data:image/png;base64,cG5n')
     const mount = vi.fn()
     const mountImage = vi.fn()
     const remove = vi.fn()
@@ -2461,10 +2543,11 @@ describe('enterprise Chat presentation script deduplication', () => {
       webContents: {
         capturePage: vi.fn(async () => ({
           isEmpty: () => false,
-          getSize: () => ({ width: 800, height: 600 }),
+          // Retina capture: 2x the DIP bounds. It must be kept at physical
+          // resolution so displaying it at 100% stays sharp.
+          getSize: () => ({ width: 1600, height: 1200 }),
           resize,
-          toJPEG,
-          toDataURL: () => 'data:image/png;base64,png-fallback'
+          toDataURL
         }))
       }
     } as unknown as Electron.WebContentsView
@@ -2475,17 +2558,15 @@ describe('enterprise Chat presentation script deduplication', () => {
     expect(mount).toHaveBeenCalledOnce()
     expect(note).not.toHaveBeenCalled()
     expect(resize).not.toHaveBeenCalled()
-    expect(toJPEG).toHaveBeenCalledWith(85)
-    expect(mountImage).toHaveBeenLastCalledWith(expect.objectContaining({ src: 'data:image/jpeg;base64,anBlZy1ieXRlcw==' }))
+    expect(toDataURL).toHaveBeenCalledOnce()
+    expect(mountImage).toHaveBeenLastCalledWith(expect.objectContaining({ src: 'data:image/png;base64,cG5n' }))
     backdrop.clear()
     expect(remove).toHaveBeenCalledOnce()
 
-    toJPEG.mockClear()
-    backdrop.ensure(owner, view, 12, () => {}, false)
+    backdrop.ensure(owner, view, 12, () => {})
     await flush()
     expect(mount).toHaveBeenCalledTimes(2)
-    expect(toJPEG).not.toHaveBeenCalled()
-    expect(mountImage).toHaveBeenLastCalledWith(expect.objectContaining({ src: 'data:image/png;base64,png-fallback' }))
+    expect(mountImage).toHaveBeenLastCalledWith(expect.objectContaining({ src: 'data:image/png;base64,cG5n' }))
     backdrop.clear()
 
     location.origin = 'https://other.example'
