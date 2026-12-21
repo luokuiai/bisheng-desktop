@@ -436,6 +436,11 @@ body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshWorkConten
   height: var(--plugin-header-rest-height) !important;
   clip-path: none !important;
 }
+body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-bar]::before {
+  /* Keep the whole right workspace on the same main surface as its content
+     instead of leaving a darker bg-base band behind the plugin header. */
+  background: var(--dsh-workspace-main-surface);
+}
 body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-bar][data-natural]::before {
   height: var(--plugin-header-rest-height) !important;
 }
@@ -720,6 +725,11 @@ body[data-dsh-workspace-scene=chat] .dshWorkPickerBelow:dir(rtl) { transform-ori
   inset-inline-start: 0;
   inline-size: var(--dsh-workspace-nav-width);
 }
+/* The workspace rail owns the account launcher; keep the chat sidebar footer
+   free of the legacy repair/phone utility row and its divider. */
+body[data-dsh-workspace-scene] [data-dsh-sidebar-root] [data-dsh-sidebar-settings] {
+  display: none !important;
+}
 
 .dshWorkspaceRail {
   z-index:2;
@@ -731,20 +741,41 @@ body[data-dsh-workspace-scene=chat] .dshWorkPickerBelow:dir(rtl) { transform-ori
    flex: 1; min-height: 0; align-self: stretch; align-items: center; gap: 3px;
    overflow: hidden auto; scrollbar-width: none;
 }
-/* Keep the label box fully painted so native Tip geometry has an opaque,
-   theme-colored source while Electron paints the visible top-layer copy. */
+/* Keep the label geometry measurable for the native child-window tooltip.
+   Desktop hides this DOM copy so every rail tip is painted above native views. */
 [role=tooltip][data-portal]:has([data-workspace-rail-hint]) {
   pointer-events: none;
   box-sizing: border-box;
   min-block-size: 33px;
-  padding: 6px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-1);
+  padding: 6px 10px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: 6px;
+  overflow: visible;
+  background: var(--dsw-alias-bg-layer-3);
   color: var(--dsw-alias-label-primary);
-  box-shadow: none;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.16);
   font: 500 13px/20px var(--font-inter), 'PingFang SC', 'Microsoft YaHei', sans-serif;
   white-space: nowrap;
+}
+body[data-ds-dark-theme] [role=tooltip][data-portal]:has([data-workspace-rail-hint]) {
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.36);
+}
+[role=tooltip][data-portal]:has([data-workspace-rail-hint])::after {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border-radius: 0;
+  border-left: 1px solid var(--dsw-alias-border-l3);
+  border-bottom: 1px solid var(--dsw-alias-border-l3);
+  background: inherit;
+  transform: translateY(-50%) rotate(45deg);
+}
+body[data-dsh-rail-hint-native] [role=tooltip][data-portal]:has([data-workspace-rail-hint]) {
+  opacity: 0;
 }
 [data-workspace-rail-hint] {
   display: block;

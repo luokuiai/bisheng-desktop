@@ -114,8 +114,11 @@ window.__ModuleLoader__.load({
       return React.createElement(controls.ChatThinking, { label: t('workThinking'), elapsedLabel: elapsedLabel ?? turn?.elapsedLabel })
     }
 
-    function WorkComposerDecoration({ navigation, running }) {
+    function WorkComposerDecoration({ navigation, useSession }) {
       const inWork = React.useSyncExternalStore(navigation.subscribe, () => navigation.snapshot().workspacePath === '/chat')
+      // The activity slot only owns the toolbar interaction, not the Session run
+      // state; read it from the session standard hook supplied to session slots.
+      const running = typeof useSession === 'function' ? useSession(state => state.running === true) : false
       const controls = useChatControls(inWork)
       return inWork && controls ? React.createElement(controls.ChatComposerLoader, { running }) : null
     }
@@ -268,6 +271,13 @@ window.__ModuleLoader__.load({
     }
 
     function HiddenUnreadSessionMenuItem() {
+      return null
+    }
+
+    // The right panel cannot claim layout width in the Work workspace dock, so
+    // the upstream header control only changes hidden state and has no visible
+    // effect. Shadow the single-slot registration with no occupant.
+    function HiddenRightbarExpandButton() {
       return null
     }
 
@@ -926,14 +936,15 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
             if (startChatSession) ctx.uiWorkspace.startSession = originalStartSession
           }
 // This host never notifies session opens. A history click still replaces
-// the work session, so reveal that column when chat is covering it.
+// the work session, so reveal that column when chat is covering it. Keep this
+// wrapper even when another plugin already owns the session opener: the opener
+// may route the click without ever publishing our work-mode transition.
 const originalOpenSession = ctx.uiWorkspace.openSession
-const revealWorkSession = hasSessionOpener || hasNavigationHandler || typeof originalOpenSession !== 'function'
+const revealWorkSession = typeof originalOpenSession !== 'function'
   ? null
   : function (...args) {
-    const result = originalOpenSession.apply(this, args)
-    if (typeof args[0] === 'string' && value.mode === 'chat') select('work')
-    return result
+    if (value.mode === 'chat') select('work')
+    return originalOpenSession.apply(this, args)
   }
 if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           const settings = (event) => publish({ settingsOpen: event.detail?.open === true, ...(event.detail?.open ? {} : { settingsSurface: undefined }) })
@@ -1157,10 +1168,10 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         let right = bounds?.x ?? 0
         let railHint
         // The account menu overlays the page instead of drawing beside it.
-        const floating = bounds ? [
+        const floating = [
           ...[...document.body.children].filter(isBodyFloating),
           ...document.querySelectorAll(sidebarTooltipSelector)
-        ] : []
+        ]
         for (const element of offsets.keys()) {
           if (floating.includes(element)) continue
           element.style.removeProperty(offsetProperty)
@@ -1171,36 +1182,39 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         for (const element of floating) {
           if (!offsets.has(element)) sizes.observe(element)
           const previous = offsets.get(element) ?? { x: 0, y: 0 }
-          // The global rail hint is painted above an overlapping native view.
-          // Leave its anchor position and the document's viewport intact.
-           const label = element.querySelector('[data-workspace-rail-hint]')
-            if (label) {
-             offsets.set(element, previous)
+          // Every rail hint is painted by the native child window above host
+          // chrome and any embedded WebContentsView; the DOM copy only keeps
+          // the measured label geometry and never draws visibly in Desktop.
+          const label = element.querySelector('[data-workspace-rail-hint]')
+          if (label) {
+            offsets.set(element, previous)
             if (element.checkVisibility({ checkVisibilityCSS: true })) {
               const rect = element.getBoundingClientRect()
               const text = label.textContent.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 120)
-              if (text && rect.width > 0 && rect.width <= 512 && rect.height > 0 && rect.height <= 64 && rect.right > bounds.x &&
-                  rect.bottom > bounds.y && rect.top < bounds.y + bounds.height) {
-                // The hint is painted by a native window above the embedded view.
-                // Give it the bar geometry beside the collapsed rail: a wide pill
-                // with small corners rather than the tooltip's text box.
+              if (text && rect.width > 0 && rect.width <= 512 && rect.height > 0 && rect.height <= 64) {
                 const rail = document.querySelector('.dshWorkspaceRail:not([aria-hidden=true])')
                 const hovered = [...document.querySelectorAll('.dshWorkspaceRail [data-workspace-route]')]
                   .find(entry => (entry.getAttribute('aria-label') || '').trim() === text)
                 const anchor = hovered ? hovered.getBoundingClientRect() : undefined
                 const railRight = rail ? rail.getBoundingClientRect().right : rect.x
-                const width = Math.min(240, Math.max(120, 32 + text.length * 14))
+                const width = Math.min(240, Math.max(127, 39 + text.length * 14))
                 const height = 33
-                 railHint = {
-                   text,
-                   bounds: {
-                     x: Math.round(Math.min(Math.max(0, anchor ? anchor.right : railRight + 8), Math.max(0, innerWidth - width - 8))),
-                     y: Math.round(Math.min(Math.max(0, anchor ? anchor.top : rect.y + rect.height / 2 - height / 2), Math.max(0, innerHeight - height - 8))),
-                     width, height
-                   }
-                 }
+                railHint = {
+                  text,
+                  bounds: {
+                    x: Math.round(Math.min(Math.max(0, anchor ? anchor.right : railRight + 8), Math.max(0, innerWidth - width - 8))),
+                    y: Math.round(Math.min(Math.max(0, anchor ? anchor.top : rect.y + rect.height / 2 - height / 2), Math.max(0, innerHeight - height - 8))),
+                    width, height
+                  }
+                }
               }
             }
+            continue
+          }
+          if (!bounds) {
+            if (previous.x) element.style.removeProperty(offsetProperty)
+            if (previous.y) element.style.removeProperty(verticalOffsetProperty)
+            offsets.set(element, { x: 0, y: 0 })
             continue
           }
           let offset = 0
@@ -1501,6 +1515,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       React.useEffect(() => {
         const bridge = window.dshEnterpriseChat
         if (!bridge) return
+        document.body.dataset.dshRailHintNative = ''
         const appRoot = document.getElementById('root')
         const modes = panel.current?.closest('.dshModes')
         const railSelector = '.bt-leftcol'
@@ -1612,7 +1627,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             ...(remotePageVisible && document.documentElement.dataset.platform === 'darwin' &&
               document.documentElement.dataset.fullscreen !== 'true' && document.body.dataset.dshWorkspaceNavDensity === 'compact'
               ? { showNavigationToggle: true } : {}),
-            ...(railHint ? { railHint } : {}),
+            ...(railHint && !modalPresent && !hostOverlayOpen && !safeModePageOpen ? { railHint } : {}),
             ...(modalPresent && !safeModePageOpen && (nativeChat || remotePage) ? { backdrop: true } : {}),
             ...(accountMenuOpen && !modalPresent && !safeModePageOpen ? { backdrop: true } : {}),
             ...(remote ? { settings: remote.section } : {}),
@@ -1724,6 +1739,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         window.addEventListener('resize', present)
         present()
         return () => {
+          delete document.body.dataset.dshRailHintNative
           modes?.removeAttribute('data-workspace-narrow-dock')
           railMount.disconnect()
           accountMenuMount.disconnect()
@@ -2243,14 +2259,6 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           .dshModesHeader{height:var(--dsh-mode-header-height);flex:none;display:flex;align-items:center;justify-content:center}
           html[data-platform=darwin] .dshModesHeader{-webkit-app-region:drag}
           .dshModesTabs{display:flex;padding:3px;border-radius:24px;background:var(--dsw-alias-bg-layer-2);-webkit-app-region:no-drag}
-          html[data-platform=darwin] body[data-dsh-desktop-ui=dsh] .dshModesHeader + .dshWorkContent [data-sidebar-right-expand] {
-            position: fixed;
-            inset-block-start: 14px;
-            inset-inline-end: 12px;
-            z-index: 2;
-            min-block-size: 24px;
-            -webkit-app-region: no-drag;
-          }
           .dshModesTabs button{font:inherit;font-size:13px;min-width:96px;height:30px;padding:0 20px;border:0;border-radius:20px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;-webkit-app-region:no-drag}
           .dshModesTabs button[aria-selected=true]{background:var(--dsw-alias-interactive-bg-hover-solid);color:var(--dsw-alias-label-primary)}
           .dshModes button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
@@ -4655,6 +4663,13 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           order: 350,
           priority: -100
         }, HiddenUnreadSessionMenuItem)
+      )
+      // Remove the inert right-panel expand button from the Work header.
+      ctx.slots.inject('conversation.session.header.corner', () =>
+        ctx.slots.register({
+          name: 'conversation.session.header.corner',
+          priority: -100
+        }, HiddenRightbarExpandButton)
       )
     }
 

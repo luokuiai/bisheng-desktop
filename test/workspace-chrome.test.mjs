@@ -52,6 +52,11 @@ it('places the Windows workspace toggle before the caption menu and keeps the sc
   expect(surfacesCss).toMatch(/\[data-testid="task-manager-page"\] \.t-XoWW_pageHeading\s*\{[^}]*position:\s*sticky;[^}]*inset-block-start:\s*0;/u)
 })
 
+it('hides the chat sidebar utility footer inside the workspace shell', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
+  expect(css).toMatch(/body\[data-dsh-workspace-scene\] \[data-dsh-sidebar-root\] \[data-dsh-sidebar-settings\] \{\s*display:\s*none !important;/u)
+})
+
 it('centers the image and code submenu titles with the fullscreen breadcrumb', async () => {
   const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
   expect(css).toMatch(/\[data-platform=darwin\]\[data-fullscreen=true\] body\[data-dsh-workspace-native=image\][\s\S]*?\.dig-project-nav \.dig-project-surface\s*\{[^}]*padding-block-start:\s*0;/u)
@@ -79,8 +84,21 @@ it('keeps a 10px gap above macOS fullscreen page headers and the mode switch', a
 }`)
 })
 
+it('keeps the schedule page on the shared workspace main surface', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
+  expect(css).toContain(`body[data-dsh-workspace-scene] [data-testid="task-manager-page"] .t-XoWW_pageHeading {`)
+  expect(css).toContain('background: var(--dsh-workspace-main-surface);')
+  expect(css).toContain('body[data-dsh-workspace-scene] .dshWorkContent :is(.t-XoWW_page, .t-XoWW_detail, .t-XoWW_saveFooter) {\n  background: var(--dsh-workspace-main-surface);\n}')
+  expect(css).toContain('body[data-dsh-workspace-native=image] .dig-page {\n  background: var(--dsh-workspace-main-surface);\n}')
+})
+
 it('freezes the plugin page header parts while the plugin list scrolls', async () => {
   const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
+  expect(css).toContain(`body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-bar]::before {
+  /* Keep the whole right workspace on the same main surface as its content
+     instead of leaving a darker bg-base band behind the plugin header. */
+  background: var(--dsh-workspace-main-surface);
+}`)
   expect(css).toContain(`body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-bar][data-natural] > header[data-window-drag] {
   height: var(--plugin-header-rest-height) !important;
   clip-path: none !important;
@@ -237,6 +255,13 @@ it('keeps compact routes as icon-only controls', async () => {
   const rail = container.querySelector('.dshWorkspaceRail')
   expect(css).not.toContain('.dshWorkspaceRail .dshWorkspaceRoute:hover::after')
   expect(css).not.toContain('anchor-name: --dsh-rail-item')
+  expect(css).toContain('body[data-dsh-rail-hint-native] [role=tooltip][data-portal]:has([data-workspace-rail-hint]) {\n  opacity: 0;\n}')
+  expect(css).toContain('[role=tooltip][data-portal]:has([data-workspace-rail-hint])::after')
+  expect(css).toContain('transform: translateY(-50%) rotate(45deg);')
+  expect(css).toContain('background: var(--dsw-alias-bg-layer-3);')
+  expect(css).toContain('border: 1px solid var(--dsw-alias-border-l3);')
+  expect(css).toContain('border-left: 1px solid var(--dsw-alias-border-l3);')
+  expect(css).toContain('border-bottom: 1px solid var(--dsw-alias-border-l3);')
   for (const [path, label] of [['/chat', 'AI 对话'], ['/plugins', plugin.label], ['/apps', '企业应用与项目管理中心']]) {
     const button = rail.querySelector(`[data-workspace-route="${path}"]`)
     expect(button.getAttribute('aria-label')).toBe(label)

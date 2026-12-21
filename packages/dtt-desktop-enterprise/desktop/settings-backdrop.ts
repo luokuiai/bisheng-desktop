@@ -2,7 +2,10 @@ import type { BrowserWindow, WebContentsView } from 'electron'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const BACKDROP_WORLD = 1040
-const HANDOFF_TIMEOUT_MS = 300
+// Capturing a GPU-composited page and encoding its snapshot can exceed 300ms on
+// Retina displays. Keep the live view above the host modal until the snapshot is
+// painted instead of dropping the frame and flashing the host document through.
+const HANDOFF_TIMEOUT_MS = 1_500
 
 async function captureBackdrop(view: WebContentsView, isCurrent: () => boolean): Promise<Electron.NativeImage | undefined> {
   for (let attempt = 0; attempt < 3 && isCurrent(); attempt++) {
@@ -23,7 +26,7 @@ export class SettingsBackdrop {
 
   get pending(): boolean { return this.active?.pending === true }
 
-  ensure(owner: BrowserWindow, view: WebContentsView | undefined, radius: number, changed: () => void, opaque = true): void {
+  ensure(owner: BrowserWindow, view: WebContentsView | undefined, radius: number, changed: () => void): void {
     if (this.active) return
     const active = { owner, pending: false, delivered: false, timer: undefined as NodeJS.Timeout | undefined }
     this.active = active
@@ -54,15 +57,11 @@ export class SettingsBackdrop {
       if (!isCurrent()) return
       if (!image) { finish('empty'); return }
       active.delivered = true
-      const size = typeof image.getSize === 'function' ? image.getSize() : undefined
-      const scaled = size && size.width === width && size.height === height
-        ? image
-        : image.resize({ width, height })
-      // JPEG skips full-resolution PNG compression when the captured surface is
-      // guaranteed opaque; transparent overlays keep PNG alpha so host chrome stays visible.
-      const dataUrl = opaque && typeof scaled.toJPEG === 'function'
-        ? `data:image/jpeg;base64,${scaled.toJPEG(85).toString('base64')}`
-        : scaled.toDataURL()
+      // Keep the captured physical-pixel resolution. `view.getBounds()` is in
+      // DIPs while `capturePage()` returns Retina pixels (2x here); resizing to
+      // the DIP box before displaying it at 100% made the whole page blurry.
+      // PNG also keeps small UI text lossless so the handoff is invisible.
+      const dataUrl = image.toDataURL()
       const rendered: unknown = await contents.executeJavaScriptInIsolatedWorld(BACKDROP_WORLD, [{ code: `
         (async () => {
           if (location.origin !== ${JSON.stringify(origin)}) return false

@@ -206,7 +206,9 @@ it.each([
 it('places update, disable and uninstall controls on one row', async () => {
   const { card } = await mountMarket({ action: 'install', update: true })
   const controls = card('JSON 格式化').querySelector('.dshEnterpriseMarketCardControls')
-  expect([...controls.querySelectorAll('button')].map(button => button.textContent)).toEqual(['更新', '停用', '卸载'])
+  const buttons = [...controls.querySelectorAll('button')]
+  expect(buttons.map(button => button.textContent)).toEqual(['更新', '停用', '卸载'])
+  expect(buttons.find(button => button.textContent === '卸载')?.className).toContain('danger')
   const style = document.getElementById('dsh-enterprise-market-style').textContent
   expect(style).toContain('.dshEnterpriseMarketCardControls{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;flex-shrink:0;gap:6px;flex-wrap:nowrap}')
   expect(style).toContain('.dshEnterpriseMarketCardControls button:not(.dshSettingsControl *){padding:4px 8px;white-space:nowrap}')
@@ -230,6 +232,7 @@ it('asks for confirmation before disabling or uninstalling and cancels without s
   await click('卸载')
   expect(document.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('卸载「JSON 格式化」？')
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain('卸载后该插件将从当前工作台移除')
+  expect([...document.querySelectorAll('[role="dialog"] .dshEnterpriseMarketConfirmActions button')].find(button => button.textContent === '确认卸载')?.className).toContain('dshEnterpriseMarketConfirmDanger')
   await click('确认卸载')
   expect(requests.filter(item => item.path === '/api/enterprise.market.action').map(item => item.body.action)).toEqual(['disable', 'uninstall'])
   await finish()

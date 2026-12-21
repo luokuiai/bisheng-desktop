@@ -259,3 +259,44 @@ it('does not reveal Chat when its host seat is hidden by another page', async ()
   await flush()
   expect(f.present.mock.lastCall[0].visible).toBe(true)
 })
+
+it('does not observe host overlays until a cloud workbench surface exists', async () => {
+  let surface = null
+  const observers = []
+  const observeHostOverlays = vi.fn(() => ({
+    isModal: () => false, intersects: () => false, defer: () => () => {}, dispose: vi.fn()
+  }))
+  const setCloudHostOccluded = vi.fn(async () => {})
+  class Observer {
+    constructor(callback) { this.callback = callback; observers.push(this) }
+    observe() {}
+    disconnect() {}
+  }
+  const documentElement = { hasAttribute: () => false, getAttributeNames: () => [] }
+  const context = vm.createContext({
+    window: { dshDesktopEnterprise: { setCloudHostOccluded }, innerWidth: 1000, innerHeight: 800, addEventListener() {}, removeEventListener() {} },
+    document: {
+      readyState: 'complete',
+      documentElement,
+      body: {},
+      getElementById: () => null,
+      querySelector: () => surface,
+      addEventListener() {}, removeEventListener() {}
+    },
+    MutationObserver: Observer, ResizeObserver: Observer, queueMicrotask, setTimeout, clearTimeout, console,
+    createNativeSurfacePresenter: vi.fn(),
+    observeHostOverlays
+  })
+  vm.runInContext(source.slice(source.indexOf('function observeCloudHostOcclusion()'), source.indexOf('function createNativeSurfacePresenter')), context)
+  const dispose = context.observeCloudHostOcclusion()
+  await vi.waitFor(() => expect(setCloudHostOccluded).toHaveBeenCalledWith(false))
+  expect(observeHostOverlays).not.toHaveBeenCalled()
+
+  const target = { getAttribute: () => 'cloud-1', isConnected: true, hasAttribute: () => true, getBoundingClientRect: () => ({ x: 0, y: 0, width: 800, height: 600 }) }
+  surface = target
+  // The body subtree MutationObserver coalesces the mount into a scheduled sync.
+  observers.find(observer => observer.callback && observer !== observers[0])?.callback?.([{ type: 'childList', addedNodes: [], target: document.body }])
+  observers.forEach(observer => { try { observer.callback?.([{ type: 'childList', addedNodes: [], target: document.body }]) } catch {} })
+  await vi.waitFor(() => expect(observeHostOverlays).toHaveBeenCalledOnce())
+  dispose()
+})

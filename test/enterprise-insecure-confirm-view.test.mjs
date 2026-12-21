@@ -307,10 +307,10 @@ it('keeps settings button styles out of the usage heatmap', async () => {
   expect(document.defaultView.getComputedStyle(control).padding).toBe('7px 12px')
 })
 
-it('removes only the standalone marketplace from settings before creating focusable rows', async () => {
+it('removes marketplace and model sections from settings before creating focusable rows', async () => {
   const { core } = await mountEnterprise(idleAccount())
   const [navigation] = core.entriesOfSlot('settings.navigation')
-  const rows = ['enterprise-account', 'plugins', 'market', 'desktop-about'].map(id => ({ id }))
+  const rows = ['enterprise-account', 'plugins', 'models', 'market', 'desktop-about'].map(id => ({ id }))
   const renderEntry = vi.fn(row => row.id)
   expect(navigation.component({ rows, renderEntry })).toEqual(['enterprise-account', 'plugins', 'desktop-about'])
   expect(renderEntry).toHaveBeenCalledTimes(3)
@@ -362,11 +362,17 @@ it('hides duplicate settings links and aligns the desktop navigation icons', asy
       </nav>
     </div>
     <button data-workspace-route="/plugins"><svg data-icon="dsw-icon-personalization-outline-medium"></svg>Plugins</button>
+    <div data-dsh-settings-content>
+      <div data-plugin="dsh-desktop-workbenches" data-slot-item style="display: contents">
+        <div class="dshWbSetting">Enable workbenches</div>
+      </div>
+    </div>
   `
   document.body.appendChild(settings)
   const style = selector => document.defaultView.getComputedStyle(settings.querySelector(selector))
   expect(style('[data-plugin-management]').display).toBe('none')
   expect(style('[data-dsh-enterprise-entry]').display).toBe('none')
+  expect(style('[data-plugin="dsh-desktop-workbenches"][data-slot-item]').display).toBe('none')
   for (const selector of ['[data-general]', '[data-footer-contribution]', '[data-workspace-route="/plugins"]']) {
     expect(style(selector).display).not.toBe('none')
   }
@@ -374,6 +380,9 @@ it('hides duplicate settings links and aligns the desktop navigation icons', asy
     const glyph = style(`[data-icon="dsw-icon-${icon}-outline-medium"]`)
     expect([glyph.width, glyph.height]).toEqual(['16px', '16px'])
   }
+  const css = document.querySelector('[data-plugin-css="dsh-desktop-enterprise-settings"]').textContent
+  expect(css).toContain('[data-dsh-settings-section]:has(>*>[data-dsh-settings-content])>:first-child')
+  expect(css).toContain('background:var(--dsh-dialog-muted-surface)')
 })
 
 it.each(['http://203.0.113.10:8080', 'http://bisheng.example.com'])('requires risk confirmation before starting HTTP sign-in: %s', async (base) => {
