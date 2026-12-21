@@ -38,34 +38,36 @@ export function desktopProduct(): Plugin & { enforce: 'pre' } {
     },
     transform(source, id) {
       const file = normalizeId(id)
+      // Windows checkouts can carry CRLF; match transforms on LF-normalized text.
+      const text = source.replace(/\r\n?/gu, '\n')
       if (file === sourcePath('src/main/web-import-view.ts')) {
-        return { code: source.replaceAll('DeepSeek Harness ', '').replace('Web Harness data', 'Web data'), map: null }
+        return { code: text.replaceAll('DeepSeek Harness ', '').replace('Web Harness data', 'Web data'), map: null }
       }
       if (copyFiles.has(file)) {
         // Locale dictionaries only. Keep identifiers, file names and IPC untouched.
-        return { code: source.replace(/\b(?:DSH Desktop|Harness)\b/gu, 'TanTan-AI'), map: null }
+        return { code: text.replace(/\b(?:DSH Desktop|Harness)\b/gu, 'TanTan-AI'), map: null }
       }
       if (file === sourcePath('src/preload/app.ts')) {
         const importLine = "import { createFileActionsBridge } from '../../packages/dtt-desktop-enterprise/desktop/preload/file-actions'\n"
         const anchor = "contextBridge.exposeInMainWorld('dshDesktop', desktopBridge)"
-        if (!source.includes(anchor)) this.error('Recheck the desktop preload bridge in the desktop entry.')
+        if (!text.includes(anchor)) this.error('Recheck the desktop preload bridge in the desktop entry.')
         return {
-          code: importLine + source.replace(anchor, "if (appDocument) Object.assign(desktopBridge, { fileActions: createFileActionsBridge() })\n" + anchor),
+          code: importLine + text.replace(anchor, "if (appDocument) Object.assign(desktopBridge, { fileActions: createFileActionsBridge() })\n" + anchor),
           map: null
         }
       }
       if (file === sourcePath('src/preload/desktop-update-ui.ts')) {
         // Keep version switching and its keyboard focus management in the stock dialog.
         const details = /version\.textContent = `v\$\{info\.desktopVersion\} [^\n]*Harness [^\n]*\n  const hint = button\('', 'info'\)\n(?:  (?:hint|const tooltip|tooltip)\b[^\n]*\n)+  version\.append\(hint, document\.createTextNode\('\)'\)\)\n  card\.appendChild\(version\)/u
-        if (!details.test(source)) this.error('Recheck the product version label in About.')
-        return { code: source.replace(details, 'version.textContent = `v${info.desktopVersion}`\n  card.appendChild(version)'), map: null }
+        if (!details.test(text)) this.error('Recheck the product version label in About.')
+        return { code: text.replace(details, 'version.textContent = `v${info.desktopVersion}`\n  card.appendChild(version)'), map: null }
       }
       if (file === shell) {
         const detail = "const detail = (saved ? 'The desktop host stopped. A recovery report was saved.' : 'The desktop host stopped.') + crashNote"
         const localized = "const detail = (chinese ? (saved ? 'TanTan-AI 已停止运行，恢复报告已保存。' : 'TanTan-AI 已停止运行。') : (saved ? 'TanTan-AI stopped. A recovery report was saved.' : 'TanTan-AI stopped.')) + crashNote"
-        if (!source.includes(detail)) this.error('Recheck the recovery copy in the desktop entry.')
+        if (!text.includes(detail)) this.error('Recheck the recovery copy in the desktop entry.')
         return {
-          code: source.replace(detail, localized)
+          code: text.replace(detail, localized)
             .replaceAll(/desktopFileUrl\((pagePath|splashPage), \{ productName: app.getName\(\) \}\)/gu,
               "desktopFileUrl($1, { productName: app.getName(), theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light', locale: app.getLocale().toLowerCase().startsWith('zh') ? 'zh' : 'en' })")
             .replace('aboutDetail(desktopVersion, harnessVersion, locale, app.getName())', 'app.getName() + " v" + desktopVersion'),
