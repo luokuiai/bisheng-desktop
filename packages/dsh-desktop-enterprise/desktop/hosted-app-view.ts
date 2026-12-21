@@ -138,6 +138,18 @@ function passesAsStorageResource(target: HostedApplication, details: { url: stri
   return url.protocol === 'http:' || url.protocol === 'https:'
 }
 
+/** Hosted applications may display remote images without gaining general network access. */
+export function passesAsExternalImageResource(
+  target: HostedApplication,
+  details: { url: string, method?: string, resourceType?: string }
+): boolean {
+  if (target.kind !== 'app' || details.resourceType !== 'image' || !URL.canParse(details.url)) return false
+  if (details.method !== undefined && details.method !== 'GET' && details.method !== 'HEAD') return false
+  const url = new URL(details.url)
+  if (url.username || url.password || url.origin === target.origin) return false
+  return url.protocol === 'http:' || url.protocol === 'https:'
+}
+
 /**
  * Archived articles keep links to the source site. Those belong in the user's
  * browser; anything on the platform origin must stay inside the hosted view.
@@ -209,10 +221,13 @@ export class HostedAppView {
     const allowedStorageRequest = (details: { url: string, method?: string, webContentsId?: number }): boolean =>
       this.active === active && active.view === view && details.webContentsId === contents.id &&
       passesAsStorageResource(target, details)
+    const allowedExternalImageRequest = (details: { url: string, method?: string, resourceType?: string, webContentsId?: number }): boolean =>
+      this.active === active && active.view === view && details.webContentsId === contents.id &&
+      passesAsExternalImageResource(target, details)
     isolated.setPermissionCheckHandler(() => false)
     isolated.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
     isolated.webRequest.onBeforeRequest(NETWORK_REQUESTS, (details, callback) => {
-      callback({ cancel: !authorized(details) && !allowedStorageRequest(details) })
+      callback({ cancel: !authorized(details) && !allowedStorageRequest(details) && !allowedExternalImageRequest(details) })
     })
     // Keep the enterprise credential out of the app's cookie store and preload.
     // The workspace renews it, and only this app's proxy route receives it. Storage
@@ -220,7 +235,17 @@ export class HostedAppView {
     isolated.webRequest.onBeforeSendHeaders(NETWORK_REQUESTS, (details, callback) => {
       const credential = authorized(details)
       if (!credential) {
-        callback(allowedStorageRequest(details) ? {} : { cancel: true })
+        if (allowedStorageRequest(details)) {
+          callback({})
+          return
+        }
+        if (allowedExternalImageRequest(details)) {
+          const requestHeaders = Object.fromEntries(Object.entries(details.requestHeaders)
+            .filter(([key]) => !['cookie', 'authorization'].includes(key.toLowerCase())))
+          callback({ requestHeaders })
+          return
+        }
+        callback({ cancel: true })
         return
       }
       const requestHeaders = Object.fromEntries(Object.entries(details.requestHeaders)
