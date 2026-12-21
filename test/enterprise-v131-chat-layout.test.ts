@@ -55,6 +55,21 @@ it('restores three App Center columns in the embedded desktop page', () => {
   expect(getComputedStyle(grid).gridTemplateColumns).toBe('repeat(3, minmax(0, 1fr))')
 })
 
+it('anchors the subscription reader collapse handle to the detail pane edge', () => {
+  document.documentElement.dataset.bishengSurface = 'desktop'
+  document.documentElement.dataset.dshPage = 'channel'
+  const style = document.createElement('style')
+  style.textContent = `
+    .detail-pane { position: relative; padding-inline-start: 24px; }
+    .toggle-wrap { position: absolute; inset-inline-start: auto; top: 50%; width: 32px; height: 72px; }
+    ${CHAT_LAYOUT_CSS}
+  `
+  document.head.append(style)
+  document.body.innerHTML = `<main class="dsh-web-chat"><section class="detail-pane"><div class="toggle-wrap"><div id="toggle-right-nav" role="button"></div></div></section></main>`
+
+  expect(getComputedStyle(document.querySelector('.toggle-wrap')!).insetInlineStart).toBe('0px')
+})
+
 it('uses Work composer dimensions in embedded Chat only', () => {
   const style = document.createElement('style')
   style.textContent = `
