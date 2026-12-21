@@ -41,6 +41,20 @@ it('renders the desktop Chat landing on a white surface without a border', () =>
   expect(getComputedStyle(landing).borderStyle).toBe('none')
 })
 
+it('restores three App Center columns in the embedded desktop page', () => {
+  document.documentElement.dataset.bishengSurface = 'desktop'
+  document.documentElement.dataset.dshPage = 'apps'
+  const style = document.createElement('style')
+  style.textContent = '.luokui-app-catalog-grid { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); }\n' + CHAT_LAYOUT_CSS
+  document.head.append(style)
+  document.body.innerHTML = '<main class="dsh-web-chat"><div class="luokui-app-catalog-grid" style="grid-template-columns: repeat(1, minmax(0, 1fr))">Apps</div></main>'
+  expect(CHAT_LAYOUT_CSS).toContain('html[data-bisheng-surface="desktop"][data-dsh-page="apps"] .luokui-app-catalog-grid')
+  expect(CHAT_LAYOUT_CSS).toContain('grid-template-columns: repeat(3, minmax(0, 1fr)) !important;')
+  const grid = document.querySelector('.luokui-app-catalog-grid')!
+  grid.removeAttribute('style')
+  expect(getComputedStyle(grid).gridTemplateColumns).toBe('repeat(3, minmax(0, 1fr))')
+})
+
 it('uses Work composer dimensions in embedded Chat only', () => {
   const style = document.createElement('style')
   style.textContent = `

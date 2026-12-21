@@ -127,7 +127,13 @@ ${DESKTOP_MODEL_TRIGGER}:is(:focus-visible, :has(input:focus-visible)) {
 ${DESKTOP_MODEL_TRIGGER}:is([aria-disabled="true"], :has(input:disabled)) {
   color: var(--dsw-alias-label-dimmed, rgb(var(--text-3)));
 }
-`
+
+/* Keep the desktop App Center in its original three-column arrangement. The
+   page writes its responsive column count as an inline style, so this scoped
+   override must be important to take effect inside the embedded view. */
+html[data-bisheng-surface="desktop"][data-dsh-page="apps"] .luokui-app-catalog-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}`
 
 const CHANNEL_TITLE_CLASSES = '[class~="text-[32px]"][class~="leading-[40px]"]'
 const CHANNEL_SWITCHER = '.h-10.gap-6'
