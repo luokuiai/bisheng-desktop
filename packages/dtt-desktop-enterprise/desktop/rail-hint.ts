@@ -8,13 +8,20 @@ const documentUrl = 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doct
   <style>
     * { box-sizing: border-box }
     html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent }
-    body { font: 500 13px/20px system-ui, sans-serif; user-select: none }
-    span { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;
-      padding: 0 8px; border: 1px solid; border-radius: 8px; overflow: hidden; white-space: nowrap }
+    body { --rail-fill: #ffffff; --rail-ink: #24272b; --rail-border: #d7d9de;
+      --rail-shadow: 0 4px 12px rgb(0 0 0 / 0.16);
+      font: 500 13px/20px system-ui, sans-serif; user-select: none; color: var(--rail-ink) }
+    #tip { position: absolute; inset: 0 0 0 7px; display: flex; align-items: center; justify-content: center;
+      box-sizing: border-box; padding: 0 10px; border: 1px solid var(--rail-border); border-radius: 6px;
+      background: var(--rail-fill); color: var(--rail-ink); box-shadow: var(--rail-shadow); white-space: nowrap }
+    #tip::after { content: ''; position: absolute; left: -5px; top: 50%; box-sizing: border-box;
+      width: 9px; height: 9px; background: var(--rail-fill); border-left: 1px solid var(--rail-border);
+      border-bottom: 1px solid var(--rail-border); border-radius: 0; transform: translateY(-50%) rotate(45deg) }
+    #label { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
     @keyframes rail-hint-in { from { opacity: 0; scale: .96 } }
     body.rail-hint-animating { animation: rail-hint-in 140ms ease-out both }
     @media (prefers-reduced-motion: reduce) { body.rail-hint-animating { animation: none } }
-  </style><body><span></span></body>`)
+  </style><body><div id="tip"><span id="label"></span></div></body>`)
 
 export function intersectsHint(a: Rectangle, b: Rectangle): boolean {
   return a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 &&
@@ -41,10 +48,14 @@ export class EnterpriseRailTooltip {
     const { palette, theme } = presentation
     const dark = theme === 'dark'
     const rgb = (value: readonly number[] | undefined, fallback: string) => value ? `rgb(${value.join(',')})` : fallback
-    const fill = rgb(palette?.surface, rgb(palette?.raised, dark ? '#2a2a2c' : '#f5f6f7'))
+    // Follow the active host theme: light surfaces get a raised light pill,
+    // dark surfaces get a raised dark pill. A visible border, pointer outline
+    // and shadow keep it distinct from the rail/body instead of blending in.
+    const fill = rgb(palette?.raised, dark ? '#353638' : '#ffffff')
     const ink = rgb(palette?.labelPrimary, dark ? '#f9fafb' : '#24272b')
-    const border = rgb(palette?.borderBase, dark ? '#41434a' : '#e5e7eb')
-    const signature = JSON.stringify([hint.text, bounds, fill, ink, border, zoom])
+    const border = rgb(palette?.borderDeep, dark ? '#4d4f54' : '#d7d9de')
+    const shadow = dark ? '0 4px 12px rgb(0 0 0 / 0.36)' : '0 4px 12px rgb(0 0 0 / 0.16)'
+    const signature = JSON.stringify([hint.text, bounds, fill, ink, border, shadow, zoom])
     if (this.signature === signature) return
     this.signature = signature
     const revision = ++this.revision
@@ -75,9 +86,13 @@ export class EnterpriseRailTooltip {
       child.webContents.setZoomFactor(zoom)
       await child.webContents.executeJavaScript(`{
         const body = document.body;
-        const label = document.querySelector('span');
+        const label = document.getElementById('label');
         label.textContent = ${JSON.stringify(hint.text)};
-        Object.assign(label.style, ${JSON.stringify({ color: ink, backgroundColor: fill, borderColor: border })});
+        Object.assign(label.style, ${JSON.stringify({ color: ink })});
+        body.style.setProperty('--rail-fill', ${JSON.stringify(fill)});
+        body.style.setProperty('--rail-ink', ${JSON.stringify(ink)});
+        body.style.setProperty('--rail-border', ${JSON.stringify(border)});
+        body.style.setProperty('--rail-shadow', ${JSON.stringify(shadow)});
         body.classList.remove('rail-hint-animating');
         void body.offsetWidth;
         body.classList.add('rail-hint-animating');
@@ -88,6 +103,7 @@ export class EnterpriseRailTooltip {
       const origin = owner.getContentBounds()
       child.setBounds({ ...bounds, x: origin.x + bounds.x, y: origin.y + bounds.y })
       child.showInactive()
+      child.moveTop?.()
     }).catch(() => {
       if (current()) { this.dispose(); this.note('[enterprise-chat] rail_hint_failed') }
     })

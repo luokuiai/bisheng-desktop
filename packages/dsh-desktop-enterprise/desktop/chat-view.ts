@@ -13,7 +13,7 @@ import { enterpriseWebOriginOverride } from '../../dtt-desktop-enterprise/deskto
 import { ChatDialogBacking } from './chat-dialog-backing'
 import { EnterpriseSettingsView } from './settings-view'
 import { SettingsBackdrop } from '../../dtt-desktop-enterprise/desktop/settings-backdrop'
-import { EnterpriseRailTooltip, intersectsHint } from '../../dtt-desktop-enterprise/desktop/rail-hint'
+import { EnterpriseRailTooltip } from '../../dtt-desktop-enterprise/desktop/rail-hint'
 import { chatLocaleScript } from './chat-locale'
 import { FULLSCREEN_MODULE_CAPTION_CSS, chatLayoutCss } from './chat-layout'
 import { closeTransientOverlaysScript } from '../../dtt-desktop-enterprise/desktop/dismiss-overlays'
@@ -319,7 +319,7 @@ export class EnterpriseChatView {
       }
     }
     const view = this.view
-    if (!presentation.visible || presentation.settings || presentation.backdrop) this.dismissRailHint()
+    if (presentation.settings || presentation.backdrop) this.dismissRailHint()
     if ((!presentation.visible || presentation.settings) && view?.getVisible() && this.overlayExitView !== view) {
       // Keep Chromium painting while its portaled overlays finish their exit.
       this.overlayExitView = view
@@ -721,8 +721,13 @@ export class EnterpriseChatView {
     const id = parseChatId(input)
     const entry = this.navigation?.entries.find(item => item.id === id)
     if (!entry || !this.enterprise.snapshot().connected) throw new Error('Enterprise page unavailable.')
+    const epoch = this.generation
+    if (this.state.phase !== 'ready' || !this.view || !this.origin) await this.connect()
+    if (epoch !== this.generation || !this.view || !this.origin) throw new Error('Enterprise page unavailable.')
     this.closeHostedApp(false)
-    await this.navigate(`/workspace${entry.path}`)
+    // Module pages must replace the remote document. Their SPA/event navigation can
+    // race an earlier module transition and leave the old screen under the new URL.
+    await this.navigate(`/workspace${entry.path}`, false, false)
   }
 
   /** Keep the identity-owned Chat document and its draft mounted while Settings is open. */
@@ -747,7 +752,7 @@ export class EnterpriseChatView {
     settings.load(section, this.entryURL(`/workspace/settings/${section}?dshSettings=1`, base))
   }
 
-  private async navigate(route: string, resetDraft = false): Promise<void> {
+  private async navigate(route: string, resetDraft = false, allowInPage = true): Promise<void> {
     const view = this.view, origin = this.origin, epoch = this.generation
     if (!view || !origin) throw new Error('Enterprise page unavailable.')
     const current = this.pageURL(view.webContents.getURL())
@@ -761,15 +766,17 @@ export class EnterpriseChatView {
     this.dismissRailHint()
     await this.closeTransientOverlays(view)
     if (request !== this.navigationRequest || epoch !== this.generation || this.view !== view) return
-    const accepted = await view.webContents.executeJavaScript(`(() => {
-      const event = new CustomEvent('dsh:navigate', { detail: { path: ${JSON.stringify(route.slice('/workspace'.length))}, resetDraft: ${resetDraft} }, cancelable: true });
-      window.dispatchEvent(event);
-      return event.defaultPrevented;
-    })()`)
-    if (request !== this.navigationRequest || epoch !== this.generation || this.view !== view) return
-    // Navigation may unmount the old composer after the first dismissal.
-    void this.closeTransientOverlays(view)
-    if (accepted === true) return
+    if (allowInPage) {
+      const accepted = await view.webContents.executeJavaScript(`(() => {
+        const event = new CustomEvent('dsh:navigate', { detail: { path: ${JSON.stringify(route.slice('/workspace'.length))}, resetDraft: ${resetDraft} }, cancelable: true });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      })()`)
+      if (request !== this.navigationRequest || epoch !== this.generation || this.view !== view) return
+      // Navigation may unmount the old composer after the first dismissal.
+      void this.closeTransientOverlays(view)
+      if (accepted === true) return
+    }
     this.state = { phase: 'loading' }
     this.layout()
     try {
@@ -859,15 +866,38 @@ export class EnterpriseChatView {
     }
   }
 
+  private layoutRailHint(): void {
+    const owner = this.owner
+    const presentation = this.presentation
+    if (!owner || owner.isDestroyed() || !presentation) { this.railTooltip.hide(); return }
+    const { railHint, backdrop, settings } = presentation
+    if (!railHint || backdrop || settings || this.modalOpen) { this.railTooltip.hide(); return }
+    const zoom = owner.webContents.getZoomFactor()
+    const [width = 0, height = 0] = owner.getContentSize()
+    const x = Math.min(width, Math.max(0, Math.round(railHint.bounds.x * zoom)))
+    const y = Math.min(height, Math.max(0, Math.round(railHint.bounds.y * zoom)))
+    const bounds = {
+      x, y,
+      width: Math.max(0, Math.min(width - x, Math.ceil(railHint.bounds.width * zoom))),
+      height: Math.max(0, Math.min(height - y, Math.ceil(railHint.bounds.height * zoom)))
+    }
+    if (bounds.width <= 0 || bounds.height <= 0) { this.railTooltip.hide(); return }
+    this.railTooltip.present(owner, railHint, bounds, presentation, zoom)
+  }
+
   private layout(measureHiddenLanding = false): void {
-    if (!this.view || !this.owner || this.owner.isDestroyed() || !this.presentation) return
+    if (!this.owner || this.owner.isDestroyed() || !this.presentation) return
+    // Rail hints render as a native child window for every workspace surface,
+    // including host-owned pages without an active WebContentsView.
+    this.layoutRailHint()
+    if (!this.view) return
     // A WebContentsView has independent Chromium zoom. Resize alone only changes
     // its native bounds, leaving remote text and controls at their original size.
     const zoom = this.owner.webContents.getZoomFactor()
     if (this.view.webContents.getZoomFactor() !== zoom) this.view.webContents.setZoomFactor(zoom)
     this.syncFullscreen()
     const { bounds, visible, theme } = this.presentation
-    const { hostedAppBounds, backdrop, settings, railHint } = this.presentation
+    const { hostedAppBounds, backdrop, settings } = this.presentation
     const pathname = this.pageURL(this.view.webContents.getURL() || 'about:blank').pathname
     const navigationToggle = this.canExpandWorkspaceNavigation(pathname) ? this.presentation.locale ?? 'en' : null
     if (process.platform === 'darwin' && !this.navigatingMainFrame && navigationToggle !== this.deliveredNavigationToggle) {
@@ -882,10 +912,9 @@ export class EnterpriseChatView {
       const y = Math.min(height, Math.max(0, Math.round(rect.y * zoom)))
       return { x, y, width: Math.max(0, Math.min(width - x, Math.ceil(rect.width * zoom))), height: Math.max(0, Math.min(height - y, Math.ceil(rect.height * zoom))) }
     }
-    if (settings || backdrop || !visible || this.modalOpen) this.railTooltip.hide()
     if (backdrop && this.enterprise.snapshot().connected) {
       const front = this.hostedApp.visibleView() ?? this.view
-      this.settingsBackdrop.ensure(this.owner, front, this.presentation.radius ?? 0, () => this.layout(), front !== this.view)
+      this.settingsBackdrop.ensure(this.owner, front, this.presentation.radius ?? 0, () => this.layout())
       if (this.settingsBackdrop.pending) return
     } else this.settingsBackdrop.clear()
     if (this.settingsView) {
@@ -897,10 +926,6 @@ export class EnterpriseChatView {
       this.hostedApp.present({ x, y, width: Math.min(width - x, Math.round(hostedAppBounds.width * zoom)), height: Math.min(height - y, Math.round(hostedAppBounds.height * zoom)) })
     } else this.hostedApp.present(undefined)
     const shown = visible && this.state.phase === 'ready' && !settings && !hosted && !backdrop
-    const frontBounds = hosted ? this.hostedApp.visibleView()?.getBounds() : shown ? fit(bounds) : undefined
-    if (railHint && frontBounds && !settings && !backdrop && !this.modalOpen && intersectsHint(fit(railHint.bounds), frontBounds)) {
-      this.railTooltip.present(this.owner, railHint, fit(railHint.bounds), this.presentation, zoom)
-    } else this.railTooltip.hide()
     if (!shown || this.presentation.settings) this.discardDialogBacking()
     if (!shown && this.view.getVisible()) this.view.setVisible(false)
     // Settings hides the view while changing locale; its navigation labels still need updates.

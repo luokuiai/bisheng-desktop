@@ -209,6 +209,10 @@ export function moduleThemePaletteCss(palette: EnterprisePalette): string {
   return [
     `html.dsh-host-dark:root{${body}}`,
     `html.dsh-module-dark body[data-dsh-chat-theme] :is(${CHAT_LAYOUT_SCOPES}){${body}}`,
+    // The deployed document also pins the dark page triple on its <main> scope.
+    // Keep every module page on the host's main surface instead of reverting to
+    // the embedded app's darker default behind the page frame.
+    `html.dsh-module-dark body[data-dsh-chat-theme] :is(.dsh-web-chat,.dsh-web-chat > main,.dsh-chat-menu,.dsh-chat-preview-modal,.dsh-knowledge-dialog){--bg-page:${surface.join(' ')} !important}`,
     ...(palette.composer ? [`html[data-dsh-host-theme=dark] body[data-dsh-chat-theme=dark] .dsh-web-chat{--dsh-composer-bg:${palette.composer.join(' ')}}`] : []),
     // Chat's pane-local text ramp shadows the host palette. Share Work's batch action ink in both themes.
     `:root[data-bisheng-surface="desktop"] .dsh-chat-surface .chat-welcome-examples-next{color:rgb(${labelSecondary.join(' ')})}`,

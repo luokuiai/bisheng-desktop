@@ -53,7 +53,7 @@ export const DTT_UPSTREAM_OVERRIDES = [
   { file: 'src/main/update/windows-updater.ts', mode: '100644', oid: '52008d2b53a836339ef086a3823ee7409da941da', reason: 'DTT Windows updater' },
   { file: 'src/main/window-raise.ts', mode: '100644', oid: 'b0028cd208f4e6d2b563e619f1903180353a3078', reason: 'DTT window raise handling' },
   { file: 'src/preload/app-icon.ts', mode: '100644', oid: '5e07f3dca97b0ae3089ab82faa6751d8bbb57f18', reason: 'DTT preload app icon helper' },
-  { file: 'src/preload/desktop-update-ui.ts', mode: '100644', oid: 'd51ab1da3bea3d49908cacce9e3561663a47ac48', reason: 'DTT update UI preload' },
+  { file: 'src/preload/desktop-update-ui.ts', mode: '100644', oid: '0ed188ec7e70d0adc2ac32763e660cf159b9f688', reason: 'DTT update UI preload' },
   { file: 'src/preload/index.ts', mode: '100644', oid: '803680f9c75e1d59205dbf70a8e533a44dff3287', reason: 'DTT preload bridge extension' },
   { file: 'src/preload/macos-window-chrome.ts', mode: '100644', oid: 'c6b31f085f530faed0a62c565b075356e2834e09', reason: 'DTT macOS window chrome preload' },
   { file: 'src/preload/safe-mode-sidebar.ts', mode: '100644', oid: 'eed63d901ef6212ee9c89c4b7121f31db7339a9f', reason: 'DTT safe-mode sidebar preload' },

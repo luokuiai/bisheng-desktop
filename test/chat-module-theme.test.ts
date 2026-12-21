@@ -173,6 +173,7 @@ describe('enterprise module page theme', () => {
     const layoutRule = rules.find(rule => rule.startsWith('html.dsh-module-dark body[data-dsh-chat-theme] :is(.dsh-web-chat,'))
     const rootRule = rules.find(rule => rule.startsWith('html.dsh-host-dark:root{'))
     expect(layoutRule?.slice(layoutRule.indexOf('{'))).toBe(rootRule?.slice(rootRule.indexOf('{')))
+    expect(css).toContain('html.dsh-module-dark body[data-dsh-chat-theme] :is(.dsh-web-chat,.dsh-web-chat > main,.dsh-chat-menu,.dsh-chat-preview-modal,.dsh-knowledge-dialog){--bg-page:44 44 46 !important}')
 
     const head = fakeHead()
     const className = new Set<string>()
@@ -215,11 +216,11 @@ describe('enterprise module page theme', () => {
       appearance('dark', '/workspace/c/new')
       expect(surface()).toBe('20 20 22')
       appearance('dark', '/workspace/channel')
-      expect(surface()).toBe('20 20 22')
+      expect(surface()).toBe('44 44 46')
       appearance('light', '/workspace/channel')
       expect(surface()).toBe('255 255 255')
       appearance('dark', '/workspace/channel/feed-id')
-      expect(surface()).toBe('20 20 22')
+      expect(surface()).toBe('44 44 46')
       appearance('dark', '/workspace/c/new')
       expect(surface()).toBe('20 20 22')
     } finally { frame.remove() }

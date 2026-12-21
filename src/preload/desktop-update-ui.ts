@@ -155,6 +155,7 @@ function render(): void {
   }
 
   host.style.display = 'block'
+  syncDesktopTheme([host])
   const centered = detailOpen
   // The centered check dialog closes on accept before download progress arrives.
   // Show that gap as a corner download so the release offer does not return.
@@ -355,6 +356,7 @@ function renderAbout(): void {
   }
 
   aboutHost.style.display = 'flex'
+  syncDesktopTheme([aboutHost])
   const info = aboutInfo
   const a = (key: Parameters<typeof updateText>[1]) => updateText(info.locale, key, { app: preloadProductName(process.argv) })
   const currentVer = info.desktopVersion
@@ -689,21 +691,33 @@ function themeHosts(): HTMLElement[] {
   return nodes
 }
 
-function syncDesktopTheme(): void {
+function themeHostVisible(node: HTMLElement): boolean {
+  return node.style.display !== 'none'
+}
+
+function syncDesktopTheme(targets: HTMLElement[] = themeHosts().filter(themeHostVisible)): void {
+  if (targets.length === 0) return
   const body = document.body
   const theme = body?.hasAttribute('data-ds-dark-theme') ? 'dark' : 'light'
   const view = document.defaultView
   const computed = body && view ? view.getComputedStyle(body) : null
-  // Alias tokens on body point at --dsw-static-* on the same element. The host
-  // is not inside body, so copy the used color instead of the var() reference.
-  const probe = body ? document.createElement('span') : null
-  if (body && probe) {
-    probe.setAttribute('aria-hidden', 'true')
-    probe.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none'
-    body.appendChild(probe)
+  const probeHost: { node?: HTMLElement } = {}
+  const resolve = (property: string, specified: string): string => {
+    if (!specified.startsWith('var(')) return specified
+    if (!probeHost.node && body) {
+      const probe = document.createElement('span')
+      probe.setAttribute('aria-hidden', 'true')
+      probe.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none'
+      body.appendChild(probe)
+      probeHost.node = probe
+    }
+    if (!probeHost.node || !view) return specified
+    probeHost.node.style.setProperty('background-color', `var(${property})`)
+    const resolved = view.getComputedStyle(probeHost.node).backgroundColor.trim()
+    return resolved && !resolved.startsWith('var(') ? resolved : specified
   }
   try {
-    for (const node of themeHosts()) {
+    for (const node of targets) {
       node.dataset.dshTheme = theme
       node.style.setProperty('color-scheme', theme)
       for (const property of THEME_PROPERTIES) {
@@ -712,24 +726,29 @@ function syncDesktopTheme(): void {
           node.style.removeProperty(property)
           continue
         }
-        if (probe && view) probe.style.setProperty('background-color', `var(${property})`)
-        const resolved = probe && view ? view.getComputedStyle(probe).backgroundColor.trim() : ''
-        node.style.setProperty(property, resolved && !resolved.startsWith('var(') ? resolved : specified)
+        // Tokens normally resolve to concrete colors already; only alias var()
+        // references need a probe. Avoid per-token computed-style flushes while
+        // heavy panels remount and rewrite body style tokens.
+        node.style.setProperty(property, resolve(property, specified))
       }
     }
   } finally {
-    probe?.remove()
+    probeHost.node?.remove()
   }
 }
 
 function watchDesktopTheme(): void {
   themeObserver?.disconnect()
   themeObserver = undefined
-  syncDesktopTheme()
+  syncDesktopTheme(themeHosts())
   const body = document.body
   const Observer = document.defaultView?.MutationObserver
   if (!body || !Observer) return
-  themeObserver = new Observer(() => syncDesktopTheme())
+  themeObserver = new Observer(() => {
+    // Hidden update/About hosts refresh when they are shown. Avoid forcing a
+    // full-document style recalc on every body token rewrite from other panels.
+    if (themeHosts().some(themeHostVisible)) syncDesktopTheme()
+  })
   themeObserver.observe(body, {
     attributes: true,
     attributeFilter: ['data-ds-dark-theme', 'class', 'style']
