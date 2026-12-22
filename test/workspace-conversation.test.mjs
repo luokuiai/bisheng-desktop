@@ -78,6 +78,9 @@ it('reserves the extension track for the active dock session and restores the sa
     expect(getComputedStyle(handle).display).not.toBe('none')
     expect(extension()).toContain('--dsh-workspace-dock-preference')
     const expandedDock = extension()
+    expect(expandedDock).toMatch(/min\(var\(--dsh-workspace-dock-preference,\s*0px\)/u)
+    expect(expandedDock).toMatch(/\*\s*0\.45/u)
+    expect(expandedDock).toContain('600px')
     document.body.dataset.dshWorkspaceNavDensity = 'compact'
     expect(extension()).toBe(expandedDock)
     modes.removeAttribute('data-workspace-native-dock')
