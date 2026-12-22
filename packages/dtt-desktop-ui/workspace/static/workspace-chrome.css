@@ -89,11 +89,13 @@ body[data-dsh-workspace-scene=chat] .pI_x6G_frame:has(
   [data-workspace-native-dock]:not([data-workspace-narrow-dock]) [data-rightbar-col] [data-sidebar-right-session]:not([hidden], [data-sidebar-right-panel])
   [data-sidebar-right-panel=push][data-sidebar-right-open]
 ) {
-  /* Harness measures its preferred dock against the window. Our content also
-     includes a session list; keep the conversation usable when space is tight. */
+  /* Harness measures its preferred dock against the whole window. Our content
+     also includes a session list; cap the extension at 45% of the remaining
+     Work area and reserve space so the conversation is not squeezed. */
   --dsh-workspace-extension-width: clamp(0px,
-    calc(100% - var(--dsh-workspace-nav-width) - var(--dsh-workspace-context-width) - 360px),
-    var(--dsh-workspace-dock-preference, 0px));
+    calc(100% - var(--dsh-workspace-nav-width) - var(--dsh-workspace-context-width) - 600px),
+    min(var(--dsh-workspace-dock-preference, 0px),
+      calc((100% - var(--dsh-workspace-nav-width) - var(--dsh-workspace-context-width)) * 0.45)));
 }
 html body[data-dsh-workspace-scene][data-dsh-workspace-nav-density] .pI_x6G_frame[data-dragging]:has(> [data-shell-overlay]),
 html body[data-dsh-workspace-scene][data-dsh-workspace-nav-density] .pI_x6G_frame[data-rightbar-instant]:has(> [data-shell-overlay]) {
