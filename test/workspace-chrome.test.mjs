@@ -90,6 +90,7 @@ it('keeps the schedule page on the shared workspace main surface', async () => {
   expect(css).toContain('background: var(--dsh-workspace-main-surface);')
   expect(css).toContain('body[data-dsh-workspace-scene] .dshWorkContent :is(.t-XoWW_page, .t-XoWW_detail, .t-XoWW_saveFooter) {\n  background: var(--dsh-workspace-main-surface);\n}')
   expect(css).toContain('body[data-dsh-workspace-native=image] .dig-page {\n  background: var(--dsh-workspace-main-surface);\n}')
+  expect(css).toContain('body[data-dsh-workspace-native=image] .dig-studio > .dig-gallery-toggle-seat {\n  z-index: 21;\n}')
 })
 
 it('freezes the plugin page header parts while the plugin list scrolls', async () => {
