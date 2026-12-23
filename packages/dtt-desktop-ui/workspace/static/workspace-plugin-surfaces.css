@@ -59,6 +59,11 @@ body[data-dsh-workspace-native=image] .dig-studio > .dig-center {
   border-radius: 0;
   background: var(--dsh-workspace-main-surface);
 }
+/* The studio toggle sits above the content's sticky breadcrumb bar; keep it
+   visible and clickable after the gallery dock collapses to zero width. */
+body[data-dsh-workspace-native=image] .dig-studio > .dig-gallery-toggle-seat {
+  z-index: 21;
+}
 /* Fullscreen places the image submenu title in the same caption band as the
    studio breadcrumb; keep both lines centered on the 32px bar. */
 html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-native=image]

@@ -78,6 +78,9 @@ it('reserves the extension track for the active dock session and restores the sa
     expect(getComputedStyle(handle).display).not.toBe('none')
     expect(extension()).toContain('--dsh-workspace-dock-preference')
     const expandedDock = extension()
+    expect(expandedDock).toMatch(/min\(var\(--dsh-workspace-dock-preference,\s*0px\)/u)
+    expect(expandedDock).toMatch(/\*\s*0\.45/u)
+    expect(expandedDock).toContain('600px')
     document.body.dataset.dshWorkspaceNavDensity = 'compact'
     expect(extension()).toBe(expandedDock)
     modes.removeAttribute('data-workspace-native-dock')
@@ -169,11 +172,17 @@ it('centers the Work header at message width and removes the inset before the ti
     frame.innerHTML = `
       <section id="dsh-panel-work"><header class="wSkVaW_header"></header></section>
       <section id="dsh-panel-chat"><header class="wSkVaW_header"></header></section>`
+    frame.innerHTML = `
+      <section id="dsh-panel-work"><header class="wSkVaW_header"><div class="wSkVaW_crumbs"></div><div class="wSkVaW_tabs"></div></header></section>
+      <section id="dsh-panel-chat"><header class="wSkVaW_header"></header></section>`
     const work = getComputedStyle(frame.querySelector('#dsh-panel-work header'))
     const chat = getComputedStyle(frame.querySelector('#dsh-panel-chat header'))
-    expect(work.maxInlineSize).toBe('clamp(680px, calc(100% * .64), 920px)')
+    expect(work.maxInlineSize).toBe('clamp(680px, calc(100% * .64), 880px)')
     expect(work.marginInline).toBe('auto')
     expect(work.paddingInline).toBe('0px')
+    expect(getComputedStyle(frame.querySelector('#dsh-panel-work .wSkVaW_crumbs')).marginInlineStart).toBe('-8px')
+    expect(getComputedStyle(frame.querySelector('#dsh-panel-work .wSkVaW_tabs')).paddingLeft).toBe('0px')
+    expect(getComputedStyle(frame.querySelector('#dsh-panel-chat .wSkVaW_header')).paddingLeft).not.toBe('0px')
     expect(chat.paddingInline).toBe('')
   } finally {
     frame.remove()
@@ -201,7 +210,7 @@ it('aligns the Work trajectory view with the centered header and tabs width', as
       <section id="dsh-panel-chat"><div data-conversation-composer-overlay></div></section>`
     const view = getComputedStyle(frame.querySelector('#dsh-panel-work [data-conversation-composer-overlay]'))
     const chat = getComputedStyle(frame.querySelector('#dsh-panel-chat [data-conversation-composer-overlay]'))
-    expect(view.maxInlineSize).toBe('clamp(680px, calc(100% * .64), 920px)')
+    expect(view.maxInlineSize).toBe('clamp(680px, calc(100% * .64), 880px)')
     expect(view.marginInline).toBe('auto')
     expect(view.boxSizing).toBe('border-box')
     expect(chat.maxInlineSize).toBe('none')

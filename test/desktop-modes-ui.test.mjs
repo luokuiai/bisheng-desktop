@@ -349,7 +349,9 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
             React.createElement(primary.component, { ...primary.props, wide: navigationOptions.wide ?? true, expandSidebar: navigationOptions.expandSidebar, renderAction: ({ id, label, onClick, expanded, active }) => React.createElement('button', { 'data-navigation-id': id, 'aria-expanded': expanded, 'aria-current': active ? 'page' : undefined, 'aria-label': label, onClick }, label), panels: [{ id: 'plugins', label: 'Plugins' }, ...(navigationOptions.panels || [])], startSession: (...args) => { expect(args).toHaveLength(0); uiWorkspace.startSession() }, selectPanel: setPanel, renderPanelIcon: () => null }),
             workspaces(), React.createElement(SidebarFooter),
             (navigationOptions.renderSettings ?? (() => React.createElement('button', null, 'Account')))())),
-    React.createElement(content.component, { ...content.props, rightbarWidth: 420,
+    React.createElement(content.component, { ...content.props,
+      ...(navigationOptions.omitRightbarWidth ? {} : { rightbarWidth: 420 }),
+      ...(navigationOptions.columns ? { columns: navigationOptions.columns } : {}),
       resizeHandle: React.createElement('div', { 'data-workspace-resize': '' }),
       work,
       fallback: React.createElement(React.Fragment, null, work,
@@ -988,6 +990,25 @@ it('keeps the native dock and draft mounted while left navigation, the right con
   expect(leftToggle.getAttribute('aria-expanded')).toBe('false')
   await view.click('chat')
   expect(nativeDock()).toBe(false)
+  expect(frame.style.getPropertyValue('--dsh-workspace-dock-preference')).toBe('')
+})
+
+it('derives the Work dock width from AppFrame columns when the slot omits rightbarWidth', async () => {
+  const view = await mount(true, {}, false, undefined, false, {
+    workspaceRoutes: true, renderWorkspace: true,
+    omitRightbarWidth: true,
+    columns: 'minmax(400px, 1fr) minmax(0px, 756px)',
+    renderWork: content => React.createElement('div', { className: 'pI_x6G_centerCol' }, content),
+  })
+  const frame = container
+  const leftToggle = frame.querySelector('[data-workspace-sidebar-toggle]')
+  await act(async () => leftToggle.click())
+  const modes = frame.querySelector('.dshModes')
+  const workPanel = frame.querySelector('#dsh-panel-work')
+  expect(modes.hasAttribute('data-workspace-native-dock')).toBe(true)
+  expect(frame.style.getPropertyValue('--dsh-workspace-dock-preference')).toBe('756px')
+  expect(workPanel.style.getPropertyValue('--dsh-work-rightbar-width')).toBe('756px')
+  await act(async () => view.click('chat'))
   expect(frame.style.getPropertyValue('--dsh-workspace-dock-preference')).toBe('')
 })
 

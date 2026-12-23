@@ -1476,8 +1476,15 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       return React.createElement(DesktopModes, { navigation, ...props })
     }
 
+    function workDockPreference(rightbarWidth, columns) {
+      if (typeof rightbarWidth === 'number' && Number.isFinite(rightbarWidth)) return rightbarWidth
+      const match = typeof columns === 'string' ? /minmax\(0px,\s*([\d.]+)px\)\s*$/.exec(columns) : null
+      return match ? Number(match[1]) : 0
+    }
+
     function DesktopModes({ work, columns, rightbarWidth, resizeHandle, navigation, t, locale, slots, shortcuts, botSidebarText }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
+      const dockPreference = workDockPreference(rightbarWidth, columns)
       const { mode, settingsOpen, settingsSurface } = state
       const inChatWorkspace = state.workspacePath === '/chat'
       const nativeWorkDock = inChatWorkspace && mode === 'work' && state.nativeWork && !state.panelOpen
@@ -1509,13 +1516,17 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       React.useLayoutEffect(() => {
         const frame = nativeWorkDock && panel.current?.closest('.pI_x6G_frame')
         if (!frame) return
-        frame.style.setProperty('--dsh-workspace-dock-preference', `${rightbarWidth ?? 0}px`)
+        frame.style.setProperty('--dsh-workspace-dock-preference', `${dockPreference}px`)
         return () => frame.style.removeProperty('--dsh-workspace-dock-preference')
-      }, [nativeWorkDock, rightbarWidth])
+      }, [nativeWorkDock, dockPreference])
+      React.useLayoutEffect(() => {
+        if (!window.dshEnterpriseChat) return
+        document.body.dataset.dshRailHintNative = ''
+        return () => { delete document.body.dataset.dshRailHintNative }
+      }, [])
       React.useEffect(() => {
         const bridge = window.dshEnterpriseChat
         if (!bridge) return
-        document.body.dataset.dshRailHintNative = ''
         const appRoot = document.getElementById('root')
         const modes = panel.current?.closest('.dshModes')
         const railSelector = '.bt-leftcol'
@@ -1759,7 +1770,6 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         window.addEventListener('resize', present)
         presentNow()
         return () => {
-          delete document.body.dataset.dshRailHintNative
           modes?.removeAttribute('data-workspace-narrow-dock')
           railMount.disconnect()
           accountMenuMount.disconnect()
@@ -1790,7 +1800,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         }, React.createElement('p', { className: 'dshChatSignInDescription' }, t('signInDescription'))),
         showLegacyModePicker && React.createElement('header', { className: 'dshModesHeader' },
           React.createElement(ModeTabs, { mode, select: navigation.choose, t, onAnimate: setAnimateWork })),
-        React.createElement('section', { ref: workSeat, id: 'dsh-panel-work', role: 'tabpanel', 'aria-label': t('work'), hidden: !workVisible, className: 'dshModeBody dshWorkContent', 'data-reveal-controls': animateWork, onTransitionEnd: event => { if (event.propertyName === 'clip-path') setAnimateWork(false) }, style: { '--dsh-work-rightbar-width': `${rightbarWidth ?? 0}px`, ...(columns ? { '--dsh-work-columns': columns } : {}) } },
+        React.createElement('section', { ref: workSeat, id: 'dsh-panel-work', role: 'tabpanel', 'aria-label': t('work'), hidden: !workVisible, className: 'dshModeBody dshWorkContent', 'data-reveal-controls': animateWork, onTransitionEnd: event => { if (event.propertyName === 'clip-path') setAnimateWork(false) }, style: { '--dsh-work-rightbar-width': `${dockPreference}px`, ...(columns ? { '--dsh-work-columns': columns } : {}) } },
           React.createElement('span', { className: 'dshWorkspacePageDrag', 'aria-hidden': true }), work, resizeHandle),
         workspaceView && React.createElement(WorkspaceView, { navigation, path: state.workspacePath, arrival, t }),
         state.remotePageId && React.createElement('section', {
