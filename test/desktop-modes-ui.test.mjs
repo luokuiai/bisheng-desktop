@@ -26,6 +26,21 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 let root, container
 const disposers = []
 beforeEach(() => {
+  let frame = 0
+  const pending = new Map()
+  vi.stubGlobal('requestAnimationFrame', callback => {
+    const id = ++frame
+    pending.set(id, callback)
+    const timestamp = id * 16
+    queueMicrotask(() => {
+      const run = pending.get(id)
+      if (!run) return
+      pending.delete(id)
+      run(timestamp)
+    })
+    return id
+  })
+  vi.stubGlobal('cancelAnimationFrame', id => { pending.delete(id) })
   vi.stubGlobal('localStorage', globalThis.jsdom.window.localStorage)
   window.localStorage.removeItem('dsh-desktop-navigation-order')
   window.localStorage.removeItem('dsh-desktop:workspace:compact')
@@ -1610,7 +1625,8 @@ it('keeps Chat and Work clear of the dynamically mounted DS Bot column', async (
   vi.stubGlobal('requestAnimationFrame', callback => { frames.set(++tick, callback); return tick })
   vi.stubGlobal('cancelAnimationFrame', id => frames.delete(id))
   const advanceFrame = async () => act(async () => {
-    for (const [id, callback] of [...frames]) { frames.delete(id); callback() }
+    const timestamp = ++tick * 16
+    for (const [id, callback] of [...frames]) { frames.delete(id); callback(timestamp) }
   })
   const ui = await mount(true)
   const modes = container.querySelector('.dshModes')
@@ -1632,16 +1648,20 @@ it('keeps Chat and Work clear of the dynamically mounted DS Bot column', async (
     }))
   }
   await act(async () => document.body.append(rail))
+  await advanceFrame()
   try {
     check(280, 305)
     width = 72
     await ui.resize(rail)
+    await advanceFrame()
     check(72, 97)
     await ui.click('work')
+    await advanceFrame()
     expect(inset()).toBe(72)
     expect(window.dshEnterpriseChat.present).toHaveBeenLastCalledWith(expect.objectContaining({ visible: false }))
     width = 280
     await ui.resize(rail)
+    await advanceFrame()
     expect(inset()).toBe(280)
     expect(modes.hasAttribute('data-dsh-plugin-rail-inset')).toBe(true)
     motion.playState = 'running'
@@ -1650,6 +1670,7 @@ it('keeps Chat and Work clear of the dynamically mounted DS Bot column', async (
     await advanceFrame()
     expect(inset()).toBe(180)
     await ui.click('chat')
+    await advanceFrame()
     check(180, 205)
     translate = -200
     await advanceFrame()
@@ -1662,9 +1683,31 @@ it('keeps Chat and Work clear of the dynamically mounted DS Bot column', async (
     expect(frames.size).toBe(0)
   } finally {
     await act(async () => rail.remove())
+    await advanceFrame()
   }
   check(0, 25)
   expect(modes.hasAttribute('data-dsh-plugin-rail-inset')).toBe(false)
+})
+
+it('coalesces presentation measurements into one animation frame', async () => {
+  let tick = 0
+  const frames = new Map()
+  vi.stubGlobal('requestAnimationFrame', callback => { frames.set(++tick, callback); return tick })
+  vi.stubGlobal('cancelAnimationFrame', id => frames.delete(id))
+  const advanceFrame = async (timestamp) => act(async () => {
+    for (const [id, callback] of [...frames]) { frames.delete(id); callback(timestamp) }
+  })
+  await mount(true)
+  await advanceFrame(0)
+  window.dshEnterpriseChat.present.mockClear()
+  await act(async () => {
+    document.body.setAttribute('data-ds-dark-theme', '')
+    document.body.setAttribute('data-dsh-workspace-nav-density', 'compact')
+    window.dispatchEvent(new Event('resize'))
+  })
+  await advanceFrame(16)
+  expect(window.dshEnterpriseChat.present).toHaveBeenCalledTimes(1)
+  expect(window.dshEnterpriseChat.present).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'dark' }))
 })
 
 

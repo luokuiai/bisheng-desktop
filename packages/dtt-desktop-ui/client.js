@@ -1524,8 +1524,10 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         let sidebarPreviewColumn
         let railInset = 0
         let railFrame = null
+        let presentFrame = null
+        let presentedFrame = null
         const rails = new Set()
-        const present = () => {
+        const presentNow = () => {
           const botSidebar = document.body.querySelector(BOT_SIDEBAR_SELECTOR)
           if (botSidebar !== observedBotSidebar) {
             botSidebarState.disconnect()
@@ -1641,6 +1643,20 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             locale: locale.getSnapshot().active === 'zh' ? 'zh' : 'en'
           }).catch(() => {})
         }
+        // Coalesce measurements triggered by the same frame (Bot mount/unmount,
+        // rail animation, body mutations) into one layout read.
+        const presentInFrame = (timestamp) => {
+          if (presentedFrame === timestamp) return
+          presentedFrame = timestamp
+          presentNow()
+        }
+        const present = () => {
+          if (presentFrame !== null) return
+          presentFrame = requestAnimationFrame((timestamp) => {
+            presentFrame = null
+            presentInFrame(timestamp)
+          })
+        }
         // The native view follows the host's modal interaction boundary.
         // Onboarding makes #root inert while its dialog lives in a body portal.
         const interaction = new MutationObserver(present)
@@ -1655,9 +1671,13 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         })
         const followRailMotion = () => {
           if (railFrame !== null) return
-          railFrame = requestAnimationFrame(() => {
+          railFrame = requestAnimationFrame((timestamp) => {
             railFrame = null
-            present()
+            if (presentFrame !== null) {
+              cancelAnimationFrame(presentFrame)
+              presentFrame = null
+            }
+            presentInFrame(timestamp)
             if ([...rails, sidebarPreviewColumn].some(rail => rail?.getAnimations?.().some(animation =>
               animation.pending || animation.playState === 'running'))) followRailMotion()
           })
@@ -1737,7 +1757,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         const overlays = observeHostOverlays(present)
         const unsubscribeLocale = locale.subscribe(present)
         window.addEventListener('resize', present)
-        present()
+        presentNow()
         return () => {
           delete document.body.dataset.dshRailHintNative
           modes?.removeAttribute('data-workspace-narrow-dock')
@@ -1746,6 +1766,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           sidebarPreviewColumn?.removeEventListener('transitionrun', onPreviewMotion)
           for (const rail of rails) observeRailMotion(rail, false)
           if (railFrame !== null) cancelAnimationFrame(railFrame)
+          if (presentFrame !== null) cancelAnimationFrame(presentFrame)
           modes?.removeAttribute('data-dsh-plugin-rail-inset')
           if (railInset) modes?.style.removeProperty('--dsh-plugin-rail-inset')
           overlays.dispose(); interaction.disconnect(); resize.disconnect(); botSidebarState.disconnect(); chromeLayout.disconnect(); presentationStyle.disconnect(); unsubscribeLocale(); window.removeEventListener('resize', present)
