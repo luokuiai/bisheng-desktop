@@ -1,18 +1,28 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
-import { runInNewContext } from 'node:vm'
+import { runInThisContext } from 'node:vm'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import * as jsx from 'react/jsx-runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const source = readFileSync('node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js', 'utf8')
+const nop = () => null
 const primitivesStub = {
   MenuSurface: React.forwardRef((props, ref) => React.createElement('div', { ...props, ref })),
+  MenuGroup: ({ label, children }) => React.createElement('div', { role: 'group', 'aria-label': label }, children),
   observeStickyMenuGroups() {},
   useAnchoredMaxHeight: (_, cap) => cap,
   isMobileDevice: () => false,
-  rankByName: (rows, query) => rows.filter(row => row.name.includes(query))
+  rankByName: (rows, query) => rows.filter(row => row.name.includes(query)),
+  IconCompactOutlineRegular: nop,
+  IconDownloadOutlineRegular: nop,
+  IconGoalOutlineRegular: nop,
+  IconPaperPlaneOutlineRegular: nop,
+  IconPlanOutlineRegular: nop,
+  PermissionIconFullAccessRegular: nop,
+  IconCheckOutlineRegular: nop,
+  RiskConfirmation: nop
 }
 const storeStub = {
   createSnapshotStore(initial) {
@@ -35,13 +45,17 @@ const modules = {
   '@deepseek-ai/dsh-client-ui-slots/client': {}
 }
 let loaded
-runInNewContext(
-  source.replace('exports.apply=apply;', 'exports.CommandUiRuntime=CommandUiRuntime;exports.PopupSelectController=PopupSelectController;exports.PopupSelectView=PopupSelectView;exports.apply=apply;'),
-  {
-    document, Node, AbortController,
-    window: { __ModuleLoader__: { load({ factory }) { loaded = factory(id => modules[id] ?? {}) } } }
-  }
-)
+const previousLoader = window.__ModuleLoader__
+window.__ModuleLoader__ = { load({ factory }) { loaded = factory(id => modules[id] ?? {}) } }
+try {
+  runInThisContext(source.replace(
+    'return module.exports}})',
+    'return Object.assign({}, module.exports, { PopupSelectView })}})'
+  ))
+} finally {
+  if (previousLoader === undefined) delete window.__ModuleLoader__
+  else window.__ModuleLoader__ = previousLoader
+}
 const { CommandUiRuntime, PopupSelectController, PopupSelectView } = loaded
 
 describe('Work command menus', () => {

@@ -1,0 +1,24 @@
+{
+  "hostModules": [
+    "@deepseek-ai/cordis",
+    "@deepseek-ai/dsh-client-store",
+    "@deepseek-ai/dsh-client-ui-primitives/client",
+    "@deepseek-ai/dsh-client-ui-slots/client",
+    "react",
+    "react-dom",
+    "react/jsx-runtime",
+    "zod"
+  ],
+  "cssNames": {
+    "client/input/editor/ReferenceChip.module.css": "yAWgPa",
+    "client/input/editor/composer-editor.module.css": "q44v1G",
+    "client/queue/QueueDock.module.css": "_7yHdaG",
+    "client/settings/EnterBehaviorRow.module.css": "T1PP_q",
+    "client/skeleton/ContextMeter.module.css": "JObwrW",
+    "client/skeleton/ConversationRoot.module.css": "wSkVaW",
+    "client/skeleton/HeroShell.module.css": "pXSMma",
+    "client/skeleton/InputBar.module.css": "uV2eYG",
+    "client/skeleton/TodoPanel.module.css": "lXshSW",
+    "client/user-text/UserText.module.css": "BNl2La"
+  }
+}

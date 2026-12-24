@@ -116,7 +116,7 @@ export interface ComposerProps {
    */
   glassControls?: boolean;
   /** The field itself, for focus or a scripted demo. The input; with `triggers`, see `tokenInputRef`. */
-  inputRef?: RefObject<HTMLInputElement>;
+  inputRef?: RefObject<HTMLInputElement | null>;
   /**
    * Suggestion menus, like "@" for files and "/" for commands. With them the
    * field is a one-line TokenInput: a pick lands as a chip, and `value`,

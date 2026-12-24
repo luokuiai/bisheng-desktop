@@ -1,0 +1,19 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-store",
+    "@deepseek-ai/dsh-client-ui-dockkit/client",
+    "@deepseek-ai/dsh-client-ui-primitives/client",
+    "react",
+    "react-dom",
+    "react/jsx-runtime",
+    "zod"
+  ],
+  "cssNames": {
+    "client/shell/ExpandButton.module.css": "_1kL45W",
+    "client/shell/SidebarRight.module.css": "P3OORG",
+    "client/tabs/guide/GuideBody.module.css": "geFEbW"
+  },
+  "notices": [
+    "picomatch/LICENSE"
+  ]
+}

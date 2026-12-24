@@ -32,24 +32,25 @@
    * primitives above. Content/data blues (charts, status chips, calendar
    * events, info notifications) deliberately keep referencing blue-*.
    * --------------------------------------------------------------------------*/
-  --color-accent-50:  var(--color-blue-50);
-  --color-accent-100: var(--color-blue-100);
-  --color-accent-200: var(--color-blue-200);
-  --color-accent-300: var(--color-blue-300);
-  --color-accent-400: var(--color-blue-400);
-  --color-accent-500: var(--color-blue-500);
-  --color-accent-600: var(--color-blue-600);
-  --color-accent-700: var(--color-blue-700);
-  --color-accent-800: var(--color-blue-800);
-  --color-accent-900: var(--color-blue-900);
-  --color-accent-950: var(--color-blue-950);
+  --color-accent-50:  #eef8f7;
+  --color-accent-100: #d9f0ee;
+  --color-accent-200: #b5e2de;
+  --color-accent-300: #7ed0cb;
+  --color-accent-400: #28b5b8;
+  --color-accent-500: #14848f;
+  --color-accent-600: #0f6d77;
+  --color-accent-700: #135862;
+  --color-accent-800: #1a4852;
+  --color-accent-900: #163b44;
+  --color-accent-950: #14353d;
 
   /* ----- Typography ----------------------------------------------------------
    * Font sizes, weights, line-heights, and tracking all match Tailwind v4
    * defaults. The only override is the family: Inter, loaded via next/font
    * in app/layout.tsx, which exposes --font-inter to the document.
    * --------------------------------------------------------------------------*/
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif,
+  --font-sans: var(--font-inter), "PingFang SC", "Hiragino Sans GB", "Noto Sans SC",
+               "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif,
                "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
                "Noto Color Emoji";
 

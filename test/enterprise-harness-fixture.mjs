@@ -14,11 +14,31 @@ export function shippedFixture(source) {
   const walk = (node, visit) => { visit(node); ts.forEachChild(node, child => walk(child, visit)) }
   walk(file, node => { if (ts.isPropertyAssignment(node) && node.name.getText(file) === 'factory' && node.initializer.body?.statements) body = node.initializer.body })
   const declarations = new Map(), names = new Map()
+  const dependencyGlobalNames = {
+    react: 'react',
+    'react/jsx-runtime': 'react_jsx_runtime',
+    'react-dom': 'react_dom',
+    '@deepseek-ai/cordis': '_deepseek_ai_cordis',
+    '@deepseek-ai/dsh-client-store': '_deepseek_ai_dsh_client_store',
+    '@deepseek-ai/dsh-client-ui-primitives/client': '_deepseek_ai_dsh_client_ui_primitives_client',
+    '@deepseek-ai/dsh-client-ui-primitives': '_deepseek_ai_dsh_client_ui_primitives',
+    '@deepseek-ai/dsh-client-ui-slots/client': '_deepseek_ai_dsh_client_ui_slots_client',
+    clsx: 'clsx',
+    zod: 'zod'
+  }
+  const requireSpecifier = text => text.match(/^require\((['"])([^'"]+)\1\)$/)?.[2]
+  const dependencyGlobal = specifier => dependencyGlobalNames[specifier]
+    ?? `_${specifier.replace(/^@/, '').replace(/[^a-zA-Z0-9]+/g, '_')}`
   for (const statement of body.statements) {
     const nodes = ts.isVariableStatement(statement) ? statement.declarationList.declarations : ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement) ? [statement] : []
     for (const node of nodes) if (node.name && ts.isIdentifier(node.name)) {
-      if (ts.isVariableDeclaration(node) && node.initializer && /^require\(/.test(node.initializer.getText(file))) continue
-      declarations.set(node, ts.isVariableDeclaration(node) ? (node.parent.flags & ts.NodeFlags.Const ? 'const ' : 'let ') + node.getText(file) + ';' : node.getText(file))
+      const specifier = ts.isVariableDeclaration(node) && node.initializer && requireSpecifier(node.initializer.getText(file))
+      if (specifier) {
+        const binding = dependencyGlobal(specifier)
+        declarations.set(node, `var ${node.name.text} = typeof ${binding} !== "undefined" ? ${binding} : (typeof require === "function" ? require(${JSON.stringify(specifier)}) : undefined);`)
+      } else {
+        declarations.set(node, ts.isVariableDeclaration(node) ? (node.parent.flags & ts.NodeFlags.Const ? 'const ' : 'let ') + node.getText(file) + ';' : node.getText(file))
+      }
       names.set(node.name.text, node)
     }
   }

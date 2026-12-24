@@ -62,7 +62,7 @@ const NEAR_MARGIN = "400px 0px 400px 0px";
  * Shared observer-backed nearness hook, for pieces that need the signal on an
  * element of their own (the hero's word cycle uses it directly).
  */
-export function useNearViewport<T extends Element>(ref: RefObject<T>): OffstageNear {
+export function useNearViewport<T extends Element>(ref: RefObject<T | null>): OffstageNear {
   // A browser with no IntersectionObserver can never answer, so it starts (and
   // stays) firmly on stage. Nothing renders from this value directly at
   // hydration time, so the client-only initializer can't mismatch the server.

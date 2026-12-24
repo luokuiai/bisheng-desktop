@@ -475,7 +475,7 @@ interface EffortMenuProps {
   label?: string;
   pending?: boolean;
   /** Shared with the picker so a press inside here keeps the picker open. */
-  popoverRef: RefObject<HTMLElement>;
+  popoverRef: RefObject<HTMLElement | null>;
 }
 
 /** The "Medium ›" chip on the selected row and its 266px effort popover. */

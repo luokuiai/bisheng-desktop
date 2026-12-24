@@ -1,0 +1,11 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-ui-primitives/client",
+    "react",
+    "react-dom",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/components/dockkit.module.css": "RifKSG"
+  }
+}

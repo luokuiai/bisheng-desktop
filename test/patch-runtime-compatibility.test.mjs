@@ -11,12 +11,20 @@ const patchedJs = [...new Set(['patches', 'patches-dtt'].flatMap(dir =>
     [...readFileSync(`${dir}/${name}`, 'utf8').matchAll(/^\+\+\+ b\/(.*\.js)$/gm)].map(match => match[1])
   )
 ))]
+const ownedUiClients = JSON.parse(readFileSync('packages/dsh-client-ui-source/desktop-modules.json', 'utf8')).clients
+  .map(name => `node_modules/@deepseek-ai/dsh-client-${name}/lib/client.js`)
+const ownedUiClientSet = new Set(ownedUiClients)
+// Owned UI clients and the owned web frontend are rebuilt from source; their
+// patch files remain only in the upstream baseline layer and no longer describe
+// installed bytes.
+const legacyPatchedJs = patchedJs.filter(file => !ownedUiClientSet.has(file)
+  && !file.startsWith('node_modules/@deepseek-ai/dsh-web-frontend/dist/'))
 
 it('all patched JavaScript has no unresolved local identifiers', () => {
 // TypeScript 5.9 semantic inference crashes on Cordis's minified named
   // class static computed assignment. Bind lexical references instead of asking
   // for unrelated type inference; every patched file remains checked.
-  const failures = unresolvedPatchedIdentifiers(patchedJs)
+  const failures = unresolvedPatchedIdentifiers(legacyPatchedJs)
   expect(failures).toEqual([])
 }, 30000)
 
@@ -65,12 +73,16 @@ it('recognizes optional host globals only inside their typeof-defined control-fl
 
 it('every patched client uses current primitives exports, including non-icon components', () => {
   const source = readFileSync(require.resolve('@deepseek-ai/dsh-client-ui-primitives/client'), 'utf8')
-  const exported = new Set([...source.matchAll(/exports\.(\w+)\s*=/g)].map(match => match[1]))
+  const exportsBlock = [...source.matchAll(/__export\(index_exports, \{([\s\S]*?)\n\}\);/g)][0]?.[1] ?? ''
+  const exported = new Set([...exportsBlock.matchAll(/^\s*(\w+):\s*\(\)/gm)].map(match => match[1]))
   expect(exported.size).toBeGreaterThan(0)
-  for (const file of patchedJs.filter(file => file.endsWith('/client.js'))) {
+  for (const file of [...new Set([...ownedUiClients, ...patchedJs])].filter(file => file.endsWith('/client.js'))) {
     const client = readFileSync(file, 'utf8')
-    for (const match of client.matchAll(/_deepseek_ai_dsh_client_ui_primitives(?:_client)?\.(\w+)/g)) {
-      expect(exported.has(match[1]), `${file}: missing primitives export ${match[1]}`).toBe(true)
+    const aliases = [...client.matchAll(/var (\w+) = require\(["']@deepseek-ai\/dsh-client-ui-primitives(?:\/client)?["']\)/g)].map(match => match[1])
+    for (const alias of aliases) {
+      for (const match of client.matchAll(new RegExp(`\\b${alias}\\.(\\w+)`, 'g'))) {
+        expect(exported.has(match[1]), `${file}: missing primitives export ${match[1]}`).toBe(true)
+      }
     }
   }
 })

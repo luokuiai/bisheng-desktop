@@ -1,29 +1,53 @@
 import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
-import ts from 'typescript'
+import React from 'react'
+import * as jsxRuntime from 'react/jsx-runtime'
 import { JSDOM } from 'jsdom'
 import { describe, expect, it, vi } from 'vitest'
 
 const Service = { tracker: Symbol('service-tracker') }
+const document = new JSDOM('<html><head></head><body><button data-dsh-sidebar-new-session>New Session</button></body></html>').window.document
 
 // Execute the installed Workspace service so these tests cover the patched
 // navigation behavior while keeping Cordis boot and the renderer out of scope.
 const source = await readFile(new URL('../node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js', import.meta.url), 'utf8')
 const workbenchSource = await readFile(new URL('../packages/dsh-desktop-workbenches/client.js', import.meta.url), 'utf8')
-const syntax = ts.createSourceFile('workspace-client.js', source, ts.ScriptTarget.Latest, true)
-let serviceClass, recentFunction
-function visit(node) {
-  if (ts.isVariableDeclaration(node) && node.name.getText(syntax) === 'UiWorkspaceService' && node.initializer && ts.isClassExpression(node.initializer)) serviceClass = node.initializer
-  if (ts.isFunctionDeclaration(node) && node.name?.text === 'recentWorkspace') recentFunction = node
-  ts.forEachChild(node, visit)
+const workspaceModules = {
+  react: React,
+  'react/jsx-runtime': jsxRuntime,
+  '@deepseek-ai/cordis': { Service: class {} },
+  '@deepseek-ai/dsh-client-store': {
+    createSnapshotStore(init) {
+      let value = init
+      const listeners = new Set()
+      return {
+        getSnapshot: () => value,
+        set(next) { value = next; listeners.forEach(listener => listener()) },
+        subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) }
+      }
+    },
+    defineStore: () => ({})
+  },
+  '@deepseek-ai/dsh-client-ui-primitives/client': new Proxy({}, { get: () => () => null })
 }
-visit(syntax)
-if (!serviceClass || !recentFunction) throw new Error('Workspace service extraction failed; check the installed Harness navigation module.')
-const UiWorkspaceService = vm.runInNewContext(`(() => {
-  ${recentFunction.getText(syntax)}
-  return (${serviceClass.getText(syntax)})
-})()`, { _deepseek_ai_cordis: { Service: class {} }, AbortController, AbortSignal, console, setTimeout, clearTimeout })
-const document = new JSDOM('<html><head></head><body><button data-dsh-sidebar-new-session>New Session</button></body></html>').window.document
+let workspaceExports
+vm.runInNewContext(
+  source.replace(
+    'return module.exports}})',
+    'return Object.assign({}, module.exports, { UiWorkspaceService, recentWorkspace })}})'
+  ),
+  {
+    window: { __ModuleLoader__: { load({ factory }) { workspaceExports = factory(name => {
+      if (name in workspaceModules) return workspaceModules[name]
+      throw new Error(`Unexpected workspace module ${name}`)
+    }) } } },
+    document, AbortController, AbortSignal, console, setTimeout, clearTimeout
+  }
+)
+const { UiWorkspaceService, recentWorkspace } = workspaceExports
+if (typeof UiWorkspaceService !== 'function' || typeof recentWorkspace !== 'function') {
+  throw new Error('Workspace service extraction failed; check the installed Harness navigation module.')
+}
 let apply, Workbenches
 // Workbench routing only runs once the user has switched the feature on.
 const enabledStorage = { getItem: key => key === 'dsh-workbench-enabled' ? 'true' : null, setItem: () => {}, removeItem: () => {} }
@@ -56,6 +80,7 @@ function fixture() {
   service.sessionStarter = null
   service.sessionOpener = null
   service.sessionReuseFilter = null
+  service.navigationHandlers = new Set()
   service.view = { markSessionRead: vi.fn() }
   service.recentViews = { show: vi.fn() }
   service.sessionFilter = null

@@ -31,9 +31,31 @@ interface ReadingModel {
 }
 async function model() {
   const source = await readFile(path.join(projectRoot, 'node_modules/@deepseek-ai/dsh-client-ui-session-status/lib/client.js'), 'utf8')
-  const Model = vm.runInNewContext(declaration(source, 'SessionReadModel') + ';SessionReadModel', {
-    _deepseek_ai_dsh_client_store: { createSnapshotStore(initial: unknown) { let value = initial; return { getSnapshot: () => value, set: (next: unknown) => { value = next } } } }
-  }) as new (remote: { mark: ReturnType<typeof vi.fn> }) => ReadingModel
+  const factoryReturn = 'return module.exports}})'
+  const exposed = source.replace(factoryReturn, 'return Object.assign({}, module.exports, { SessionReadModel })}})')
+  if (exposed === source) throw new Error('Could not locate the session-status client module factory return')
+  const modules: Record<string, unknown> = {
+    '@deepseek-ai/dsh-api-gateway/client': new Proxy({}, { get: () => () => undefined }),
+    '@deepseek-ai/cordis': { Service: class {} },
+    '@deepseek-ai/dsh-client-store': {
+      createSnapshotStore(initial: unknown) { let value = initial; return { getSnapshot: () => value, set: (next: unknown) => { value = next } } },
+      defineStore: (value: unknown) => value,
+      notifySubscribers: () => undefined,
+      shallowEqual: () => false
+    }
+  }
+  type ReadingModelConstructor = new (remote: { mark: ReturnType<typeof vi.fn> }) => ReadingModel
+  let Model: ReadingModelConstructor | undefined
+  vm.runInNewContext(exposed, {
+    window: { __ModuleLoader__: { load({ factory }: { factory: (requireId: (id: string) => unknown) => { SessionReadModel: ReadingModelConstructor } }) {
+      Model = factory(id => {
+        if (!(id in modules)) throw new Error('Unexpected client dependency: ' + id)
+        return modules[id]
+      }).SessionReadModel
+    } } },
+    console
+  })
+  if (Model === undefined) throw new Error('Session-status factory did not expose SessionReadModel')
   const mark = vi.fn(async (_id: string, _action: { type: string; throughTurn?: number }): Promise<{ ok: boolean; error?: Error }> => ({ ok: true }))
   return { reading: new Model({ mark }), mark }
 }
@@ -98,6 +120,6 @@ describe('native Host-confirmed workspace unread state', () => {
     const statuses = vm.runInNewContext(declaration(source, 'sessionStatuses') + ';sessionStatuses')
     expect(statuses({ completed: true, failed: false, running: false, runningSubagentCount: 0 }, (key: string) => key)).toEqual([{ state: 'done', label: 'status.unread' }])
     expect(statuses({ completed: false, failed: false, running: false, runningSubagentCount: 0 }, (key: string) => key)).toEqual([{ state: 'idle', label: 'status.idle' }])
-    expect(source).toContain('ctx.uiSession.sessionStatus.mark(sessionId,unread)')
+    expect(source).toMatch(/ctx\.uiSession\.sessionStatus\.mark\(sessionId,\s*unread\)/)
   })
 })

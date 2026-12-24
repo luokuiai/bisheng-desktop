@@ -39,7 +39,7 @@ function bundledFunction(source, name) {
 async function helpers() {
   const chat = await readFile(new URL('../node_modules/@deepseek-ai/dsh-client-ui-chat/lib/client.js', import.meta.url), 'utf8')
   const preview = await readFile(new URL('../node_modules/@deepseek-ai/dsh-client-ui-sidebar-documentpreview/lib/client.js', import.meta.url), 'utf8')
-  const functions = ['encodeSegment', 'encodePath', 'sessionFileAddress', 'isWindowsStylePath', 'isAbsoluteWorkspacePath', 'fileAddressFor']
+  const functions = ['encodeSegment', 'encodePath', 'sessionFileAddress', 'isWindowsStylePath', 'isAbsoluteWorkspacePath', 'resolveWorkspacePath', 'fileAddressFor']
     .map(name => bundledFunction(chat, name)).join('\n')
   return new Function('const FILE_ADDRESS_PREFIX = "dsh-resource://file/";\n' + functions + '\n'
     + bundledFunction(preview, 'isDriveSegment') + '\n' + bundledFunction(preview, 'parseFileAddress')

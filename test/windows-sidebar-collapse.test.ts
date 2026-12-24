@@ -37,6 +37,13 @@ interface CollapsedLayout { sidebar: number; center: number; leadingMounted: boo
 
 function createColumns(doc: Document): () => CollapsedLayout {
   const compute = new Function('document', `
+    ${declarationSource('CENTER_MIN')}
+    ${declarationSource('SIDEBAR_MIN')}
+    ${declarationSource('SIDEBAR_MAX')}
+    ${declarationSource('SIDEBAR_COLLAPSED')}
+    ${declarationSource('SIDEBAR_DRAWER_BREAKPOINT')}
+    ${declarationSource('RIGHTBAR_MIN')}
+    ${declarationSource('RIGHTBAR_MAX_RATIO')}
     ${functionSource('clampWidth')}
     ${functionSource('computeColumns')}
     const viewport = 1200

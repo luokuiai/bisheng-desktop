@@ -235,7 +235,10 @@ it.skipIf(!supported)('keeps the message content wide when the shared modal styl
     readFile(join(dirname(primitiveEntry), 'client.js'), 'utf8')
   ])
   const enterpriseCss = enterprise.match(/const DESKTOP_UI_CSS = `([^`]+)`/u)?.[1]
-  const modalCss = primitives.match(/"src\/client\/Modal\.module\.css":\{text:context=>`([^`]+)`/u)?.[1]
+  // Owned primitives inject each CSS module as a style element when the bundle executes.
+  const modalBlock = primitives.slice(primitives.indexOf('src/client/Modal.module.css'))
+  const modalLiteral = modalBlock.match(/style\.textContent = ('(?:[^'\\]|\\.)*');/u)?.[1]
+  const modalCss = modalLiteral === undefined ? undefined : Function(`return ${modalLiteral}`)()
   const rootClass = modalCss?.match(/\.([\w]+_root)\{/u)?.[1]
   const dialogClass = modalCss?.match(/\.([\w]+_dialog)\{/u)?.[1]
   if (!enterpriseCss || !modalCss || !rootClass || !dialogClass) throw new Error('Cannot load the shipped message and modal styles')

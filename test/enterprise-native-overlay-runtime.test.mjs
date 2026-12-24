@@ -85,13 +85,10 @@ function renderer() {
   const modules = new Map([['@deepseek-ai/dsh-client-store', {}]])
   let primitives
   // Load the production primitive and its CSS, including Chromium's anchor positioning.
-  window.__ModuleLoader__ = { load({ chunk, factory, meta }) {
+  window.__ModuleLoader__ = { load({ chunk, factory }) {
     const exports = factory(name => modules.get(name) ?? workspaceRequire(name))
     if (chunk) { modules.set(`./${chunk}`, exports); return }
     primitives = exports
-    const styles = document.createElement('style')
-    styles.textContent = meta().stylesheets['src/client/HoverCard.module.css'].text({})
-    document.head.append(styles)
   } }
   const bundle = workspaceRequire.resolve('@deepseek-ai/dsh-client-ui-primitives/client')
   window.eval(readFileSync(bundle, 'utf8'))

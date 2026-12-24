@@ -53,7 +53,7 @@ export interface DatePickerProps {
   /** Anchor the popover to an external element instead of DatePicker's own
    *  trigger button (which is hidden when this is provided). Pair with
    *  `isOpen`/`onOpenChange` for full external control. */
-  triggerRef?: RefObject<HTMLElement>;
+  triggerRef?: RefObject<HTMLElement | null>;
   isOpen?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
 }

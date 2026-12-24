@@ -184,7 +184,7 @@ body[data-dsh-workspace-scene] [data-plugin-panel] button.bg-button-ghost-backgr
 
 /* The portal paints its own title-bar extension in the same layer as its
    slide. An outer shadow also follows the width while the portal clips its content. */
-html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents][data-dsh-workspace-nav-density] > .bt-leftcol:is([data-left=open], [data-left=rail]):not([aria-hidden=true], [hidden], [inert]) {
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-leftcol:is([data-left=open], [data-left=rail]):not([aria-hidden=true], [hidden], [inert]) {
   box-shadow: 0 calc(-1 * var(--dsh-workspace-bar)) var(--dsh-workspace-sidebar-surface);
 }
 /* Team paints its dock at z-index 25 and casts a caption-coloured shadow over

@@ -25,7 +25,8 @@ beforeAll(async () => {
     process.stdout.write(buildSync({
       entryPoints: [require('node:path').join(workspace, 'settings-controls.tsx')],
       alias: { '@': workspace }, bundle: true, platform: 'node', format: 'cjs',
-      jsx: 'automatic', packages: 'external', write: false
+      jsx: 'automatic', packages: 'bundle',
+      external: ['react', 'react-dom', 'react/*', 'react-dom/*'], write: false
     }).outputFiles[0].text)`,
     workspace
   ])
@@ -36,8 +37,9 @@ beforeAll(async () => {
   const location = harnessRequire.resolve('@deepseek-ai/dsh-client-ui-plugin-manager/package.json')
   const source = await readFile(location.replace('package.json', 'lib/client.js'), 'utf8')
   const span = ({ children }) => element('span', null, children)
+  const iconNames = [...new Set(source.match(/\b(?:Icon|PluginArtwork)[A-Z]\w*/g) ?? [])]
   const primitives = {
-    ...Object.fromEntries((source.match(/(?<=_deepseek_ai_dsh_client_ui_primitives_client\.)(?:Icon|PluginArtwork)\w+/g) ?? []).map(name => [name, span])),
+    ...Object.fromEntries(iconNames.map(name => [name, span])),
     Button: forwardRef(({ variant, size, icon, children, ...props }, ref) =>
       element('button', { ...props, ref }, icon, children)),
     Switch: ({ checked, disabled, label, title, onChange }) =>
@@ -50,6 +52,12 @@ beforeAll(async () => {
     StateDot: span,
     DetailDocument: span,
     Tag: span,
+    SegmentedTabs: () => null,
+    Toast: () => null,
+    TerminalBlock: () => null,
+    Checkbox: () => null,
+    Input: span,
+    pointerModality: () => false,
     useAnchoredPosition: () => null,
     useDetailDocumentLabels: () => ({}),
     detailDocumentState: () => ({}),
@@ -59,14 +67,21 @@ beforeAll(async () => {
     react: React, 'react/jsx-runtime': jsxRuntime, 'react-dom': ReactDOM,
     '@deepseek-ai/dsh-client-ui-primitives': primitives,
     '@deepseek-ai/dsh-client-ui-primitives/client': primitives,
-    '@deepseek-ai/dsh-client-ui-slots': {}, '@deepseek-ai/dsh-client-ui-slots/client': {},
+    '@deepseek-ai/dsh-client-ui-slots': { resolveSlotLabel: value => value },
+    '@deepseek-ai/dsh-client-ui-slots/client': { resolveSlotLabel: value => value },
     '@deepseek-ai/dsh-client-store': {}
   }
-  const loader = { load({ factory }) { ({ managerPage, idleInstall } = factory(id => modules[id])) } }
-  vm.runInNewContext(source.replace('exports.apply=apply;', 'exports.managerPage = PluginManagerWithControls; exports.idleInstall = IDLE_INSTALL; exports.apply=apply;'), {
-    document,
-    window: { __ModuleLoader__: loader }
-  })
+  const previousLoader = window.__ModuleLoader__
+  window.__ModuleLoader__ = { load({ factory }) { ({ managerPage, idleInstall } = factory(id => modules[id])) } }
+  try {
+    vm.runInThisContext(source.replace(
+      'return module.exports}})',
+      'return Object.assign({}, module.exports, { managerPage: PluginManagerWithControls, idleInstall: IDLE_INSTALL })}})'
+    ))
+  } finally {
+    if (previousLoader === undefined) delete window.__ModuleLoader__
+    else window.__ModuleLoader__ = previousLoader
+  }
 })
 
 beforeEach(() => {
@@ -175,7 +190,7 @@ it('keeps plugin switches controlled and blocks interaction while busy or locked
   const page = managerFixture(true)
   await page.render()
   let control = toggle()
-  expect(control.closest('.dshSettingsControl')).not.toBeNull()
+  expect(control.closest('.dshSharedWorkspaceUi')).not.toBeNull()
   expect(control.checked).toBe(false)
   await act(async () => control.click())
   expect(page.setEnabled).toHaveBeenCalledWith(experimental, true)
@@ -275,6 +290,7 @@ it('keeps the Harness controls usable without the optional Board UI renderer', a
   await page.render()
   expect(button('addPlugin').closest('.dshSettingsControl')).toBeNull()
   expect(toggle().closest('.dshSettingsControl')).toBeNull()
+  expect(toggle().closest('.dshSharedWorkspaceUi')).toBeNull()
   await act(async () => toggle().click())
   labelled('refresh').click()
   expect(page.setEnabled).toHaveBeenCalledWith(experimental, true)

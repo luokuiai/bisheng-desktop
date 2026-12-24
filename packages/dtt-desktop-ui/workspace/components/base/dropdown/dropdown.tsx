@@ -54,8 +54,8 @@ import { useDismissOnOutsidePress, useTriggerToggle } from "@/utils/use-dismiss-
 /* ------------------------------------------------------------------- shell */
 
 interface DropdownContextValue {
-  triggerRef: RefObject<HTMLButtonElement>;
-  popoverRef: RefObject<HTMLElement>;
+  triggerRef: RefObject<HTMLButtonElement | null>;
+  popoverRef: RefObject<HTMLElement | null>;
 }
 
 const DropdownContext = createContext<DropdownContextValue | null>(null);

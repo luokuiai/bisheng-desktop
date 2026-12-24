@@ -1,6 +1,22 @@
 body[data-dsh-desktop-ui=dsh] {
-  --dsh-font-family-text-default: var(--font-inter), 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --dsh-font-family-text-default: var(--font-inter), "PingFang SC", "Hiragino Sans GB", "Noto Sans SC",
+    "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+    "Segoe UI Symbol", "Noto Color Emoji";
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  text-rendering: optimizeLegibility;
+}
+/* Theme transitions match the demo's soft circular reveal from the rail toggle. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+html.theme-transitioning,
+html.theme-transitioning * {
+  transition: none !important;
 }
 .dshWorkspacePages {
   position: relative;

@@ -1,0 +1,14 @@
+{
+  "hostModules": [
+    "@deepseek-ai/cordis",
+    "@deepseek-ai/dsh-client-store",
+    "@deepseek-ai/dsh-client-ui-primitives/client",
+    "react",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/WorkspacePicker.module.css": "_G5b-a",
+    "client/rows/Rows.module.css": "YDXeBa",
+    "client/rows/WorkspaceBrowser.module.css": "bhn1Oq"
+  }
+}

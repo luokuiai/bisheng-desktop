@@ -8,32 +8,18 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const source = readFileSync(path.resolve('node_modules/@deepseek-ai/dsh-client-ui-input-trigger/lib/client.js'), 'utf8')
-function sliceBetween(startMarker, endMarker) {
-  const start = source.indexOf(startMarker)
-  const end = source.indexOf(endMarker, start)
-  if (start < 0 || end < 0) throw new Error(`Missing runtime slice: ${startMarker} .. ${endMarker}`)
-  return source.slice(start, end)
+const primitives = {
+  MenuSurface: React.forwardRef((props, ref) => React.createElement('div', { ...props, ref })),
+  useAnchoredMaxHeight: (_, cap) => cap,
+  IconChevronRightOutlineRegular: () => null,
+  ReferenceIconRegular: () => null
 }
-
-const { InputTriggerController, menuReduce, MenuView } = vm.runInNewContext(`(() => {
-  ${sliceBetween('function activeAtToken(', 'const zh=')}
-  return { InputTriggerController, menuReduce, MenuView }
-})()`, {
+const modules = {
   react: React,
-  react_jsx_runtime: jsx,
-  document,
-  window,
-  getComputedStyle,
-  ResizeObserver: class {
-    observe() {}
-    disconnect() {}
-  },
-  Node,
-  AbortController,
-  clsx: (...values) => values.filter(Boolean).join(' '),
-  MenuView_module_css_default: new Proxy({}, { get: (_, key) => String(key) }),
-  _deepseek_ai_cordis: { Service: class {} },
-  _deepseek_ai_dsh_client_store: {
+  'react/jsx-runtime': jsx,
+  '@deepseek-ai/cordis': { Service: class {} },
+  '@deepseek-ai/dsh-client-ui-primitives/client': primitives,
+  '@deepseek-ai/dsh-client-store': {
     createSnapshotStore(initial) {
       let snapshot = initial
       const listeners = new Set()
@@ -43,12 +29,21 @@ const { InputTriggerController, menuReduce, MenuView } = vm.runInNewContext(`(()
         set(value) { snapshot = value; listeners.forEach(fn => fn()) }
       }
     }
-  },
-  _deepseek_ai_dsh_client_ui_primitives_client: {
-    MenuSurface: React.forwardRef((props, ref) => React.createElement('div', { ...props, ref })),
-    useAnchoredMaxHeight: (_, cap) => cap
   }
-})
+}
+let loaded
+const previousLoader = window.__ModuleLoader__
+window.__ModuleLoader__ = { load({ factory }) { loaded = factory(id => modules[id]) } }
+try {
+  vm.runInThisContext(source.replace(
+    'return module.exports}})',
+    'return Object.assign({}, module.exports, { menuReduce, MenuView })}})'
+  ))
+} finally {
+  if (previousLoader === undefined) delete window.__ModuleLoader__
+  else window.__ModuleLoader__ = previousLoader
+}
+const { InputTriggerController, menuReduce, MenuView } = loaded
 
 it('preserves a manually opened menu across editor refocus and dismisses on toggle or draft change', async () => {
   const command = { name: 'command', candidates: async () => [{ name: 'file' }] }
@@ -95,6 +90,10 @@ describe('input trigger menu scroll ownership', () => {
     scrollIntoView = vi.fn()
     onPick = vi.fn()
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.stubGlobal('ResizeObserver', class {
+      observe() {}
+      disconnect() {}
+    })
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
       if (this.getAttribute('role') === 'listbox') return { top: 100, bottom: 492 }
       if (this.getAttribute('role') === 'option') {

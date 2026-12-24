@@ -3,6 +3,8 @@ import { lockWorkspacePublication, publishWorkspace } from './publish-workspace-
 import { compile } from '@tailwindcss/node'
 import { Scanner } from '@tailwindcss/oxide'
 import postcss from 'postcss'
+import { createRequire } from 'node:module'
+import { createHash } from 'node:crypto'
 import { cp, mkdir, mkdtemp, readFile, writeFile, readdir, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,25 +13,51 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const source = path.join(root, 'packages/dtt-desktop-ui/workspace')
 const frontend = path.join(root, 'node_modules/@deepseek-ai/dsh-web-frontend/dist')
 const pageScopes = '(.dshWorkspacePages, .dshWorkspacePortal, [data-workspace-right-sidebar-slot])'
+const require = createRequire(import.meta.url)
 
-function adaptRootSelectors(sheet) {
+function adaptRootSelectors(sheet, documentResetExclusion = '.dshSettingsControl') {
   // Harness owns the document. Resets, dark palettes and themed images must
   // match at each scoped page or portal root when the document changes theme.
   sheet.walkRules(rule => {
     rule.selectors = rule.selectors.map(selector => {
-      const pageRoot = /^(?:html|body)(?=[\s.:[>]|$)/u.test(selector)
+      const pageRoot = /^(?:html|body|:host)(?=[\s.:[>]|$)/u.test(selector)
       const scoped = selector
-        .replace(/:root\b|(?<![\w.#-])(?:html|body)(?=[\s.,:{\[>]|$)/gu, ':scope')
+        .replace(/:root\b|:host(?![\w-])|(?<![\w.#-])(?:html|body)(?=[\s.,:{\[>]|$)/gu, ':scope')
         .replace(/^(?::scope)?\.dark(?=\s|$)/u, ':scope:where(.dark, .dark *)')
-      return pageRoot ? scoped.replace(/^:scope/u, ':scope:not(:where(.dshSettingsControl))') : scoped
+      return pageRoot ? scoped.replace(/^:scope/u, `:scope:not(:where(${documentResetExclusion}))`) : scoped
     })
   })
+}
+
+async function buildSharedUiStyles(outdir) {
+  const published = require.resolve('@luokui/ui/styles.css')
+  const sheet = postcss.parse(await readFile(published, 'utf8'))
+  // React Aria renders rail tooltips in a body portal outside the rail's scope.
+  const sharedUiRoots = '.dshSharedWorkspaceUi, [data-overlay-container]:has(> [data-workspace-rail-tooltip])'
+  adaptRootSelectors(sheet, sharedUiRoots)
+  // Register fonts under their own names so Harness's Inter faces keep their source.
+  sheet.walkDecls(/^(?:font-family|--font-inter)$/u, decl => {
+    decl.value = decl.value.replace(/\bInter(?: Variable| Fallback)?\b/gu, family => 'LUOKUI ' + family)
+  })
+  const scoped = postcss.atRule({ name: 'scope', params: `(${sharedUiRoots})` })
+  const output = postcss.root()
+  sheet.walkAtRules(/^(?:font-face|property|keyframes)$/u, rule => {
+    output.append(rule.clone())
+    rule.remove()
+  })
+  scoped.append(sheet.nodes.slice())
+  output.append(scoped)
+  const destination = path.join(outdir, 'shared-ui')
+  await mkdir(destination)
+  await cp(path.join(path.dirname(published), 'files'), path.join(destination, 'files'), { recursive: true })
+  await writeFile(path.join(destination, 'workspace.css'), output.toString())
 }
 
 async function buildWorkspace(outdir) {
   await cp(path.join(source, 'public'), outdir, { recursive: true })
   await cp(path.join(source, 'static'), outdir, { recursive: true })
   await cp(path.join(source, 'NOTICE.md'), path.join(outdir, 'NOTICE.txt'))
+  await buildSharedUiStyles(outdir)
 
   // The Harness module loader owns these singletons. Libraries in the workspace
   // bundle import the same objects as the surrounding slot (including portals).
@@ -116,8 +144,8 @@ async function buildWorkspace(outdir) {
   }
 
   const additionalSheets = (await readdir(path.join(source, 'static'))).filter(name => name.endsWith('.css') && name !== 'inter.css')
-  const sheets = ['inter.css', 'workspace.css', 'pages.css', ...additionalSheets]
-  const entries = new Set(await readdir(outdir))
+  const sheets = ['inter.css', 'workspace.css', 'shared-ui/workspace.css', 'pages.css', ...additionalSheets]
+  const entries = new Set(await readdir(outdir, { recursive: true }).then(names => names.map(name => name.split(path.sep).join('/'))))
   return sheets.filter(name => entries.has(name)).map(name => `<link rel="stylesheet" href="/desktop-workspace/${name}">`).join('\n')
 
 }
@@ -152,6 +180,18 @@ try {
       await writeFile(nextHtml, next)
       await rename(nextHtml, entry)
     }
+    // The packaged frontend must include this same generated HTML integration,
+    // not the earlier Vite entry without workspace styles and runtime links.
+    const ownedFrontend = path.join(cache, 'owned-frontend')
+    const manifestPath = path.join(ownedFrontend, 'desktop-source-build.json')
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+    manifest.files['index.html'] = createHash('sha256').update(next).digest('hex')
+    await writeFile(path.join(ownedFrontend, 'index.html'), next)
+    const metadata = JSON.stringify(manifest, null, 2) + '\n'
+    await writeFile(manifestPath, metadata)
+    const pendingManifest = path.join(scratch, 'desktop-source-build.json')
+    await writeFile(pendingManifest, metadata)
+    await rename(pendingManifest, path.join(frontend, 'desktop-source-build.json'))
   } finally {
     try { await rm(scratch, { recursive: true, force: true }) } finally { await release?.() }
   }

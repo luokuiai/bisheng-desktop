@@ -11,8 +11,11 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 // Evaluate the installed factory, exposing its actual native controllers only to tests.
 const source = readFileSync(createRequire(import.meta.url).resolve('@deepseek-ai/dsh-client-ui-conversation/package.json').replace(/package[.]json$/, 'lib/client.js'), 'utf8')
+const factoryReturn = 'return module.exports}})'
+const exposed = source.replace(factoryReturn, 'return Object.assign({}, module.exports, { InputHub, SessionInputShell })}})')
+if (exposed === source) throw new Error('Could not locate the DSH client module factory return')
 let definition
-runInNewContext(source.replace(/exports\.apply\s*=\s*apply;/, 'exports.native = { InputHub, SessionInputShell }; exports.apply = apply;'), {
+runInNewContext(exposed, {
   window: { addEventListener: window.addEventListener.bind(window), removeEventListener: window.removeEventListener.bind(window), localStorage: window.localStorage, __ModuleLoader__: { load: value => { definition = value } } }, document, localStorage: window.localStorage,
   AbortController, Promise, Error, TypeError, setTimeout, clearTimeout, console, navigator, Node, MutationObserver
 })
@@ -32,7 +35,7 @@ const externals = { react: React, 'react/jsx-runtime': jsx, 'react-dom': ReactDO
 const { InputHub } = definition.factory(name => {
   if (!(name in externals)) throw new Error('Unexpected client external: ' + name)
   return externals[name]
-}).native
+})
 const cleanups = []
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); window.localStorage.clear() })
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done }); return { promise, resolve } }

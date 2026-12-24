@@ -7,6 +7,9 @@ const verifyPackagedPptRuntime = require('../verify/verify-packaged-ppt-runtime.
 const { afterPack: verifyOfficeRuntime } = require('../verify/verify-office-runtime.cjs')
 const { verifyAsarUnpack } = require('../verify/verify-asar-unpack.cjs')
 const { verifyPackagedHarness } = require('../verify/verify-packaged-harness.cjs')
+const { verifyPackagedWorkspace } = require('../verify/verify-packaged-workspace.cjs')
+const { verifyPackagedOwnedUi } = require('../verify/verify-packaged-owned-ui.cjs')
+const { workspaceFileSet } = require('../snapshot-packaged-workspace.cjs')
 
 /** Directory builds never get electron-builder's app-update.yml: on macOS it is written only for zip/dmg. */
 function writeAppUpdateConfig(context, resourcesDir) {
@@ -31,6 +34,10 @@ module.exports = async function afterPack(context) {
   // Signed native files may change later. This embedded descriptor records assembly only.
   writeRuntimeManifest(resourcesDir, runtimeRequirements(context.packager.projectDir, target.platform, target.arch), target)
   verifyAsarUnpack(resourcesDir)
+  verifyPackagedWorkspace(resourcesDir, workspaceFileSet(context.packager.config).from)
+  verifyPackagedOwnedUi(resourcesDir, context.packager.config.files.filter(entry =>
+    entry !== null && typeof entry === 'object' && typeof entry.to === 'string' &&
+    ((entry.to.startsWith('node_modules/@deepseek-ai/dsh-client-ui-') && Array.isArray(entry.filter) && entry.filter.includes('build-inputs.json')) || entry.to === 'node_modules/@deepseek-ai/dsh-web-frontend/dist')))
   await verifyPackagedHarness(context)
   await verifyPackagedPptRuntime(context)
   await verifyOfficeRuntime(context)

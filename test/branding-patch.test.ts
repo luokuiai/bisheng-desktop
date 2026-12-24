@@ -12,11 +12,12 @@ describe('DSH Desktop sidebar branding', () => {
       'utf8'
     )
 
-    // rc.4 ships this layout client minified; the platform checks are unchanged.
-    expect(client).toContain('document.documentElement.dataset.platform===`darwin`')
-    expect(client).toContain('document.documentElement.hasAttribute(`data-windows-titlebar`)')
-    expect(client).toContain('const collapsedWidth=drawer||darwin||windowsTitlebar?0:56')
-    expect(client).toContain('sidebar===0?collapsedWidth')
+    // The owned source build keeps the same platform-aware collapsed-width rules.
+    expect(client).toMatch(/document\.documentElement\.dataset\.platform === ["']darwin["']/)
+    expect(client).toContain('document.documentElement.hasAttribute("data-windows-titlebar")')
+    expect(client).toMatch(/(?:const|var) SIDEBAR_COLLAPSED = 56/)
+    expect(client).toContain('const collapsedWidth = drawer || darwin || windowsTitlebar ? 0 : SIDEBAR_COLLAPSED')
+    expect(client).toContain('sidebar === 0 ? collapsedWidth')
   })
 
   it('installs the source logo into the Harness static frontend', async () => {

@@ -1,0 +1,12 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-store",
+    "@deepseek-ai/dsh-client-ui-primitives/client",
+    "react",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/PermissionRow.module.css": "oY77xG",
+    "client/PermissionSelect.module.css": "iWlSmW"
+  }
+}

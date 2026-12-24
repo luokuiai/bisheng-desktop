@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { readFile } from 'node:fs/promises'
 import { runInNewContext } from 'node:vm'
-import ts from 'typescript'
 import * as jsx from 'react/jsx-runtime'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { shippedFixture } from './enterprise-harness-fixture.mjs'
 import { installedWorkspaceTooltip } from './helpers/workspace-tooltip-fixture.mjs'
 import * as workspaceChrome from '../packages/dtt-desktop-ui/workspace/static/workspace-chrome.js'
 import * as workConversation from '../packages/dtt-desktop-ui/workspace/static/work-conversation.js'
@@ -455,26 +455,19 @@ it('renders the shared agents above the Work welcome only on a blank Harness con
   vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
   const draw = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   const harness = await readFile('node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js', 'utf8')
-  const ast = ts.createSourceFile('conversation-client.js', harness, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
-  const components = new Map()
-  const moduleFunctions = ['conversationPhase', 'ConversationMainPanel', 'ConversationContent', 'HeroShell', 'workspaceDisplayTitle']
-  const visit = node => {
-    if (ts.isFunctionDeclaration(node) && moduleFunctions.includes(node.name?.text)) {
-      components.set(node.name.text, node.getText(ast))
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(ast)
-  expect([...components.keys()]).toEqual(expect.arrayContaining(moduleFunctions))
   const noop = () => null
+  const primitives = new Proxy({
+    FISH_LOGO_VIEWBOX: { width: 34, height: 34 },
+    FISH_LOGO_PATH: ''
+  }, { get: (target, name) => name in target ? target[name] : noop })
   const { ConversationMainPanel, ConversationContent } = runInNewContext(
-    [...components.values()].join('\n') + '\n;({ConversationMainPanel, ConversationContent})', {
-      react: React, react_jsx_runtime: {
+    shippedFixture(harness).declarations('ConversationMainPanel', 'ConversationContent') + '\n;({ConversationMainPanel, ConversationContent})', {
+      react: React,
+      react_jsx_runtime: {
         ...jsx, jsxs: (tag, props) => (Array.isArray(props.children) ? jsx.jsxs : jsx.jsx)(tag, props)
-      }, ResizeObserver, CONTENT_SLOTS: {}, clsx: (...names) => names.filter(Boolean).join(' '),
-      ConversationRoot_module_css_default: {}, HeroShell_module_css_default: {}, HeroFish: noop,
-      WorkspaceChip: noop, ConversationSessionView: noop, NoConversationWidthControls: noop,
-      DEFAULT_WORKSPACE_DIRECTORY: 'default-workspace'
+      },
+      ResizeObserver,
+      _deepseek_ai_dsh_client_ui_primitives_client: primitives
     })
   const render = blank => {
     const session = { blank, openState: 'open' }

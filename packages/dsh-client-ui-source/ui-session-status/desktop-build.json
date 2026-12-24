@@ -1,0 +1,8 @@
+{
+  "hostModules": [
+    "@deepseek-ai/cordis",
+    "@deepseek-ai/dsh-api-gateway/client",
+    "@deepseek-ai/dsh-client-store"
+  ],
+  "cssNames": {}
+}

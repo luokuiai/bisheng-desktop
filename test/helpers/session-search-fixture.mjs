@@ -16,19 +16,24 @@ export function createSessionSearchFixture(workspaceSource, desktopSource, { gro
     return { getSnapshot: () => value, set(next) { value = next; listeners.forEach(fn => fn()) }, subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) } }
   } }
   const modules = { react: React, 'react/jsx-runtime': jsx, '@deepseek-ai/cordis': { Service: class {} }, '@deepseek-ai/dsh-client-store': store, '@deepseek-ai/dsh-client-ui-primitives': primitives, '@deepseek-ai/dsh-client-ui-primitives/client': primitives }
-  function load(source, exports) {
+  function load(source, names) {
     let runtime
     const previous = window.__ModuleLoader__
     window.__ModuleLoader__ = { load({ factory }) { runtime = factory(name => {
       if (name in modules) return modules[name]
       throw new Error(`Unexpected fixture dependency: ${name}`)
     }) } }
-    try { new Function(source.replace(/exports\.apply\s*=\s*apply/, `${exports}; exports.apply = apply`))() }
+    const returnIndex = source.lastIndexOf('return module.exports')
+    if (returnIndex < 0) throw new Error('Fixture module does not export module.exports')
+    const exposed = source.slice(0, returnIndex)
+      + `return Object.assign({}, module.exports, { ${names.join(', ')} })`
+      + source.slice(returnIndex + 'return module.exports'.length)
+    try { new Function(exposed)() }
     finally { window.__ModuleLoader__ = previous }
     return runtime
   }
-  const { WorkspaceBrowser, createWorkspaceShortcutControls, zh, en } = load(workspaceSource, 'exports.WorkspaceBrowser = WorkspaceBrowser; exports.createWorkspaceShortcutControls = createWorkspaceShortcutControls; exports.zh = zh; exports.en = en')
-  const { SharedCollection, MODES_COPY, CLOUD_DELETE_COPY } = load(desktopSource, 'exports.SharedCollection = SharedCollection; exports.MODES_COPY = MODES_COPY; exports.CLOUD_DELETE_COPY = CLOUD_DELETE_COPY')
+  const { WorkspaceBrowser, createWorkspaceShortcutControls, zh, en } = load(workspaceSource, ['WorkspaceBrowser', 'createWorkspaceShortcutControls', 'zh', 'en'])
+  const { SharedCollection, MODES_COPY, CLOUD_DELETE_COPY } = load(desktopSource, ['SharedCollection', 'MODES_COPY', 'CLOUD_DELETE_COPY'])
   const workspaceCopy = locale === 'zh' ? zh : en
   const t = key => locale ? workspaceCopy[key] || key : key
   const desktopT = key => locale ? MODES_COPY[locale][key] || key : key

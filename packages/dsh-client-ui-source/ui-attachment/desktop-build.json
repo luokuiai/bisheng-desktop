@@ -1,0 +1,14 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-ui-primitives/client",
+    "react",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "AttachmentRail.module.css": "JVDQca",
+    "DropOverlay.module.css": "BInVoG",
+    "FileCard.module.css": "gSkjMW",
+    "MessageImage.module.css": "R_Yw7q",
+    "client/ComposerAttachments.module.css": "_54WpYG"
+  }
+}

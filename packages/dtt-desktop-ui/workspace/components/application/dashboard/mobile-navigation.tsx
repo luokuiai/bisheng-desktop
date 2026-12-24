@@ -56,7 +56,7 @@ interface SlidingPanelProps extends MobilePanelProps {
   /** Pass null when the owning workspace observes its available content width. */
   breakpoint?: number | null;
   docked?: boolean;
-  returnFocusRef?: RefObject<HTMLElement>;
+  returnFocusRef?: RefObject<HTMLElement | null>;
 }
 
 const focusable = 'a[href],button,input,select,textarea,[tabindex]';

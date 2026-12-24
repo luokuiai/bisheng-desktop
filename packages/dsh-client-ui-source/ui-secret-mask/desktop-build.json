@@ -1,0 +1,9 @@
+{
+  "hostModules": [
+    "react",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/SecretText.module.css": "lpJacW"
+  }
+}

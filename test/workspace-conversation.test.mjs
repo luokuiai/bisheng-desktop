@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises'
 import postcss from 'postcss'
 import { runInNewContext } from 'node:vm'
 import { afterEach, expect, it, vi } from 'vitest'
+import { shippedFixture } from './enterprise-harness-fixture.mjs'
 import { WorkModelPicker } from '../packages/dtt-desktop-ui/workspace/work-model-picker'
 import { readTranscript, recentRows, submitSuggestion, WorkHistory, WorkSpeech } from '../packages/dtt-desktop-ui/workspace/static/work-conversation.js'
 
@@ -363,11 +364,8 @@ afterEach(async () => {
 it('hides the Work composer on the rendered trajectory view and restores the same draft on return', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const source = await readFile('node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js', 'utf8')
-  const start = source.indexOf('function resolveActiveView(')
-  const end = source.indexOf('function ConversationSession(', start)
-  const Views = runInNewContext(`${source.slice(start, end)}\nDefaultConversationViews`, {
-    react: React, react_jsx_runtime: jsx, ConversationRoot_module_css_default: { viewArea: 'viewArea' },
-    restoredViewRequest: () => undefined
+  const Views = runInNewContext(`${shippedFixture(source).declarations('DefaultConversationViews')}\nDefaultConversationViews`, {
+    react: React, react_jsx_runtime: jsx
   })
   const style = document.createElement('style')
   style.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
@@ -552,25 +550,20 @@ it('passes turn elapsed time to the running-status slot while announcing the run
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
   vi.setSystemTime(new Date('2026-11-27T12:00:00Z'))
   const source = await readFile('node_modules/@deepseek-ai/dsh-client-ui-chat/lib/client.js', 'utf8')
-  const start = source.indexOf('const RunningStatus=')
-  const end = source.indexOf('function isLocalSubmission(', start)
-  const RunningStatus = runInNewContext(`${source.slice(start, end)}\nRunningStatus`, {
+  const RunningStatus = runInNewContext(`${shippedFixture(source).declarations('RunningStatus')}\nRunningStatus`, {
     react: React,
     react_jsx_runtime: jsx,
     Date,
     setInterval,
     clearInterval,
-    LIVE_RUN_CLOCK_INTERVAL_MS: 1000,
-    formatRunDuration: elapsed => [{ text: `${elapsed / 1000} s` }],
-    ChatView_module_css_default: {},
-    accessibility_module_css_default: {},
-    RunningWhaleTail: () => null,
     _deepseek_ai_dsh_client_ui_primitives_client: { TextShimmer: ({ children }) => children }
   })
   const host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
   const render = time => act(async () => root.render(React.createElement(RunningStatus, {
-    startTime: time, t: (key, vars) => vars?.duration ? vars.duration : key
+    startTime: time,
+    renderSlot: (_name, _props, { fallback }) => fallback,
+    t: (key, vars) => key === 'duration.secondUnit' ? ' s' : vars?.duration ? vars.duration : key
   })))
   await render(undefined)
   expect(host.textContent).toBe('chat.deepDivingchat.deepDiving')
@@ -586,13 +579,10 @@ it('passes turn elapsed time to the running-status slot while announcing the run
 it('retains projected tasks for the collapse transition and hides them from assistive technology', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const source = await readFile('node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js', 'utf8')
-  const start = source.indexOf('function statusDotState(')
-  const end = source.indexOf('const todoDockEntry=', start)
   const Icon = ({ state }) => React.createElement('span', { 'data-state': state })
-  const TodoDock = runInNewContext(`${source.slice(start, end)}\nTodoDock`, {
+  const TodoDock = runInNewContext(`${shippedFixture(source).declarations('TodoDock')}\nTodoDock`, {
     react: React,
     react_jsx_runtime: jsx,
-    TodoPanel_module_css_default: {},
     _deepseek_ai_dsh_client_ui_primitives_client: {
       StateDot: Icon, IconChecklistOutlineRegular: Icon,
       IconChevronDownOutlineRegular: Icon, IconChevronUpOutlineRegular: Icon

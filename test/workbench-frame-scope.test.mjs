@@ -35,8 +35,8 @@ async function scopeFixture() {
   const bindingCode = find(rendererSource, node => ts.isFunctionDeclaration(node) && node.name?.text === 'boundRenderSlot')
   const SlotOutlet = () => null
   const boundRenderSlot = vm.runInNewContext(bindingCode + ';boundRenderSlot', {
-    renderSlotCache: new WeakMap(), _deepseek_ai_dsh_client_ui_slots_client: slotsApi,
-    react_jsx_runtime: jsxRuntime, SlotOutlet
+    renderSlotCache: new WeakMap(), import_client: slotsApi,
+    import_jsx_runtime2: jsxRuntime, SlotOutlet
   })
   return { core, options, Panel, entry, dispose, slotsApi, boundRenderSlot }
 }

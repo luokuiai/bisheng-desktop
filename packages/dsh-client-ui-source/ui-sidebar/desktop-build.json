@@ -1,0 +1,13 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-store",
+    "@deepseek-ai/dsh-client-ui-primitives/client",
+    "@deepseek-ai/dsh-client-ui-slots/client",
+    "react",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/HeaderLeadingControls.module.css": "IW6AQa",
+    "client/SidebarRoot.module.css": "hHd-Xa"
+  }
+}
