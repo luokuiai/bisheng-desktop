@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { app, session, shell, WebContentsView, type BrowserWindow, type Session } from 'electron'
-import { parseEnterpriseNavigation, parseEnterpriseSettingsSection, parseChatPage, parseChatId, parseChatName, parseChatPresentation, parseRunningConversations, type EnterpriseSettingsSection, type EnterpriseChatFrame, type EnterpriseChatHistory, type EnterpriseChatLandingGeometry, type EnterpriseChatPresentation, type EnterpriseChatViewState } from './shared/enterprise-chat-view'
+import { enterpriseModulePath, parseEnterpriseNavigation, parseEnterpriseSettingsSection, parseChatPage, parseChatId, parseChatName, parseChatPresentation, parseRunningConversations, type EnterpriseSettingsSection, type EnterpriseChatFrame, type EnterpriseChatHistory, type EnterpriseChatLandingGeometry, type EnterpriseChatPresentation, type EnterpriseChatViewState } from './shared/enterprise-chat-view'
 import type { EnterpriseDesktopRuntime } from './enterprise-desktop'
 import { MODULE_ROUTE_PATTERN, MODULE_THEME_CSS, moduleThemeScript } from './chat-module-theme'
 import { chatDialogViewportScript, guardChatDialogViewportScript } from './chat-dialog-viewport'
@@ -674,17 +674,35 @@ export class DttEnterpriseChatView {
     await this.navigate(route, id === 'new')
   }
 
-  /** Only current, account-published module identities can be opened by the host. */
+  /** Known web module pages open even before the navigation report names them. */
   async openPage(input: unknown): Promise<void> {
     const id = parseChatId(input)
-    const entry = this.navigation?.entries.find(item => item.id === id)
-    if (!entry || !this.enterprise.snapshot().connected) throw new Error('Enterprise page unavailable.')
+    const path = enterpriseModulePath(id, this.navigation)
+    if (path === undefined || !this.enterprise.snapshot().connected) throw new Error('Enterprise page unavailable.')
     const epoch = this.generation
     if (this.state.phase !== 'ready' || !this.view || !this.origin) await this.connect()
     if (epoch !== this.generation || !this.view || !this.origin) throw new Error('Enterprise page unavailable.')
     // Module pages must replace the remote document; in-page event routing can
     // race an earlier module transition and leave the old screen under the new URL.
-    await this.navigate(`/workspace${entry.path}`, false, false)
+    await this.navigate(`/workspace${path}`, false, false)
+  }
+
+  /** Open a fresh Chat draft and place a prompt in its composer. */
+  async openChatDraft(input: unknown): Promise<void> {
+    const prompt = typeof input === 'string' ? input.trim() : ''
+    if (!prompt || prompt.length > 20000) throw new Error('Invalid chat draft prompt.')
+    const epoch = this.generation
+    if (this.state.phase !== 'ready' || !this.view || !this.origin) await this.connect()
+    if (epoch !== this.generation || !this.view || !this.origin) throw new Error('Chat unavailable.')
+    if ('closeHostedApp' in this && typeof (this as { closeHostedApp?: (restoreFocus?: boolean) => void }).closeHostedApp === 'function') {
+      (this as { closeHostedApp: (restoreFocus?: boolean) => void }).closeHostedApp(false)
+    }
+    await this.open('new')
+    if (epoch !== this.generation || !this.view || !this.origin || this.view.webContents.isDestroyed()) throw new Error('Chat unavailable.')
+    // Let the web router commit the fresh draft and run its input reset effect.
+    await new Promise(resolve => setTimeout(resolve, 120))
+    if (epoch !== this.generation || !this.view || !this.origin || this.view.webContents.isDestroyed()) throw new Error('Chat unavailable.')
+    this.view.webContents.send('enterprise-chat:chat-draft', prompt)
   }
 
   /** Only enumerated settings pages share the existing identity-owned document. */
@@ -853,7 +871,7 @@ export class DttEnterpriseChatView {
     const theme = this.presentation?.theme
     if (!this.view || !theme) return
     const palette = this.presentation?.palette
-    void this.view.webContents.executeJavaScript(moduleThemeScript(theme, palette, palette?.surface, process.platform, this.base ? new URL(this.base).pathname : '/')).then((result: unknown) => {
+    void this.view.webContents.executeJavaScript(moduleThemeScript(theme, palette, palette?.surface, process.platform, this.base ? new URL(this.base).pathname : '/', this.presentation?.accent)).then((result: unknown) => {
       const summary = `theme=${theme} palette=${palette ? palette.surface.join(' ') : 'absent'} ${typeof result === 'string' ? result : 'unreported'}`
       if (summary === this.appearance) return
       this.appearance = summary
@@ -965,6 +983,12 @@ export class DttEnterpriseChatView {
             report.path === '/workspace/c/new' && typeof creation?.conversationId === 'string' &&
             url.pathname === `/workspace/c/${creation.conversationId}`
           if (report.path !== url.pathname && !promotedCreation) return
+          if (channel === 'enterprise-chat:open-work-draft') {
+            const prompt = report.prompt
+            if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 20000) return
+            this.owner?.webContents.send('enterprise-chat:open-work-draft', prompt)
+            return
+          }
           if (channel === 'enterprise-chat:modal') {
             if (typeof report.open !== 'boolean') return
             const changed = report.open !== this.modalOpen

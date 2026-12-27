@@ -14,6 +14,19 @@ const source = path.join(root, 'packages/dtt-desktop-ui/workspace')
 const frontend = path.join(root, 'node_modules/@deepseek-ai/dsh-web-frontend/dist')
 const pageScopes = '(.dshWorkspacePages, .dshWorkspacePortal, [data-workspace-right-sidebar-slot])'
 const require = createRequire(import.meta.url)
+const sharedAccentVariables = {
+  '--color-accent-50': '--dsh-accent-50',
+  '--color-accent-100': '--dsh-accent-100',
+  '--color-accent-200': '--dsh-accent-200',
+  '--color-accent-300': '--dsh-accent-300',
+  '--color-accent-400': '--dsh-accent-400',
+  '--color-accent-500': '--dsh-accent-500',
+  '--color-accent-600': '--dsh-accent-600',
+  '--color-accent-700': '--dsh-accent-700',
+  '--color-accent-800': '--dsh-accent-800',
+  '--color-accent-900': '--dsh-accent-900',
+  '--color-accent-950': '--dsh-accent-950',
+}
 
 function adaptRootSelectors(sheet, documentResetExclusion = '.dshSettingsControl') {
   // Harness owns the document. Resets, dark palettes and themed images must
@@ -32,6 +45,13 @@ function adaptRootSelectors(sheet, documentResetExclusion = '.dshSettingsControl
 async function buildSharedUiStyles(outdir) {
   const published = require.resolve('@luokui/ui/styles.css')
   const sheet = postcss.parse(await readFile(published, 'utf8'))
+  // The vendored stylesheet declares the accent ramp on its scoped roots with
+  // fixed defaults. Read the desktop accent variables inherited from the
+  // document instead, keeping the original values as fallbacks.
+  sheet.walkDecls(decl => {
+    const source = sharedAccentVariables[decl.prop]
+    if (source && !decl.value.includes(source)) decl.value = `var(${source}, ${decl.value})`
+  })
   // React Aria renders rail tooltips in a body portal outside the rail's scope.
   const sharedUiRoots = '.dshSharedWorkspaceUi, [data-overlay-container]:has(> [data-workspace-rail-tooltip])'
   adaptRootSelectors(sheet, sharedUiRoots)
@@ -39,6 +59,28 @@ async function buildSharedUiStyles(outdir) {
   sheet.walkDecls(/^(?:font-family|--font-inter)$/u, decl => {
     decl.value = decl.value.replace(/\bInter(?: Variable| Fallback)?\b/gu, family => 'LUOKUI ' + family)
   })
+  // Keep the shared Drawer responsive: slide the whole panel instead of waiting
+  // on the sidebar's slower 280ms ease. Applies to the plugin center and task
+  // drawers that portal into `.dshSharedWorkspaceUi`.
+  sheet.append(postcss.parse(`
+.group\\/drawer {
+  --sidebar-motion-duration: 180ms;
+  --sidebar-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.group\\/drawer > [data-rac] {
+  transition-property: transform, opacity, filter !important;
+  transition-duration: 180ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+.group\\/drawer > [data-rac][data-entering],
+.group\\/drawer > [data-rac][data-exiting] {
+  transform: translateX(calc(100% + 12px));
+}
+.group\\/drawer > div:first-child {
+  transition-duration: 180ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+`))
   const scoped = postcss.atRule({ name: 'scope', params: `(${sharedUiRoots})` })
   const output = postcss.root()
   sheet.walkAtRules(/^(?:font-face|property|keyframes)$/u, rule => {
@@ -63,7 +105,7 @@ async function buildWorkspace(outdir) {
   // bundle import the same objects as the surrounding slot (including portals).
   const hostModules = new Set(['react', 'react-dom', 'react/jsx-runtime'])
   await build({
-    entryPoints: ['pages.tsx', 'settings-controls.tsx', 'chat-controls.tsx', 'usage-profile.tsx', 'work-model-picker.tsx'].map(file => path.join(source, file)), outdir, bundle: true,
+    entryPoints: ['pages.tsx', 'settings-controls.tsx', 'chat-controls.tsx', 'usage-profile.tsx', 'work-model-picker.tsx', 'schedules-page.tsx'].map(file => path.join(source, file)), outdir, bundle: true,
     format: 'esm', platform: 'browser', target: 'chrome140', splitting: true,
     // Preserve the dsh-workspace filename prefix on CSS Module classes and
     // keyframes. Other independently built plugins share this document.
@@ -144,7 +186,7 @@ async function buildWorkspace(outdir) {
   }
 
   const additionalSheets = (await readdir(path.join(source, 'static'))).filter(name => name.endsWith('.css') && name !== 'inter.css')
-  const sheets = ['inter.css', 'workspace.css', 'shared-ui/workspace.css', 'pages.css', ...additionalSheets]
+  const sheets = ['inter.css', 'workspace.css', 'shared-ui/workspace.css', 'pages.css', 'schedules-page.css', ...additionalSheets]
   const entries = new Set(await readdir(outdir, { recursive: true }).then(names => names.map(name => name.split(path.sep).join('/'))))
   return sheets.filter(name => entries.has(name)).map(name => `<link rel="stylesheet" href="/desktop-workspace/${name}">`).join('\n')
 

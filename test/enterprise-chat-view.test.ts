@@ -1176,7 +1176,7 @@ it('accepts workspace docking only from the current conversation main frame', as
   } finally { f.host.dispose() }
 })
 
-it('opens only account-published module entries and clears them with the identity', async () => {
+it('opens known module destinations and clears them with the identity', async () => {
   const f = fixture()
   try {
     f.host.present(f.owner, presentation)
@@ -1184,12 +1184,16 @@ it('opens only account-published module entries and clears them with the identit
     const view = fake.views[0].webContents
     const report = { path: '/workspace/', navigation: { entries: [{ id: 'knowledge', label: 'Knowledge', path: '/knowledge', primary: true, active: false }] } }
     view.emit('ipc-message', { senderFrame: {} }, 'enterprise-chat:navigation', report)
-    await expect(f.host.openPage('knowledge')).rejects.toThrow('unavailable')
+    await f.host.openPage('knowledge')
+    expect(view.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/knowledge?embed=dsh&dshTheme=dark')
     view.emit('ipc-message', { senderFrame: view.mainFrame }, 'enterprise-chat:navigation', report)
     await f.host.openPage('knowledge')
     expect(view.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/knowledge?embed=dsh&dshTheme=dark')
-    await expect(f.host.openPage('skills')).rejects.toThrow('unavailable')
+    await f.host.openPage('skills')
+    expect(view.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/skills?embed=dsh&dshTheme=dark')
     await expect(f.host.openPage('../admin')).rejects.toThrow()
+    await f.host.openPage('knowledge')
+    expect(view.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/knowledge?embed=dsh&dshTheme=dark')
     const count = view.loadURL.mock.calls.length
     await f.host.openPage('knowledge')
     expect(view.loadURL).toHaveBeenCalledTimes(count)
@@ -1679,7 +1683,7 @@ it.each(['win32', 'darwin'] as const)('keeps %s detail dialogs in the content re
   const f = fixture()
   try {
     const bounds = { x: 240, y: 56, width: 860, height: 744 }
-    for (const path of ['/workspace/capabilities', '/workspace/skills', '/workspace/square']) {
+    for (const path of ['/workspace/capabilities', '/workspace/apps', '/workspace/skills', '/workspace/square']) {
       f.host.present(f.owner, { ...presentation, bounds })
       await flush()
       const view = fake.views[0], wc = view.webContents
@@ -2459,6 +2463,25 @@ describe('enterprise Chat local web override', () => {
       expect(attached).toHaveBeenCalledWith({ requestHeaders: { Accept: 'application/json', Cookie: 'bs_credits_3007=test-cookie' } })
     } finally { f.host.dispose() }
   })
+})
+
+it('forwards validated Work draft prompts from the current module frame', async () => {
+  const f = fixture()
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const contents = fake.views[0].webContents
+    await contents.loadURL('https://enterprise.example/workspace/apps')
+    f.owner.webContents.send.mockClear()
+    const draft = (senderFrame: unknown, input: unknown) => contents.emit('ipc-message', { senderFrame }, 'enterprise-chat:open-work-draft', input)
+    draft({}, { path: '/workspace/apps', prompt: 'create skill' })
+    draft(contents.mainFrame, { path: '/workspace/knowledge', prompt: 'create skill' })
+    draft(contents.mainFrame, { path: '/workspace/apps', prompt: '   ' })
+    draft(contents.mainFrame, { path: '/workspace/apps', prompt: 'x'.repeat(20001) })
+    expect(f.owner.webContents.send).not.toHaveBeenCalled()
+    draft(contents.mainFrame, { path: '/workspace/apps', prompt: 'create skill' })
+    expect(f.owner.webContents.send).toHaveBeenCalledExactlyOnceWith('enterprise-chat:open-work-draft', 'create skill')
+  } finally { f.host.dispose() }
 })
 
 it('opens the host navigation only for the visible compact macOS module', async () => {

@@ -7,156 +7,281 @@
    for a focused field under 16px and leaves the page pannable afterwards. */
 
 .page {
-  --plugin-page-inset: clamp(24px, 4vw, 48px);
-  /* Every head row's top inset; the collapsed page bar narrows it. */
-  --plugin-page-top-inset: 28px;
   --bundle-progress-size: 14px;
   --bundle-toggle-gap: 8px;
   /* A card head's inset, icon size, and gap after the icon; a card's reason lines align under its title from these. */
-  --card-head-inset: 8px;
-  --card-icon-size: 48px;
-  --card-head-gap: 14px;
+  --card-head-inset: 16px;
+  --card-icon-size: 40px;
+  --card-head-gap: 12px;
 
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   box-sizing: border-box;
+  width: 100%;
   height: 100%;
-  /* Inline inset only: the 28px top inset belongs to the head row
-     (`.pageHead`, `.detailTop`, `.moreHead`). macOS window dragging is owned by a row's own box,
-     so an inset above that box leaves a top strip no drag region covers. */
-  padding: 0 var(--plugin-page-inset);
+  overflow: hidden;
+  padding: 0;
   color: var(--dsw-alias-label-primary);
 }
 
-@media (max-width: 767px) {
-  .page {
-    --plugin-page-inset: 20px;
+.contentBody {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 3vw, 32px);
+  overflow: hidden;
+}
+
+.banner {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 100%;
+  min-height: 230px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 45%, transparent);
+}
+
+.bannerArt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+  pointer-events: none;
+}
+
+.bannerDark {
+  display: none;
+}
+
+:global(.dark) .bannerLight,
+:global(html.dark) .bannerLight,
+:global(body[data-ds-dark-theme]) .bannerLight {
+  display: none;
+}
+
+:global(.dark) .bannerDark,
+:global(html.dark) .bannerDark,
+:global(body[data-ds-dark-theme]) .bannerDark {
+  display: block;
+}
+
+.bannerVeil {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  background: linear-gradient(90deg,
+    var(--dsh-workspace-main-surface, var(--dsw-alias-bg-layer-1)) 0%,
+    color-mix(in srgb, var(--dsh-workspace-main-surface, var(--dsw-alias-bg-layer-1)) 72%, transparent) 55%,
+    transparent 100%);
+  pointer-events: none;
+}
+
+.bannerFeather {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 64px;
+  background: linear-gradient(to top, var(--dsh-workspace-main-surface, var(--dsw-alias-bg-layer-1)), transparent);
+  pointer-events: none;
+}
+
+.bannerInner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 36px clamp(20px, 3vw, 32px);
+}
+
+.bannerKicker {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.bannerTitle {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--dsw-alias-label-primary);
+}
+
+.bannerIntro {
+  max-width: 460px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.bannerStats {
+  margin: 0;
+  padding-top: 2px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.bannerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.listControls {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.categoryRow {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.categoryChip {
+  cursor: pointer;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 70%, transparent);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 500;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.categoryChip:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 1px;
+}
+
+@media (hover: hover) {
+  .categoryChip:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
   }
 }
 
-.page > * {
+.categoryChip[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent);
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.listActions {
   flex: none;
-  width: 100%;
-  max-width: 960px;
-}
-
-.pageBody > .pageBar {
-  container: plugin-page-bar / inline-size;
-  align-self: flex-start;
-  position: relative;
   display: flex;
-  flex-direction: column;
-  width: calc(100% + 2 * var(--plugin-page-inset) + var(--plugin-page-scrollbar-width, 0px));
-  max-width: none;
-  margin-inline: calc(-1 * var(--plugin-page-inset));
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+.searchInput {
+  width: 240px;
+  max-width: 100%;
+  height: 36px;
   box-sizing: border-box;
-  padding-inline: var(--plugin-page-inset);
+  padding: 0 12px;
+  border-radius: 999px;
+  border-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
 }
 
-.pageBar > .pageHead {
-  align-self: center;
-  width: 100%;
-  max-width: 960px;
+.searchInput:focus-within {
+  border-color: var(--dsw-alias-state-business-primary);
 }
 
-/* Spans the page's full width, so its scrollbar sits at the page edge, and re-centres the column inside. */
-.page > .pageBody {
-  flex: 1;
-  min-height: 0;
-  width: calc(100% + 2 * var(--plugin-page-inset));
-  max-width: none;
-  margin-inline: calc(-1 * var(--plugin-page-inset));
+.tabLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tabCount {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.emptyState {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 32px;
+  justify-content: center;
+  gap: 12px;
   box-sizing: border-box;
-  padding: 0 var(--plugin-page-inset) 48px;
-  overflow-x: hidden;
-  overflow-y: auto;
-  position: relative;
-  scroll-padding-top: var(--plugin-header-scroll-padding, 0px);
+  padding: 48px 24px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 55%, transparent);
+  text-align: center;
 }
 
-/* The initial list inset scrolls away; the scroll viewport meets the fixed bar directly. */
-.page > :not(.pageBody) + .pageBody {
-  padding-top: 32px;
+.emptyStateIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
 }
 
-.pageBody > * {
-  flex: none;
-  width: 100%;
-  max-width: 960px;
+.emptyStateCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-/* Endpoint copies never enter the scroll layout or the accessibility tree. */
-.pageBody > .pageBar[data-measuring] {
-  position: absolute;
-  top: 0;
-  left: 0;
+.emptyStateTitle {
   margin: 0;
-  visibility: hidden;
-  pointer-events: none;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
 }
 
-.pageBody > .pageBar[data-natural] {
-  position: sticky;
-  top: 0;
-  height: var(--plugin-header-rest-height);
-  z-index: 2;
-  pointer-events: none;
-}
-
-/* The bar preserves scroll flow; the header owns only its painted native drag box.
-   Chromium collects that box without applying clip-path. */
-.pageBar[data-natural] .pageHead {
-  position: relative;
-  height: var(--plugin-header-paint-height);
-  padding-top: 0;
-  clip-path: inset(0);
-  pointer-events: auto;
-}
-
-.pageBar[data-natural] .pageHeading {
-  display: contents;
-}
-
-.pageBar[data-natural] [data-plugin-header-part] {
-  position: absolute;
-  left: var(--plugin-part-x);
-  top: var(--plugin-part-y);
-  width: var(--plugin-part-width);
+.emptyStateBody {
   margin: 0;
-  pointer-events: auto;
-}
-
-.pageBar[data-natural] .pageTabs {
-  z-index: 2;
-  pointer-events: none;
-}
-
-.pageBar[data-natural] .pageTabList {
-  pointer-events: auto;
-}
-
-.pageBar[data-natural]::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: var(--plugin-header-paint-height, var(--plugin-header-rest-height));
-  background: var(--dsw-alias-bg-base);
-  pointer-events: none;
-}
-
-.pageBar[data-natural][data-compact]::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  top: 0;
-  height: var(--plugin-header-compact-height);
-  box-sizing: border-box;
-  border-bottom: 0.5px solid var(--dsw-alias-border-l3);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
 }
 
 .pageHead {
@@ -168,7 +293,7 @@
   box-sizing: border-box;
   /* The page's former top inset: the row starts at the window's top edge, so the whole
      strip above the page content drags the window. */
-  padding-top: var(--plugin-page-top-inset);
+  padding-top: 28px;
 }
 
 .addGroup { height: 30px; }
@@ -179,13 +304,12 @@
    owns the window drag over its own box — clearance included — so this page's
    top strip drags without a frame band. */
 :global([data-platform='darwin']) .pageHead {
-  padding-top: calc(var(--plugin-page-top-inset) + var(--dsh-frame-top-clearance, 0px));
+  padding-top: var(--dsh-module-top, 12px);
 }
 
 .pageHeading {
   min-width: 0;
   max-width: 100%;
-  order: 1;
 }
 
 .pageTitle {
@@ -216,14 +340,11 @@
 .toolbar {
   height: 100%;
   display: flex;
-  flex: 0 1 auto;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px 16px;
-  min-width: 0;
+  gap: 16px;
   white-space: nowrap;
-  order: 2;
 }
 
 .addMenu {
@@ -439,31 +560,48 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
 }
 
-.cards {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+@media (max-width: 1100px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .card {
   min-width: 0;
-  /* The hover surface reaches 8px past the content on both sides while the
-     row's content stays aligned with the page header. */
-  margin: 0 -8px;
-  border-radius: var(--dsw-radius-xl);
-  /* The page itself scrolls on the base surface. Anything that scrolls inside
-     a card draws the l2 thumb (ui-theme styles/scrollbar.css rebinding contract). */
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 55%, transparent);
+  transition: background-color 160ms ease;
   --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
 }
 
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 20px 0;
+}
+
 .cardHead {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--card-head-gap);
-  padding: var(--card-head-inset);
+  padding: 0;
 }
 
 .cardIcon {
@@ -473,15 +611,76 @@
   justify-content: center;
   width: var(--card-icon-size);
   height: var(--card-icon-size);
-  /* The same hairline frame as the component rows below. */
   border: 0.5px solid var(--dsw-alias-border-l3);
-  border-radius: var(--dsw-radius-lg);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-secondary);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
+}
+
+.cardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
+  margin-top: auto;
+  padding: 14px 20px 20px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.cardStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.cardStatusDot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-caption);
+}
+
+.cardStatusDot[data-status='running'] {
+  background: var(--dsw-alias-state-success-primary);
+}
+
+.cardStatusDot[data-status='disabled'] {
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+.cardStatusDot[data-status='problem'],
+.cardStatusDot[data-status='not-running'] {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+.cardDetailLink {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  color: var(--dsw-alias-label-tertiary);
+  font-weight: 500;
+}
+
+@media (hover: hover) {
+  .cardLink:hover .cardDetailLink {
+    color: var(--dsw-alias-state-business-primary);
+  }
 }
 
 /* A card's reason lines start under its title. */
 .card > .reason {
-  padding: 0 var(--card-head-inset) var(--card-head-inset) calc(var(--card-head-inset) + var(--card-icon-size) + var(--card-head-gap));
+  padding: 0 20px;
 }
 
 .packageImage {
@@ -530,7 +729,7 @@
 
 @media (hover: hover) {
   .cardLink:hover {
-    background: var(--dsw-alias-interactive-bg-hover);
+    background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 88%, transparent);
   }
 }
 
@@ -553,7 +752,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: var(--dsw-radius-xl);
+  border-radius: 16px;
 }
 
 .cardOpen:focus-visible {
@@ -566,13 +765,31 @@
 }
 
 .cardDesc {
+  margin: 0;
   font-size: 13px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
+  -webkit-line-clamp: 2;
   overflow: hidden;
+}
+
+.cardMeta {
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.verifiedIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--dsw-alias-state-business-primary);
 }
 
 /* Match Session search's pulse without coupling the two feature packages. */
@@ -1113,7 +1330,7 @@ label.registryOption {
   width: 16px;
   height: 16px;
   margin: 2px 0 0;
-  accent-color: var(--dsw-alias-brand-primary);
+  accent-color: var(--dsw-alias-state-business-primary);
 }
 
 .registryTitle {
@@ -1481,7 +1698,11 @@ label.registryOption {
 
 .detail {
   display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
   flex-direction: column;
+  overflow-y: auto;
+  padding-bottom: 44px;
 }
 
 /* The head row every detail view shares: the crumb over the icon/actions row.
@@ -1493,9 +1714,9 @@ label.registryOption {
 .detailTop,
 .moreHead {
   display: flex;
-  /* The same top inset `.pageHead` carries, so the row starts at the window's
+  /* The same 28px top inset `.pageHead` carries, so the row starts at the window's
      top edge and the strip above the detail content drags the window. */
-  padding-top: var(--plugin-page-top-inset);
+  padding-top: 28px;
 }
 
 .detailTop {
@@ -1504,7 +1725,7 @@ label.registryOption {
 
 :global([data-platform='darwin']) .detailTop,
 :global([data-platform='darwin']) .moreHead {
-  padding-top: calc(var(--plugin-page-top-inset) + var(--dsh-frame-top-clearance, 0px));
+  padding-top: var(--dsh-module-top, 12px);
 }
 
 .crumb {
@@ -1807,126 +2028,34 @@ label.registryOption {
   display: none;
 }
 
-/* Installed and contributed tabs under the page header at rest; the scrolled bar
-   pulls them onto the actions' row. */
+/* Installed and contributed tabs beside the search and actions. */
 .pageTabs {
   display: flex;
-  order: 3;
-  flex: 1 1 100%;
-}
-
-/* Keep spacing inside the compact bar, above its divider rather than outside the scroll viewport. */
-.pageBar[data-compact]:not([data-natural]) {
-  --plugin-page-top-inset: 16px;
-
-  padding-bottom: 16px;
-}
-
-/* With the sidebar open, native window controls sit in the sidebar rather than above the page. */
-:global([data-platform='darwin']) .pageBar[data-compact]:not([data-natural]) .pageHead {
-  padding-top: var(--plugin-page-top-inset);
-}
-
-/* Collapsing the sidebar moves those controls above the page; the compact bar then clears them. */
-:global([data-platform='darwin']) :global([data-sidebar-collapsed]) .pageBar[data-compact]:not([data-natural]) .pageHead {
-  --plugin-page-top-inset: 8px;
-
-  padding-top: calc(var(--plugin-page-top-inset) + var(--dsh-frame-top-clearance, 0px));
-}
-
-/* The collapsed bar's divider spans the page like the scrolled list and its scrollbar. */
-.pageBar[data-compact]:not([data-natural])::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  border-bottom: 0.5px solid var(--dsw-alias-border-l3);
-  pointer-events: none;
-}
-
-.pageBar[data-compact]:not([data-natural]) .pageHead {
-  align-items: center;
-}
-
-.pageBar[data-compact]:not([data-natural]) .pageIntro {
-  display: none;
-}
-
-/* Visually hidden rather than removed, so the page keeps its only heading for assistive technology. */
-.pageBarWithTabs[data-compact]:not([data-natural]) .pageHeading {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-.pageBarWithTabs[data-compact]:not([data-natural]) .pageTabs {
-  order: 1;
-  flex: 0 0 auto;
+  flex: none;
+  min-width: 0;
 }
 
 .pageTabList {
-  width: fit-content;
-  min-width: 240px;
+  width: auto;
+  min-width: 260px;
 }
 
-@container plugin-page-bar (width < 600px) {
-  .pageBarWithTabs .pageHead {
-    align-items: center;
-  }
-
-  .pageBarWithTabs .pageHeading {
-    flex-basis: 100%;
-  }
-
-  .pageBarWithTabs .pageTabs {
-    order: 2;
-    flex: 0 0 auto;
-  }
-
-  .pageBarWithTabs .toolbar {
-    order: 3;
-  }
-
-  .toolbarLabel {
-    display: none;
-  }
-
-  .pageHead .addButton,
-  .pageHead .addPrimary {
-    width: 32px;
-    min-width: 32px;
-    padding-inline: 0;
-  }
-
-  /* The icon actions keep their width; a wrapped update note stays within the head. */
-  .toolbar {
-    flex-shrink: 0;
-    max-width: 100%;
-  }
-
-  .updatesNote {
-    order: 3;
-    flex-basis: 100%;
-    min-width: 0;
-    white-space: normal;
-  }
-}
-
-/* Keep the usual tab width until the icon actions and their gaps need its space. */
-@container plugin-page-bar (width < 372px) {
-  .pageTabList {
-    min-width: 0;
-  }
-}
-
-/* The Installed groups keep the page's row gap inside their tab panel. */
+/* The owned tabs keep the grid inside their tab panel. */
 .installedPanel {
   display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
   flex-direction: column;
-  gap: 32px;
+  gap: 18px;
+  overflow-y: auto;
+  padding-bottom: 44px;
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+}
+
+.listFooter {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .tabPanel {
@@ -2410,4 +2539,62 @@ button.versionSummary:focus-visible {
   margin: 0;
   align-self: safe start;
   justify-self: safe start;
+}
+
+
+/* Desktop plugin creation, market cards and right-hand detail drawer. */
+.cardStatusDot[data-status='not-installed'] { background: var(--dsw-alias-label-caption); }
+.createDialog { width: min(760px, 100%); max-height: 100%; }
+.createDialogBody { display: flex; flex-direction: column; gap: 14px; min-width: 0; max-height: min(56vh, 520px); overflow-y: auto; padding-right: 2px; }
+.createBlock { display: flex; flex-direction: column; gap: 8px; }
+.createField { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.createLabel { font-size: 12px; line-height: 18px; font-weight: 500; color: var(--dsw-alias-label-secondary); }
+.starterGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.starterButton { padding: 8px 10px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 70%, transparent); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; line-height: 18px; text-align: left; cursor: pointer; }
+.starterButton[data-selected='true'] { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 14%, transparent); color: var(--dsw-alias-state-business-primary); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-business-primary) 40%, transparent); }
+.createGridTwo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.createTextarea { box-sizing: border-box; width: 100%; min-height: 64px; resize: vertical; padding: 10px 12px; border: 0.5px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-3); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; line-height: 20px; }
+.permissionRow { display: flex; flex-wrap: wrap; gap: 8px; }
+.permissionChip { padding: 4px 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 75%, transparent); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer; }
+.permissionChip[data-selected='true'] { background: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-label-primary-foreground); }
+.promptPreview { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 65%, transparent); }
+.promptPreviewHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.promptPreviewTitle { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--dsw-alias-state-business-primary); }
+.promptPreviewHint { font-size: 12px; color: var(--dsw-alias-label-tertiary); }
+.promptPreviewText { margin: 0; max-height: 150px; overflow: auto; white-space: pre-wrap; font: inherit; font-size: 12px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
+.drawerBackdrop { position: fixed; inset: 0; z-index: 1250; display: flex; justify-content: flex-end; background: color-mix(in srgb, #000 32%, transparent); }
+.pluginDrawer { box-sizing: border-box; display: flex; flex-direction: column; width: min(520px, 94vw); height: 100%; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: -8px 0 32px color-mix(in srgb, #000 20%, transparent); }
+.drawerHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px 24px 14px; }
+.drawerHeaderCopy { min-width: 0; }
+.drawerTitle { margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; overflow-wrap: anywhere; }
+.drawerSubtitle { margin: 4px 0 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
+.drawerClose { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
+.drawerClose:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.drawerBody { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; gap: 20px; overflow-y: auto; padding: 8px 24px 24px; }
+.drawerHero { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border-radius: 16px; background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 55%, transparent); }
+.drawerIcon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 16px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent); }
+.drawerHeroCopy { display: flex; min-width: 0; flex-direction: column; gap: 8px; }
+.drawerChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.drawerDesc { margin: 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
+.drawerStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0 4px; }
+.drawerStats div { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.drawerStats span { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
+.drawerStats strong { overflow: hidden; font-size: 13px; line-height: 20px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.drawerSection { display: flex; flex-direction: column; gap: 8px; }
+.drawerSection h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+.drawerSection p { margin: 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
+.drawerSectionHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.drawerSectionHead span { font-size: 12px; color: var(--dsw-alias-label-tertiary); }
+.drawerRows { display: flex; flex-direction: column; gap: 8px; }
+.drawerRow { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 55%, transparent); }
+.drawerRow code { align-self: flex-start; padding: 1px 6px; border-radius: 6px; background: var(--dsw-alias-bg-layer-1); font-size: 12px; }
+.drawerNote { padding: 14px; border-radius: 14px; background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 55%, transparent); }
+.drawerNote ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-inline-start: 16px; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
+.drawerChangelog { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 45%, transparent); }
+.drawerChangelog strong { font-size: 12px; }
+.drawerFooter { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px; border-top: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); }
+.drawerFooterActions { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 700px) {
+  .starterGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .createGridTwo { grid-template-columns: minmax(0, 1fr); }
 }

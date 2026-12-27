@@ -2,7 +2,7 @@
    surfaces. Match their outer navigation and content edges to the routed shell. */
 body[data-dsh-workspace-native=code] .cwl-embedded .cwl-page {
   --cwl-nav-track: var(--cwl-nav-width);
-  background: var(--dsh-workspace-main-surface);
+  background: var(--dsh-workspace-sidebar-surface);
 }
 body[data-dsh-workspace-native=code] .cwl-embedded .cwl-columns {
   padding: 0;
@@ -53,7 +53,7 @@ body[data-dsh-workspace-native=image] .dig-page .dig-studio {
   background: var(--dsh-workspace-main-surface);
 }
 body[data-dsh-workspace-native=image] .dig-page {
-  background: var(--dsh-workspace-main-surface);
+  background: var(--dsh-workspace-sidebar-surface);
 }
 body[data-dsh-workspace-native=image] .dig-studio > .dig-center {
   border-radius: 0;
@@ -144,8 +144,7 @@ html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-left
 body[data-dsh-workspace-scene] [data-plugin-panel] > * {
   flex-shrink: 0;
 }
-body[data-dsh-workspace-scene] [data-plugin-panel] > header[data-window-drag],
-body[data-dsh-workspace-scene] [data-plugin-panel] > div:first-child {
+body[data-dsh-workspace-scene] [data-plugin-panel] > header[data-window-drag] {
   box-sizing: border-box;
   position: sticky;
   inset-block-start: 0;
@@ -311,4 +310,36 @@ html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-native]
 body[data-ds-dark-theme] [data-plugin-group="bundles"] [class*="cardIcon"]:has(> svg),
 body[data-ds-dark-theme] [data-plugin-row] [class*="rowIcon"]:has(> svg) {
   background-image: url('/dsh-desktop-logo-dark.png');
+}
+
+/* The plugin center content column keeps the quiet 1160px reading width even
+   after the desktop shell relaxes plugin panel children to the full pane. */
+html body[data-dsh-workspace-scene] [data-plugin-panel] > [data-plugin-content] {
+  max-inline-size: 1160px !important;
+}
+
+
+/* Plugin pages that own a secondary navigation column share the sidebar
+   canvas with the compact rail, with no seam or divider between them. */
+html body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace]:is(
+  [data-dsh-workspace-native=board],
+  [data-dsh-workspace-native=image],
+  [data-dsh-workspace-native=code]
+) .dshModes {
+  border-inline-start-color: transparent;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  background: var(--dsh-workspace-sidebar-surface);
+}
+html body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace]:is(
+  [data-dsh-workspace-native=board],
+  [data-dsh-workspace-native=image],
+  [data-dsh-workspace-native=code]
+) .dshModes :is(.sk-workspace-layout .sk-page, .dig-page .dig-studio, .cwl-embedded .cwl-conversation) {
+  border-start-start-radius: 16px;
+  border-end-start-radius: 16px;
+}
+body[data-dsh-workspace-native=code] .cwl-embedded .cwl-conversation,
+body[data-dsh-workspace-native=image] .dig-page .dig-studio {
+  overflow: clip;
 }

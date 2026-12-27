@@ -3,6 +3,7 @@ import type { ConversationSessionSlotProps } from '../contract/slots.ts'
 import { conversationPhase } from '../contract/snapshot.ts'
 import { resolveActiveView } from '../view-selection.ts'
 import { restoredViewRequest } from '../stores.ts'
+import { WorkContextDrawer } from './WorkContextDrawer.tsx'
 import css from './ConversationRoot.module.css'
 
 /**
@@ -12,8 +13,9 @@ import css from './ConversationRoot.module.css'
  * @returns the active view area, or null while the Session remains blank.
  */
 export function DefaultConversationViews({
-  view, useSession, useConversation, useConversationViews, inputActions, useStore, actions,
+  view, sessionId, t, useSession, useConversation, useConversationViews, inputActions, useStore, actions,
   renderSlot, bindDraftPersistence, openView, useInspectCall, useInspectRequest,
+  useProjection, useSessions, useWorkspaces,
 }: ConversationSessionSlotProps) {
   const tabs = useConversationViews(value => value)
   const inspectCall = useInspectCall(value => value)
@@ -31,17 +33,37 @@ export function DefaultConversationViews({
     // The Session input owns content before this persistence writer is attached.
   }, [inputActions])
 
-  if (session.blank && conversationPhase(session, conversation) === 'blank') return null
-  const viewId = view ?? active?.id
+  const workSurface = typeof document !== 'undefined' && document.body.dataset.dshWorkspaceScene === 'chat'
+  const requestedViewId = view ?? active?.id
+  const viewId = workSurface && requestedViewId === 'trajectory' ? 'chat' : requestedViewId
+  const drawer = (
+    <WorkContextDrawer
+      sessionId={sessionId}
+      t={t}
+      useProjection={useProjection}
+      useSessions={useSessions}
+      useWorkspaces={useWorkspaces}
+      renderSlot={renderSlot}
+      inspectCall={inspectCall}
+      inspectRequest={inspectRequest}
+      viewRequest={viewRequest}
+      openView={openView}
+      completeViewRequest={actions.completeViewRequest}
+    />
+  )
+  if (session.blank && conversationPhase(session, conversation) === 'blank') return drawer
   return (
-    <div className={css.viewArea} data-dsh-conversation-view={viewId}>
-      {viewId !== undefined && renderSlot('conversation.view', {
-        inspectCall,
-        inspectRequest,
-        viewRequest,
-        openView,
-        completeViewRequest: actions.completeViewRequest,
-      }, { only: viewId })}
-    </div>
+    <>
+      <div className={css.viewArea} data-dsh-conversation-view={viewId}>
+        {viewId !== undefined && renderSlot('conversation.view', {
+          inspectCall,
+          inspectRequest,
+          viewRequest,
+          openView,
+          completeViewRequest: actions.completeViewRequest,
+        }, { only: viewId })}
+      </div>
+      {drawer}
+    </>
   )
 }

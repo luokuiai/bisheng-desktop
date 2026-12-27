@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { app, session, shell, WebContentsView, type BrowserWindow, type Session, type WebContents } from 'electron'
-import { parseEnterpriseNavigation, parseChatPage, parseChatId, parseChatName, parseChatPresentation, parseRunningConversations, type EnterpriseChatFrame, type EnterpriseChatHistory, type EnterpriseChatLandingGeometry, type EnterpriseChatPresentation, type EnterpriseChatViewState } from './shared/enterprise-chat-view'
+import { enterpriseModulePath, parseEnterpriseNavigation, parseChatPage, parseChatId, parseChatName, parseChatPresentation, parseRunningConversations, type EnterpriseChatFrame, type EnterpriseChatHistory, type EnterpriseChatLandingGeometry, type EnterpriseChatPresentation, type EnterpriseChatViewState } from './shared/enterprise-chat-view'
 import type { EnterpriseDesktopRuntime } from './enterprise-desktop'
 import { MODULE_ROUTE_PATTERN, MODULE_THEME_CSS, moduleThemeScript } from './chat-module-theme'
 import { chatDialogViewportScript, guardChatDialogViewportScript } from './chat-dialog-viewport'
@@ -121,7 +121,7 @@ function resolvePreloadPath(): string {
   return candidates[0]!
 }
 
-const CATALOG_DETAIL_ROUTE = /^\/workspace\/(?:capabilities|skills|square)(?:\/|$)/u
+const CATALOG_DETAIL_ROUTE = /^\/workspace\/(?:capabilities|apps|skills|square)(?:\/|$)/u
 
 /** A document load that never settles (platform stalls mid-deploy) must not pin the exchange forever. */
 async function loadWithin<T>(operation: Promise<T>, ms: number): Promise<T> {
@@ -220,7 +220,7 @@ export class EnterpriseChatView {
     this.hostedApp = new HostedAppView(() => {
       const account = this.enterprise.snapshot()
       if (account.connected && this.webCredential?.connectionKey === account.connectionKey) return this.webCredential
-    }, () => { this.layout(); this.notify() }, note, () => this.presentation && { theme: this.presentation.theme, palette: this.presentation.palette })
+    }, () => { this.layout(); this.notify() }, note, () => this.presentation && { theme: this.presentation.theme, palette: this.presentation.palette, accent: this.presentation.accent })
     this.unsubscribe = enterprise.subscribe((state) => {
       const nextProfile = state.user
       const profileChanged = profile?.username !== nextProfile?.username ||
@@ -716,18 +716,36 @@ export class EnterpriseChatView {
     await this.navigate(route, id === 'new')
   }
 
-  /** Only current, account-published module identities can be opened by the host. */
+  /** Known web module pages open even before the navigation report names them. */
   async openPage(input: unknown): Promise<void> {
     const id = parseChatId(input)
-    const entry = this.navigation?.entries.find(item => item.id === id)
-    if (!entry || !this.enterprise.snapshot().connected) throw new Error('Enterprise page unavailable.')
+    const path = enterpriseModulePath(id, this.navigation)
+    if (path === undefined || !this.enterprise.snapshot().connected) throw new Error('Enterprise page unavailable.')
     const epoch = this.generation
     if (this.state.phase !== 'ready' || !this.view || !this.origin) await this.connect()
     if (epoch !== this.generation || !this.view || !this.origin) throw new Error('Enterprise page unavailable.')
     this.closeHostedApp(false)
     // Module pages must replace the remote document. Their SPA/event navigation can
     // race an earlier module transition and leave the old screen under the new URL.
-    await this.navigate(`/workspace${entry.path}`, false, false)
+    await this.navigate(`/workspace${path}`, false, false)
+  }
+
+  /** Open a fresh Chat draft and place a prompt in its composer. */
+  async openChatDraft(input: unknown): Promise<void> {
+    const prompt = typeof input === 'string' ? input.trim() : ''
+    if (!prompt || prompt.length > 20000) throw new Error('Invalid chat draft prompt.')
+    const epoch = this.generation
+    if (this.state.phase !== 'ready' || !this.view || !this.origin) await this.connect()
+    if (epoch !== this.generation || !this.view || !this.origin) throw new Error('Chat unavailable.')
+    if ('closeHostedApp' in this && typeof (this as { closeHostedApp?: (restoreFocus?: boolean) => void }).closeHostedApp === 'function') {
+      (this as { closeHostedApp: (restoreFocus?: boolean) => void }).closeHostedApp(false)
+    }
+    await this.open('new')
+    if (epoch !== this.generation || !this.view || !this.origin || this.view.webContents.isDestroyed()) throw new Error('Chat unavailable.')
+    // Let the web router commit the fresh draft and run its input reset effect.
+    await new Promise(resolve => setTimeout(resolve, 120))
+    if (epoch !== this.generation || !this.view || !this.origin || this.view.webContents.isDestroyed()) throw new Error('Chat unavailable.')
+    this.view.webContents.send('enterprise-chat:chat-draft', prompt)
   }
 
   /** Keep the identity-owned Chat document and its draft mounted while Settings is open. */
@@ -987,12 +1005,13 @@ export class EnterpriseChatView {
 
   private playWorkspaceArrival(pathname: string): void {
     const view = this.view
-    const module = this.navigation?.entries.find(entry => entry.id === this.presentation?.workspaceModule)
+    const module = this.presentation?.workspaceModule
+    const modulePath = module === undefined ? undefined : enterpriseModulePath(module, this.navigation)
     const contents = view && liveWebContents(view)
-    if (!view || !contents || !module || this.workspaceArrival) return
+    if (!view || !contents || !modulePath || this.workspaceArrival) return
     const current = new URL(contents.getURL())
     if (current.origin !== this.origin) return
-    const destination = `/workspace${module.path}`.replace(/\/$/u, '')
+    const destination = `/workspace${modulePath}`.replace(/\/$/u, '')
     if (pathname !== destination && !pathname.startsWith(`${destination}/`)) return
     const arrival = Symbol()
     this.workspaceArrival = arrival
@@ -1024,7 +1043,7 @@ export class EnterpriseChatView {
     const palette = this.presentation?.palette
     const pathname = this.pageURL(this.view.webContents.getURL() || 'about:blank').pathname
     const surface = this.workspaceChatSurface(pathname)
-    const script = moduleThemeScript(theme, palette, surface, process.platform, this.base ? new URL(this.base).pathname : '/')
+    const script = moduleThemeScript(theme, palette, surface, process.platform, this.base ? new URL(this.base).pathname : '/', this.presentation?.accent)
     if (script === this.deliveredThemeScript) return
     this.deliveredThemeScript = script
     const epoch = this.generation
@@ -1160,6 +1179,12 @@ export class EnterpriseChatView {
             report.path === '/workspace/c/new' && typeof creation?.conversationId === 'string' &&
             url.pathname === `/workspace/c/${creation.conversationId}`
           if (report.path !== url.pathname && !promotedCreation) return
+          if (channel === 'enterprise-chat:open-work-draft') {
+            const prompt = report.prompt
+            if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 20000) return
+            this.owner?.webContents.send('enterprise-chat:open-work-draft', prompt)
+            return
+          }
           if (channel === 'enterprise-chat:expand-workspace-navigation') {
             const owner = this.owner
             const contents = owner && !owner.isDestroyed() ? owner.webContents : undefined

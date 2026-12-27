@@ -164,11 +164,15 @@ function isDefault(selection: AccentSelection | null): selection is null | { kin
   return !selection || (selection.kind === "preset" && selection.hue === DEFAULT_ACCENT_HUE);
 }
 
+const ACCENT_VARIABLE_PREFIXES = ["--color-accent-", "--dsh-accent-"] as const;
+
 export function applyAccent(selection: AccentSelection | null, source?: AccentChangeSource) {
   const root = document.documentElement;
   if (isDefault(selection)) {
     cachedSelection = null;
-    for (const s of ACCENT_SHADES) root.style.removeProperty(`--color-accent-${s}`);
+    for (const prefix of ACCENT_VARIABLE_PREFIXES) {
+      for (const s of ACCENT_SHADES) root.style.removeProperty(`${prefix}${s}`);
+    }
     root.removeAttribute("data-accent");
     try {
       localStorage.removeItem(ACCENT_STORAGE_KEY);
@@ -179,7 +183,9 @@ export function applyAccent(selection: AccentSelection | null, source?: AccentCh
   const ramp = rampFor(selection);
   if (!ramp) return;
   cachedSelection = selection;
-  for (const s of ACCENT_SHADES) root.style.setProperty(`--color-accent-${s}`, ramp[s]);
+  for (const prefix of ACCENT_VARIABLE_PREFIXES) {
+    for (const s of ACCENT_SHADES) root.style.setProperty(`${prefix}${s}`, ramp[s]);
+  }
   root.setAttribute("data-accent", "");
   try {
     localStorage.setItem(ACCENT_STORAGE_KEY, JSON.stringify({ selection, ramp }));
@@ -214,7 +220,7 @@ export function accentCssSnippet(selection: AccentSelection): string | null {
   if (!ramp) return null;
   const label = selection.kind === "preset" ? selection.hue : selection.hex;
   const lines = ACCENT_SHADES.map(
-    (s) => `  ${`--color-accent-${s}:`.padEnd(20)} ${ramp[s]};`,
+    (s) => `  ${`--dsh-accent-${s}:`.padEnd(20)} ${ramp[s]};`,
   ).join("\n");
   return [
     `/* BoardUI accent — ${label}.`,

@@ -400,6 +400,7 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
 
   const registerConversationSession = () => slots.register({
     name: 'conversation.session',
+    locale: NS,
     children: {
       'conversation.view': { kind: 'list', scope: 'session' },
     },

@@ -40,9 +40,10 @@ function bootThemeBodyScript(
   }).join('')
   const normalizedAccent = normalizeAccent(accent)
   const ramp = accentRampFor(normalizedAccent)
-  const accentVariables = ACCENT_SHADES.map(shade =>
+  const accentVariables = ACCENT_SHADES.flatMap(shade => [
     `\n  document.documentElement.style.setProperty(${JSON.stringify(`--color-accent-${shade}`)}, ${JSON.stringify(ramp[shade])})`,
-  ).join('')
+    `\n  document.documentElement.style.setProperty(${JSON.stringify(`--dsh-accent-${shade}`)}, ${JSON.stringify(ramp[shade])})`,
+  ]).join('')
   return `(() => {
   const preference = ${JSON.stringify(preference)}
   const accent = ${JSON.stringify(normalizedAccent)}

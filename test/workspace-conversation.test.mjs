@@ -109,6 +109,39 @@ it('reserves the extension track for the active dock session and restores the sa
   }
 })
 
+it('keeps the Work right sidebar inside the card row so its top controls stay visible', async () => {
+  const style = document.head.appendChild(document.createElement('style'))
+  const frame = document.body.appendChild(document.createElement('div'))
+  try {
+    style.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
+    document.documentElement.dataset.platform = 'darwin'
+    document.body.dataset.dshWorkspaceScene = 'chat'
+    frame.innerHTML = `
+      <div class="dshModes">
+        <section id="dsh-panel-work">
+          <div class="pI_x6G_centerCol"></div>
+          <div class="pI_x6G_handle" data-side="rightbar"></div>
+          <aside data-rightbar-col>
+            <div data-sidebar-right-session="draft">
+              <div data-sidebar-right-session="draft" data-sidebar-right-panel="push" data-sidebar-right-open>
+                <button data-sidebar-right-toggle>Collapse</button>
+              </div>
+            </div>
+          </aside>
+        </section>
+      </div>`
+    const right = frame.querySelector('[data-rightbar-col]')
+    const handle = frame.querySelector('[data-side=rightbar]')
+    expect(getComputedStyle(right).marginBlockStart).toBe('0px')
+    expect(getComputedStyle(handle).top).toBe('0px')
+  } finally {
+    frame.remove()
+    style.remove()
+    delete document.documentElement.dataset.platform
+    delete document.body.dataset.dshWorkspaceScene
+  }
+})
+
 it('centers the mode switch on the active conversation card independently of either sidebar', async () => {
   const sheet = document.head.appendChild(document.createElement('style'))
   const frame = document.body.appendChild(document.createElement('div'))
@@ -164,7 +197,7 @@ it('centers the mode switch on the active conversation card independently of eit
   }
 })
 
-it('centers the Work header at message width and removes the inset before the title and tabs', async () => {
+it('aligns the Work header across the conversation with the title on the left', async () => {
   const style = document.head.appendChild(document.createElement('style'))
   const frame = document.body.appendChild(document.createElement('div'))
   try {
@@ -178,11 +211,11 @@ it('centers the Work header at message width and removes the inset before the ti
       <section id="dsh-panel-chat"><header class="wSkVaW_header"></header></section>`
     const work = getComputedStyle(frame.querySelector('#dsh-panel-work header'))
     const chat = getComputedStyle(frame.querySelector('#dsh-panel-chat header'))
-    expect(work.maxInlineSize).toBe('clamp(680px, calc(100% * .64), 880px)')
-    expect(work.marginInline).toBe('auto')
-    expect(work.paddingInline).toBe('0px')
+    expect(work.maxInlineSize).toBe('none')
+    expect(work.marginInline).toBe('0px')
+    expect(work.paddingInline).toBe('20px 28px')
     expect(getComputedStyle(frame.querySelector('#dsh-panel-work .wSkVaW_crumbs')).marginInlineStart).toBe('-8px')
-    expect(getComputedStyle(frame.querySelector('#dsh-panel-work .wSkVaW_tabs')).paddingLeft).toBe('0px')
+    expect(getComputedStyle(frame.querySelector('#dsh-panel-work .wSkVaW_tabs')).display).toBe('none')
     expect(getComputedStyle(frame.querySelector('#dsh-panel-chat .wSkVaW_header')).paddingLeft).not.toBe('0px')
     expect(chat.paddingInline).toBe('')
   } finally {
@@ -259,7 +292,7 @@ it('insets question headings and their controls without changing the aligned Wor
       expect(getComputedStyle(button.firstElementChild).width).toBe('16px')
     }
     expect(getComputedStyle(frame.querySelector('[aria-label="关闭"]')).borderRadius).toBe('50%')
-    expect(getComputedStyle(frame.querySelector('.wSkVaW_header')).paddingInline).toBe('0px')
+    expect(getComputedStyle(frame.querySelector('.wSkVaW_header')).paddingInline).toBe('20px 28px')
   } finally {
     frame.remove()
     style.remove()
@@ -361,11 +394,11 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
-it('hides the Work composer on the rendered trajectory view and restores the same draft on return', async () => {
+it('keeps Work on the conversation view while the drawer renders trajectory and restores the same draft', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const source = await readFile('node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js', 'utf8')
   const Views = runInNewContext(`${shippedFixture(source).declarations('DefaultConversationViews')}\nDefaultConversationViews`, {
-    react: React, react_jsx_runtime: jsx
+    react: React, react_jsx_runtime: jsx, react_dom: { createPortal }, window, document, HTMLElement, Element, Event, CustomEvent, KeyboardEvent
   })
   const style = document.createElement('style')
   style.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
@@ -376,6 +409,13 @@ it('hides the Work composer on the rendered trajectory view and restores the sam
   root = createRoot(host)
   const tabs = [{ id: 'chat' }, { id: 'trajectory' }]
   const props = {
+    sessionId: 'session-1',
+    t: (key, params = {}) => key === 'context.aria' ? `上下文已用 ${params.percent}` : key,
+    useProjection: key => key === 'contextPressure'
+      ? { projectedTokens: 34000, contextWindow: 1000000 }
+      : key === 'contextBreakdown' ? { systemTokens: 1800, toolsTokens: 20900, messageTokens: 3900 } : undefined,
+    useSessions: select => select({ byId: { 'session-1': { cwd: '/Users/tester/project' } } }),
+    useWorkspaces: select => select({ items: [] }),
     useConversationViews: select => select(tabs),
     useInspectCall: select => select(undefined),
     useInspectRequest: select => select(undefined),
@@ -401,17 +441,31 @@ it('hides the Work composer on the rendered trajectory view and restores the sam
     expect(getComputedStyle(composer).display).not.toBe('none')
 
     await render('trajectory')
-    expect(host.querySelector('[data-slot="conversation.session"]').textContent).toBe('trajectory')
-    expect(getComputedStyle(composer).display).toBe('none')
-    delete document.body.dataset.dshWorkspaceScene
+    expect(host.querySelector('[data-dsh-conversation-view]').textContent).toBe('chat')
     expect(getComputedStyle(composer).display).not.toBe('none')
-    document.body.dataset.dshWorkspaceScene = 'chat'
+    expect(document.querySelector('[data-dsh-work-context-drawer-dialog]')).toBeNull()
+
+    await act(async () => {
+      document.body.setAttribute('data-dsh-work-context-drawer', '')
+      window.dispatchEvent(new CustomEvent('dsh-work-context-drawer-change', { detail: { open: true } }))
+    })
+    const dialog = document.querySelector('[data-dsh-work-context-drawer-dialog]')
+    expect(dialog).not.toBeNull()
+    expect(dialog.textContent).toContain('trajectory')
+    expect(dialog.textContent).toContain('上下文已用 3%')
+    expect(dialog.textContent).toContain('project')
+    expect(getComputedStyle(composer).display).not.toBe('none')
+
+    await act(async () => dialog.querySelector('button').click())
+    expect(document.querySelector('[data-dsh-work-context-drawer-dialog]')).toBeNull()
+    expect(document.body.hasAttribute('data-dsh-work-context-drawer')).toBe(false)
 
     await render('chat')
     expect(getComputedStyle(composer).display).not.toBe('none')
     expect(host.querySelector('textarea')).toBe(editor)
     expect(editor.value).toBe('Unsaved draft')
   } finally {
+    document.body.removeAttribute('data-dsh-work-context-drawer')
     style.remove()
     delete document.body.dataset.dshWorkspaceScene
   }

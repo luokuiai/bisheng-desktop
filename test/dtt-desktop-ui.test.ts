@@ -209,6 +209,8 @@ describe('TanTan-AI (dtt-desktop-ui) client slot occupants', () => {
       'sidebar.quickSwitcher',
       'conversation.chat.turnTail',
       'conversation.input.activity',
+      'conversation.input.dock',
+      'conversation.input.right',
       'conversation.input.model',
       'sidebar.workspaces.title',
       'desktop.mode.content',
@@ -222,8 +224,7 @@ describe('TanTan-AI (dtt-desktop-ui) client slot occupants', () => {
       'conversation.chat.assistant-actions',
       'conversation.hero.brand.title',
       'sidebar.workspaces.session.menu.item',
-      'sidebar.workspaces.session.menu.item',
-      'conversation.session.header.corner'
+      'sidebar.workspaces.session.menu.item'
     ])
 
     // Non-duplicate upstream-owned slots stay in dsh-desktop-client-ui; desktop-unread-session
@@ -244,9 +245,8 @@ describe('TanTan-AI (dtt-desktop-ui) client slot occupants', () => {
     expect(priorityOf('conversation.hero.brand.title')).toBe(-100)
     expect(priorityOf('sidebar.workspaces.session.menu.item', 'desktop-delete-session')).toBe(-100)
     expect(priorityOf('sidebar.workspaces.session.menu.item', 'desktop-unread-session')).toBe(-100)
-    expect(priorityOf('conversation.session.header.corner')).toBe(-100)
     expect(registrations.find(({ config }) => config.id === 'desktop-unread-session')!.component({})).toBeNull()
-    expect(registrations.find(({ config }) => config.name === 'conversation.session.header.corner')!.component({})).toBeNull()
+    expect(registrations.find(({ config }) => config.name === 'conversation.session.header.corner')).toBeUndefined()
     expect(priorityOf('sidebar.quickSwitcher')).toBe(10)
     expect(priorityOf('conversation.input.model')).toBe(-10)
     expect(priorityOf('conversation.input.activity')).toBe(-10)
@@ -282,22 +282,23 @@ describe('TanTan-AI (dtt-desktop-ui) client slot occupants', () => {
     expect(moduleLayoutStyle?.textContent).toContain('[data-dsh-preset-search]')
     expect(moduleLayoutStyle?.textContent).toContain('--dsh-module-title: 1.25rem;')
     expect(moduleLayoutStyle?.textContent).toContain('--dsh-module-gutter: 28px;')
-    expect(moduleLayoutStyle?.textContent).toContain('--plugin-page-top-inset: calc((var(--dsh-workspace-bar, 50px) - 32px) / 2);')
+    expect(moduleLayoutStyle?.textContent).toContain('--dsh-module-title: 0.875rem;')
+    expect(moduleLayoutStyle?.textContent).toContain('padding-inline: var(--dsh-module-gutter);')
     expect(moduleLayoutStyle?.textContent).toContain('padding-block-start: 9px;')
     expect(moduleLayoutStyle?.textContent).toContain('h1.sk-title-v3')
-    expect(moduleLayoutStyle?.textContent).toContain('.X_2TxG_pageTitle')
-    expect(moduleLayoutStyle?.textContent).toContain('@media (max-width: 1127px)')
-    expect(moduleLayoutStyle?.textContent).toContain('line-height: 32px !important;')
+    expect(moduleLayoutStyle?.textContent).toContain('h1[class*="_pageTitle"]')
+    expect(moduleLayoutStyle?.textContent).toContain('position: sticky;')
+    expect(moduleLayoutStyle?.textContent).toContain('inset-block-start: 0;')
     expect(moduleLayoutStyle?.textContent).toContain('min-block-size: var(--dsh-workspace-bar);')
     expect(moduleLayoutStyle?.textContent).toContain('padding-block: 0 !important;')
-    expect(moduleLayoutStyle?.textContent).toContain('.X_2TxG_detail > [data-plugin-detail-top]')
     expect(moduleLayoutStyle?.textContent).toContain('line-height: 28px !important;')
+    expect(moduleLayoutStyle?.textContent).toContain('line-height: 1.428571;')
     expect(moduleLayoutStyle?.textContent).not.toContain('max-width: 960px;')
     expect(moduleLayoutStyle?.textContent).not.toContain('[data-testid="task-manager-page"] .t-XoWW_pageContent')
-    const resetIndex = moduleLayoutStyle?.textContent?.indexOf('body[data-dsh-desktop-ui="dsh"] [data-plugin-panel] > header[data-window-drag]') ?? -1
-    const workContentIndex = moduleLayoutStyle?.textContent?.indexOf('body[data-dsh-desktop-ui="dsh"] .dshWorkContent') ?? -1
-    expect(resetIndex).toBeGreaterThan(-1)
-    expect(workContentIndex).toBeGreaterThan(resetIndex)
+    const panelSectionIndex = moduleLayoutStyle?.textContent?.indexOf('body[data-dsh-desktop-ui="dsh"] .dshWorkContent [data-plugin-panel]') ?? -1
+    const workContentIndex = moduleLayoutStyle?.textContent?.indexOf('body[data-dsh-desktop-ui="dsh"] .dshWorkContent :is(') ?? -1
+    expect(panelSectionIndex).toBeGreaterThan(-1)
+    expect(workContentIndex).toBeGreaterThan(panelSectionIndex)
 
     const primaryNavigation = registrations.find(({ config }) => config.name === 'sidebar.primaryNavigation')!.component
     for (const wide of [true, false]) {

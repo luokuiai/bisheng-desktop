@@ -734,3 +734,259 @@
   visibility: hidden;
 }
 .heroWorkspaceRow [data-slot='conversation.hero.agentPreset'] > span { width: max-content !important; min-width: 0 !important; max-width: 240px; flex: none; }
+
+/* Unified Work session drawer: context occupancy, environment card, and the
+   trajectory view, opened from the docked context chip above the composer. */
+.contextDrawerScrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1190;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
+}
+
+.contextDrawer {
+  position: fixed;
+  top: calc(var(--dsh-workspace-bar, 38px) + 8px);
+  right: 8px;
+  bottom: 8px;
+  z-index: 1191;
+  display: flex;
+  flex-direction: column;
+  width: min(860px, calc(100vw - var(--dsh-workspace-nav-width, 88px) - 48px));
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 70%, transparent);
+  border-radius: 16px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: -12px 0 36px color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent);
+  font-family: var(--font-inter), 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', ui-sans-serif, system-ui, sans-serif;
+  animation: context-drawer-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes context-drawer-in {
+  from { opacity: 0; transform: translateX(18px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contextDrawer { animation: none; }
+}
+
+.contextDrawerHeader {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px 0 16px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.contextDrawerTitle {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.contextDrawerClose {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+.contextDrawerClose:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.contextDrawerClose:focus-visible,
+.contextEnvironmentRow:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+
+.contextSummary {
+  flex: none;
+  padding: 12px 16px 10px;
+}
+
+.contextSummaryHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.contextSummaryHead strong {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+}
+
+.contextFigures {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.contextBar {
+  display: flex;
+  gap: 1px;
+  height: 4px;
+  margin: 8px 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.contextSegment {
+  flex: none;
+  min-width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--dsw-alias-label-tertiary);
+}
+
+.contextSystem { background: var(--dsw-alias-chart-system); }
+.contextTools { background: var(--dsw-alias-chart-tools); }
+.contextMessages { background: var(--dsw-alias-chart-messages); }
+
+.contextRows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.contextRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.contextRow dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.contextRow dd {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.contextSwatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--dsw-alias-label-tertiary);
+}
+
+.contextEnvironment {
+  flex: none;
+  margin: 0 16px 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 72%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 2%, transparent);
+}
+
+.contextEnvironmentTitle {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.contextEnvironmentRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.contextEnvironmentRow svg {
+  flex: none;
+  color: var(--dsw-alias-label-primary);
+}
+
+.contextEnvironmentName {
+  flex: none;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.contextEnvironmentPath {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.contextEnvironmentPath::before {
+  content: '·' / '';
+  padding-right: 6px;
+}
+
+.contextTrajectory {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+  --dsh-trajectory-bottom-clearance: 16px;
+}
+
+.contextTrajectory > :global([data-slot='conversation.view']) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.contextTrajectory > :global([data-slot='conversation.view']) > * {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.contextTrajectory :global([data-plugin='@deepseek-ai/dsh-client-ui-trajectory']) {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}

@@ -86,6 +86,20 @@ html[data-platform=darwin] body[data-dsh-workspace-scene=chat] .dshModeDragHole 
   pointer-events: none;
   -webkit-app-region: no-drag;
 }
+/* The Work header's right-side expand button and an open right panel's
+   split/fullscreen/collapse controls share the caption row. Carve their
+   trailing area out of the toolbar drag region so real mouse presses reach
+   them instead of starting a window drag. */
+html[data-platform=darwin] body[data-dsh-workspace-scene=chat] .dshHeaderDragHole {
+  display: block;
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: calc(148px * var(--dsh-caption-scale, 1));
+  height: var(--dsh-workspace-bar);
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+}
 /* Windows keeps the switch in the conversation card; the native chat view is
    already presented below it (client.js uses the picker's bottom edge). */
 .dshModes:has(> .dshWorkspaceModePicker) #dsh-panel-work > .pI_x6G_centerCol {
@@ -140,11 +154,14 @@ body[data-dsh-workspace-scene=chat] .pI_x6G_frame[data-rightbar-fullscreen] #dsh
 body[data-dsh-workspace-scene=chat] .pI_x6G_frame[data-rightbar-fullscreen] #dsh-panel-work [data-sidebar-right-panel=fullscreen][data-sidebar-right-open] {
   background: var(--dsw-alias-bg-base);
 }
+/* Keep the right sidebar inside the card row below the caption. Pulling it up
+   under the workspace bar clipped its top strip, including the collapse and
+   fullscreen controls. */
 html:not([data-windows-titlebar]:not([data-fullscreen])) body[data-dsh-workspace-scene=chat] #dsh-panel-work > [data-rightbar-col] {
-  margin-block-start: calc(-1 * var(--dsh-workspace-bar));
+  margin-block-start: 0;
 }
 html:not([data-windows-titlebar]:not([data-fullscreen])) body[data-dsh-workspace-scene=chat] #dsh-panel-work > .pI_x6G_handle[data-side=rightbar] {
-  top: calc(-1 * var(--dsh-workspace-bar));
+  top: 0;
 }
 body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-conversation-header-corner] {
   margin-inline-end: 0;
@@ -361,12 +378,12 @@ body[data-dsh-workspace-scene=chat] .uV2eYG_promptRow {
 body[data-dsh-workspace-scene=chat] .dshWorkComposerLoader {
   --dsw-corner-shape: round;
   position: absolute;
-  position-anchor: --dsh-work-prompt;
-  inset: auto;
-  top: anchor(top);
-  left: anchor(left);
-  width: anchor-size(width);
-  height: anchor-size(height);
+  /* The positioned composer card is the containing block; cover its border
+     box so the light orbit wraps the whole dialog, not only the prompt row. */
+  inset: -1px;
+  width: auto;
+  height: auto;
+  z-index: 2;
   pointer-events: none;
 }
 body[data-dsh-workspace-scene=chat] .uV2eYG_promptRow[data-dsh-multiline] {
@@ -633,17 +650,15 @@ body[data-dsh-workspace-scene=chat] .wSkVaW_root .Sixlwa_bubble { border: none; 
   cursor: pointer; height: 28px; width: 28px;
 }
 .dshWorkSpeak:hover,.dshWorkSpeak[aria-pressed=true] { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
-/* The work conversation header keeps the message column's width instead of
-   stretching to the panel edges: the title row and its controls sit above the
-   conversation, so both edges should line up with the replies below. */
+/* The Work header owns the full conversation width: its title sits on the
+   left and the collapse / expand controls on the right, while the mode switch
+   stays centered above the active card. */
 body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_header {
   box-sizing: border-box;
   inline-size: 100%;
-  max-inline-size: clamp(680px, calc(100% * .64), 880px);
-  margin-inline: auto;
-  /* The old full-width bar relied on this inset; at column width it showed up
-     as dead space before the title, so the title now starts on the edge. */
-  padding-inline: 0;
+  max-inline-size: none;
+  margin-inline: 0;
+  padding-inline: 20px 28px;
 }
 /* Match the transcript column's left edge: the current title and the tab row
    both carried an 8px inset that put them beside, not on, the message border. */
@@ -652,6 +667,9 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_crumbs {
 }
 body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_tabs {
   padding-left: 0;
+  /* The Work drawer holds trajectory and environment, so the view tab strip
+     is no longer part of the conversation chrome. */
+  display: none !important;
 }
 /* The trajectory view is full-bleed upstream, while the Work header and tabs
    above it stay in a centered column. Keep the toolbar and table in that same
@@ -663,3 +681,442 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-work
   max-inline-size: clamp(680px, calc(100% * .64), 880px);
   margin-inline: auto;
 }
+
+/* LUOKUI Work landing: reference greeting, neutral quick prompts, borderless
+   office tabs and a composer card with a docked branch/context tab. */
+body[data-dsh-workspace-scene=chat] .dshWorkWelcome {
+  gap: 6px;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkWelcome strong {
+  font-size: 28px;
+  line-height: 36px;
+  letter-spacing: -.02em;
+  font-weight: 600;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkWelcomeArt {
+  bottom: calc(100% + clamp(16px, 3cqh, 30px));
+}
+body[data-dsh-workspace-scene=chat] .dshWorkIntro {
+  font-size: 14px;
+  line-height: 20px;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkPrompts {
+  gap: 8px;
+  margin-top: 12px;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkPrompts button {
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
+  box-shadow: none;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+body[data-dsh-workspace-scene=chat] .dshWorkPrompts button:hover {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
+  color: var(--dsw-alias-label-primary);
+}
+body[data-dsh-workspace-scene=chat] .dshWorkContent .pXSMma_previewBadge {
+  display: none;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-hero-controls] {
+  align-items: center;
+  padding: 0 12px 2px;
+  gap: 8px;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-hero-controls] [data-slot="conversation.hero.agentPreset"] {
+  display: none !important;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-hero-controls] .pXSMma_workspace {
+  box-sizing: border-box;
+  min-height: 36px;
+  height: 36px;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-hero-controls] .pXSMma_workspace:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-hero-controls] :is(button[data-desktop-ppt], button[data-office-mode]) {
+  min-height: 32px;
+  height: 32px;
+  gap: 6px;
+  padding: 0 8px;
+  border: 0 !important;
+  border-radius: 8px;
+  background: transparent !important;
+  color: var(--dsw-alias-label-secondary) !important;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  box-shadow: none !important;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-hero-controls] :is(button[data-desktop-ppt], button[data-office-mode]):hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover) !important;
+  color: var(--dsw-alias-label-primary) !important;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-hero-controls] :is(button[data-desktop-ppt], button[data-office-mode]) svg {
+  width: 16px;
+  height: 16px;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkContent .wSkVaW_heroOptions {
+  gap: 2px;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkContent .wSkVaW_heroOptions [data-slot="conversation.hero.options"] {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Branch / project / context tab docked above the native composer card. */
+body[data-dsh-workspace-scene=chat] .dshWorkStatusTab {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: calc(100% - 2 * var(--dsh-composer-side-clearance, 12px));
+  max-width: var(--dsh-composer-card-max-width, 768px);
+  height: 40px;
+  margin: 6px auto -8px;
+  padding: 0 12px 8px;
+  border-radius: 18px 18px 0 0;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
+  color: var(--dsw-alias-label-secondary);
+  font-family: var(--font-inter), "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  position: relative;
+  z-index: 0;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkStatusGroup {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkStatusTriggerWrap {
+  position: relative;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkStatusTrigger {
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkStatusTrigger:hover,
+body[data-dsh-workspace-scene=chat] .dshWorkStatusTrigger[aria-expanded=true] {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
+  color: var(--dsw-alias-label-primary);
+}
+body[data-dsh-workspace-scene=chat] .dshWorkStatusTrigger svg {
+  flex: none;
+  color: var(--dsw-alias-label-secondary);
+}
+body[data-dsh-workspace-scene=chat] .dshWorkStatusChevron {
+  opacity: .75;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkStatusPopover {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  display: flex;
+  min-width: 184px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-layer-3);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent);
+  animation: dshWorkPopoverIn 160ms cubic-bezier(.22,1,.36,1) both;
+  transform-origin: bottom left;
+}
+@keyframes dshWorkPopoverIn {
+  from { opacity: 0; transform: translateY(4px) scale(.97); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-dsh-workspace-scene=chat] .dshWorkStatusPopover { animation: none; }
+}
+body[data-dsh-workspace-scene=chat] .dshWorkStatusPopover button {
+  display: flex;
+  width: 100%;
+  height: 32px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: start;
+  cursor: pointer;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkStatusPopover button:hover,
+body[data-dsh-workspace-scene=chat] .dshWorkStatusPopover button[aria-checked=true] {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+body[data-dsh-workspace-scene=chat] .dshWorkStatusPopover button[aria-checked=true] {
+  color: var(--dsw-alias-state-business-primary);
+  font-weight: 500;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkContextMeter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkContextMeter:hover,
+body[data-dsh-workspace-scene=chat] .dshWorkContextMeter[aria-expanded=true] {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
+  color: var(--dsw-alias-label-primary);
+}
+body[data-dsh-workspace-scene=chat] .dshWorkContextMeter:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkContextMeter i {
+  display: block;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--dsw-alias-state-business-primary) 0 var(--dsh-context-percent, 0%),
+    color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent) var(--dsh-context-percent, 0%) 100%
+  );
+  position: relative;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkContextMeter i::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+/* Native composer card: editor on top, actions/model/send on the second row. */
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card],
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card]:focus-within {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 12px 10px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 48%, transparent);
+  border-radius: 24px;
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_promptRow {
+  box-sizing: border-box;
+  order: 1;
+  width: 100%;
+  min-block-size: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_promptRow:focus-within {
+  outline: none;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_promptRow[data-dsh-multiline] {
+  padding: 0;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_scroll {
+  width: 100%;
+  max-block-size: calc(8lh + 12px);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_input {
+  padding: 2px 4px;
+  min-height: 26px;
+  font-size: 14px;
+  line-height: 24px;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_placeholder {
+  top: 2px;
+  left: 4px;
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--dsw-alias-label-caption);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_row {
+  order: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 36px;
+  padding: 0;
+  gap: 8px;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_tools {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_trailing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_standardControls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_modes {
+  gap: 2px;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_add {
+  position: static;
+  top: auto;
+  left: auto;
+  right: auto;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
+  color: var(--dsw-alias-label-primary);
+  transform: none;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_add:hover,
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_add[aria-expanded=true] {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 10%, transparent);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_add svg {
+  width: 17px;
+  height: 17px;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_primary {
+  position: static;
+  top: auto;
+  left: auto;
+  right: auto;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
+  color: var(--dsw-alias-label-tertiary);
+  transform: none;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_primary:not(:disabled) {
+  background: var(--dsw-alias-state-business-primary);
+  color: var(--dsw-alias-label-primary-foreground);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_primary:disabled {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
+  color: var(--dsw-alias-label-tertiary);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_modes button {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  cursor: pointer;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_modes button:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_standardControls button[aria-haspopup] {
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_standardControls button[aria-haspopup]:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .dshWorkVoiceButton {
+  order: 2;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 50%;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
+  cursor: pointer;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .dshWorkVoiceButton:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .dshWorkVoiceButton[data-active] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary) 50%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-state-business-primary);
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_standardControls [data-slot="conversation.input.model"] button {
+  order: 1;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-content-phase=hero] .bsw-dock-root { display: none !important; }

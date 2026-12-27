@@ -141,6 +141,10 @@ export interface PluginTabProps {
   readonly openPage: (page: string) => void
   /** Return to the tab's main content, as the crumb does. */
   readonly closePage: () => void
+  /** Current search text, for a contributed catalog rendered inside an owned tab. */
+  readonly query?: string
+  /** True when the host renders the contribution inside an owned tab without its own header. */
+  readonly embedded?: boolean
 }
 
 /** Add-plugin menu actions, independent of any selected bundle or Session. */

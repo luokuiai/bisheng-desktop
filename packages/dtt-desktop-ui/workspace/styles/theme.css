@@ -32,17 +32,17 @@
    * primitives above. Content/data blues (charts, status chips, calendar
    * events, info notifications) deliberately keep referencing blue-*.
    * --------------------------------------------------------------------------*/
-  --color-accent-50:  #eef8f7;
-  --color-accent-100: #d9f0ee;
-  --color-accent-200: #b5e2de;
-  --color-accent-300: #7ed0cb;
-  --color-accent-400: #28b5b8;
-  --color-accent-500: #14848f;
-  --color-accent-600: #0f6d77;
-  --color-accent-700: #135862;
-  --color-accent-800: #1a4852;
-  --color-accent-900: #163b44;
-  --color-accent-950: #14353d;
+  --color-accent-50:  var(--dsh-accent-50, #eef8f7);
+  --color-accent-100: var(--dsh-accent-100, #d9f0ee);
+  --color-accent-200: var(--dsh-accent-200, #b5e2de);
+  --color-accent-300: var(--dsh-accent-300, #7ed0cb);
+  --color-accent-400: var(--dsh-accent-400, #28b5b8);
+  --color-accent-500: var(--dsh-accent-500, #14848f);
+  --color-accent-600: var(--dsh-accent-600, #0f6d77);
+  --color-accent-700: var(--dsh-accent-700, #135862);
+  --color-accent-800: var(--dsh-accent-800, #1a4852);
+  --color-accent-900: var(--dsh-accent-900, #163b44);
+  --color-accent-950: var(--dsh-accent-950, #14353d);
 
   /* ----- Typography ----------------------------------------------------------
    * Font sizes, weights, line-heights, and tracking all match Tailwind v4

@@ -148,7 +148,7 @@ export class EnterpriseSettingsView {
   }
 
   present(presentation: EnterpriseChatPresentation, bounds: Rectangle, visible: boolean): void {
-    const { theme, palette, locale } = presentation
+    const { theme, palette, locale, accent } = presentation
     const view = this.view
     const zoom = this.owner.webContents.getZoomFactor()
     if (view.webContents.getZoomFactor() !== zoom) view.webContents.setZoomFactor(zoom)
@@ -159,7 +159,7 @@ export class EnterpriseSettingsView {
     view.setVisible(visible && bounds.width > 0 && bounds.height > 0 && this.isReady())
     if (!this.navigating && this.matchesSection()) {
       const contents = view.webContents
-      const themeScript = moduleThemeScript(theme, palette)
+      const themeScript = moduleThemeScript(theme, palette, undefined, undefined, undefined, accent)
       if (themeScript !== this.deliveredThemeScript) {
         this.deliveredThemeScript = themeScript
         void contents.executeJavaScript(themeScript).catch(() => {

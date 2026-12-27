@@ -72,7 +72,7 @@ export async function createEnterpriseProductRuntime(context: EnterpriseProductC
         splash?.webContents.send('enterprise:splash-keychain')
       }
     } : {}),
-    fetchImpl: createElectronEnterpriseFetch(net.fetch.bind(net)),
+    fetchImpl: createElectronEnterpriseFetch(net.fetch.bind(net), app.isPackaged ? undefined : globalThis.fetch),
     uploadImpl: createElectronEnterpriseUpload(options => net.request(options)),
     workDeliverableSurface: workSurface,
     allowInsecureLoopback: allowInsecureEnterpriseLoopback(),
@@ -166,6 +166,7 @@ export async function createEnterpriseProductRuntime(context: EnterpriseProductC
       'enterprise-chat:remove',
       'enterprise-chat:rename',
       'enterprise-chat:open-page',
+      'enterprise-chat:chat-draft',
       'enterprise-chat:focus-settings',
       'enterprise-chat:close-hosted-app',
       'enterprise-chat:retry-hosted-app',
@@ -244,6 +245,11 @@ export async function createEnterpriseProductRuntime(context: EnterpriseProductC
     ipcMain.handle('enterprise-chat:open-page', (event, id: unknown) => {
       assertTrustedMainWindowEvent(event)
       return requireChat().openPage(id)
+    })
+    ipcMain.handle('enterprise-chat:chat-draft', (event, prompt: unknown) => {
+      assertTrustedMainWindowEvent(event)
+      if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 20000) throw new Error('Invalid chat draft prompt.')
+      return requireChat().openChatDraft(prompt)
     })
     ipcMain.handle('enterprise-chat:open', (event, id: unknown, projectId: unknown) => {
       assertTrustedMainWindowEvent(event)

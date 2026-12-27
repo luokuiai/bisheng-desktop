@@ -35,7 +35,7 @@ import {
   THEME_PREFERENCE_FIELD, THEME_SETTINGS_NAMESPACE,
   type FontFamilies, type FontRole, type FontSizes, type ThemePreference, type ThemeSettings,
 } from '../theme-settings.ts'
-import { accentRampFor, type AccentSetting } from '../accent-settings.ts'
+import { ACCENT_SHADES, accentRampFor, type AccentSetting } from '../accent-settings.ts'
 
 export type { AppearanceRowComponentProps, AppearanceRowInjected } from './AppearanceRow.tsx'
 export type { FontSettingsGroupProps, FontSettingsInjected } from './FontSettingsGroup.tsx'
@@ -479,7 +479,15 @@ export class ThemeRuntime {
   /** Project the durable accent into the Harness alias token layer. */
   private syncAccentOverride(): void {
     const ramp = accentRampFor(this.accent)
+    // Workspace and shared BoardUI stylesheets read --dsh-accent-* so the
+    // desktop accent reaches their scoped roots; --color-accent-* remains for
+    // unscoped BoardUI utilities and third-party surfaces.
+    const accentRamp: ThemeTokenOverrides = Object.fromEntries(ACCENT_SHADES.flatMap(shade => [
+      [`--color-accent-${shade}`, { light: ramp[shade], dark: ramp[shade] }],
+      [`--dsh-accent-${shade}`, { light: ramp[shade], dark: ramp[shade] }],
+    ]))
     const tokens: ThemeTokenOverrides = {
+      ...accentRamp,
       '--dsw-alias-state-business-primary': { light: ramp[600], dark: ramp[400] },
       '--dsw-alias-navigation-surface': { light: '#f7f7f7', dark: '#171717' },
       '--dsw-alias-navigation-selected-fill': {

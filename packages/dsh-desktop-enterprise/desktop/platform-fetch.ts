@@ -15,6 +15,16 @@ export function createEnterpriseFetch(fetchImpl: EnterpriseFetch): EnterpriseFet
   }
 }
 
-export function createElectronEnterpriseFetch(netFetch: EnterpriseFetch): EnterpriseFetch {
-  return createEnterpriseFetch(netFetch)
+export function createElectronEnterpriseFetch(netFetch: EnterpriseFetch, fallbackFetch?: EnterpriseFetch): EnterpriseFetch {
+  const primary = createEnterpriseFetch(netFetch)
+  if (!fallbackFetch) return primary
+  const fallback = createEnterpriseFetch(fallbackFetch)
+  return async (input, init = {}) => {
+    try {
+      return await primary(input, init)
+    } catch (error) {
+      if (init.signal?.aborted) throw error
+      return fallback(input, init)
+    }
+  }
 }

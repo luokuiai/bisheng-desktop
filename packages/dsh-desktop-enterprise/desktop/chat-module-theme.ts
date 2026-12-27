@@ -1,4 +1,4 @@
-import type { EnterpriseChatPresentation, EnterprisePalette } from './shared/enterprise-chat-view'
+import { ENTERPRISE_ACCENT_SHADES, type EnterpriseAccent, type EnterpriseChatPresentation, type EnterprisePalette } from './shared/enterprise-chat-view'
 
 /**
  * Hosted applications ship their own palettes and theme switches. The host only
@@ -33,7 +33,53 @@ export const MODULE_ROUTE_PATTERN = '^/workspace/(capabilities|knowledge|channel
  * (utility overrides apply there too, Chat included); `dsh-module-dark` is the module-only
  * scope where the host owns `html.dark`.
  */
-export function moduleThemeScript(theme: EnterpriseChatPresentation['theme'], palette?: EnterprisePalette, chatSurface?: EnterprisePalette['surface'], platform?: NodeJS.Platform, basePath = '/'): string {
+const BRAND_SHADES = new Set<number>(ENTERPRISE_ACCENT_SHADES.filter(shade => shade <= 900))
+export const ENTERPRISE_ACCENT_CSS_VARIABLES = Object.freeze([
+  ...ENTERPRISE_ACCENT_SHADES.flatMap(shade => [
+    `--color-accent-${shade}`,
+    `--dsh-accent-${shade}`,
+    ...(BRAND_SHADES.has(shade) ? [`--brand-${shade}`] : [])
+  ]),
+  '--brand-main', '--brand-muted', '--illus-100', '--illus-300', '--illus-500', '--primary',
+  '--surface-active-alt',
+  '--dsw-alias-brand-primary', '--dsw-alias-state-business-primary', '--dsw-alias-state-business-tertiary',
+  '--dsw-alias-button-primary-fill', '--dsw-alias-button-primary-hover',
+  '--dsw-alias-button-info-fill', '--dsw-alias-button-info-hover',
+  '--dsw-alias-label-primary-foreground', '--dsw-alias-link'
+])
+
+/** CSS variables for the embedded pages. The web client consumes RGB channel triplets. */
+function accentThemeVariables(accent: EnterpriseAccent, theme: EnterpriseChatPresentation['theme']): Record<string, string> {
+  const dark = theme === 'dark'
+  const rgb = (shade: keyof EnterpriseAccent) => accent[shade].join(' ')
+  const pick = (light: keyof EnterpriseAccent, darkShade: keyof EnterpriseAccent) => rgb(dark ? darkShade : light)
+  const variables: Record<string, string> = {}
+  for (const shade of ENTERPRISE_ACCENT_SHADES) {
+    const value = rgb(shade)
+    variables[`--color-accent-${shade}`] = value
+    variables[`--dsh-accent-${shade}`] = value
+    if (BRAND_SHADES.has(shade)) variables[`--brand-${shade}`] = value
+  }
+  variables['--brand-main'] = rgb(500)
+  variables['--brand-muted'] = mixChannels(accent[500], [115, 115, 115], 0.45)
+  variables['--illus-100'] = rgb(100)
+  variables['--illus-300'] = rgb(300)
+  variables['--illus-500'] = rgb(500)
+  variables['--primary'] = hslTriple(rgb(500))
+  variables['--surface-active-alt'] = `rgb(${rgb(50)})`
+  variables['--dsw-alias-brand-primary'] = `rgb(${pick(600, 400)})`
+  variables['--dsw-alias-state-business-primary'] = `rgb(${pick(600, 400)})`
+  variables['--dsw-alias-state-business-tertiary'] = `rgb(${pick(100, 800)})`
+  variables['--dsw-alias-button-primary-fill'] = `rgb(${pick(600, 500)})`
+  variables['--dsw-alias-button-primary-hover'] = `rgb(${pick(500, 400)})`
+  variables['--dsw-alias-button-info-fill'] = `rgb(${pick(500, 500)})`
+  variables['--dsw-alias-button-info-hover'] = `rgb(${pick(600, 400)})`
+  variables['--dsw-alias-label-primary-foreground'] = 'rgb(255 255 255)'
+  variables['--dsw-alias-link'] = `rgb(${pick(700, 300)})`
+  return variables
+}
+
+export function moduleThemeScript(theme: EnterpriseChatPresentation['theme'], palette?: EnterprisePalette, chatSurface?: EnterprisePalette['surface'], platform?: NodeJS.Platform, basePath = '/', accent?: EnterpriseAccent): string {
   const paletteCss = palette ? moduleThemePaletteCss(palette) : ''
   // Keep the frame canvas opaque and invert the article inside it. Light system
   // colors become dark-theme colors after the filter.
@@ -45,9 +91,13 @@ export function moduleThemeScript(theme: EnterpriseChatPresentation['theme'], pa
 html[data-dsh-host-theme] body .dsh-web-chat > main{--bg-page:${chatSurface.join(' ')}}
 html[data-dsh-host-theme] body .dsh-web-chat .dsh-chat-surface{--dsh-chat-background:rgb(${chatSurface.join(' ')})}`
     : ''
+  const accentVariables = accent ? accentThemeVariables(accent, theme) : {}
+  const accentNames = ENTERPRISE_ACCENT_CSS_VARIABLES
   return `(() => {
     const root = document.documentElement;
     root.dataset.dshHostTheme = '${theme}';
+    for (const name of ${JSON.stringify(accentNames)}) root.style.removeProperty(name);
+    for (const [name, value] of Object.entries(${JSON.stringify(accentVariables)})) root.style.setProperty(name, value);
     // The palette follows the host theme, so it is rewritten on every delivery rather than once.
     const paletteCss = ${JSON.stringify(`${paletteCss}\n${chatCss}`.trim())};
     const paletteStyle = document.getElementById('dsh-host-palette');

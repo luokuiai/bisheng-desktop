@@ -497,7 +497,7 @@ it('renders the shared agents above the Work welcome only on a blank Harness con
   expect(art.querySelectorAll('canvas')).toHaveLength(3)
   expect(art.querySelector('button, a, [tabindex]')).toBeNull()
   const title = container.querySelector('[data-dsh-welcome-title]')
-  expect(title.textContent).toBe('How can I help?')
+  expect(title.textContent).toBe("Hi, I'm LUOKUI Ai")
   expect(title.closest('[aria-hidden=true], [inert], [hidden]')).toBeNull()
   expect(art.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   const prompts = container.querySelectorAll('.dshWorkPrompts button')
@@ -717,24 +717,22 @@ it('keeps navigation mounted and operable across native plugins, enterprise apps
     const panel = await view.registerPanelMenu(panelId)
     await panel.enable()
   }
-  await act(async () => container.querySelector('[data-workspace-sidebar-toggle]').click())
-  const directory = container.querySelector('.dshWorkspaceDirectory')
-  const account = container.querySelector('[data-workspace-account-slot=expanded]')
-  expect(directory).not.toBeNull()
+  const rail = container.querySelector('.dshWorkspaceRail')
+  const account = container.querySelector('[data-workspace-account-slot=compact]')
+  expect(rail).not.toBeNull()
+  expect(container.querySelector('[data-workspace-sidebar-toggle]')).toBeNull()
+  expect(container.querySelector('.dshWorkspaceDirectory')).toBeNull()
   expect(account).not.toBeNull()
   for (const [panelId, path] of [['plugins', '/plugins'], ['schedules', '/panel/schedules']]) {
-    const entry = directory.querySelector(`[data-workspace-route="${path}"]`)
+    const entry = rail.querySelector(`[data-workspace-route="${path}"]`)
     expect(entry).not.toBeNull()
     await act(async () => entry.click())
     expect(view.controller.snapshot()).toMatchObject({ workspacePath: path, workspaceNative: true, activePanelId: panelId })
-    expect(container.querySelector('.dshWorkspaceDirectory')).toBe(directory)
-    expect(container.querySelector('[data-workspace-account-slot=expanded]')).toBe(account)
+    expect(container.querySelector('.dshWorkspaceRail')).toBe(rail)
+    expect(container.querySelector('[data-workspace-account-slot=compact]')).toBe(account)
     expect(entry.getAttribute('aria-current')).toBe('page')
     expect(document.body.hasAttribute('data-dsh-workspace-native')).toBe(false)
   }
-  await act(async () => container.querySelector('[data-workspace-sidebar-toggle]').click())
-  expect(directory.hasAttribute('inert')).toBe(true)
-  const rail = container.querySelector('.dshWorkspaceRail')
   expect(rail.querySelector('[data-workspace-route="/panel/schedules"]').getAttribute('aria-current')).toBe('page')
   const open = async path => {
     const entry = rail.querySelector(`[data-workspace-route="${path}"]`)
@@ -778,10 +776,9 @@ it('keeps navigation mounted and operable across native plugins, enterprise apps
 
 it('tracks registered panels, localized names and active routes in the global sidebar', async () => {
   const view = await mount(false, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true })
-  await act(async () => container.querySelector('[data-workspace-sidebar-toggle]').click())
   const id = 'extension.board'
   const route = `/panel/${id}`
-  const side = () => container.querySelector(`.dshWorkspaceDirectory [data-workspace-route="${route}"]`)
+  const side = () => container.querySelector(`.dshWorkspaceRail [data-workspace-route="${route}"]`)
   const plugin = await view.registerPanelMenu(id)
   expect(side()).toBeNull()
   await plugin.enable()
@@ -802,8 +799,8 @@ it('tracks registered panels, localized names and active routes in the global si
 })
 
 it.each([
-  { order: 'before', locale: 'zh', chatLabel: 'AI 对话' },
-  { order: 'after', locale: 'en', chatLabel: 'AI chat' }
+  { order: 'before', locale: 'zh', chatLabel: '对话' },
+  { order: 'after', locale: 'en', chatLabel: 'Chat' }
 ])('puts Bot second when it registers $order other plugins ($locale)', async ({ order, locale, chatLabel }) => {
   const view = await mount(false, {}, false, undefined, false, {
     workspaceRoutes: true, renderWorkspace: true, localized: true,
@@ -815,12 +812,13 @@ it.each([
   await view.locale(locale)
   const activeNav = () => container.querySelector('.dshWorkspaceRail:not([inert]), .dshWorkspaceDirectory:not([inert])')
   const routes = () => [...activeNav().querySelectorAll('[data-workspace-route]')].map(button => button.dataset.workspaceRoute)
+  const menuRoutes = ['/chat', '/multi-agent-chat', '/project-board', '/ai-image-generation', '/ai-chat', '/knowledge', '/channel', '/plugins', '/apps', '/capabilities']
   const botRoute = '/multi-agent-chat'
   const botButton = () => activeNav().querySelector(`[data-workspace-route="${botRoute}"]`)
   const avatars = () => container.querySelectorAll('[data-test-agent-avatar]')
   // A footer contribution must actually expose the plugin's surface actions.
   const removeIncompatible = await view.footerAction({ id: 'bot-return', inject: () => ({}) }, () => null)
-  expect(routes()).toEqual(['/chat'])
+  expect(routes()).toEqual(menuRoutes)
   expect(avatars()).toHaveLength(0)
   await removeIncompatible()
   let bot
@@ -830,29 +828,26 @@ it.each([
     await panel.enable()
   }
   if (order === 'after') {
-    expect(routes()).toEqual(['/chat', '/plugins', '/project-board'])
+    expect(routes()).toEqual(menuRoutes)
     bot = await view.registerBot('agent')
   }
-  for (const density of ['compact', 'expanded', 'compact']) {
-    if (document.body.dataset.dshWorkspaceNavDensity !== density) {
-      await act(async () => container.querySelector('[data-workspace-sidebar-toggle]').click())
-    }
-    expect(routes()).toEqual(['/chat', botRoute, '/plugins', '/project-board'])
-    expect(activeNav().querySelector('[data-workspace-route="/chat"]').getAttribute('aria-label')).toBe(chatLabel)
-    expect(botButton().getAttribute('aria-label')).toBe('Bot')
-    expect(botButton().textContent).toBe(density === 'expanded' ? 'Bot' : '')
-    expect(avatars()).toHaveLength(1)
-    expect(botButton().contains(avatars()[0])).toBe(true)
-    await act(async () => botButton().click())
-    expect(bot.setSurface).toHaveBeenLastCalledWith('bot')
-    expect(view.controller.snapshot()).toMatchObject({ workspacePath: botRoute, workspaceNative: true })
-    expect(botButton().getAttribute('aria-current')).toBe('page')
-    await act(async () => activeNav().querySelector('[data-workspace-route="/chat"]').click())
-    expect(bot.surface.getSnapshot().mode).toBe('agent')
-  }
+  expect(document.body.dataset.dshWorkspaceNavDensity).toBe('compact')
+  expect(container.querySelector('[data-workspace-sidebar-toggle]')).toBeNull()
+  expect(routes()).toEqual(menuRoutes)
+  expect(activeNav().querySelector('[data-workspace-route="/chat"]').getAttribute('aria-label')).toBe(chatLabel)
+  expect(botButton().getAttribute('aria-label')).toBe('Bot')
+  expect(botButton().textContent).toContain('Bot')
+  expect(avatars()).toHaveLength(1)
+  expect(botButton().contains(avatars()[0])).toBe(true)
+  await act(async () => botButton().click())
+  expect(bot.setSurface).toHaveBeenLastCalledWith('bot')
+  expect(view.controller.snapshot()).toMatchObject({ workspacePath: botRoute, workspaceNative: true })
+  expect(botButton().getAttribute('aria-current')).toBe('page')
+  await act(async () => activeNav().querySelector('[data-workspace-route="/chat"]').click())
+  expect(bot.surface.getSnapshot().mode).toBe('agent')
   await act(async () => botButton().click())
   await bot.remove()
-  expect(routes()).toEqual(['/chat', '/plugins', '/project-board'])
+  expect(routes()).toEqual(menuRoutes)
   expect(avatars()).toHaveLength(0)
   expect(view.controller.snapshot()).toMatchObject({ workspacePath: '/chat', workspaceNative: false })
 })
@@ -868,11 +863,11 @@ it('places the AI Chat switch in the conversation area and keeps login gating an
   const newSession = container.querySelector('.dshChatSidebarNew button')
   expect(newSession.textContent).toBe('New session')
   expect(container.querySelector('.dshChatSidebarNew')).not.toBeNull()
-  await act(async () => container.querySelector('[data-workspace-sidebar-toggle]').click())
+  expect(container.querySelector('[data-workspace-sidebar-toggle]')).toBeNull()
   expect(container.querySelector('.dshModes .dshWorkspaceModePicker')).not.toBeNull()
   expect(container.querySelector('[data-project]')).not.toBeNull()
   expect(container.querySelector('[data-local-row]')).not.toBeNull()
-  expect(container.querySelector('.dshRecentHistory')).toBeNull()
+  expect(container.querySelector('.dshRecentHistory')).not.toBeNull()
   expect(container.querySelector('aside nav [data-navigation-id]')).toBeNull()
   expect([...container.querySelectorAll('aside')].map(el => el.textContent).join('')).toContain('Account')
   expect(container.querySelector('aside [data-workspace-account-slot]')).toBeNull()
@@ -887,7 +882,7 @@ it('places the AI Chat switch in the conversation area and keeps login gating an
   expect(container.querySelector('.dshRecentHistory').textContent).toContain('Cloud chat')
   await act(async () => newSession.click())
   expect(window.dshEnterpriseChat.open).toHaveBeenLastCalledWith('new')
-  expect(container.querySelector('.dshRecentHistory [data-local-row]')).toBeNull()
+  expect(container.querySelector('.dshRecentHistory [data-local-row]')).not.toBeNull()
   await view.click('work')
   expect(view.draft()).toBe(draft)
   await act(async () => view.controller.open('cloud-a'))
@@ -900,7 +895,7 @@ it('places the AI Chat switch in the conversation area and keeps login gating an
   await view.account(false, 2)
   expect(view.selected()).toBe('work')
   expect(view.controller.snapshot().workspacePath).toBe('/chat')
-  expect(container.querySelector('.dshChatWorkspaceList .dshRecentHistory')).toBeNull()
+  expect(container.querySelector('.dshRecentHistory')).not.toBeNull()
 })
 
 it('keeps the native dock and draft mounted while left navigation, the right control and route owners change', async () => {
@@ -927,8 +922,7 @@ it('keeps the native dock and draft mounted while left navigation, the right con
     renderWork: (content, SessionToolbar) => React.createElement(HarnessWork, { content, SessionToolbar })
   })
   const frame = container
-  const leftToggle = frame.querySelector('[data-workspace-sidebar-toggle]')
-  await act(async () => leftToggle.click())
+  expect(frame.querySelector('[data-workspace-sidebar-toggle]')).toBeNull()
   const modes = frame.querySelector('.dshModes')
   const dock = frame.querySelector('[data-rightbar-col]')
   const nativeDock = () => modes.hasAttribute('data-workspace-native-dock')
@@ -961,15 +955,12 @@ it('keeps the native dock and draft mounted while left navigation, the right con
     expect(document.activeElement).toBe(close)
     expect(dock.querySelector('[data-sidebar-right-open]')).not.toBeNull()
   }
-  await act(async () => leftToggle.click())
-  expect(leftToggle.getAttribute('aria-expanded')).toBe('false')
   expect(dock.querySelector('[data-sidebar-right-open]')).not.toBeNull()
   for (const route of ['/plugins', '/apps']) {
     await act(async () => frame.querySelector(`.dshWorkspaceRail [data-workspace-route="${route}"]`).click())
     expect(nativeDock()).toBe(false)
     expect(narrowDock()).toBe(false)
     expect(frame.style.getPropertyValue('--dsh-workspace-dock-preference')).toBe('')
-    expect(leftToggle.getAttribute('aria-expanded')).toBe('false')
     expect(view.draft()).toBe(draft)
     expect(frame.querySelector('[data-rightbar-col]')).toBe(dock)
   }
@@ -980,7 +971,6 @@ it('keeps the native dock and draft mounted while left navigation, the right con
   expect(dock.querySelector('[data-sidebar-right-open]')).toBeNull()
   expect(frame.hasAttribute('data-rightbar-collapsed')).toBe(true)
   expect(frame.querySelectorAll('[data-sidebar-right-expand]')).toHaveLength(1)
-  expect(leftToggle.getAttribute('aria-expanded')).toBe('false')
   await view.click('chat')
   expect(nativeDock()).toBe(false)
   expect(frame.style.getPropertyValue('--dsh-workspace-dock-preference')).toBe('')
@@ -994,8 +984,7 @@ it('derives the Work dock width from AppFrame columns when the slot omits rightb
     renderWork: content => React.createElement('div', { className: 'pI_x6G_centerCol' }, content),
   })
   const frame = container
-  const leftToggle = frame.querySelector('[data-workspace-sidebar-toggle]')
-  await act(async () => leftToggle.click())
+  expect(frame.querySelector('[data-workspace-sidebar-toggle]')).toBeNull()
   const modes = frame.querySelector('.dshModes')
   const workPanel = frame.querySelector('#dsh-panel-work')
   expect(modes.hasAttribute('data-workspace-native-dock')).toBe(true)
@@ -1051,12 +1040,10 @@ it.each([false, true])('opens a new cloud chat in Chat mode when another starter
   expect(startSession).not.toHaveBeenCalled()
 })
 
-it('passes the native new session action and shortcut to the Board UI sidebar button', async () => {
+it('passes the native new session action and shortcut to the sidebar compose row', async () => {
   const startSession = vi.fn()
-  const ChatNewSession = vi.fn(({ label, ariaLabel, shortcut, onClick }) =>
-    React.createElement('button', { 'aria-label': ariaLabel, 'aria-keyshortcuts': shortcut, onClick }, label))
   const view = await mount(false, {}, false, undefined, false, {
-    workspaceRoutes: true, renderWorkspace: true, startSession, chatControls: { ChatNewSession, ChatSegment: () => null }
+    workspaceRoutes: true, renderWorkspace: true, startSession, chatControls: { ChatSegment: () => null }
   })
   await act(async () => view.controller.navigate('/chat'))
   await view.workSession(false)
@@ -1064,7 +1051,6 @@ it('passes the native new session action and shortcut to the Board UI sidebar bu
   expect(button.textContent).toBe('New session')
   expect(button.getAttribute('aria-label')).toBe('Start a new session')
   expect(button.getAttribute('aria-keyshortcuts')).toBe('Meta+N')
-  expect(ChatNewSession.mock.lastCall[0].shortcutKeys).toEqual(['⌘', 'N'])
   startSession.mockClear()
   await act(async () => button.click())
   expect(startSession).toHaveBeenCalledTimes(1)
@@ -1158,10 +1144,7 @@ it('keeps native Chat below the mode switch after the landing screen is replaced
     return presentation.bounds
   }
   expect(bounds()).toEqual({ x: 152, y: 108, width: 1096, height: 632 })
-  const sidebarToggle = container.querySelector('[data-workspace-sidebar-toggle]')
-  await act(async () => sidebarToggle.click())
-  expect(bounds()).toEqual({ x: 368, y: 108, width: 880, height: 632 })
-  await act(async () => sidebarToggle.click())
+  expect(container.querySelector('[data-workspace-sidebar-toggle]')).toBeNull()
   expect(bounds()).toEqual({ x: 152, y: 108, width: 1096, height: 632 })
   switchHeight = 56
   await view.resize(picker)
@@ -1248,10 +1231,25 @@ it('stays on the selected chat when an earlier enterprise navigation report arri
   const view = await mount(true, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true })
   await act(async () => view.controller.openRemoteModule('knowledge'))
   expect(view.controller.snapshot().workspacePath).toBe('/knowledge')
+  expect(window.dshEnterpriseChat.openPage).toHaveBeenCalledTimes(1)
+  expect(window.dshEnterpriseChat.openPage).toHaveBeenLastCalledWith('knowledge')
   await act(async () => view.controller.navigate('/chat'))
+  window.dshEnterpriseChat.openPage.mockClear()
   await view.navigation([{ id: 'knowledge', label: 'Knowledge', path: '/knowledge' }])
   expect(view.controller.snapshot().workspacePath).toBe('/chat')
   expect(window.dshEnterpriseChat.openPage).not.toHaveBeenCalled()
+})
+
+it('opens the fixed web menu entries even when the account report omits them', async () => {
+  const view = await mount(true, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true })
+  const rail = container.querySelector('.dshWorkspaceRail')
+  for (const [route, moduleId] of [['/knowledge', 'knowledge'], ['/channel', 'channel'], ['/apps', 'apps'], ['/capabilities', 'capabilities']]) {
+    await act(async () => rail.querySelector(`[data-workspace-route="${route}"]`).click())
+    expect(view.controller.snapshot()).toMatchObject({ workspacePath: route, remotePageId: moduleId, mode: 'chat' })
+    expect(window.dshEnterpriseChat.openPage).toHaveBeenLastCalledWith(moduleId)
+  }
+  await view.navigation([{ id: 'knowledge', label: 'Knowledge', path: '/knowledge', primary: true, active: false }])
+  expect(view.controller.snapshot()).toMatchObject({ workspacePath: '/capabilities', remotePageId: 'capabilities' })
 })
 
 it('keeps workspace routes until the user explicitly enters the Bot and releases it on exit or unload', async () => {
@@ -1405,22 +1403,20 @@ it('opens General from a settings request without replacing the current conversa
   const draft = view.draft()
   const picker = container.querySelector('.dshModes .dshWorkspaceModePicker')
   expect(picker.querySelectorAll('button')).toHaveLength(2)
-  for (const density of ['compact', 'expanded']) {
-    if (density === 'expanded') await act(async () => toolbar.querySelector('[data-workspace-sidebar-toggle]').click())
-    expect(container.querySelector('[data-workspace-account-slot]').dataset.workspaceAccountSlot).toBe(density)
-    await act(async () => window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: 'general' } })))
-    const dialog = document.body.querySelector('[role="dialog"][aria-label="general"]')
-    expect(dialog).not.toBeNull()
-    expect(container.querySelector('[data-test-account-launcher]')).not.toBeNull()
-    expect(view.controller.snapshot().workspacePath).toBe('/chat')
-    expect(view.controller.snapshot().settingsOpen).toBe(true)
-    expect(container.querySelector('.dshModes .dshWorkspaceModePicker')).toBe(picker)
-    expect(view.draft()).toBe(draft)
-    await act(async () => dialog.click())
-    expect(document.body.querySelector('[role="dialog"][aria-label="general"]')).toBeNull()
-    expect(view.controller.snapshot().settingsOpen).toBe(false)
-    expect(container.querySelector('.dshModes .dshWorkspaceModePicker')).toBe(picker)
-  }
+  expect(toolbar.querySelector('[data-workspace-sidebar-toggle]')).toBeNull()
+  expect(container.querySelector('[data-workspace-account-slot]').dataset.workspaceAccountSlot).toBe('compact')
+  await act(async () => window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: 'general' } })))
+  const dialog = document.body.querySelector('[role="dialog"][aria-label="general"]')
+  expect(dialog).not.toBeNull()
+  expect(container.querySelector('[data-test-account-launcher]')).not.toBeNull()
+  expect(view.controller.snapshot().workspacePath).toBe('/chat')
+  expect(view.controller.snapshot().settingsOpen).toBe(true)
+  expect(container.querySelector('.dshModes .dshWorkspaceModePicker')).toBe(picker)
+  expect(view.draft()).toBe(draft)
+  await act(async () => dialog.click())
+  expect(document.body.querySelector('[role="dialog"][aria-label="general"]')).toBeNull()
+  expect(view.controller.snapshot().settingsOpen).toBe(false)
+  expect(container.querySelector('.dshModes .dshWorkspaceModePicker')).toBe(picker)
 })
 
 it('shows mode selection on the native landing page and restores it after leaving a workbench', async () => {
@@ -1470,7 +1466,7 @@ it('explains Chat sign-in before opening account settings while keeping the Work
   const ui = await mount(false, { items: [] })
   expect(ui.selected()).toBe('work')
   const history = container.querySelector('.dshRecentHistory')
-  expect(history.textContent).toBe('recentrecentEmpty')
+  expect(history.textContent).toBe('sidebarLocalWorkProject taskrecentEmpty')
   expect(history.querySelectorAll('button')).toHaveLength(0)
   const draft = ui.draft()
   const open = vi.fn()
@@ -1583,7 +1579,7 @@ it('interleaves recent cloud and unassigned local rows while projects appear onc
   const rows = [...container.querySelectorAll('[data-history-kind]')]
   expect(rows.map(row => row.dataset.historyKind)).toEqual(['work', 'chat'])
   expect(container.querySelectorAll('[data-project]')).toHaveLength(1)
-  expect(container.querySelector('.dshRecentHistory').textContent).not.toContain('Project task')
+  expect(container.querySelector('.dshRecentHistory').textContent).toContain('Project task')
   expect(container.querySelector('[data-local-row]').getAttribute('aria-current')).toBeNull()
   await act(async () => container.querySelector('[data-local-row]').click())
   expect(container.querySelector('[data-local-row]').getAttribute('aria-current')).toBe('page')
@@ -1836,15 +1832,14 @@ it('presents a windowed macOS remote module from the rail edge and flush with th
   document.documentElement.dataset.platform = 'darwin'
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
     if (this.id === 'dsh-panel-remote') return new DOMRect(80, 0, 960, 700)
-    if (this.matches('[data-workspace-sidebar-toggle]')) return new DOMRect(90, 10, 30, 29)
     return new DOMRect()
   })
   const ui = await mount(true, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true })
   await ui.navigation([{ id: 'square', label: 'Discover', path: '/square', primary: true, active: false }])
   await act(async () => { await ui.controller.openRemoteModule('square') })
-  expect(container.querySelector('[data-workspace-sidebar-toggle]')).not.toBeNull()
+  expect(container.querySelector('[data-workspace-sidebar-toggle]')).toBeNull()
   expect(window.dshEnterpriseChat.present).toHaveBeenLastCalledWith(expect.objectContaining({
-    visible: true, workspaceModule: 'square', showNavigationToggle: true, bounds: { x: 80, y: 0, width: 960, height: 700 }
+    visible: true, workspaceModule: 'square', bounds: { x: 80, y: 0, width: 960, height: 700 }
   }))
 })
 
@@ -1867,7 +1862,7 @@ it('opens the tools-and-skills module reported as capabilities or legacy skills'
   expect(window.dshEnterpriseChat.openPage).toHaveBeenLastCalledWith('skills')
 })
 
-it('removes an embedded enterprise module when the account changes or signs out', async () => {
+it('keeps an embedded enterprise module through report refreshes and removes it with the account identity', async () => {
   const ui = await mount(true)
   await ui.navigation([
     { id: 'knowledge', label: '知识点', path: '/knowledge', primary: true, active: true }
@@ -1878,6 +1873,12 @@ it('removes an embedded enterprise module when the account changes or signs out'
   await ui.navigation([
     { id: 'skills', label: 'Skills', path: '/skills', primary: true, active: true }
   ], '/skills')
+  expect(ui.controller.snapshot().remotePageId).toBe('knowledge')
+  expect(ui.controller.snapshot().workspacePath).toBe('/knowledge')
+
+  await act(async () => { await ui.controller.openRemoteModule('skills') })
+  expect(ui.controller.snapshot().remotePageId).toBe('skills')
+  await ui.account(true, 2)
   expect(ui.controller.snapshot().remotePageId).toBeUndefined()
   expect(ui.controller.snapshot().workspacePath).toBe('/chat')
 
@@ -2989,7 +2990,7 @@ it.each(['chat', 'knowledge', 'capabilities'])('presents a compact navigation to
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
     if (this.id === 'dsh-panel-chat' || this.id === 'dsh-panel-remote') return content
     if (this.matches('.dshWorkspaceRail')) return new DOMRect(0, 64, 48, 600)
-    if (this.matches('.dshWorkspaceRail [data-workspace-route]')) return new DOMRect(12, 195, 36, 32)
+    if (this.matches('.dshWorkspaceRail [data-workspace-route]')) return new DOMRect(12, 195, 36, 54)
     if (this.matches('[role=tooltip]')) {
       const offset = Number.parseFloat(this.style.getPropertyValue('--dsh-sidebar-overlay-offset')) || 0
       return new DOMRect(hintBounds.x + offset, hintBounds.y, hintBounds.width, hintBounds.height)
@@ -3016,9 +3017,11 @@ it.each(['chat', 'knowledge', 'capabilities'])('presents a compact navigation to
      expect(document.body.hasAttribute('data-dsh-rail-hint-native')).toBe(true)
      const hint = present.mock.lastCall?.[0]?.railHint
      expect(hint.text).toBe(button.getAttribute('aria-label'))
-     expect(hint.bounds).toMatchObject({ x: 48, y: 195, height: 33 })
-     expect(hint.bounds.width).toBeGreaterThanOrEqual(120)
-     expect(hint.bounds.width).toBeLessThanOrEqual(240)
+     const wide = /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/u
+     const textWidth = [...hint.text].reduce((sum, glyph) => sum + (wide.test(glyph) ? 13 : 7), 0)
+     expect(hint.bounds).toMatchObject({ x: 48, y: 206, height: 33 })
+     expect(hint.bounds.width).toBe(Math.min(360, Math.max(44, Math.ceil(textWidth) + 29)))
+     expect(hint.bounds.width).toBeLessThan(360)
   }
   const expectDismissed = () => {
     expect(document.body.querySelector('[role=tooltip]')).toBeNull()
@@ -3036,13 +3039,14 @@ it.each(['chat', 'knowledge', 'capabilities'])('presents a compact navigation to
   await act(async () => button.blur())
   expectDismissed()
   await act(async () => button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })))
-  await act(async () => container.querySelector('[data-workspace-sidebar-toggle]').click())
+  expectHint()
+  await act(async () => button.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse' })))
   expectDismissed()
+  expect(container.querySelector('[data-workspace-sidebar-toggle]')).toBeNull()
   for (const [presentation] of present.mock.calls) expect(presentation).toMatchObject(original)
 
   // The native tooltip remains active even when the wider session list could
   // contain the DOM label, so every menu uses the same top-layer rendering.
-  await act(async () => container.querySelector('[data-workspace-sidebar-toggle]').click())
   content = new DOMRect(288, 64, 672, 650)
   await ui.resize(container.querySelector(surface === 'chat' ? '#dsh-panel-chat' : '#dsh-panel-remote'))
   await act(async () => button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })))
@@ -3243,11 +3247,11 @@ it('keeps a confirmed empty state visible while refreshing an empty history', as
   window.dshEnterpriseChat.history.mockResolvedValueOnce(historyResult([]))
   await ui.account(true)
   const history = container.querySelector('.dshRecentHistory')
-  expect(history.textContent).toBe('recentrecentEmpty')
+  expect(history.textContent).toBe('sidebarRecentChatsProject taskrecentEmpty')
   const pending = deferredHistory()
   window.dshEnterpriseChat.history.mockReturnValueOnce(pending.promise)
   await ui.account(true)
-  expect(history.textContent).toBe('recentrecentEmpty')
+  expect(history.textContent).toBe('sidebarRecentChatsProject taskrecentEmpty')
   await act(async () => pending.resolve(historyResult([])))
 })
 

@@ -21,6 +21,16 @@ if (process.isMainFrame && /^\/workspace(?:\/|$)/u.test(pathname())) {
 
 let modals: ReturnType<typeof observeEnterpriseModals> | undefined
 let navigationToggle: HTMLButtonElement | undefined
+const chatDraftListeners = new Set<(prompt: string) => void>()
+let pendingChatDraft: string | undefined
+const receiveChatDraft = (prompt: unknown): void => {
+  if (typeof prompt !== 'string' || !prompt.trim()) return
+  if (chatDraftListeners.size === 0) { pendingChatDraft = prompt; return }
+  for (const listener of [...chatDraftListeners]) {
+    try { listener(prompt) } catch { /* A page listener must not break the preload bridge. */ }
+  }
+}
+ipcRenderer.on('enterprise-chat:chat-draft', (_event, prompt: unknown) => receiveChatDraft(prompt))
 const showNavigationToggle = (_event: Electron.IpcRendererEvent, locale: unknown): void => {
   if (!navigationToggle) return
   const label = locale === 'zh' ? '展开导航栏' : 'Expand navigation'
@@ -88,6 +98,20 @@ contextBridge.exposeInMainWorld('dshChatPresentation', Object.freeze({
   /** Conversations whose replies or tasks are still running in this document. */
   reportRunning(ids: unknown): void {
     ipcRenderer.send('enterprise-chat:running', { ids, path: pathname() })
+  },
+  openWorkDraft(prompt: unknown): void {
+    if (typeof prompt === 'string' && prompt.trim()) ipcRenderer.send('enterprise-chat:open-work-draft', { prompt, path: pathname() })
+  },
+  onChatDraft(listener: unknown): () => void {
+    if (typeof listener !== 'function') throw new TypeError('Chat draft listener must be a function.')
+    const receive = (prompt: string): void => { (listener as (prompt: string) => void)(prompt) }
+    chatDraftListeners.add(receive)
+    if (pendingChatDraft !== undefined) {
+      const prompt = pendingChatDraft
+      pendingChatDraft = undefined
+      queueMicrotask(() => { if (chatDraftListeners.has(receive)) receive(prompt) })
+    }
+    return () => { chatDraftListeners.delete(receive) }
   },
   reportProjectConversationCreated(creation: unknown): void {
     ipcRenderer.send('enterprise-chat:project-conversation-created', { creation, path: window.location.pathname })
