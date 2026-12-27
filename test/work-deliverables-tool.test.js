@@ -134,10 +134,10 @@ function fixture(options = {}) {
   }
 }
 
-describe('bisheng_knowledge_save model tool', () => {
+describe('knowledge_save model tool', () => {
   it('is registered as non-concurrency-safe and returns display-only current-turn coordinates', async () => {
     const value = fixture()
-    expect(value.tool.name).toBe('bisheng_knowledge_save')
+    expect(value.tool.name).toBe('knowledge_save')
     expect(value.tool.isConcurrencySafe()).toBe(false)
     const output = await value.execute({})
     expect(output).toEqual({

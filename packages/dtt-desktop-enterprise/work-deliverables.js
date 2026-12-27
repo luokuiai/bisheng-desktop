@@ -1838,7 +1838,7 @@ export function applyWorkDeliverables(ctx, options = {}) {
   }
 
   const tool = defineTool({
-    name: 'bisheng_knowledge_save',
+    name: 'knowledge_save',
     description: 'Prepare a save proposal for files already presented in this Work task. Use only after the user explicitly asks to save, upload, or place deliverables in an enterprise knowledge space; the user must confirm before upload. Omit paths to use the current turn deliverables, or pass exact presented paths for earlier files in this Work task.',
     parameters: {
       paths: {
@@ -1948,10 +1948,10 @@ export function applyWorkDeliverables(ctx, options = {}) {
         if (!state()?.connected) return ''
         return [
           'Enterprise knowledge saving:',
-          '- Use bisheng_knowledge_save only when the user explicitly asks to save, upload, or place Work deliverables in an enterprise knowledge space. Merely generating or editing files is not save intent.',
+          '- Use knowledge_save only when the user explicitly asks to save, upload, or place Work deliverables in an enterprise knowledge space. Merely generating or editing files is not save intent.',
           '- Save only files already presented in the current Work task. If the user wants to save an undeclared file, call present first. Do not invent file coordinates or scan the workspace.',
           '- If the user does not name files, omit paths so the tool uses the current turn deliverables. If the user points to an earlier deliverable in this task, pass its exact path or paths explicitly.',
-          '- The file-card save action and bisheng_knowledge_save use the same confirmation flow. The tool only prepares a proposal; never claim a file was saved before the user confirms and the save result reports it.',
+          '- The file-card save action and knowledge_save use the same confirmation flow. The tool only prepares a proposal; never claim a file was saved before the user confirms and the save result reports it.',
           '- If the present tool is unavailable, tell the user that this Work task does not support deliverable saving. Do not ask for arbitrary local paths.',
           '- When the user names a knowledge space, pass the exact name as spaceHint. Do not guess a different space when the name is missing or ambiguous.'
         ].join('\n')

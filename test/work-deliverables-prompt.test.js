@@ -66,7 +66,8 @@ describe('Work deliverable system prompt', () => {
     expect(text).toContain('If the present tool is unavailable')
     expect(text).toContain('never claim a file was saved')
     expect(text).toContain('file-card save action')
-    expect(text).toContain('bisheng_knowledge_save')
+    expect(text).toContain('knowledge_save')
+    expect(text).not.toContain('bisheng_knowledge_save')
   })
 
   it('is omitted for delegated sessions, stale sessions, and disconnected accounts', () => {
