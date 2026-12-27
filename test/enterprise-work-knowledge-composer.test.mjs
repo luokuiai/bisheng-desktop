@@ -341,7 +341,11 @@ it('makes the submitted goal scope available to the registered retrieval tool an
   })
   const fixture = commandFixture(composer.prepare, input.state.getSnapshot().occurrences)
   fixture.submit.mockImplementation(async () => {
-    expect(context.text({ scope: { session } })).toContain(a.name)
+    expect(tool.name).toBe('knowledge_search')
+    const prompt = context.text({ scope: { session } })
+    expect(prompt).toContain(a.name)
+    expect(prompt).toContain('Use knowledge_search')
+    expect(prompt).not.toContain('bisheng_knowledge_search')
     const result = await tool.execute({ query: 'annual leave' }, { agent: { session }, signal: fixture.controller.signal })
     expect(result.chunks[0].document_name).toBe('Policy.pdf')
     return { kind: 'success' }
