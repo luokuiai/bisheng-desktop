@@ -99,7 +99,7 @@ const experimental = '@deepseek-ai/dsh-experimental-agent-team-profile'
 const optional = '@deepseek-ai/dsh-experimental-inspector-profile'
 
 function managerFixture(board, options = {}) {
-  const install = vi.fn(), refresh = vi.fn(), setEnabled = vi.fn()
+  const install = vi.fn(), refresh = vi.fn(), setEnabled = vi.fn(), uninstall = vi.fn()
   const state = {
     status: 'ready', refreshStatus: 'idle', busy: [], notice: null, highlight: null, confirm: null, update: null,
     install: idleInstall, versions: {},
@@ -135,10 +135,10 @@ function managerFixture(board, options = {}) {
       setRowEnabled() {}, retryClient() {}, installFrom() {}, openGitUpdate() {}, dismissNotice() {},
       loadBundleDetails() {}, loadDetail() {}, retryDetail() {}, detailImage: undefined,
       renderFactorySlot: () => null,
-      openInstall: install, refresh, setEnabled
+      openInstall: install, refresh, setEnabled, uninstall
     })))
   }
-  return { state, render, install, refresh, setEnabled, openPackage: name => { view = { kind: 'package', name } } }
+  return { state, render, install, refresh, setEnabled, uninstall, openPackage: name => { view = { kind: 'package', name } } }
 }
 
 const labelled = label => container.querySelector(`[aria-label="${label}"]`)
@@ -384,6 +384,40 @@ it('renders desktop market catalog cards in the enterprise tab and opens a right
     expect(labels).toContain('close')
     expect(labels).toContain('Install and enable')
     expect(drawer.textContent).toContain('Market One')
+  } finally {
+    delete globalThis.dshDesktop
+    vi.unstubAllGlobals()
+  }
+})
+
+it('uninstalls a desktop enterprise-market plugin through the managed host bundle', async () => {
+  const managed = `enterprise:${'a'.repeat(64)}:market-one`
+  const fetchMock = vi.fn(async (url) => ({
+    ok: true, status: 200,
+    json: async () => String(url).includes('catalog')
+      ? ({
+          data: [{ id: 'market-one', display_name: 'Market One', desc: 'Enterprise app', current_version_id: 'v1', versions: [{ id: 'v1', version: '1.0.0', compatible: true }] }],
+          installed: [{ plugin_id: 'market-one', version_id: 'v1', enabled: true }], total: 1, tenant: 't', user: 'u'
+        })
+      : ({ installed: [], tenant: 't', user: 'u' })
+  }))
+  globalThis.dshDesktop = {}
+  vi.stubGlobal('fetch', fetchMock)
+  try {
+    const page = managerFixture(false, { tab: 'enterprise' })
+    page.state.packages.push({ name: managed, official: false, installed: true, enabled: true, removable: true, availability: 'profile', rows: [] })
+    await page.render()
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    const card = container.querySelector('[data-plugin-market="market-one"]')
+    expect(card).not.toBeNull()
+    await act(async () => { card.querySelector('button[aria-label*="Market One"], button').click() })
+    const drawer = document.body.querySelector('[role="dialog"]')
+    expect(drawer).not.toBeNull()
+    const uninstall = [...drawer.querySelectorAll('button')].find(node => node.textContent.trim() === 'Uninstall plugin')
+    expect(uninstall).not.toBeUndefined()
+    await act(async () => { uninstall.click() })
+    expect(page.uninstall).toHaveBeenCalledExactlyOnceWith(managed)
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('enterprise.market.action'))).toBe(false)
   } finally {
     delete globalThis.dshDesktop
     vi.unstubAllGlobals()

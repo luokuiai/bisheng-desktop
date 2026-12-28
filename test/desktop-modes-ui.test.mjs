@@ -812,23 +812,25 @@ it.each([
   await view.locale(locale)
   const activeNav = () => container.querySelector('.dshWorkspaceRail:not([inert]), .dshWorkspaceDirectory:not([inert])')
   const routes = () => [...activeNav().querySelectorAll('[data-workspace-route]')].map(button => button.dataset.workspaceRoute)
+  const baseRoutes = ['/chat', '/knowledge', '/channel', '/apps', '/capabilities']
+  const pluginRoutesWithoutBot = ['/chat', '/project-board', '/ai-image-generation', '/ai-chat', '/knowledge', '/channel', '/plugins', '/apps', '/capabilities']
   const menuRoutes = ['/chat', '/multi-agent-chat', '/project-board', '/ai-image-generation', '/ai-chat', '/knowledge', '/channel', '/plugins', '/apps', '/capabilities']
   const botRoute = '/multi-agent-chat'
   const botButton = () => activeNav().querySelector(`[data-workspace-route="${botRoute}"]`)
   const avatars = () => container.querySelectorAll('[data-test-agent-avatar]')
   // A footer contribution must actually expose the plugin's surface actions.
   const removeIncompatible = await view.footerAction({ id: 'bot-return', inject: () => ({}) }, () => null)
-  expect(routes()).toEqual(menuRoutes)
+  expect(routes()).toEqual(baseRoutes)
   expect(avatars()).toHaveLength(0)
   await removeIncompatible()
   let bot
   if (order === 'before') bot = await view.registerBot('agent')
-  for (const id of ['plugins', 'super-kanban']) {
+  for (const id of ['plugins', 'super-kanban', 'copylee-image-gen.paintings', 'code-workbench-layout']) {
     const panel = await view.registerPanelMenu(id)
     await panel.enable()
   }
   if (order === 'after') {
-    expect(routes()).toEqual(menuRoutes)
+    expect(routes()).toEqual(pluginRoutesWithoutBot)
     bot = await view.registerBot('agent')
   }
   expect(document.body.dataset.dshWorkspaceNavDensity).toBe('compact')
@@ -847,7 +849,7 @@ it.each([
   expect(bot.surface.getSnapshot().mode).toBe('agent')
   await act(async () => botButton().click())
   await bot.remove()
-  expect(routes()).toEqual(menuRoutes)
+  expect(routes()).toEqual(pluginRoutesWithoutBot)
   expect(avatars()).toHaveLength(0)
   expect(view.controller.snapshot()).toMatchObject({ workspacePath: '/chat', workspaceNative: false })
 })
@@ -868,6 +870,7 @@ it('places the AI Chat switch in the conversation area and keeps login gating an
   expect(container.querySelector('[data-project]')).not.toBeNull()
   expect(container.querySelector('[data-local-row]')).not.toBeNull()
   expect(container.querySelector('.dshRecentHistory')).not.toBeNull()
+  expect(container.querySelector('.dshSidebarBotRow')).toBeNull()
   expect(container.querySelector('aside nav [data-navigation-id]')).toBeNull()
   expect([...container.querySelectorAll('aside')].map(el => el.textContent).join('')).toContain('Account')
   expect(container.querySelector('aside [data-workspace-account-slot]')).toBeNull()

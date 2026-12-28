@@ -2020,12 +2020,14 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   const loadMarket = useCallback(async () => {
     if (!desktop) return
     const seq = ++marketSeq.current
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 12_000)
     setMarketState(current => ({ ...current, loading: true, error: '' }))
     try {
       let page = 1, all: MarketPluginItem[] = [], installed: MarketInstalledRecord[] = [], next: Record<string, unknown>
       do {
         if (page > 100) throw new Error('catalog page limit')
-        const response = await fetch(`/api/enterprise.market.catalog?page=${page}`, { credentials: 'same-origin', cache: 'no-store' })
+        const response = await fetch(`/api/enterprise.market.catalog?page=${page}`, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })
         const payload = await response.json().catch(() => ({})) as Record<string, unknown>
         if (!response.ok) {
           const message = typeof payload.error === 'string' && payload.error.trim() !== '' ? payload.error : `HTTP ${response.status}`
@@ -2040,6 +2042,8 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
       if (seq === marketSeq.current) setMarketState({ loading: false, error: '', items: all, installed })
     } catch (error) {
       if (seq === marketSeq.current) setMarketState(current => ({ ...current, loading: false, error: error instanceof Error ? error.message : 'unavailable' }))
+    } finally {
+      clearTimeout(timeout)
     }
   }, [desktop])
   useEffect(() => { if (desktop) void loadMarket() }, [desktop, loadMarket])
@@ -2052,18 +2056,24 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
         method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ action, plugin_id: item.id, ...(action === 'install' && version !== undefined ? { version_id: version.id } : {}) }),
       })
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({})) as { error?: string }
-        throw new Error(data.error || `HTTP ${response.status}`)
+      const payload = await response.json().catch(() => ({})) as { error?: string; installed?: MarketInstalledRecord[] }
+      if (!response.ok || (typeof payload.error === 'string' && payload.error.length > 0)) {
+        throw new Error(payload.error || `HTTP ${response.status}`)
       }
-      await loadMarket()
+      // The action response already carries the authoritative installed records; apply it
+      // immediately instead of depending on a catalog refresh that may be offline or slow.
+      if (Array.isArray(payload.installed)) {
+        setMarketState(current => ({ ...current, error: '', installed: payload.installed as MarketInstalledRecord[] }))
+      } else {
+        setMarketState(current => ({ ...current, error: '' }))
+      }
       void props.refresh()
     } catch (error) {
       setMarketState(current => ({ ...current, error: error instanceof Error ? error.message : 'unavailable' }))
     } finally {
       setMarketBusyId(null)
     }
-  }, [loadMarket, marketBusyId, props])
+  }, [marketBusyId, props])
   const rawListed = [...new Map(state.packages.filter(pkg => !HIDDEN_BUNDLES.has(pkg.name)
     && (desktop || !DESKTOP_ONLY_BUNDLES.has(pkg.name))
     && (pkg.listedByDefault !== false || pkg.enabled || pkg.installed || rowsRunning(pkg))
@@ -2072,6 +2082,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   // Enterprise-market packages are account-managed and render inside the
   // Enterprise tab's market catalog; the Personal tab keeps other bundles.
   const managedMarket = listed.filter(pkg => pkg.name.startsWith('enterprise:'))
+  const managedMarketById = new Map(managedMarket.map(pkg => [pkg.name.slice(pkg.name.lastIndexOf(':') + 1), pkg]))
   const mine = listed.filter(pkg => !pkg.official && !pkg.name.startsWith('enterprise:'))
   const official = desktop ? [] : listed.filter(pkg => pkg.official)
   // Both lists read one order over the eligible bundles: the main list holds the always-held ones plus the held-back
@@ -2191,7 +2202,20 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     ? [...basicEntries, ...extensionEntries, ...mineEntries]
     : [...basicEntries, ...extensionEntries, ...managedMarketEntries, ...mineEntries]
   const enterpriseMarketAttached = tab === ENTERPRISE_TAB && (desktop || enterpriseMarketTab !== undefined)
-  const marketInstalledById = new Map(marketState.installed.map(item => [item.plugin_id, item]))
+  const marketInstalledById = new Map<string, MarketInstalledRecord>()
+  // Once the host inventory is ready it is authoritative for installed enterprise bundles;
+  // keeping a stale catalog response here would leave removed plugins looking installed.
+  if (!loaded || state.status !== 'ready') {
+    for (const item of marketState.installed) marketInstalledById.set(item.plugin_id, item)
+  }
+  for (const [id, pkg] of managedMarketById) {
+    marketInstalledById.set(id, {
+      plugin_id: id,
+      ...(pkg.version === undefined ? {} : { version: pkg.version }),
+      enabled: pkg.enabled,
+      ...(pkg.error === undefined ? {} : { error: pkg.error.diagnostic || pkg.error.code }),
+    })
+  }
   const tabEntries = tab === ENTERPRISE_TAB ? managedMarketEntries : tab === PERSONAL_TAB ? mineEntries : allEntries
   const categoryMatches = (entry: CardEntry): boolean => category === 'all' || entry.category === category
   const visibleEntries = ownTab && !showsMoreList && !enterpriseMarketAttached ? tabEntries.filter(entry => entry.matches && categoryMatches(entry)) : []
@@ -2576,7 +2600,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
       {desktop && shownDrawer !== null ? (() => {
         const drawerOpen = drawer !== null
         if (shownDrawer.kind === 'package') {
-          const pkg = listed.find(item => item.name === shownDrawer.name)
+          const pkg = rawListed.find(item => item.name === shownDrawer.name)
           if (pkg === undefined) return null
           const { title, description: description } = packageText(pkg, resolveText)
           const marketItem = pkg.name.startsWith('enterprise:') ? marketState.items.find(item => item.id === pkg.name.split(':').at(-1)) : undefined
@@ -2597,7 +2621,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
             installed
             enabled={pkg.enabled}
             busy={packageBusy(pkg)}
-            canUninstall={pkg.installed || pkg.removable}
+            canUninstall={pkg.removable && pkg.readOnlyReason === undefined && pkg.availability !== 'installation'}
             canInstall={false}
             language={language}
             onClose={() => { setDrawer(null) }}
@@ -2630,7 +2654,12 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
           canInstall={installed === undefined}
           language={language}
           onClose={() => { setDrawer(null) }}
-          onUninstall={() => { setDrawer(null); void marketAction('uninstall', item) }}
+          onUninstall={() => {
+            const managed = managedMarketById.get(item.id)
+            setDrawer(null)
+            if (managed) props.uninstall(managed.name)
+            else void marketAction('uninstall', item)
+          }}
           onSetEnabled={(enabled) => { void marketAction(enabled ? 'enable' : 'disable', item) }}
           onInstall={() => { void marketAction('install', item) }}
         />

@@ -48,9 +48,12 @@ it('places the Windows workspace toggle before the caption menu and keeps the sc
   expect(chromeCss).toContain('--dsh-windows-menu-start: 0px;')
   expect(chromeCss).toContain('--dsh-workspace-bar: var(--dsh-windows-titlebar-height, 40px);')
   expect(chromeCss).toMatch(/html\[data-windows-titlebar\] body\[data-dsh-workspace-scene\] \[data-dsh-windows-menu\]\s*\{[^}]*--dsh-windows-menu-start:\s*0px;/u)
-  expect(chromeCss).toMatch(/html\[data-windows-titlebar\] body\[data-dsh-workspace-scene=chat\]:has\(\.pI_x6G_frame\[data-sidebar-collapsed\]\) \[data-dsh-windows-menu\]\s*\{\s*--dsh-windows-menu-start:\s*40px;/u)
-  expect(chromeCss).toMatch(/html\[data-windows-titlebar\] body\[data-dsh-desktop-ui=dsh\]\[data-dsh-workspace-scene\] \.dshModes\s*\{\s*height:\s*calc\(100% - 16px\);\s*margin:\s*8px 8px 8px 4px;/u)
-  expect(chromeCss).toMatch(/html\[data-windows-titlebar\] body\[data-dsh-workspace-scene\] \.hHd-Xa_toggle\s*\{\s*display:\s*none !important;/u)
+  expect(chromeCss).not.toMatch(/html\[data-windows-titlebar\] body\[data-dsh-workspace-scene=chat\]:has\(\.pI_x6G_frame\[data-sidebar-collapsed\]\) \[data-dsh-windows-menu\]\s*\{\s*--dsh-windows-menu-start:\s*40px;/u)
+  expect(chromeCss).toMatch(/html\[data-windows-titlebar\] body\[data-dsh-desktop-ui=dsh\]\[data-dsh-workspace-scene\] \.dshModes\s*\{\s*height:\s*calc\(100% - 11px\);\s*margin:\s*8px 8px 3px 4px;/u)
+  expect(chromeCss).toMatch(/html\[data-windows-titlebar\] body\[data-dsh-workspace-scene\]:not\(\[data-dsh-workspace-scene=chat\]\) \.hHd-Xa_toggle\s*\{\s*display:\s*none !important;/u)
+  expect(chromeCss).toMatch(/body\[data-dsh-workspace-scene=chat\] \[data-dsh-sidebar-root\] > \.hHd-Xa_toggle\s*\{[^}]*display:\s*inline-flex !important;[^}]*position:\s*absolute;[^}]*inset:\s*8px auto auto 12px;/u)
+  expect(chromeCss).not.toContain('.dshWorkspaceChatSidebarToggle')
+  expect(chromeCss).toContain('.dshWorkspaceRail .dshWorkspaceNavBrand img { inline-size: 44px; block-size: 44px; }')
   const surfacesCss = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
   expect(surfacesCss).toMatch(/\[data-testid="task-manager-page"\] \.t-XoWW_pageHeading\s*\{[^}]*position:\s*sticky;[^}]*inset-block-start:\s*0;/u)
 })
@@ -79,7 +82,7 @@ it('keeps a 10px gap above macOS fullscreen page headers and the mode switch', a
   const chromeCss = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
   expect(chromeCss).toContain(`html[data-platform=darwin][data-fullscreen=true] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshModes:has(> :is(.dshRemoteContent, #dsh-panel-work:not([hidden]))) {
   margin-block-start: calc(8px - var(--dsh-workspace-bar));
-  height: calc(100% + var(--dsh-workspace-bar) - 16px);
+  height: calc(100% + var(--dsh-workspace-bar) - 11px);
 }`)
   const conversationCss = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
   expect(conversationCss).toContain(`html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
@@ -210,7 +213,7 @@ it('shows the brand without a home action and keeps native and enterprise destin
   expect(container.querySelector('.dshWorkspaceDirectory')).toBeNull()
   expect(container.querySelector('[data-workspace-sidebar-toggle]')).toBeNull()
   expect([...visible.querySelectorAll('[data-workspace-route]')].map(button => button.dataset.workspaceRoute))
-    .toEqual(['/chat', '/multi-agent-chat', '/project-board', '/ai-image-generation', '/ai-chat', '/knowledge', '/channel', '/plugins', '/apps', '/capabilities'])
+    .toEqual(['/chat', '/knowledge', '/channel', '/plugins', '/apps', '/capabilities'])
   const brand = visible.querySelector('.dshWorkspaceNavBrand')
   expect(brand.closest('button, a, [role=button], [tabindex]')).toBeNull()
   expect(brand.querySelector('img').getAttribute('src')).toBe('/desktop-workspace/luokui-ai-logo.png')
@@ -260,6 +263,92 @@ it('keeps plugin labels on the compact rail and exposes them through native tool
   await act(async () => button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })))
   expect(document.body.querySelector('[data-workspace-rail-hint]')).not.toBeNull()
   expect(container.querySelector('.dshWorkspaceDirectory')).toBeNull()
+})
+
+it('uses the demo plugin glyph and draws the chat sidebar seam without dividing the rail', async () => {
+  const icons = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-icons.svg', 'utf8')
+  expect(icons).toContain('M5.5 8H18.5V12C18.5 14.95 16.1 17.35 13.15 17.35H10.85C7.9 17.35 5.5 14.95 5.5 12V8Z')
+  expect(icons).toContain('<circle cx="12" cy="12.2" r="1.55" fill="currentColor"/>')
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
+  expect(css).toMatch(/html body\[data-dsh-workspace-scene=chat\]\[data-dsh-workspace-nav-density\] \.pI_x6G_sidebarCol \[data-dsh-sidebar-root\]\s*\{[^}]*border-inline-start:\s*1px solid color-mix\(in srgb, var\(--dsw-alias-border-l2\) 70%, transparent\);/u)
+  const conversationCss = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
+  expect(conversationCss).toContain('anchor-name: --dsh-workspace-mode-row;')
+  expect(conversationCss).toMatch(/body\[data-dsh-workspace-scene=chat\] \.dshModes #dsh-panel-work \[data-sidebar-right-expand\]\s*\{\s*position:\s*fixed;\s*position-anchor:\s*--dsh-workspace-mode-row;\s*top:\s*calc\(anchor\(center\) - 14px\);\s*right:\s*calc\(anchor\(right\) \+ 28px\);/u)
+})
+
+it('toggles the rail theme with the circular view-transition reveal', async () => {
+  let current = 'light'
+  const themeStore = {
+    subscribe: () => () => {},
+    snapshot: () => current,
+    set: vi.fn(mode => { current = mode })
+  }
+  let finish
+  const finished = new Promise(resolve => { finish = resolve })
+  const startViewTransition = vi.fn(update => {
+    update()
+    return { ready: Promise.resolve(), finished }
+  })
+  document.startViewTransition = startViewTransition
+  try {
+    const Chrome = createWorkspaceChrome(React)
+    await act(async () => root.render(React.createElement(Chrome, {
+      path: '/plugins',
+      navigation: { navigate: vi.fn() },
+      theme: themeStore,
+      t: key => ({ dark: 'switchDark', light: 'switchLight' })[key] ?? key
+    })))
+    const toggle = container.querySelector('[data-workspace-theme-toggle]')
+    expect(toggle?.getAttribute('aria-label')).toBe('switchDark')
+    expect(toggle?.getAttribute('aria-pressed')).toBe('false')
+    await act(async () => {
+      toggle.click()
+      await Promise.resolve()
+    })
+    expect(startViewTransition).toHaveBeenCalledOnce()
+    expect(themeStore.set).toHaveBeenCalledWith('dark')
+    expect(document.documentElement.classList.contains('theme-transitioning')).toBe(true)
+    expect(document.getElementById('dsh-workspace-theme-transition-style')?.textContent)
+      .toContain('dsh-workspace-theme-mask-reveal')
+    finish()
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(document.documentElement.classList.contains('theme-transitioning')).toBe(false)
+    expect(document.getElementById('dsh-workspace-theme-transition-style')).toBeNull()
+  } finally {
+    delete document.startViewTransition
+    document.documentElement.classList.remove('theme-transitioning')
+    document.getElementById('dsh-workspace-theme-transition-style')?.remove()
+  }
+})
+
+it('restores the chat submenu collapse control and its expander without auto-expanding', async () => {
+  const frame = document.body.appendChild(document.createElement('div'))
+  frame.className = 'pI_x6G_frame'
+  frame.setAttribute('data-sidebar-collapsed', '')
+  const sidebar = frame.appendChild(document.createElement('div'))
+  sidebar.setAttribute('data-dsh-sidebar-root', '')
+  const hostToggle = sidebar.appendChild(document.createElement('button'))
+  hostToggle.setAttribute('data-dsh-sidebar-toggle', '')
+  const toggleSidebar = vi.fn()
+  hostToggle.addEventListener('click', toggleSidebar)
+  try {
+    const Chrome = createWorkspaceChrome(React)
+    await act(async () => root.render(React.createElement(Chrome, {
+      path: '/chat', navigation: { navigate: vi.fn() }, theme, t: key => key
+    })))
+    expect(toggleSidebar).not.toHaveBeenCalled()
+    const expander = container.querySelector('[data-workspace-chat-sidebar-expand]')
+    expect(expander?.getAttribute('aria-label')).toBe('chatSidebarExpand')
+    await act(async () => expander.click())
+    expect(toggleSidebar).toHaveBeenCalledOnce()
+    const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
+    expect(css).toContain('body[data-dsh-workspace-scene=chat] .pI_x6G_frame[data-sidebar-collapsed] .dshWorkspaceChatSidebarExpand { display: inline-grid; }')
+  } finally {
+    frame.remove()
+  }
 })
 
 it('keeps the compact rail free of dividers and retains full labels', async () => {
@@ -814,16 +903,28 @@ it('keeps the toolbar and leaves navigation available to native panels', async (
   expect(container.querySelector('[data-workspace-account-slot=compact]')).not.toBeNull()
 })
 
-it('orders the desktop navigation as the demo menu without groups', () => {
+it('orders registered plugin entries as the demo menu and hides uninstalled plugins', () => {
   const entries = ['square', 'apps', 'channel', 'knowledge', 'capabilities']
     .map(id => ({ id, label: `label:${id}`, path: `/${id}`, active: false, primary: true }))
+  const pluginPanels = [
+    { id: 'bot-return', kind: 'local', route: '/multi-agent-chat', label: 'Bot' },
+    { id: 'panel:super-kanban', kind: 'panel', route: '/project-board', panelId: 'super-kanban', label: '任务看板' },
+    { id: 'panel:copylee-image-gen.paintings', kind: 'panel', route: '/ai-image-generation', panelId: 'copylee-image-gen.paintings', label: '图像生成' },
+    { id: 'panel:code-workbench-layout', kind: 'panel', route: '/ai-chat', panelId: 'code-workbench-layout', label: '代码工作台' }
+  ]
   const order = ['/chat', '/multi-agent-chat', '/project-board', '/ai-image-generation', '/ai-chat', '/knowledge', '/channel', '/plugins', '/apps', '/capabilities']
-  expect(buildDestinations({ entries, workspaceEntries: [pluginEntry] }).map(item => item.route)).toEqual(order)
-  expect(buildDestinations({ entries: [] }).map(item => item.route)).toEqual(order)
+  expect(buildDestinations({ entries, workspaceEntries: [pluginEntry, ...pluginPanels] }).map(item => item.route)).toEqual(order)
+  expect(buildDestinations({ entries: [] }).map(item => item.route)).toEqual(['/chat', '/knowledge', '/channel', '/apps', '/capabilities'])
+  const uninstalled = buildDestinations({ entries, workspaceEntries: [pluginEntry] }).map(item => item.route)
+  expect(uninstalled).toEqual(['/chat', '/knowledge', '/channel', '/plugins', '/apps', '/capabilities'])
+  expect(uninstalled).not.toContain('/multi-agent-chat')
+  expect(uninstalled).not.toContain('/project-board')
+  expect(uninstalled).not.toContain('/ai-image-generation')
+  expect(uninstalled).not.toContain('/ai-chat')
   expect(buildDestinations({
-    entries: entries.filter(entry => entry.id === 'knowledge'), workspaceEntries: [pluginEntry]
+    entries: entries.filter(entry => entry.id === 'knowledge'), workspaceEntries: [pluginEntry, ...pluginPanels]
   }).map(item => item.route)).toEqual(order)
-  expect(buildDestinations({ entries }).map(item => item.route)).toContain('/plugins')
+  expect(buildDestinations({ entries }).map(item => item.route)).not.toContain('/plugins')
   expect(buildDestinations({ entries }).map(item => item.route)).not.toContain('/square')
   const destinations = buildDestinations({ entries, workspaceEntries: [
     { ...pluginEntry, label: '代码工作台' },
@@ -832,6 +933,20 @@ it('orders the desktop navigation as the demo menu without groups', () => {
   expect(destinations.find(item => item.route === '/plugins').label).toBe('代码工作台')
   expect(destinations.find(item => item.route === '/project-board').label).toBe('任务看板')
   expect(destinations.find(item => item.moduleId === 'apps').label).toBe('label:apps')
+  const labels = buildDestinations({
+    entries,
+    workspaceEntries: [
+      pluginEntry,
+      { id: 'panel:code-workbench-layout', kind: 'panel', route: '/ai-chat', panelId: 'code-workbench-layout', label: '代码工作台' },
+      { id: 'panel:schedules', kind: 'panel', route: '/panel/schedules', panelId: 'schedules', label: '自动化任务' }
+    ]
+  })
+  const codeDestination = labels.find(item => item.route === '/ai-chat')
+  const scheduleDestination = labels.find(item => item.route === '/panel/schedules')
+  expect(codeDestination.labelKey).toBe('menuCode')
+  expect(codeDestination.label).toBeUndefined()
+  expect(scheduleDestination.labelKey).toBe('menuSchedules')
+  expect(scheduleDestination.label).toBeUndefined()
 })
 
 it('maps the capabilities entry to tools and skills without duplicating the legacy skills identity', async () => {

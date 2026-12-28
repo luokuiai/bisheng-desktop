@@ -203,8 +203,11 @@ window.__ModuleLoader__.load({
     }
 
     function SidebarGlyph({ name, size = 16 }) {
+      if (name === 'edit') {
+        return React.createElement('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true },
+          React.createElement('path', { d: 'M16.7574 2.99678L14.7574 4.99678H5V18.9968H19V9.23943L21 7.23943V19.9968C21 20.5491 20.5523 20.9968 20 20.9968H4C3.44772 20.9968 3 20.5491 3 19.9968V3.99678C3 3.4445 3.44772 2.99678 4 2.99678H16.7574ZM20.4853 2.09729L21.8995 3.5115L12.7071 12.7039L11.2954 12.7064L11.2929 11.2897L20.4853 2.09729Z' }))
+      }
       const paths = {
-        edit: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4',
         robot: 'M9 4h6l1 3h2a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2l1-3zM9 12h.01M15 12h.01M9.5 16h5M12 4v2'
       }
       return React.createElement('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
@@ -1357,6 +1360,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       const rows = (grouped ? cloud : [...local, ...cloud]).sort((a, b) => Number(!!b.blank) - Number(!!a.blank) || Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt || a.key.localeCompare(b.key))
       const renderLocal = item => React.createElement('div', { key: item.key, 'data-history-kind': 'work' }, item.render(state.mode === 'work'))
       const showSidebarIntro = state.workspacePath === '/chat' && mode === 'projects' && !search && !archivedOnly
+      const showBotRow = showSidebarIntro && Boolean(botAction)
       const [headerActions, setHeaderActions] = React.useState(null)
       React.useLayoutEffect(() => {
         if (!showSidebarIntro || typeof document === 'undefined') { setHeaderActions(null); return }
@@ -1381,7 +1385,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           onClick: () => (document.querySelector('.dshSidebarComposeRow') || document.querySelector('[data-dsh-sidebar-new-session]'))?.click()
         }, React.createElement(SidebarGlyph, { name: 'edit', size: 16 })), headerActions) : null
       return React.createElement('div', { className: 'dshSharedCollection', 'data-mode': state.mode },
-        showSidebarIntro && React.createElement('button', { type: 'button', className: 'dshSidebarBotRow', onClick: openBot },
+        showBotRow && React.createElement('button', { type: 'button', className: 'dshSidebarBotRow', onClick: openBot },
           React.createElement(SidebarGlyph, { name: 'robot', size: 16 }),
           React.createElement('span', null, t('sidebarBotChat'))),
         React.createElement(ListSection, {
@@ -2380,7 +2384,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
     const WORKSPACE_CHROME_COPY = {
       zh: {
         chat: 'AI 对话', 'multi-agent-chat': MODES_COPY.zh.multiAgentCollaboration, 'ai-chat': '代码工作台',
-        menuChat: '对话', menuBot: 'Bot', menuTasks: '任务', menuImages: '生图', menuAutomation: '自动化',
+        menuChat: '对话', menuBot: 'Bot', menuTasks: '任务', menuImages: '生图', menuCode: '代码', menuSchedules: '自动化',
         menuKnowledge: '知识', menuSubscriptions: '订阅', menuPlugins: '插件', menuApps: '应用', menuSkills: '技能',
         'ai-image-generation': '图像生成', 'project-board': '任务看板',
         plugins: '插件', knowledge: '知识空间', channel: '订阅', apps: '应用', skills: '工具与技能', square: '发现广场',
@@ -2395,7 +2399,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       },
       en: {
         chat: 'AI chat', 'multi-agent-chat': MODES_COPY.en.multiAgentCollaboration, 'ai-chat': 'Code workspace',
-        menuChat: 'Chat', menuBot: 'Bot', menuTasks: 'Tasks', menuImages: 'Images', menuAutomation: 'Automation',
+        menuChat: 'Chat', menuBot: 'Bot', menuTasks: 'Tasks', menuImages: 'Images', menuCode: 'Code', menuSchedules: 'Automation',
         menuKnowledge: 'Knowledge', menuSubscriptions: 'Subscriptions', menuPlugins: 'Plugins', menuApps: 'Apps', menuSkills: 'Skills',
         'ai-image-generation': 'Image generation', 'project-board': 'Task board',
         plugins: 'Plugins', knowledge: 'Knowledge', channel: 'Subscriptions', apps: 'Apps', skills: 'Tools and skills', square: 'Discover',
@@ -2410,7 +2414,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       }
     }
 
-    function WorkspaceChromeMount({ navigation, shortcuts, t }) {
+    function WorkspaceChromeMount({ navigation, shortcuts, theme, t }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
       const { workspacePath, workspaceNative } = state
       const [result, setResult] = React.useState(null)
@@ -2431,7 +2435,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           result?.failed && React.createElement(Button, { type: 'button', onClick: navigation.openDesktop }, t('native')))
       }
       return React.createElement(result.Chrome, {
-        path: workspacePath.split(/[?#]/u, 1)[0], native: workspaceNative === true, navigation, shortcuts, t
+        path: workspacePath.split(/[?#]/u, 1)[0], native: workspaceNative === true, navigation, shortcuts, theme, t
       })
     }
 
@@ -2539,6 +2543,11 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           name: 'shell.overlay', id: 'desktop-workspace-chrome', locale: WORKSPACE_CHROME_NS,
           inject: () => ({
             navigation, shortcuts: ctx.get?.('shortcuts'),
+            theme: {
+              subscribe: listener => ctx.on('theme/change', listener),
+              snapshot: () => ctx.theme.getTheme().active.colorScheme,
+              set: mode => ctx.theme.setTheme(mode)
+            },
             t: ctx.locale.bind(WORKSPACE_CHROME_NS)
           })
         }, WorkspaceChromeMount))

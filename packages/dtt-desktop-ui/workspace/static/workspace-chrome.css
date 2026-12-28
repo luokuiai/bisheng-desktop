@@ -137,8 +137,9 @@ html body[data-dsh-workspace-scene=chat][data-dsh-workspace-nav-density] .pI_x6G
   width: 100% !important;
   height: 100%;
   margin: 0;
-  padding: 12px;
+  padding: 38px 12px 12px;
   border: 0;
+  border-inline-start: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 70%, transparent);
   border-radius: 0;
   background: var(--dsh-workspace-sidebar-surface);
   box-shadow: none;
@@ -258,8 +259,8 @@ html body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene] .dshModes {
   grid-column: main / extension;
   box-sizing: border-box;
   width: auto;
-  height: calc(100% + var(--dsh-workspace-bar) - 16px);
-  margin: calc(8px - var(--dsh-workspace-bar)) 8px 8px 4px;
+  height: calc(100% + var(--dsh-workspace-bar) - 11px);
+  margin: calc(8px - var(--dsh-workspace-bar)) 8px 3px 4px;
   border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 60%, transparent);
   border-radius: 16px;
   box-shadow: 0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
@@ -269,17 +270,17 @@ html body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene] .dshModes {
 /* Windows/Linux keep the toolbar row clear: the card starts 8px below it
    rather than cancelling the frame's top padding with a negative margin. */
 html[data-windows-titlebar] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene] .dshModes {
-  height: calc(100% - 16px);
-  margin: 8px 8px 8px 4px;
+  height: calc(100% - 11px);
+  margin: 8px 8px 3px 4px;
 }
 html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshModes:has(> :is(.dshRemoteContent, #dsh-panel-work:not([hidden]))) {
   margin-block-start: calc(8px - var(--dsh-workspace-bar));
-  height: calc(100% + var(--dsh-workspace-bar) - 16px);
+  height: calc(100% + var(--dsh-workspace-bar) - 11px);
 }
 /* macOS fullscreen keeps the quiet inset canvas; the caption strip stays above it. */
 html[data-platform=darwin][data-fullscreen=true] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshModes:has(> :is(.dshRemoteContent, #dsh-panel-work:not([hidden]))) {
   margin-block-start: calc(8px - var(--dsh-workspace-bar));
-  height: calc(100% + var(--dsh-workspace-bar) - 16px);
+  height: calc(100% + var(--dsh-workspace-bar) - 11px);
 }
 html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-scene=chat]::after {
   right: anchor(--dsh-workspace-list right, calc(100% - var(--dsh-workspace-nav-width) - var(--dsh-workspace-context-width)));
@@ -480,12 +481,7 @@ html[data-windows-titlebar] body[data-dsh-workspace-scene] [data-dsh-windows-men
   --dsh-windows-menu-start: 0px;
   --dsh-windows-titlebar-height: var(--dsh-workspace-bar);
 }
-/* The collapsed session list exposes its opener first; the menu follows the
-   control instead of leaving an empty seat before it when the list is open. */
-html[data-windows-titlebar] body[data-dsh-workspace-scene=chat]:has(.pI_x6G_frame[data-sidebar-collapsed]) [data-dsh-windows-menu] {
-  --dsh-windows-menu-start: 40px;
-}
-html[data-windows-titlebar] body[data-dsh-workspace-scene] .hHd-Xa_toggle {
+html[data-windows-titlebar] body[data-dsh-workspace-scene]:not([data-dsh-workspace-scene=chat]) .hHd-Xa_toggle {
   display: none !important;
 }
 html[data-dsh-modal-open] .dshWorkspaceToolbar { -webkit-app-region: no-drag; }
@@ -507,6 +503,29 @@ html:not([data-windows-titlebar]:not([data-fullscreen])) body[data-dsh-workspace
   display: inline-grid; place-items: center; inline-size: var(--dsh-toolbar-tool-width); height: 29px; border: 0; border-radius: 7px;
   padding: 0; background: transparent; color: var(--dsw-alias-label-secondary);
 }
+.dshWorkspaceToolbar .dshWorkspaceChatSidebarExpand {
+  display: none;
+  position: fixed;
+  position-anchor: --dsh-workspace-mode-row;
+  top: calc(anchor(center) - 14px);
+  left: calc(anchor(left) + 16px);
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  z-index: 31;
+  -webkit-app-region: no-drag;
+}
+.dshWorkspaceToolbar .dshWorkspaceChatSidebarExpand:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dshWorkspaceToolbar .dshWorkspaceChatSidebarExpand:active { opacity: .65; }
+.dshWorkspaceToolbar .dshWorkspaceChatSidebarExpand:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: -2px; }
+.dshWorkspaceToolbar .dshWorkspaceChatSidebarExpand svg { inline-size: 17px; block-size: 17px; }
+body[data-dsh-workspace-scene=chat] .pI_x6G_frame[data-sidebar-collapsed] .dshWorkspaceChatSidebarExpand { display: inline-grid; }
 .dshWorkspaceToolbar :is(.dshWorkspaceTool,[data-workspace-right-sidebar-slot] button):hover { background:var(--dsw-alias-interactive-bg-hover); }
 .dshWorkspaceToolbar :is(.dshWorkspaceTool,[data-workspace-right-sidebar-slot] button):active { opacity:.65; }
 .dshWorkspaceToolbar [data-workspace-right-sidebar-slot] { display:contents; }
@@ -542,8 +561,7 @@ body[data-dsh-workspace-scene] [data-shell-bottom] {
   padding: var(--dsh-workspace-nav-top-inset) 8px 70px;
   transition: transform var(--dsh-workspace-motion),visibility var(--dsh-workspace-motion);
 }
-/* Adjoining navigation surfaces share one canvas. The compact rail and any
-   session or plugin secondary menu never draw a divider between them. */
+/* The rail itself carries no seam; the chat session column owns its left divider. */
 :is(.dshWorkspaceDirectory, .dshWorkspaceRail)::after {
   content: none !important;
   display: none !important;
@@ -777,8 +795,8 @@ body[data-dsh-rail-hint-native] [role=tooltip][data-portal]:has([data-workspace-
   color: var(--dsh-rail-row-color);
 }
 .dshWorkspaceRail .dshWorkspaceNavBrand {
-  flex:none; display:grid; place-items:center; width:100%; height:38px; margin-block-end:6px;
-  border-radius:12px; color:var(--dsw-alias-label-secondary);
+  flex:none; display:grid; place-items:center; width:100%; height:54px; margin-block-end:6px;
+  border-radius:14px; color:var(--dsw-alias-label-secondary);
 }
 .dshWorkspaceRail .dshWorkspaceRoute {
   flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
@@ -805,7 +823,19 @@ body[data-dsh-rail-hint-native] [role=tooltip][data-portal]:has([data-workspace-
   stroke-width: 1.35;
 }
 .dshWorkspaceRail .dshWorkspaceMultiAgentIcon { scale: 1.15; }
-.dshWorkspaceRail .dshWorkspaceNavBrand img { inline-size: 27px; block-size: 27px; }
+.dshWorkspaceRail .dshWorkspaceNavBrand img { inline-size: 44px; block-size: 44px; }
+.dshWorkspaceRail .dshWorkspaceTheme {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 40px;
+  block-size: 40px;
+  margin-block-end: 8px;
+  border-radius: 12px;
+  color: var(--dsw-alias-label-secondary);
+}
+.dshWorkspaceRail .dshWorkspaceTheme svg { inline-size: 20px; block-size: 20px; }
+.dshWorkspaceRail .dshWorkspaceTheme[aria-pressed=true] { color: var(--dsw-alias-label-primary); }
 :is(.dshWorkspaceRail,.dshWorkspaceDirectory)[aria-hidden=true] { transform:translateX(-100%); visibility:hidden; }
 @media (max-width:1023px) {
   /* Keep the session menu wide enough to retain its labels on compact laptop
@@ -905,21 +935,44 @@ body[data-dsh-workspace-scene] [data-dsh-sidebar-root] [data-dsh-sidebar-quick-s
   display: none !important;
 }
 body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [class*="_topStrip"] {
-  top: calc((var(--dsh-workspace-bar) - 28px) / 2);
-  left: calc(var(--dsh-workspace-nav-width) + 8px);
+  position: absolute;
+  inset: 8px auto auto 12px;
   width: 28px;
   height: 28px;
+  margin: 0;
   padding: 0;
+  justify-content: center;
+  z-index: 36;
+  -webkit-app-region: no-drag;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [class*="_topStrip"] > .hHd-Xa_toggle {
+  transform: none;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] > .hHd-Xa_toggle {
+  display: inline-flex !important;
+  position: absolute;
+  inset: 8px auto auto 12px;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border-radius: 7px;
+  color: var(--dsw-alias-label-secondary);
+  z-index: 36;
+  -webkit-app-region: no-drag;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] > .hHd-Xa_toggle:hover {
+  color: var(--dsw-alias-label-primary);
 }
 body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [data-sidebar-workspace-header] {
   position: fixed;
-  top: calc((var(--dsh-workspace-bar) - 28px) / 2);
-  left: calc(var(--dsh-workspace-nav-width) + var(--dsh-workspace-context-width) - 64px);
+  top: calc(var(--dsh-workspace-bar) + 8px);
+  left: calc(var(--dsh-workspace-nav-width) + 12px);
   z-index: 35;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  width: 64px;
+  width: calc(var(--dsh-workspace-context-width) - 24px);
   height: 28px;
   margin: 0;
   padding: 0;
@@ -1086,8 +1139,4 @@ body[data-dsh-workspace-scene=chat] .pI_x6G_frame[data-sidebar-collapsed] {
 }
 body[data-dsh-workspace-scene=chat] .pI_x6G_frame[data-sidebar-collapsed] > .pI_x6G_sidebarCol {
   display: none !important;
-}
-.dshWorkspaceChatSidebarToggle { display: none !important; }
-html:has(.pI_x6G_frame[data-sidebar-collapsed]) body[data-dsh-workspace-scene=chat] .dshWorkspaceChatSidebarToggle {
-  display: inline-grid !important;
 }

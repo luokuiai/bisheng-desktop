@@ -43,6 +43,7 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-chat:not([hidden]) {
 .dshModes > .dshWorkspaceModePicker {
   position: absolute;
   position-anchor: --dsh-mode-card;
+  anchor-name: --dsh-workspace-mode-row;
   top: anchor(top);
   left: anchor(left);
   right: anchor(right);
@@ -54,6 +55,16 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-chat:not([hidden]) {
   -webkit-app-region: no-drag;
 }
 .dshWorkspaceModePicker > * { pointer-events: auto; }
+/* Keep the conversation's right-sidebar opener on the same row as the mode
+   switch instead of in the separate conversation header row below it. */
+body[data-dsh-workspace-scene=chat] .dshModes #dsh-panel-work [data-sidebar-right-expand] {
+  position: fixed;
+  position-anchor: --dsh-workspace-mode-row;
+  top: calc(anchor(center) - 14px);
+  right: calc(anchor(right) + 28px);
+  z-index: 30;
+  -webkit-app-region: no-drag;
+}
 /* The macOS caption supplies the drag area behind this full-width layout box.
    The measured hole and the switch itself exclude only the visible control. */
 html[data-platform=darwin] .dshModes > .dshWorkspaceModePicker { -webkit-app-region: initial; }

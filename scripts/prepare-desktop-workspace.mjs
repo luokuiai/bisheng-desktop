@@ -61,11 +61,14 @@ async function buildSharedUiStyles(outdir) {
   })
   // Keep the shared Drawer responsive: slide the whole panel instead of waiting
   // on the sidebar's slower 280ms ease. Applies to the plugin center and task
-  // drawers that portal into `.dshSharedWorkspaceUi`.
+  // drawers that portal into `.dshSharedWorkspaceUi`. Keep the overlay below the
+  // native workspace toolbar so drawers never cover the window controls/menu.
   sheet.append(postcss.parse(`
 .group\\/drawer {
   --sidebar-motion-duration: 180ms;
   --sidebar-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  top: var(--dsh-workspace-bar, 0px) !important;
+  height: calc(var(--visual-viewport-height, 100dvh) - var(--dsh-workspace-bar, 0px)) !important;
 }
 .group\\/drawer > [data-rac] {
   transition-property: transform, opacity, filter !important;

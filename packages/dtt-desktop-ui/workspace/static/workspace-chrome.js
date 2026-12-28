@@ -39,6 +39,108 @@ const iconFile = '/desktop-workspace/workspace-icons.svg'
 const EMPTY_STATE = {}
 const EMPTY_SUBSCRIBE = () => () => {}
 const EMPTY_SNAPSHOT = () => EMPTY_STATE
+const FALLBACK_THEME = { subscribe: EMPTY_SUBSCRIBE, snapshot: () => 'light', set: () => {} }
+
+const THEME_TRANSITION_DURATION = 820
+const THEME_TRANSITION_EASING = 'cubic-bezier(0.16, 1, 0.3, 1)'
+const THEME_TRANSITION_STYLE_ID = 'dsh-workspace-theme-transition-style'
+let themeTransitionRunning = false
+
+function createBlurCircleMask() {
+  const svg = [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">',
+    '<defs><filter id="blur" x="-50%" y="-50%" width="200%" height="200%">',
+    '<feGaussianBlur stdDeviation="2" /></filter></defs>',
+    '<circle cx="50" cy="50" r="42" fill="white" filter="url(#blur)" />',
+    '</svg>'
+  ].join('')
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+}
+
+function installThemeTransitionStyle({ x, y }, radius) {
+  document.getElementById(THEME_TRANSITION_STYLE_ID)?.remove()
+  const mask = createBlurCircleMask()
+  const finalMaskSize = radius * 2.5
+  const finalMaskX = x - finalMaskSize / 2
+  const finalMaskY = y - finalMaskSize / 2
+  const style = document.createElement('style')
+  style.id = THEME_TRANSITION_STYLE_ID
+  style.textContent = `
+    ::view-transition-new(root) {
+      -webkit-mask-image: ${mask};
+      mask-image: ${mask};
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+      animation: dsh-workspace-theme-mask-reveal ${THEME_TRANSITION_DURATION}ms ${THEME_TRANSITION_EASING} both;
+      transform-origin: ${x}px ${y}px;
+      will-change: -webkit-mask-size, -webkit-mask-position, mask-size, mask-position;
+    }
+    @keyframes dsh-workspace-theme-mask-reveal {
+      from {
+        -webkit-mask-position: ${x}px ${y}px;
+        mask-position: ${x}px ${y}px;
+        -webkit-mask-size: 0px 0px;
+        mask-size: 0px 0px;
+      }
+      to {
+        -webkit-mask-position: ${finalMaskX}px ${finalMaskY}px;
+        mask-position: ${finalMaskX}px ${finalMaskY}px;
+        -webkit-mask-size: ${finalMaskSize}px ${finalMaskSize}px;
+        mask-size: ${finalMaskSize}px ${finalMaskSize}px;
+      }
+    }
+  `
+  document.head.appendChild(style)
+  return style
+}
+
+function normalizedThemeOrigin(origin, element) {
+  const bounds = element?.getBoundingClientRect?.()
+  const fallback = bounds
+    ? { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
+    : { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+  const x = origin?.x ?? fallback.x
+  const y = origin?.y ?? fallback.y
+  return {
+    x: Math.min(Math.max(x, 0), window.innerWidth),
+    y: Math.min(Math.max(y, 0), window.innerHeight)
+  }
+}
+
+/** Reveal the next palette from the trigger with the demo's soft circular mask. */
+async function applyThemeWithTransition(themeStore, next, { origin = null, element = null } = {}) {
+  if (typeof document === 'undefined' || !themeStore || typeof themeStore.set !== 'function') return
+  const current = themeStore.snapshot?.() === 'dark' ? 'dark' : 'light'
+  if (current === next) return
+  const reduceMotion = typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (typeof document.startViewTransition !== 'function' || reduceMotion) {
+    themeStore.set(next)
+    return
+  }
+  if (themeTransitionRunning) return
+  const { x, y } = normalizedThemeOrigin(origin, element)
+  const radius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y)
+  )
+  themeTransitionRunning = true
+  document.documentElement.classList.add('theme-transitioning')
+  const transitionStyle = installThemeTransitionStyle({ x, y }, radius)
+  try {
+    const transition = document.startViewTransition(() => {
+      themeStore.set(next)
+    })
+    await transition.ready
+    await transition.finished
+  } catch {
+    if ((themeStore.snapshot?.() === 'dark' ? 'dark' : 'light') !== next) themeStore.set(next)
+  } finally {
+    transitionStyle.remove()
+    document.documentElement.classList.remove('theme-transitioning')
+    themeTransitionRunning = false
+  }
+}
 
 /**
  * The fixed desktop navigation for the workspace shell. Workbench panel entries
@@ -59,14 +161,14 @@ export function buildDestinations({ entries = [], workspaceEntries = [] } = {}) 
       route: '/' + moduleId, label: entry?.label
     }
   }
-  const panelDestination = (entry, fallback) => {
+  const panelDestination = (entry, fallback, labelKey) => {
     if (!entry) return fallback
     return {
       ...entry,
       glyph: undefined,
-      label: entry.label,
+      label: labelKey ? undefined : entry.label,
       icon: fallback.icon,
-      labelKey: fallback.labelKey
+      labelKey: labelKey || fallback.labelKey
     }
   }
   const botEntry = workspaceEntries.find(entry => entry && (entry.id === 'bot-return' || entry.route === '/multi-agent-chat'))
@@ -74,20 +176,29 @@ export function buildDestinations({ entries = [], workspaceEntries = [] } = {}) 
   const automationEntry = panel('code-workbench-layout', '/ai-chat')
   const imagesEntry = panel('copylee-image-gen.paintings', '/ai-image-generation')
   const tasksEntry = panel('super-kanban', '/project-board')
+  // Plugin-backed destinations exist only while their plugin supplies a
+  // registered entry. Do not keep placeholder rail rows for uninstalled or
+  // disabled workbench plugins.
   const fixed = [
     localEntries[0],
-    panelDestination(botEntry, { id: 'bot', kind: 'local', route: '/multi-agent-chat', icon: 'multi-agent-chat', labelKey: 'menuBot' }),
-    panelDestination(tasksEntry, { id: 'tasks', kind: 'local', route: '/project-board', icon: 'project-board', labelKey: 'menuTasks' }),
-    panelDestination(imagesEntry, { id: 'images', kind: 'local', route: '/ai-image-generation', icon: 'ai-image-generation', labelKey: 'menuImages' }),
-    panelDestination(automationEntry, { id: 'automation', kind: 'local', route: '/ai-chat', icon: 'ai-chat', labelKey: 'menuAutomation' }),
+    botEntry && panelDestination(botEntry, { id: 'bot', kind: 'local', route: '/multi-agent-chat', icon: 'multi-agent-chat', labelKey: 'menuBot' }),
+    tasksEntry && panelDestination(tasksEntry, { id: 'tasks', kind: 'local', route: '/project-board', icon: 'project-board', labelKey: 'menuTasks' }),
+    imagesEntry && panelDestination(imagesEntry, { id: 'images', kind: 'local', route: '/ai-image-generation', icon: 'ai-image-generation', labelKey: 'menuImages' }),
+    automationEntry && panelDestination(automationEntry, { id: 'automation', kind: 'local', route: '/ai-chat', icon: 'ai-chat', labelKey: 'menuCode' }, 'menuCode'),
     remoteDestination(remoteEntries[0]),
     remoteDestination(remoteEntries[1]),
-    panelDestination(pluginsEntry, { id: 'plugins', kind: 'panel', route: '/plugins', icon: 'plugins', labelKey: 'menuPlugins' }),
+    pluginsEntry && panelDestination(pluginsEntry, { id: 'plugins', kind: 'panel', route: '/plugins', icon: 'plugins', labelKey: 'menuPlugins' }),
     remoteDestination(remoteEntries[2]),
     remoteDestination(remoteEntries[3])
-  ]
+  ].filter(Boolean)
   const used = new Set([botEntry, pluginsEntry, automationEntry, imagesEntry, tasksEntry].filter(Boolean))
-  const extras = workspaceEntries.filter(entry => entry && !used.has(entry))
+  const extras = workspaceEntries.filter(entry => entry && !used.has(entry)).map(entry => {
+    // The schedule panel label stays short in the rail while its page keeps its own heading.
+    if (entry.panelId === 'schedules' || entry.id === 'panel:schedules' || entry.route === '/panel/schedules') {
+      return { ...entry, label: undefined, labelKey: 'menuSchedules' }
+    }
+    return entry
+  })
   return [...fixed, ...extras]
 }
 
@@ -156,7 +267,29 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
     }
   }
 
-  function DirectoryNav({ destinations, activeId, t, navigate, openRemote, navRef }) {
+  function ThemeControl({ themeStore, t }) {
+    const mode = React.useSyncExternalStore(
+      themeStore.subscribe ?? EMPTY_SUBSCRIBE,
+      themeStore.snapshot ?? (() => 'light'),
+      () => 'light'
+    )
+    const dark = mode === 'dark'
+    const label = t(dark ? 'light' : 'dark')
+    return h('button', {
+      type: 'button', className: 'dshWorkspaceTheme', 'data-workspace-theme-toggle': '',
+      'aria-label': label, title: label, 'aria-pressed': dark,
+      onClick: event => {
+        const origin = event.clientX === 0 && event.clientY === 0
+          ? null
+          : { x: event.clientX, y: event.clientY }
+        void applyThemeWithTransition(themeStore, dark ? 'light' : 'dark', {
+          origin, element: event.currentTarget
+        })
+      }
+    }, h(Icon, { name: dark ? 'sun' : 'moon' }))
+  }
+
+  function DirectoryNav({ destinations, activeId, t, navigate, openRemote, navRef, themeStore }) {
     return h('aside', {
       ref: navRef, className: 'dshWorkspaceRail'
     },
@@ -169,10 +302,12 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
         destinations.map(destination => h(RouteButton, {
           key: destination.id, destination, active: destination.id === activeId, t, navigate, openRemote, compact: true, inactive: false,
         }))),
+      h(ThemeControl, { themeStore, t }),
       h('div', { id: 'dsh-workspace-safe-mode-seat', 'data-compact': 'true' }))
   }
 
-  return function WorkspaceChrome({ path, native = false, navigation, shortcuts, t }) {
+  return function WorkspaceChrome({ path, native = false, navigation, shortcuts, theme, t }) {
+    const themeStore = theme && typeof theme.snapshot === 'function' ? theme : FALLBACK_THEME
     const state = React.useSyncExternalStore(navigation.subscribe ?? EMPTY_SUBSCRIBE, navigation.snapshot ?? EMPTY_SNAPSHOT)
     const destinations = buildDestinations({
       entries: state.connected ? state.navigation?.entries : undefined,
@@ -286,28 +421,33 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
     }, [scene])
     const navigate = navigation.navigate
     const openRemote = moduleId => navigation.openRemoteModule?.(moduleId)
+    const toggleChatSidebar = () => {
+      const button = document.querySelector('[data-dsh-sidebar-root] [data-dsh-sidebar-toggle], [data-sidebar-opener]')
+      if (button && typeof button.click === 'function') button.click()
+    }
     const tool = (icon, label, activate, extra = {}) => {
       const { className, ...rest } = extra
       return h('button', {
         type: 'button', className: 'dshWorkspaceTool' + (className ? ' ' + className : ''), 'aria-label': label, title: label, onClick: activate, ...rest
       }, h(Icon, { name: icon }))
     }
-    const toggleChatSidebar = () => {
-      const button = document.querySelector('[data-dsh-sidebar-root] [data-dsh-sidebar-toggle], [data-sidebar-opener]')
-      button?.click()
-    }
     return h(React.Fragment, null,
       h('header', { ref: headerRef, className: 'dshWorkspaceToolbar', 'aria-label': t('toolbar') },
         scene === 'chat' && h('span', { className: 'dshModeDragHole', 'aria-hidden': 'true' }),
         scene === 'chat' && h('span', { className: 'dshHeaderDragHole', 'aria-hidden': 'true' }),
+        scene === 'chat' && h('button', {
+          type: 'button', className: 'dshWorkspaceChatSidebarExpand',
+          'data-workspace-chat-sidebar-expand': '',
+          'aria-label': t('chatSidebarExpand'), title: t('chatSidebarExpand'),
+          onClick: toggleChatSidebar
+        }, h(Icon, { name: 'sidebar' })),
         h('div', { className: 'dshWorkspaceToolbarStart' },
-          scene === 'chat' && tool('sidebar', t('chatSidebarExpand'), toggleChatSidebar, { className: 'dshWorkspaceChatSidebarToggle' }),
           path.startsWith('/templates/') && tool('templates', t('templates'), () => navigate('/templates'))),
         h('div', { className: 'dshWorkspaceToolbarEnd' },
           h('div', { className: 'dshWorkspaceTools' },
             h('span', { 'data-workspace-actions-slot': '', className: 'dshWorkspacePortal dshWorkspaceActions' }),
             h('span', { 'data-workspace-right-sidebar-slot': '' })))),
-      h(DirectoryNav, { destinations, activeId, t, navigate, openRemote, navRef: railRef }),
+      h(DirectoryNav, { destinations, activeId, t, navigate, openRemote, navRef: railRef, themeStore }),
       h('div', { className: 'dshWorkspaceAccount', 'data-workspace-account-slot': accountPlacement }))
   }
 }
