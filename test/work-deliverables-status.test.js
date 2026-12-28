@@ -3,7 +3,7 @@ import {
   classifyWorkDeliverableRegistration,
   parseWorkDeliverableRegistrationRecords,
   parseWorkDeliverableUploadResult
-} from '../packages/dsh-desktop-enterprise/work-deliverables.js'
+} from '../packages/dtt-desktop-enterprise/work-deliverables.js'
 
 function classify(record, expectedName = 'report.pdf') {
   return classifyWorkDeliverableRegistration(

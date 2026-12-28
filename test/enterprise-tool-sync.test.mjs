@@ -7,19 +7,20 @@ import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { AgentRegistry, assembleContextFor } from '@deepseek-ai/dsh-agent'
 import { AgentLoop } from '@deepseek-ai/dsh-agent-loop'
 import { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { ToolRuntime } from '@deepseek-ai/dsh-tools'
 import { LlmRuntime, LlmAdapter, createUserMessage } from '@deepseek-ai/dsh-llm'
 import { applyWorkCapabilities } from '../packages/dsh-desktop-enterprise/work-capabilities.js'
 
 const contexts = []
 afterEach(async () => { for (const ctx of contexts.splice(0)) await ctx.fiber.dispose() })
-const name = 'mcp__bisheng__bisheng_tool_38'
-const tool = { name: 'bisheng_tool_38', description: 'Weather fixture', inputSchema: { type: 'object', properties: {} } }
+const name = 'mcp__work__tool_38'
+const tool = { name: 'tool_38', description: 'Weather fixture', inputSchema: { type: 'object', properties: {} } }
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done }); return { promise, resolve } }
 async function fixture() {
   const ctx = new Context()
   contexts.push(ctx)
-  for (const plugin of [SessionStore, SessionProjectionRegistry, AgentRegistry, SystemPrompt, ToolRuntime, LlmRuntime, AgentLoop]) await ctx.plugin(plugin)
+  for (const plugin of [SessionStore, SessionProjectionRegistry, AgentRegistry, SystemPrompt, ToolRuntime, NativeToolRegistry, LlmRuntime, AgentLoop]) await ctx.plugin(plugin)
   const requests = []
   class Model extends LlmAdapter {
     async *stream(request) {
@@ -68,6 +69,7 @@ async function fixture() {
     reads: () => reads,
     holdNext() { hold = { started: deferred(), finish: deferred() }; return hold },
     refresh: () => route.fetch(new Request('http://localhost/api/enterprise.work-tools', { method: 'POST', body: JSON.stringify({ operation: 'refresh' }) })),
+    catalog: () => route.fetch(new Request('http://localhost/api/enterprise.work-tools', { method: 'POST', body: JSON.stringify({ operation: 'catalog' }) })),
     async send(handle) {
       handle.agent.send(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '北京天气' }] }), 'next-turn', true)
       await handle.agent.whenIdle()
@@ -77,7 +79,7 @@ async function fixture() {
 
 it('uses the saved availability in the first actual model request of a new session', async () => {
   const f = await fixture()
-  expect(f.ctx.tools.schemas().map(tool => tool.name)).toContain(name)
+  expect(f.ctx.tools.getAll().map(tool => tool.name)).toContain(name)
   f.setEnabled(false)
   const handle = await f.create()
   await f.send(handle)
@@ -92,7 +94,8 @@ it('uses the saved availability in the first actual model request of a new sessi
 it('refreshes immediately after save and waits past a pre-save catalog response', async () => {
   const f = await fixture()
   const hold = f.holdNext()
-  const background = f.api.sync()
+  // The restored V1.3 catalog cache only re-reads on an explicit refresh.
+  const background = f.api.sync({ force: true })
   await hold.started.promise
   f.setEnabled(false)
   const refreshed = f.refresh()
@@ -102,8 +105,23 @@ it('refreshes immediately after save and waits past a pre-save catalog response'
   await background
   expect((await refreshed).status).toBe(200)
   expect((await assembly).tools.map(tool => tool.name)).toEqual([])
-  expect(f.ctx.tools.schemas()).toEqual([])
+  expect(f.ctx.tools.getAll()).toEqual([])
   expect(f.reads()).toBe(3)
+})
+
+it('waits for an in-flight forced refresh before returning the picker catalog', async () => {
+  const f = await fixture()
+  const hold = f.holdNext()
+  // A background read captured the enabled tool before the user's save.
+  const background = f.api.sync({ force: true })
+  await hold.started.promise
+  f.setEnabled(false)
+  const refreshed = f.refresh()
+  const catalog = f.catalog()
+  hold.finish.resolve()
+  const [refreshResponse, catalogResponse] = await Promise.all([refreshed, catalog])
+  expect(refreshResponse.status).toBe(200)
+  expect((await catalogResponse.json()).tools).toEqual([])
 })
 
 it('clears stale registrations on catalog failure and retries on the next request', async () => {
@@ -111,7 +129,7 @@ it('clears stale registrations on catalog failure and retries on the next reques
   f.setError('catalog unavailable')
   const assembly = await f.assemble(handle)
   expect(assembly.tools).toEqual([])
-  expect(f.ctx.tools.schemas()).toEqual([])
+  expect(f.ctx.tools.getAll()).toEqual([])
   f.setError(undefined)
   f.setEnabled(false)
   expect((await f.assemble(handle)).tools).toEqual([])
@@ -122,14 +140,14 @@ it('clears stale registrations on catalog failure and retries on the next reques
 it('discards catalog responses after logout or plugin disposal', async () => {
   for (const action of ['logout', 'dispose']) {
     const f = await fixture(), hold = f.holdNext()
-    const pending = f.api.sync()
+    const pending = f.api.sync({ force: true })
     const rejected = expect(pending).rejects.toThrow()
     await hold.started.promise
     if (action === 'logout') f.logout()
     else await f.mounted.dispose()
     hold.finish.resolve()
     await rejected
-    expect(f.ctx.tools.schemas()).toEqual([])
+    expect(f.ctx.tools.getAll()).toEqual([])
   }
 })
 
@@ -181,6 +199,8 @@ it('refreshes on native notifications and releases the listener and pending requ
 it('runs preparation before tool providers and respects preparation failure and cancellation', async () => {
   const ctx = new Context()
   contexts.push(ctx)
+  await ctx.plugin(SessionStore)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt)
   const order = []
   const plugin = ctx.plugin({

@@ -7,9 +7,9 @@ import {
   EnterpriseVaultError,
   SecureEnterpriseCredentialVault,
   type SafeStorageCryptoAdapter
-} from '../src/main/enterprise/secure-credential-vault'
+} from '../packages/dsh-desktop-enterprise/desktop/secure-credential-vault'
 
-import { EnterpriseService } from '../src/main/enterprise/enterprise-service'
+import { EnterpriseService } from '../packages/dsh-desktop-enterprise/desktop/enterprise-service'
 
 function memorySafeStorage(): SafeStorageCryptoAdapter {
   return {
@@ -114,7 +114,7 @@ describe('on-demand macOS Keychain', () => {
     expect(vault.available).toBeUndefined()
     await service.restore(splash)
     expect(await service.readState()).toMatchObject({ phase: 'idle', connected: false })
-    expect(service.snapshot()).not.toHaveProperty('secureStorageAvailable')
+    expect(service.snapshot().secureStorageAvailable).toBeUndefined()
     expect((await service.logout()).phase).toBe('idle')
     expect(splash).not.toHaveBeenCalled()
     expect(sync).not.toHaveBeenCalled()
@@ -131,7 +131,7 @@ describe('on-demand macOS Keychain', () => {
     await expect(service.startLogin('https://platform.example.com')).rejects.toMatchObject({ status: 503 })
     expect(fetchImpl).not.toHaveBeenCalled()
     expect(service.snapshot()).toMatchObject({ phase: 'error', connected: false })
-    expect(service.snapshot()).not.toHaveProperty('secureStorageAvailable')
+    expect(service.snapshot().secureStorageAvailable).toBeUndefined()
     await expect(vault.replace(0, validSession)).rejects.toMatchObject({ code: 'unavailable' })
     expect(keychain.encryptStringAsync).not.toHaveBeenCalled()
     keychain.isAsyncEncryptionAvailable.mockResolvedValue(true)

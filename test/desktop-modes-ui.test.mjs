@@ -1,20 +1,46 @@
 // @vitest-environment jsdom
 import { readFile } from 'node:fs/promises'
 import { runInNewContext } from 'node:vm'
+import ts from 'typescript'
 import * as jsx from 'react/jsx-runtime'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { SlotCore, resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots'
 import { installedWorkspaceTooltip } from './helpers/workspace-tooltip-fixture.mjs'
-import * as workspaceChrome from '../packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.js'
-import * as workConversation from '../packages/dsh-desktop-client-ui/workspace/static/work-conversation.js'
+import * as workspaceChrome from '../packages/dtt-desktop-ui/workspace/static/workspace-chrome.js'
+import * as workConversation from '../packages/dtt-desktop-ui/workspace/static/work-conversation.js'
+
+// The package root is a Host plugin. Test the SlotCore from the published renderer bundle.
+const slotSource = await readFile('node_modules/@deepseek-ai/dsh-client-ui-slots/lib/client.js', 'utf8')
+let slots
+runInNewContext(slotSource, {
+  window: { __ModuleLoader__: { load({ factory }) {
+    slots = factory(name => { throw new Error(`Unexpected SlotCore dependency: ${name}`) })
+  } } },
+  queueMicrotask
+})
+const { SlotCore, resolveSlotLabel } = slots
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 let root, container
 const disposers = []
 beforeEach(() => {
+  let frame = 0
+  const pending = new Map()
+  vi.stubGlobal('requestAnimationFrame', callback => {
+    const id = ++frame
+    pending.set(id, callback)
+    const timestamp = id * 16
+    queueMicrotask(() => {
+      const run = pending.get(id)
+      if (!run) return
+      pending.delete(id)
+      run(timestamp)
+    })
+    return id
+  })
+  vi.stubGlobal('cancelAnimationFrame', id => { pending.delete(id) })
   vi.stubGlobal('localStorage', globalThis.jsdom.window.localStorage)
   window.localStorage.removeItem('dsh-desktop-navigation-order')
   window.localStorage.removeItem('dsh-desktop:workspace:compact')
@@ -100,7 +126,12 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
       resizeObservers.delete(this)
     }
   })
-  let plugin, navigate
+  let plugin, sessionStarter = navigationOptions.sessionStarter, sessionOpener
+  const navigate = (intent, workspaceId) => {
+    if (intent === 'new') return sessionStarter?.(workspaceId)
+    if (intent === 'open') sessionOpener?.('local-a', 'explicit-session')
+    return undefined
+  }
   let sessionList = navigationOptions.sessionList ?? { phase: 'ready', byId: { draft: { id: 'draft', blank: true, retainedBy: { mainView: 1 } } } }
   let liveState = { blank: true, pendingSubmissions: [], running: false, awaitingFirstTurn: false }
   const liveListeners = new Set()
@@ -137,7 +168,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     plugin = factory(name => {
       if (name === 'react') return React
       if (name === 'react-dom') return { createPortal }
-      if (name === '@deepseek-ai/dsh-client-ui-primitives') return {
+      if (name === '@deepseek-ai/dsh-client-ui-primitives/client') return {
         Button: ({ variant, size, ...props }) => React.createElement('button', props),
         Modal: ({ children, title, footer, onClose, closeLabel }) => createPortal(React.createElement('div', { role: 'dialog', 'aria-modal': true, 'aria-label': title }, React.createElement('button', { onClick: onClose, 'aria-label': closeLabel }, closeLabel), children, footer), document.body),
         IconUsersOutlineRegular: () => null, IconChevronLeftOutlineRegular: () => null,
@@ -148,7 +179,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
       throw new Error(name)
     })
   } }
-  const source = await readFile(process.env.DSH_TEST_HOST_DIALOG_CLIENT_SOURCE || 'packages/dsh-desktop-client-ui/client.js', 'utf8')
+  const source = await readFile(process.env.DSH_TEST_HOST_DIALOG_CLIENT_SOURCE || 'packages/dtt-desktop-ui/client.js', 'utf8')
   const client = source.replace("import('/desktop-workspace/workspace-chrome.js')", 'loadWorkspaceChrome()')
     .replace("import('/desktop-workspace/chat-controls.js')", 'loadChatControls()')
     .replace("import('/desktop-workspace/work-conversation.js')", 'loadWorkConversation()')
@@ -169,13 +200,25 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     navigationOptions.loadWorkspacePages ?? (async () => ({ WorkspacePages: () => React.createElement('main', { 'data-template-page': true }) }))
   )
   const uiWorkspaceStart = workspaceId => {
-    const decision = navigate('new', workspaceId)
+    const decision = sessionStarter ? sessionStarter(workspaceId) : navigate('new', workspaceId)
     navigationOptions.onNewDecision?.(decision)
-    if (decision === true) return
+    if (decision === true) return decision
     navigationOptions.startSession?.(workspaceId)
     liveState = { blank: true, pendingSubmissions: [], running: false, awaitingFirstTurn: false }
     setSessions({ phase: 'ready', byId: { draft: { id: 'draft', blank: true, retainedBy: { mainView: 1 } } } })
     setPanel(null)
+    return decision
+  }
+  const uiWorkspace = {
+    openWorkspace: navigationOptions.openWorkspace,
+    openSession: navigationOptions.openSession,
+    registerSessionStarter: (fn) => {
+      if (sessionStarter !== undefined) throw new Error('uiWorkspace session starter already registered')
+      sessionStarter = fn
+      return () => { if (sessionStarter === fn) sessionStarter = undefined }
+    },
+    registerSessionOpener: (fn) => { sessionOpener = fn; return () => { if (sessionOpener === fn) sessionOpener = undefined } },
+    startSession: (...args) => uiWorkspaceStart(...args)
   }
   plugin.apply({
     theme: { getTheme: () => ({ active: { colorScheme: 'light' } }) },
@@ -188,13 +231,13 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
       }
 
     },
-    uiWorkspace: { openWorkspace: navigationOptions.openWorkspace, openSession: navigationOptions.openSession, registerNavigationHandler: (fn) => { navigate = fn; return () => {} }, startSession: uiWorkspaceStart },
+    uiWorkspace,
     sessions: { binding: id => id === 'draft' ? { session: liveSession } : undefined, list: { getSnapshot: () => sessionList, subscribe: fn => { sessionListeners.add(fn); return () => sessionListeners.delete(fn) } } },
     layout: { selectPanel: setPanel, panelInfo: { getSnapshot: () => panelState, subscribe: fn => { panelListeners.add(fn); return () => panelListeners.delete(fn) } } },
     locale: { register: (ns, copy) => dictionaries.set(ns, copy), bind: ns => key => navigationOptions.localized || key.startsWith('hostedApp') || key.startsWith('hostedFile') || key.startsWith('navigation') || key === 'reorderNavigation' || key === 'multiAgentCollaboration' ? dictionaries.get(ns)?.[activeLocale]?.[key] : key, getSnapshot: () => ({ active: activeLocale }), subscribe: fn => { localeListeners.add(fn); return () => localeListeners.delete(fn) }, resolveText: text => typeof text === 'string' ? text : text[activeLocale] ?? text.en },
     effect(fn) { const dispose = fn(); if (typeof dispose === 'function') disposers.push(dispose) },
     slots: {
-      inject(name, fn) { if ([footerSlot, 'shell.overlay', 'desktop.mode.content', 'sidebar.content', 'sidebar.workspaces.collection', 'sidebar.primaryNavigation', 'conversation.session.header.toolbar', 'conversation.input.model.picker', 'conversation.hero.brand.title'].includes(name)) return fn() },
+      inject(name, fn) { if ([footerSlot, 'shell.overlay', 'desktop.mode.content', 'sidebar.session.action', 'sidebar.workspaces.collection', 'sidebar.primaryNavigation', 'conversation.session.header.toolbar', 'conversation.input.model', 'conversation.input.activity', 'conversation.hero.brand.title'].includes(name)) return fn() },
       register(options, component) {
         if (options.name === footerSlot) return slotCore.register(options, component)
         if (options.name === 'shell.overlay' && !['desktop-bot-sidebar-back', 'desktop-workspace-chrome'].includes(options.id)) return
@@ -231,7 +274,9 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     disposers.push(navigation.start())
     return {
       navigation,
-      modelPickerSeat: registrations.get('conversation.input.model.picker'),
+      uiWorkspace,
+      modelPickerSeat: registrations.get('conversation.input.model'),
+      composerDecoration: registrations.get('conversation.input.activity'),
       brandTitle: registrations.get('conversation.hero.brand.title'),
       registerPanel: key => slotCore.register({ name: 'main', key }, () => null),
       registerBot,
@@ -247,7 +292,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
   document.body.append(container)
   root = createRoot(container)
   const content = registrations.get('desktop.mode.content'), history = registrations.get('sidebar.workspaces.collection'), primary = registrations.get('sidebar.primaryNavigation')
-  const sidebar = registrations.get('sidebar.content')
+  const sidebar = registrations.get('sidebar.session.action')
   const botBack = registrations.get('desktop-bot-sidebar-back')
   const chrome = registrations.get('desktop-workspace-chrome')
   const sessionToolbar = registrations.get('conversation.session.header.toolbar') ?? { component: ({ row }) => row }
@@ -272,32 +317,41 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     const revision = React.useSyncExternalStore(subscribePanelRows, getSnapshot)
     const panels = React.useMemo(() => slotCore.entriesOfSlot(panelListSlot)
       .map(({ options }) => ({ id: options.id, label: resolveSlotLabel(options.label) ?? options.id })), [revision])
-    return React.createElement(sidebar.component, {
-      ...props, panels, selectPanel: setPanel,
-      renderPanelIcon: id => {
-        const entry = slotCore.entriesOfSlot(panelListSlot).find(row => row.options.id === id)
-        return entry && React.createElement(entry.component)
-      }
-    })
+    const renderPanelIcon = id => {
+      const entry = slotCore.entriesOfSlot(panelListSlot).find(row => row.options.id === id)
+      return entry && React.createElement(entry.component)
+    }
+    return React.createElement(React.Fragment, null,
+      React.createElement(sidebar.component, {
+        ...props, wide: navigationOptions.wide ?? true, shortcutKeys: ['⌘', 'N'],
+        fallback: React.createElement('button', { 'data-navigation-id': 'new', 'aria-label': 'Start a new session', 'aria-keyshortcuts': 'Meta+N', onClick: () => uiWorkspace.startSession() }, 'New session')
+      }),
+      React.createElement(primary.component, {
+        ...primary.props, wide: navigationOptions.wide ?? true, expandSidebar: navigationOptions.expandSidebar,
+        renderAction: ({ id, label, onClick, expanded, active }) => React.createElement('button', { 'data-navigation-id': id, 'aria-expanded': expanded, 'aria-current': active ? 'page' : undefined, 'aria-label': label, onClick }, label),
+        panels, startSession: (...args) => { expect(args).toHaveLength(0); uiWorkspace.startSession() },
+        selectPanel: setPanel, renderPanelIcon
+      }),
+      workspaces(), React.createElement(SidebarFooter),
+      (navigationOptions.renderSettings ?? (() => React.createElement('button', null, 'Account')))())
   }
   await act(async () => root.render(React.createElement(React.Fragment, null,
     botBack && React.createElement(botBack.component, { ...botBack.props, t: key => dictionaries.get('desktop.chatWork')[activeLocale][key] }),
     chrome && React.createElement(chrome.component, chrome.props),
     React.createElement('aside', { className: navigationOptions.wide === false ? 'pI_x6G_sidebarCol' : undefined, 'data-dsh-sidebar-root': navigationOptions.wide === false ? '' : undefined },
-      React.createElement(navigationOptions.workspaceRoutes ? SidebarContent : sidebar.component, {
-        ...sidebar.props,
-        renderContent: children => children,
-        renderNewSession: render => render ? render({
-          label: 'New session', ariaLabel: 'Start a new session', shortcut: 'Meta+N', shortcutKeys: ['⌘', 'N'], onClick: uiWorkspaceStart
-        }) : React.createElement('button', { 'data-new-session': '', onClick: () => uiWorkspaceStart() }, 'New session'),
-        renderWorkspaces: workspaces,
-        renderSettings: navigationOptions.renderSettings ?? (() => React.createElement('button', null, 'Account')),
-        defaultContent: React.createElement(React.Fragment, null,
-          React.createElement('button', { 'data-navigation-id': 'new', onClick: () => navigate('new') }, 'New session'),
-          React.createElement(primary.component, { ...primary.props, wide: navigationOptions.wide ?? true, expandSidebar: navigationOptions.expandSidebar, renderAction: ({ id, label, onClick, expanded, active }) => React.createElement('button', { 'data-navigation-id': id, 'aria-expanded': expanded, 'aria-current': active ? 'page' : undefined, 'aria-label': label, onClick }, label), panels: [{ id: 'plugins', label: 'Plugins' }, ...(navigationOptions.panels || [])], startSession: (...args) => { expect(args).toHaveLength(0); navigate('new') }, selectPanel: setPanel, renderPanelIcon: () => null }),
-          workspaces(), React.createElement(SidebarFooter))
-      })),
-    React.createElement(content.component, { ...content.props, rightbarWidth: 420,
+      navigationOptions.workspaceRoutes
+        ? React.createElement(SidebarContent, { ...sidebar.props })
+        : React.createElement(React.Fragment, null,
+            React.createElement(sidebar.component, {
+              ...sidebar.props, wide: navigationOptions.wide ?? true, shortcutKeys: ['⌘', 'N'],
+              fallback: React.createElement('button', { 'data-navigation-id': 'new', 'aria-label': 'Start a new session', 'aria-keyshortcuts': 'Meta+N', onClick: () => uiWorkspace.startSession() }, 'New session')
+            }),
+            React.createElement(primary.component, { ...primary.props, wide: navigationOptions.wide ?? true, expandSidebar: navigationOptions.expandSidebar, renderAction: ({ id, label, onClick, expanded, active }) => React.createElement('button', { 'data-navigation-id': id, 'aria-expanded': expanded, 'aria-current': active ? 'page' : undefined, 'aria-label': label, onClick }, label), panels: [{ id: 'plugins', label: 'Plugins' }, ...(navigationOptions.panels || [])], startSession: (...args) => { expect(args).toHaveLength(0); uiWorkspace.startSession() }, selectPanel: setPanel, renderPanelIcon: () => null }),
+            workspaces(), React.createElement(SidebarFooter),
+            (navigationOptions.renderSettings ?? (() => React.createElement('button', null, 'Account')))())),
+    React.createElement(content.component, { ...content.props,
+      ...(navigationOptions.omitRightbarWidth ? {} : { rightbarWidth: 420 }),
+      ...(navigationOptions.columns ? { columns: navigationOptions.columns } : {}),
       resizeHandle: React.createElement('div', { 'data-workspace-resize': '' }),
       work,
       fallback: React.createElement(React.Fragment, null, work,
@@ -350,7 +404,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     localeListenerCount: () => localeListeners.size,
     async navigation(entries, path = '/skills') { snapshot = { ...snapshot, navigation: { entries, homeLabel: 'Welcome' }, path, conversationId: undefined }; await act(async () => chatListener(snapshot)) },
     navigate: (...args) => navigate(...args),
-    startSession: (...args) => act(async () => uiWorkspaceStart(...args)),
+    startSession: async (...args) => { let result; await act(async () => { result = uiWorkspace.startSession(...args) }); return result },
     controller: registrations.get('desktop.mode.content')?.props.navigation,
     async click(mode) { await act(async () => container.querySelector(`#dsh-mode-${mode}`).click()) },
     async account(next, epoch = 1) {
@@ -387,7 +441,7 @@ it('closes transient overlays before the workspace destination changes', async (
 })
 
 it('renders the shared agents above the Work welcome only on a blank Harness conversation', async () => {
-  const { HeroAgents } = await vi.importActual('../packages/dsh-desktop-client-ui/workspace/components/workspace/hero-agents')
+  const { HeroAgents } = await vi.importActual('../packages/dtt-desktop-ui/workspace/components/workspace/hero-agents')
   const { navigation, brandTitle } = await mount(false, {}, false, undefined, false, {
     workspaceRoutes: true, localized: true, chatControls: { HeroAgents }
   })
@@ -401,19 +455,26 @@ it('renders the shared agents above the Work welcome only on a blank Harness con
   vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
   const draw = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   const harness = await readFile('node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js', 'utf8')
-  const parts = ['conversationPhase', 'ConversationMainPanel', 'ConversationContent', 'HeroShell'].map(name => {
-    const start = harness.indexOf(`function ${name}(`)
-    expect(start).toBeGreaterThan(-1)
-    return harness.slice(start, harness.indexOf('\n\t\t}', start) + 4)
-  })
+  const ast = ts.createSourceFile('conversation-client.js', harness, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
+  const components = new Map()
+  const moduleFunctions = ['conversationPhase', 'ConversationMainPanel', 'ConversationContent', 'HeroShell', 'workspaceDisplayTitle']
+  const visit = node => {
+    if (ts.isFunctionDeclaration(node) && moduleFunctions.includes(node.name?.text)) {
+      components.set(node.name.text, node.getText(ast))
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(ast)
+  expect([...components.keys()]).toEqual(expect.arrayContaining(moduleFunctions))
   const noop = () => null
   const { ConversationMainPanel, ConversationContent } = runInNewContext(
-    parts.join('\n') + '\n;({ConversationMainPanel, ConversationContent})', {
+    [...components.values()].join('\n') + '\n;({ConversationMainPanel, ConversationContent})', {
       react: React, react_jsx_runtime: {
         ...jsx, jsxs: (tag, props) => (Array.isArray(props.children) ? jsx.jsxs : jsx.jsx)(tag, props)
       }, ResizeObserver, CONTENT_SLOTS: {}, clsx: (...names) => names.filter(Boolean).join(' '),
       ConversationRoot_module_css_default: {}, HeroShell_module_css_default: {}, HeroFish: noop,
-      WorkspaceChip: noop, ConversationSessionView: noop, NoConversationWidthControls: noop
+      WorkspaceChip: noop, ConversationSessionView: noop, NoConversationWidthControls: noop,
+      DEFAULT_WORKSPACE_DIRECTORY: 'default-workspace'
     })
   const render = blank => {
     const session = { blank, openState: 'open' }
@@ -422,7 +483,8 @@ it('renders the shared agents above the Work welcome only on a blank Harness con
       useConversation: select => select({ activeTargets: new Set() }), useSessionStatus: select => select(new Map()),
       useWorkspaces: select => select({ items: [] }), useInput: select => select({}), useComposerBlock: select => select(undefined),
       useFactorySlot: () => noop, t: key => key, renderSlotChain: (_name, _owner, { fallback }) => fallback,
-      renderSlot: name => {
+      renderSlot: (name, _owner, options) => {
+        if (name === 'conversation.hero.frame') return options.children
         if (name === 'conversation.hero.brand.title') return React.createElement(brandTitle.component, brandTitle.props)
         if (name === 'conversation.composer.bar') return React.createElement('textarea', { 'aria-label': 'Message' })
         return null
@@ -484,6 +546,36 @@ it('renders the shared agents above the Work welcome only on a blank Harness con
   expect(container.querySelector('.dshWorkWelcomeArt')).toBeNull()
 })
 
+it('lights the Work composer loader from the active session running state', async () => {
+  const seen = []
+  function Loader({ running }) {
+    seen.push(running)
+    return React.createElement('span', { 'data-composer-loader-running': String(running) })
+  }
+  const { navigation, composerDecoration } = await mount(false, {}, false, undefined, false, {
+    workspaceRoutes: true,
+    chatControls: { ChatComposerLoader: Loader }
+  })
+  await act(async () => navigation.navigate('/chat'))
+  container = document.body.appendChild(document.createElement('div'))
+  root = createRoot(container)
+  const render = running => act(async () => {
+    root.render(React.createElement(composerDecoration.component, {
+      ...composerDecoration.props,
+      useSession: select => select({ running }),
+      locked: false,
+      onActiveChange: () => {}
+    }))
+    await new Promise(resolve => setTimeout(resolve, 0))
+  })
+  await render(true)
+  expect(container.querySelector('[data-composer-loader-running]')?.getAttribute('data-composer-loader-running')).toBe('true')
+  expect(seen.at(-1)).toBe(true)
+  await render(false)
+  expect(container.querySelector('[data-composer-loader-running]')?.getAttribute('data-composer-loader-running')).toBe('false')
+  expect(seen.at(-1)).toBe(false)
+})
+
 it('uses the Board UI in Work and keeps CLI agent routes out without hiding configured local providers', async () => {
   let resolvePicker
   const loadWorkModelPicker = vi.fn(() => new Promise(resolve => { resolvePicker = resolve }))
@@ -491,30 +583,52 @@ it('uses the Board UI in Work and keeps CLI agent routes out without hiding conf
   navigation.navigate('/model')
   container = document.body.appendChild(document.createElement('div'))
   root = createRoot(container)
+  const readers = new Set()
   const groups = [
-    { id: 'bisheng-enterprise', models: [{ id: 'server-model' }] },
-    { id: 'local-ollama', models: [{ id: 'default', name: 'Local model' }] }
+    { id: 'bisheng-enterprise', name: 'Bisheng', models: [
+      { id: 'server-model', name: 'DeepSeek / deepseek/deepseek-flash' }
+    ] },
+    { id: 'local-ollama', name: 'Ollama', models: [{ id: 'default', name: 'Local model' }] }
   ]
-  const agents = ['local-claude-code', 'local-codex-cli'].map(id => ({ id, models: [{ id: 'default', name: 'CLI default' }] }))
-  const render = catalog => act(async () => root.render(React.createElement(modelPickerSeat.component, {
-    ...modelPickerSeat.props, groups: catalog, fallback: 'Native picker'
+  let directoryState = {
+    current: { provider: 'bisheng-enterprise', model: 'server-model' },
+    routable: true, groups, failures: [], status: 'ready', pending: null, error: null
+  }
+  const directory = {
+    subscribe(listener) { readers.add(listener); return () => readers.delete(listener) },
+    getSnapshot: () => directoryState
+  }
+  const updateDirectory = next => act(async () => {
+    directoryState = { ...directoryState, ...next }
+    readers.forEach(listener => listener())
+  })
+  const load = vi.fn()
+  const select = vi.fn(async () => ({ ok: true, value: undefined }))
+  const agents = ['local-claude-code', 'local-codex-cli'].map(id => ({
+    id, name: id, models: [{ id: 'default', name: 'CLI default' }]
+  }))
+  const render = () => act(async () => root.render(React.createElement(modelPickerSeat.component, {
+    ...modelPickerSeat.props, directory, available: true, load, select, locked: false
   })))
-  await render(groups)
-  expect(container.textContent).toBe('Native picker')
+  await render()
+  expect(load).not.toHaveBeenCalled()
   expect(loadWorkModelPicker).not.toHaveBeenCalled()
   await act(async () => navigation.navigate('/chat'))
-  expect(container.textContent).toBe('Native picker')
-  await render([...agents, ...groups])
+  await render()
+  expect(load).toHaveBeenCalled()
+  await updateDirectory({ groups: [...agents, ...groups] })
   expect(container.textContent).toBe('')
-  await act(async () => resolvePicker({ WorkModelPicker: ({ groups }) => `Board UI picker: ${groups.map(group => group.id).join(', ')}` }))
-  expect(container.textContent).toBe('Board UI picker: bisheng-enterprise, local-ollama')
-  await render(agents)
-  expect(container.textContent).toBe('Board UI picker: ')
-  await render([])
-  expect(container.textContent).toBe('Native picker')
-  await render(groups)
+  await act(async () => resolvePicker({
+    WorkModelPicker: ({ groups, caption }) => `Board UI picker: ${groups.map(group => group.id).join(', ')} | ${caption}`
+  }))
+  expect(container.textContent).toBe('Board UI picker: bisheng-enterprise, local-ollama | DeepSeek / deepseek/deepseek-flash')
+  await updateDirectory({ groups: agents })
+  expect(container.textContent).toBe('')
+  await updateDirectory({ groups: [] })
+  expect(container.textContent).toBe('Board UI picker:  | workModelSelect')
+  await updateDirectory({ groups })
   await act(async () => navigation.navigate('/model'))
-  expect(container.textContent).toBe('Native picker')
+  expect(container.textContent).toBe('')
   expect(loadWorkModelPicker).toHaveBeenCalledOnce()
 })
 
@@ -639,12 +753,21 @@ it('keeps navigation mounted and operable across native plugins, enterprise apps
   }
   await open('/apps')
   expect(window.dshEnterpriseChat.openPage).toHaveBeenLastCalledWith('apps')
-  expect(container.querySelector('#dsh-panel-remote').dataset.dshRemoteModule).toBe('apps')
-  await view.pushState({ path: '/apps', hostedApp: { slug: 'fixture-app', phase: 'ready' } })
-  const hostedHeader = container.querySelector('#dsh-panel-remote .dshHostedAppHeader')
-  expect(hostedHeader).not.toBeNull()
-  expect(hostedHeader.querySelector('.dshHostedAppBack')).not.toBeNull()
-  expect(hostedHeader.querySelector('.dshHostedAppBack span').textContent).toBe('Back to App Center')
+  const remote = container.querySelector('#dsh-panel-remote')
+  expect(remote.dataset.dshRemoteModule).toBe('apps')
+  const app = { kind: 'app', slug: 'fixture-app' }
+  await view.pushState({ path: '/apps', hostedApp: { ...app, phase: 'loading' } })
+  const hostedHeader = remote.querySelector('.dshHostedAppHeader')
+  const back = hostedHeader.querySelector('.dshHostedAppBack')
+  expect(back.textContent).toBe('Back to App Center')
+  expect(back.disabled).toBe(false)
+  expect(remote.querySelector('[role=status]').textContent).toBe('Opening app…')
+  expect(hostedHeader.style.getPropertyValue('--dsh-hosted-content-inset')).toBe('')
+  await view.pushState({ hostedApp: { ...app, phase: 'ready' } })
+  await view.pushState({ hostedApp: { ...app, phase: 'ready', contentInset: 263 } })
+  expect(remote.querySelector('.dshHostedAppBack')).toBe(back)
+  expect(remote.querySelector('[role=status]')).toBeNull()
+  expect(hostedHeader.style.getPropertyValue('--dsh-hosted-content-inset')).toBe('')
   await open('/apps')
   expect(window.dshEnterpriseChat.closeHostedApp).toHaveBeenCalledOnce()
   expect(container.querySelector('#dsh-panel-remote .dshHostedAppHeader')).toBeNull()
@@ -751,14 +874,14 @@ it('places the AI Chat switch in the conversation area and keeps login gating an
   expect(container.querySelector('.dshModesHeader')).toBeNull()
   const newSession = container.querySelector('.dshChatSidebarNew button')
   expect(newSession.textContent).toBe('New session')
-  expect(container.querySelector('.dshChatSidebarNew').nextElementSibling.className).toBe('dshChatWorkspaceList')
+  expect(container.querySelector('.dshChatSidebarNew')).not.toBeNull()
   await act(async () => container.querySelector('[data-workspace-sidebar-toggle]').click())
   expect(container.querySelector('.dshModes .dshWorkspaceModePicker')).not.toBeNull()
-  expect(container.querySelector('.dshChatWorkspaceList [data-project]')).not.toBeNull()
-  expect(container.querySelector('.dshChatWorkspaceList [data-local-row]')).not.toBeNull()
-  expect(container.querySelector('.dshChatWorkspaceList .dshRecentHistory')).toBeNull()
-  expect(container.querySelector('aside [data-navigation-id]')).toBeNull()
-  expect(container.querySelector('aside [hidden]').textContent).toBe('Account')
+  expect(container.querySelector('[data-project]')).not.toBeNull()
+  expect(container.querySelector('[data-local-row]')).not.toBeNull()
+  expect(container.querySelector('.dshRecentHistory')).toBeNull()
+  expect(container.querySelector('aside nav [data-navigation-id]')).toBeNull()
+  expect([...container.querySelectorAll('aside')].map(el => el.textContent).join('')).toContain('Account')
   expect(container.querySelector('aside [data-workspace-account-slot]')).toBeNull()
   expect(container.querySelector('.dshWorkHistoryDock')).toBeNull()
   const draft = view.draft()
@@ -768,7 +891,7 @@ it('places the AI Chat switch in the conversation area and keeps login gating an
   await view.account(true)
   expect(view.selected()).toBe('chat')
   expect(view.controller.snapshot().workspacePath).toBe('/chat')
-  expect(container.querySelector('.dshChatWorkspaceList .dshRecentHistory').textContent).toContain('Cloud chat')
+  expect(container.querySelector('.dshRecentHistory').textContent).toContain('Cloud chat')
   await act(async () => newSession.click())
   expect(window.dshEnterpriseChat.open).toHaveBeenLastCalledWith('new')
   expect(container.querySelector('.dshRecentHistory [data-local-row]')).toBeNull()
@@ -870,6 +993,25 @@ it('keeps the native dock and draft mounted while left navigation, the right con
   expect(frame.style.getPropertyValue('--dsh-workspace-dock-preference')).toBe('')
 })
 
+it('derives the Work dock width from AppFrame columns when the slot omits rightbarWidth', async () => {
+  const view = await mount(true, {}, false, undefined, false, {
+    workspaceRoutes: true, renderWorkspace: true,
+    omitRightbarWidth: true,
+    columns: 'minmax(400px, 1fr) minmax(0px, 756px)',
+    renderWork: content => React.createElement('div', { className: 'pI_x6G_centerCol' }, content),
+  })
+  const frame = container
+  const leftToggle = frame.querySelector('[data-workspace-sidebar-toggle]')
+  await act(async () => leftToggle.click())
+  const modes = frame.querySelector('.dshModes')
+  const workPanel = frame.querySelector('#dsh-panel-work')
+  expect(modes.hasAttribute('data-workspace-native-dock')).toBe(true)
+  expect(frame.style.getPropertyValue('--dsh-workspace-dock-preference')).toBe('756px')
+  expect(workPanel.style.getPropertyValue('--dsh-work-rightbar-width')).toBe('756px')
+  await act(async () => view.click('chat'))
+  expect(frame.style.getPropertyValue('--dsh-workspace-dock-preference')).toBe('')
+})
+
 it('keeps the session actions inside the Work panel instead of the caption toolbar', async () => {
   const action = vi.fn()
   const view = await mount(false, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true, sessionToolbar: action })
@@ -897,6 +1039,23 @@ it.each([false, true])('keeps macOS session actions in the Work panel with fulls
   await act(async () => view.controller.navigate('/model'))
   expect(container.querySelector('[data-workspace-session-toolbar]')).toBeNull()
   expect(inlineAction()?.textContent).toBe('Session action')
+})
+
+it.each([false, true])('opens a new cloud chat in Chat mode when another starter is already registered (%s)', async existingDecision => {
+  const startSession = vi.fn()
+  const existingStarter = vi.fn(() => existingDecision)
+  const view = await mount(true, {}, false, undefined, false, {
+    workspaceRoutes: true, renderWorkspace: true, startSession, sessionStarter: existingStarter
+  })
+  await view.click('chat')
+  expect(view.selected()).toBe('chat')
+  window.dshEnterpriseChat.open.mockClear()
+  const button = container.querySelector('.dshChatSidebarNew button')
+  expect(button).not.toBeNull()
+  await act(async () => button.click())
+  expect(window.dshEnterpriseChat.open).toHaveBeenLastCalledWith('new')
+  expect(existingStarter).not.toHaveBeenCalled()
+  expect(startSession).not.toHaveBeenCalled()
 })
 
 it('passes the native new session action and shortcut to the Board UI sidebar button', async () => {
@@ -935,10 +1094,10 @@ it('keeps the current blank Work session and its draft across repeated New Sessi
   await view.workSession(false)
   onNewDecision.mockClear()
   await act(async () => { clickNew(); clickNew() })
-  expect(onNewDecision.mock.calls).toEqual([['reuse-blank'], [true]])
+  expect(onNewDecision.mock.calls).toEqual([[false], [true]])
   expect(startSession).toHaveBeenCalledOnce()
   await view.startSession('another-workspace')
-  expect(onNewDecision).toHaveBeenLastCalledWith(undefined)
+  expect(onNewDecision).toHaveBeenLastCalledWith(false)
   expect(startSession).toHaveBeenLastCalledWith('another-workspace')
 })
 
@@ -1191,6 +1350,16 @@ it('opens only the latest session after a superseded workbench exit', async () =
   } finally { unbind() }
 })
 
+it('switches from Chat to Work when a workspace session is opened', async () => {
+  const openSession = vi.fn()
+  const { navigation, uiWorkspace } = await mount(true, {}, false, undefined, false, { workspaceRoutes: true, openSession })
+  navigation.select('chat')
+  expect(navigation.snapshot()).toMatchObject({ mode: 'chat' })
+  uiWorkspace.openSession('local-session')
+  expect(openSession).toHaveBeenCalledExactlyOnceWith('local-session')
+  expect(navigation.snapshot()).toMatchObject({ mode: 'work', workspacePath: '/chat' })
+})
+
 it('lands in AI chat in Work mode on enterprise startup and releases the Bot for explicit enterprise Chat', async () => {
   const { navigation, registerBot } = await mountWorkspaceRoutes(true)
   expect(navigation.snapshot()).toMatchObject({ connected: true, workspacePath: '/chat', mode: 'work' })
@@ -1249,7 +1418,7 @@ it('opens General from a settings request without replacing the current conversa
     await act(async () => window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: 'general' } })))
     const dialog = document.body.querySelector('[role="dialog"][aria-label="general"]')
     expect(dialog).not.toBeNull()
-    expect(container.querySelector('[data-test-account-launcher]').closest('[hidden]')).not.toBeNull()
+    expect(container.querySelector('[data-test-account-launcher]')).not.toBeNull()
     expect(view.controller.snapshot().workspacePath).toBe('/chat')
     expect(view.controller.snapshot().settingsOpen).toBe(true)
     expect(container.querySelector('.dshModes .dshWorkspaceModePicker')).toBe(picker)
@@ -1402,7 +1571,18 @@ it('creates cloud chats through the shared New Session action and clears the vie
   expect(window.dshEnterpriseChat.present).toHaveBeenLastCalledWith(expect.objectContaining({ visible: true }))
   await ui.click('work')
   await act(async () => { handled = ui.navigate('new') })
-  expect(handled).toBeUndefined()
+  expect(handled).toBe(false)
+  expect(ui.selected()).toBe('work')
+})
+
+it('starts a new cloud chat when the shared New Session action runs in Chat mode', async () => {
+  const ui = await mount(true)
+  expect(ui.selected()).toBe('chat')
+  window.dshEnterpriseChat.open.mockClear()
+  const handled = await ui.startSession()
+  expect(handled).toBe(true)
+  expect(window.dshEnterpriseChat.open).toHaveBeenCalledWith('new')
+  expect(ui.selected()).toBe('chat')
 })
 
 it('interleaves recent cloud and unassigned local rows while projects appear once', async () => {
@@ -1466,7 +1646,8 @@ it('keeps Chat and Work clear of the dynamically mounted DS Bot column', async (
   vi.stubGlobal('requestAnimationFrame', callback => { frames.set(++tick, callback); return tick })
   vi.stubGlobal('cancelAnimationFrame', id => frames.delete(id))
   const advanceFrame = async () => act(async () => {
-    for (const [id, callback] of [...frames]) { frames.delete(id); callback() }
+    const timestamp = ++tick * 16
+    for (const [id, callback] of [...frames]) { frames.delete(id); callback(timestamp) }
   })
   const ui = await mount(true)
   const modes = container.querySelector('.dshModes')
@@ -1488,16 +1669,20 @@ it('keeps Chat and Work clear of the dynamically mounted DS Bot column', async (
     }))
   }
   await act(async () => document.body.append(rail))
+  await advanceFrame()
   try {
     check(280, 305)
     width = 72
     await ui.resize(rail)
+    await advanceFrame()
     check(72, 97)
     await ui.click('work')
+    await advanceFrame()
     expect(inset()).toBe(72)
     expect(window.dshEnterpriseChat.present).toHaveBeenLastCalledWith(expect.objectContaining({ visible: false }))
     width = 280
     await ui.resize(rail)
+    await advanceFrame()
     expect(inset()).toBe(280)
     expect(modes.hasAttribute('data-dsh-plugin-rail-inset')).toBe(true)
     motion.playState = 'running'
@@ -1506,6 +1691,7 @@ it('keeps Chat and Work clear of the dynamically mounted DS Bot column', async (
     await advanceFrame()
     expect(inset()).toBe(180)
     await ui.click('chat')
+    await advanceFrame()
     check(180, 205)
     translate = -200
     await advanceFrame()
@@ -1518,9 +1704,31 @@ it('keeps Chat and Work clear of the dynamically mounted DS Bot column', async (
     expect(frames.size).toBe(0)
   } finally {
     await act(async () => rail.remove())
+    await advanceFrame()
   }
   check(0, 25)
   expect(modes.hasAttribute('data-dsh-plugin-rail-inset')).toBe(false)
+})
+
+it('coalesces presentation measurements into one animation frame', async () => {
+  let tick = 0
+  const frames = new Map()
+  vi.stubGlobal('requestAnimationFrame', callback => { frames.set(++tick, callback); return tick })
+  vi.stubGlobal('cancelAnimationFrame', id => frames.delete(id))
+  const advanceFrame = async (timestamp) => act(async () => {
+    for (const [id, callback] of [...frames]) { frames.delete(id); callback(timestamp) }
+  })
+  await mount(true)
+  await advanceFrame(0)
+  window.dshEnterpriseChat.present.mockClear()
+  await act(async () => {
+    document.body.setAttribute('data-ds-dark-theme', '')
+    document.body.setAttribute('data-dsh-workspace-nav-density', 'compact')
+    window.dispatchEvent(new Event('resize'))
+  })
+  await advanceFrame(16)
+  expect(window.dshEnterpriseChat.present).toHaveBeenCalledTimes(1)
+  expect(window.dshEnterpriseChat.present).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'dark' }))
 })
 
 
@@ -2321,6 +2529,8 @@ it('labels the embedded knowledge file preview for the file it opened', async ()
   const chat = container.querySelector('#dsh-panel-chat')
   expect(chat.querySelector('header button').textContent).toBe('Back to knowledge space')
   expect(chat.querySelector('[role=status]').textContent).toBe('Opening file…')
+  await ui.pushState({ hostedApp: { kind: 'knowledge-file', slug: 'file-42', phase: 'ready', contentInset: 94 } })
+  expect(chat.querySelector('header').style.getPropertyValue('--dsh-hosted-content-inset')).toBe('94px')
   await ui.pushState({ hostedApp: { kind: 'knowledge-file', slug: 'file-42', phase: 'error' } })
   expect(chat.querySelector('[role=alert]').textContent).toBe('Could not load the file.')
   await ui.locale('zh')
@@ -2412,7 +2622,7 @@ async function mountOnboarding({ acknowledged = false, save = async () => ({ ok:
   window.__ModuleLoader__ = { load({ factory }) {
     const plugin = factory(name => {
       if (name === 'react') return React
-      if (name === '@deepseek-ai/dsh-client-ui-primitives') return {
+      if (name === '@deepseek-ai/dsh-client-ui-primitives/client') return {
         Button: ({ children, variant, ...props }) => React.createElement('button', props, children),
         IconGlobeOutlineRegular: () => null,
         Modal: ({ children, title }) => createPortal(React.createElement('div', { role: 'dialog', 'aria-modal': true, 'aria-label': title }, children), document.body)
@@ -2776,9 +2986,10 @@ it('captures the remote page under the account menu instead of resizing it', asy
   expect(present.mock.lastCall[0].backdrop).toBeUndefined()
 })
 
-it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the native %s view without moving its content', async surface => {
+it.each(['chat', 'knowledge', 'capabilities'])('presents a compact navigation tooltip above the native %s view without moving its content', async surface => {
   document.documentElement.dataset.platform = 'darwin'
-  const Tooltip = await installedWorkspaceTooltip()
+  vi.stubGlobal('matchMedia', query => ({ matches: query === '(any-hover: hover)' }))
+  const Tooltip = await installedWorkspaceTooltip(disposers)
   let content = new DOMRect(60, 64, 900, 650)
   const hintBounds = { x: 58, y: 198, width: 160, height: 26 }
   const measure = HTMLElement.prototype.getBoundingClientRect
@@ -2795,18 +3006,21 @@ it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the 
   const ui = await mount(true, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true, Tooltip })
   if (surface === 'chat') await ui.click('chat')
   else {
-    await ui.navigation([{ id: 'knowledge', label: 'Knowledge', path: '/knowledge', primary: true }], '/knowledge')
-    await act(async () => ui.controller.openRemoteModule('knowledge'))
+    await ui.navigation([{ id: surface, label: surface, path: '/' + surface, primary: true }], '/' + surface)
+    await act(async () => ui.controller.openRemoteModule(surface))
   }
   const present = window.dshEnterpriseChat.present
-  const original = { visible: true, bounds: { x: 60, y: 64, width: 900, height: 650 } }
+   const original = surface === 'chat'
+     ? { visible: true, bounds: { x: 60, y: 64, width: 900, height: 650 } }
+     : { visible: true, bounds: { x: 60, y: 0, width: 900, height: 714 } }
   expect(present.mock.lastCall[0]).toMatchObject(original)
   present.mockClear()
-   const button = container.querySelector(`.dshWorkspaceRail [data-workspace-route="/${surface === 'knowledge' ? 'knowledge' : 'chat'}"]`)
+   const button = container.querySelector(`.dshWorkspaceRail [data-workspace-route="/${surface === 'chat' ? 'chat' : surface}"]`)
   const expectHint = () => {
     const tip = document.body.querySelector('[role=tooltip][data-portal]')
     expect(tip.querySelector('[data-workspace-rail-hint]').textContent).toBe(button.getAttribute('aria-label'))
      expect(tip.style.getPropertyValue('--dsh-sidebar-overlay-offset')).toBe('')
+     expect(document.body.hasAttribute('data-dsh-rail-hint-native')).toBe(true)
      const hint = present.mock.lastCall?.[0]?.railHint
      expect(hint.text).toBe(button.getAttribute('aria-label'))
      expect(hint.bounds).toMatchObject({ x: 48, y: 195, height: 33 })
@@ -2817,9 +3031,9 @@ it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the 
     expect(document.body.querySelector('[role=tooltip]')).toBeNull()
      expect(present.mock.lastCall?.[0]?.railHint).toBeUndefined()
   }
-  await act(async () => button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
+  await act(async () => button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })))
   expectHint()
-  await act(async () => button.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })))
+  await act(async () => button.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse' })))
   expectDismissed()
   await act(async () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
@@ -2828,19 +3042,22 @@ it.each(['chat', 'knowledge'])('presents a compact navigation tooltip above the 
   expectHint()
   await act(async () => button.blur())
   expectDismissed()
-  await act(async () => button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
+  await act(async () => button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })))
   await act(async () => container.querySelector('[data-workspace-sidebar-toggle]').click())
   expectDismissed()
   for (const [presentation] of present.mock.calls) expect(presentation).toMatchObject(original)
 
-  // A wider session list can contain the whole tooltip in the host document.
+  // The native tooltip remains active even when the wider session list could
+  // contain the DOM label, so every menu uses the same top-layer rendering.
   await act(async () => container.querySelector('[data-workspace-sidebar-toggle]').click())
   content = new DOMRect(288, 64, 672, 650)
   await ui.resize(container.querySelector(surface === 'chat' ? '#dsh-panel-chat' : '#dsh-panel-remote'))
-  await act(async () => button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
+  await act(async () => button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })))
   expect(document.body.querySelector('[role=tooltip] [data-workspace-rail-hint]').textContent).toBe(button.getAttribute('aria-label'))
-  expect(present.mock.lastCall[0]).toMatchObject({ visible: true, bounds: { x: 288, y: 64, width: 672, height: 650 } })
-   expect(present.mock.lastCall?.[0]?.railHint).toBeUndefined()
+   expect(present.mock.lastCall[0]).toMatchObject(surface === 'chat'
+     ? { visible: true, bounds: { x: 288, y: 64, width: 672, height: 650 } }
+     : { visible: true, bounds: { x: 288, y: 0, width: 672, height: 714 } })
+   expect(present.mock.lastCall?.[0]?.railHint).toMatchObject({ text: button.getAttribute('aria-label') })
 })
 
 it('fits the bundled workspace hover card inside the sidebar without resizing Chat', async () => {

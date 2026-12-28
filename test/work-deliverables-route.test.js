@@ -4,7 +4,7 @@ import {
   WORK_DELIVERABLE_BODY_LIMIT,
   WORK_DELIVERABLE_ROUTE,
   applyWorkDeliverables
-} from '../packages/dsh-desktop-enterprise/work-deliverables.js'
+} from '../packages/dtt-desktop-enterprise/work-deliverables.js'
 
 const token = 'a'.repeat(43)
 

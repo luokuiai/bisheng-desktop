@@ -2,20 +2,20 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { prepareProfileBundleForHostEnable, profileHasEnabledBundle, readDisabledHostPlugins, setHostPluginEnabled } from '../src/main/state/host-plugin-state'
+import { prepareProfileBundleForHostEnable, profileHasEnabledBundle, readDisabledHostPlugins, setHostPluginEnabled } from '../src/main/profile/host-plugin-state'
 
 const homes: string[] = []
 afterEach(async () => { await Promise.all(homes.splice(0).map(home => rm(home, { recursive: true, force: true }))) })
 
 describe('Desktop host plugin state', () => {
-  it('defaults the built-in image tool to disabled and persists a reversible host-only switch', async () => {
+  it('starts with no disabled host plugins and persists a reversible host-only switch', async () => {
     const home = await mkdtemp(join(tmpdir(), 'dsh-host-state-'))
     homes.push(home)
-    expect(await readDisabledHostPlugins(home)).toEqual(['dsh-image-generation'])
-    await setHostPluginEnabled(home, 'dsh-image-generation', true)
     expect(await readDisabledHostPlugins(home)).toEqual([])
-    await setHostPluginEnabled(home, 'dsh-image-generation', false)
-    expect(await readDisabledHostPlugins(home)).toEqual(['dsh-image-generation'])
+    await setHostPluginEnabled(home, 'sample-host-plugin', false)
+    expect(await readDisabledHostPlugins(home)).toEqual(['sample-host-plugin'])
+    await setHostPluginEnabled(home, 'sample-host-plugin', true)
+    expect(await readDisabledHostPlugins(home)).toEqual([])
   })
 
   it('preserves an explicitly enabled state from an existing Profile', async () => {

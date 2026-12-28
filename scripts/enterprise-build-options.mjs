@@ -35,6 +35,12 @@ export function parseEnterpriseBuildOptions(args) {
   if (!/^https?:\/\/[^/?#@\\\s]+\/?$/iu.test(input) || /:\/?$/u.test(input)) throw new Error(invalid)
   let origin
   try {
+    const parsed = new URL(input)
+    if (parsed.protocol === 'http:') {
+      const host = parsed.hostname.replace(/^\[|\]$/gu, '').toLowerCase()
+      const isPrivateIp = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|fc[0-9a-f]{2}:|fd[0-9a-f]{2}:)/u.test(host)
+      if (!isPrivateIp) throw new Error(invalid)
+    }
     origin = normalizeEnterpriseServerUrl(input, { allowInsecurePrivateHttp: true })
   } catch {
     throw new Error(invalid)

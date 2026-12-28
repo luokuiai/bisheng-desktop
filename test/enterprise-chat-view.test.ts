@@ -1,21 +1,22 @@
 import { EventEmitter } from 'node:events'
+import { createContext, runInContext } from 'node:vm'
 import { shell } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EnterpriseChatView } from '../src/main/enterprise/chat-view'
-import { closeTransientOverlaysScript } from '../src/main/enterprise/dismiss-overlays'
-import { EnterprisePlatformError } from '../src/main/enterprise/enterprise-request'
-import { parseChatPresentation } from '../src/shared/enterprise-chat-view'
-import { parseWebSession } from '../src/main/enterprise/web-session'
+import { EnterpriseChatView } from '../packages/dsh-desktop-enterprise/desktop/chat-view'
+import { closeTransientOverlaysScript } from '../packages/dtt-desktop-enterprise/desktop/dismiss-overlays'
+import { EnterprisePlatformError } from '../packages/dsh-desktop-enterprise/desktop/enterprise-request'
+import { parseChatPresentation } from '../packages/dsh-desktop-enterprise/desktop/shared/enterprise-chat-view'
+import { parseWebSession } from '../packages/dsh-desktop-enterprise/desktop/web-session'
 
 const fake = vi.hoisted(() => ({ views: [] as any[], sessions: [] as any[], hangLoads: false, deferFinishes: false, loadFailures: 0, loadErrorCode: 'ERR_CONNECTION_RESET', emitCloseAsGone: false, loadLanding: undefined as string | undefined, packaged: true }))
-  const tooltip = vi.hoisted(() => ({
+const tooltip = vi.hoisted(() => ({
   create: vi.fn(), ignoreMouse: vi.fn(), paint: vi.fn(async (_script: string) => {}), setBounds: vi.fn(),
   zoom: vi.fn(), show: vi.fn(), hide: vi.fn(), destroy: vi.fn(), load: vi.fn(async (_url: string) => {})
   }))
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events')
   return {
-    app: { get isPackaged() { return fake.packaged } },
+    app: Object.defineProperty(Object.assign(new EventEmitter(), { getAppPath: () => process.cwd() }), 'isPackaged', { get: () => fake.packaged }),
     BrowserWindow: class extends EventEmitter {
       private visible = false
       private destroyed = false
@@ -38,15 +39,16 @@ vi.mock('electron', async () => {
     shell: { openExternal: vi.fn(async () => {}) },
     WebContentsView: class {
       webContents: any
-      setBounds = vi.fn()
+      private bounds?: Electron.Rectangle
+      setBounds = vi.fn((bounds: Electron.Rectangle) => { this.bounds = bounds })
       setVisible = vi.fn()
-      getBounds = () => this.setBounds.mock.lastCall?.[0]
+      getBounds = () => this.bounds
       getVisible = () => this.setVisible.mock.lastCall?.[0]
       setBackgroundColor = vi.fn()
       setBorderRadius = vi.fn()
       constructor(public options: any) {
         let url = ''
-        this.webContents = Object.assign(new EventEmitter(), { id: fake.views.length + 100, session: options.webPreferences.session, isDestroyed: () => false, setWindowOpenHandler: vi.fn(), focus: vi.fn(), send: vi.fn(), mainFrame: {}, getURL: () => url, getZoomFactor: () => 1, close: vi.fn(() => { if (fake.emitCloseAsGone) { const contents = this.webContents; setTimeout(() => contents.emit('render-process-gone'), 0) } }), executeJavaScript: vi.fn(async () => {}), insertCSS: vi.fn(async () => 'key'), removeInsertedCSS: vi.fn(async () => {}), loadURL: vi.fn(async (next: string) => {
+        this.webContents = Object.assign(new EventEmitter(), { id: fake.views.length + 100, session: options.webPreferences.session, isDestroyed: () => false, setWindowOpenHandler: vi.fn(), focus: vi.fn(), send: vi.fn(), mainFrame: {}, getURL: () => url, getZoomFactor: () => 1, setZoomFactor: vi.fn(), close: vi.fn(() => { if (fake.emitCloseAsGone) { const contents = this.webContents; setTimeout(() => contents.emit('render-process-gone'), 0) } }), executeJavaScript: vi.fn(async () => {}), insertCSS: vi.fn(async () => 'key'), removeInsertedCSS: vi.fn(async () => {}), loadURL: vi.fn(async (next: string) => {
           this.webContents.emit('did-start-navigation', {}, next, false, true)
           if (fake.hangLoads) return await new Promise<void>(() => {})
           if (fake.loadFailures > 0) { fake.loadFailures -= 1; throw Object.assign(new Error('load failed'), { code: fake.loadErrorCode }) }
@@ -59,7 +61,7 @@ vi.mock('electron', async () => {
         }), navigateInPage: (next: string) => {
           url = next
           this.webContents.emit('did-navigate-in-page', {}, url, true)
-        }, capturePage: vi.fn(async () => ({ isEmpty: () => false, resize: () => ({ toDataURL: () => 'data:image/png;base64,fixture' }) })) })
+        }, capturePage: vi.fn(async () => ({ isEmpty: () => false, toDataURL: () => 'data:image/png;base64,fixture' })) })
         fake.views.push(this)
       }
     }
@@ -71,12 +73,12 @@ const networkError = () => new EnterprisePlatformError('Could not reach the ente
 const elapse = async (ms: number) => { await vi.advanceTimersByTimeAsync(ms); await flush() }
 const presentation = { visible: true, theme: 'dark', bounds: { x: 0, y: 56, width: 1100, height: 700 } }
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve() }
-function fixture() {
+function fixture(mode?: 'bisheng' | 'dtt') {
   let state = { connected: true, connectionKey: 'tenant-a' }
   let change: (state: any) => void = () => {}
   const enterprise = { snapshot: () => state, subscribe: (listener: typeof change) => { change = listener; return vi.fn() }, webSession: vi.fn(async () => ({ base: 'https://enterprise.example', cookie: 'test-cookie', cookieName: 'bs_credits_3007', connectionKey: 'tenant-a', expiresAt: Date.now() + 300_000 })) }
-  const owner: any = Object.assign(new EventEmitter(), { isDestroyed: () => false, getContentSize: () => [1100, 800], contentView: { addChildView: vi.fn(), removeChildView: vi.fn() }, webContents: Object.assign(new EventEmitter(), { mainFrame: {}, send: vi.fn(), focus: vi.fn(), getZoomFactor: () => 1, getURL: () => 'http://localhost:12345/', executeJavaScriptInIsolatedWorld: vi.fn(async () => true) }) })
-  const host = new EnterpriseChatView(enterprise as any, vi.fn())
+  const owner: any = Object.assign(new EventEmitter(), { isDestroyed: () => false, getContentSize: () => [1100, 800], contentView: { addChildView: vi.fn(), removeChildView: vi.fn() }, webContents: Object.assign(new EventEmitter(), { mainFrame: { origin: 'http://localhost:12345' }, send: vi.fn(), focus: vi.fn(), getZoomFactor: () => 1, getURL: () => 'http://localhost:12345/', isDestroyed: () => false, executeJavaScript: vi.fn(async () => true), executeJavaScriptInIsolatedWorld: vi.fn(async () => true) }) })
+  const host = new EnterpriseChatView(enterprise as any, vi.fn(), undefined, { mode })
   return { host, owner, enterprise, change: (next: typeof state) => { state = next; change(next) } }
 }
 
@@ -102,14 +104,12 @@ describe('native navigation tooltip', () => {
     ]) expect(() => parseChatPresentation({ ...remote, railHint: hint })).toThrow()
   })
 
-  it('paints only in a local mouse-transparent child where a visible native view overlaps, respecting host zoom and screen origin', async () => {
+  it('paints every rail hint in a local mouse-transparent child, respecting host zoom and screen origin', async () => {
     const f = connectedOwner()
     try {
       f.owner.webContents.getZoomFactor = () => 1.5
       f.host.present(f.owner, remote)
       await flush()
-      f.host.present(f.owner, { ...remote, railHint: { ...railHint, bounds: { ...railHint.bounds, x: 1, width: 20 } } })
-      expect(tooltip.create).not.toHaveBeenCalled()
       const view = fake.views[0]
       f.host.present(f.owner, { ...remote, railHint })
       await flush()
@@ -123,18 +123,63 @@ describe('native navigation tooltip', () => {
       expect(tooltip.show).toHaveBeenCalledOnce()
       expect(tooltip.paint).toHaveBeenCalledWith(expect.stringContaining(railHint.text))
       expect(tooltip.paint).toHaveBeenCalledWith(expect.stringContaining('Object.assign(label.style,'))
+      const tooltipDocument = decodeURIComponent(String(tooltip.load.mock.calls[0]?.[0]))
+      expect(tooltipDocument).toContain('border-left: 1px solid var(--rail-border)')
+      expect(tooltipDocument).toContain('border-bottom: 1px solid var(--rail-border)')
       expect(view.webContents.executeJavaScript.mock.calls.flat().join(' ')).not.toContain(railHint.text)
       f.host.present(f.owner, { ...remote, railHint })
       await flush()
       expect(tooltip.paint).toHaveBeenCalledTimes(1)
+      // Host-owned pages present with visible=false, but their rail tooltip is
+      // still painted by the native child above the shell document.
+      f.host.present(f.owner, { ...remote, visible: false, railHint: { ...railHint, text: '应用' } })
+      await flush()
+      expect(tooltip.paint).toHaveBeenCalledTimes(2)
+      expect(tooltip.paint).toHaveBeenLastCalledWith(expect.stringContaining('应用'))
+      expect(tooltip.show).toHaveBeenCalledTimes(2)
       f.host.present(f.owner, remote)
-      expect(tooltip.hide).toHaveBeenCalledOnce()
+      expect(tooltip.hide).toHaveBeenCalled()
       f.host.present(f.owner, { ...remote, railHint })
       f.owner.emit('hide')
       await flush()
-      expect(tooltip.show).toHaveBeenCalledTimes(1)
+      expect(tooltip.show).toHaveBeenCalledTimes(2)
     } finally { f.host.dispose() }
     expect(tooltip.destroy).toHaveBeenCalledOnce()
+  })
+
+  it('paints the rail hint with the active light or dark host palette and distinct border/shadow', async () => {
+    const f = connectedOwner()
+    try {
+      const dark = {
+        surface: [44, 45, 46], raised: [53, 54, 56], strong: [97, 102, 107],
+        labelPrimary: [249, 250, 251], labelSecondary: [207, 211, 214], labelTertiary: [173, 178, 184],
+        borderBase: [71, 71, 73], borderDeep: [85, 85, 87]
+      }
+      const light = {
+        surface: [245, 246, 247], raised: [255, 255, 255], strong: [255, 255, 255],
+        labelPrimary: [15, 17, 21], labelSecondary: [100, 105, 110], labelTertiary: [130, 135, 140],
+        borderBase: [225, 227, 230], borderDeep: [217, 219, 222]
+      }
+      f.host.present(f.owner, { ...remote, theme: 'light', palette: light, railHint })
+      await flush()
+      const lightScript = String(tooltip.paint.mock.lastCall?.[0])
+      expect(lightScript).toContain(`--rail-fill', "rgb(255,255,255)"`)
+      expect(lightScript).toContain(`--rail-ink', "rgb(15,17,21)"`)
+      expect(lightScript).toContain(`--rail-border', "rgb(217,219,222)"`)
+      expect(lightScript).toContain('0 4px 12px rgb(0 0 0 / 0.16)')
+
+      f.host.present(f.owner, { ...remote, theme: 'dark', palette: dark, railHint })
+      await flush()
+      const darkScript = String(tooltip.paint.mock.lastCall?.[0])
+      expect(darkScript).toContain(`--rail-fill', "rgb(53,54,56)"`)
+      expect(darkScript).toContain(`--rail-ink', "rgb(249,250,251)"`)
+      expect(darkScript).toContain(`--rail-border', "rgb(85,85,87)"`)
+      expect(darkScript).toContain('0 4px 12px rgb(0 0 0 / 0.36)')
+      const paints = tooltip.paint.mock.calls.length
+      f.host.present(f.owner, { ...remote, theme: 'dark', palette: dark, railHint })
+      await flush()
+      expect(tooltip.paint).toHaveBeenCalledTimes(paints)
+    } finally { f.host.dispose() }
   })
 
   it('follows the visible hosted application, clearing stale labels on close, settings, or document navigation', async () => {
@@ -145,9 +190,8 @@ describe('native navigation tooltip', () => {
       await flush()
       const app = { ...remote, hostedAppBounds: { ...hostedAppBounds, x: 240 }, railHint }
       f.host.present(f.owner, app)
-      expect(tooltip.create).not.toHaveBeenCalled()
-      f.host.present(f.owner, { ...app, hostedAppBounds })
       await flush()
+      expect(tooltip.create).toHaveBeenCalledTimes(1)
       expect(tooltip.show).toHaveBeenCalledOnce()
       f.host.closeHostedApp(false)
       expect(tooltip.hide).toHaveBeenCalledOnce()
@@ -155,10 +199,12 @@ describe('native navigation tooltip', () => {
       expect(tooltip.show).toHaveBeenCalledTimes(1)
       f.host.present(f.owner, { ...remote, railHint })
       await flush()
+      expect(tooltip.show).toHaveBeenCalledTimes(2)
       f.host.present(f.owner, { ...remote, railHint, settings: 'notifications' })
       expect(tooltip.hide).toHaveBeenCalledTimes(2)
       f.host.present(f.owner, { ...remote, railHint })
       await flush()
+      expect(tooltip.show).toHaveBeenCalledTimes(3)
       fake.views[0].webContents.navigateInPage('https://enterprise.example/workspace/square')
       expect(tooltip.hide).toHaveBeenCalledTimes(3)
     } finally { f.host.dispose() }
@@ -185,9 +231,9 @@ describe('native navigation tooltip', () => {
     } finally { f.host.dispose() }
   })
 
-  it('keeps late presentations hidden after native window blur and rechecks focus after painting', async () => {
+  it('shows hover hints on an inactive visible window and keeps queued paints hidden after dismissal', async () => {
     const f = connectedOwner()
-    let focused = true
+    let focused = false
     f.owner.isFocused = () => focused
     try {
       f.host.present(f.owner, remote)
@@ -196,27 +242,23 @@ describe('native navigation tooltip', () => {
       f.host.present(f.owner, hovered)
       await flush()
       expect(tooltip.show).toHaveBeenCalledTimes(1)
-      focused = false
+      // Blur dismisses the hovered label; a fresh hover can still show above the native view.
       f.owner.emit('blur')
       f.host.present(f.owner, hovered)
       await flush()
       expect(tooltip.hide).toHaveBeenCalledTimes(1)
-      expect(tooltip.paint).toHaveBeenCalledTimes(1)
-      expect(tooltip.show).toHaveBeenCalledTimes(1)
+      expect(tooltip.paint).toHaveBeenCalledTimes(2)
+      expect(tooltip.show).toHaveBeenCalledTimes(2)
 
-      focused = true
       let finishPaint: () => void = () => { throw new Error('Tooltip has not painted') }
       tooltip.paint.mockImplementationOnce(() => new Promise<void>(resolve => { finishPaint = resolve }))
-      f.host.present(f.owner, hovered)
+      f.host.present(f.owner, { ...remote, railHint: { ...railHint, text: '下一项' } })
       await flush()
-      focused = false
+      f.owner.emit('blur')
       finishPaint()
       await flush()
-      expect(tooltip.show).toHaveBeenCalledTimes(1)
-      focused = true
-      f.host.present(f.owner, hovered)
-      await flush()
       expect(tooltip.show).toHaveBeenCalledTimes(2)
+      expect(tooltip.hide).toHaveBeenCalledTimes(2)
     } finally { f.host.dispose() }
   })
 })
@@ -249,7 +291,8 @@ describe('enterprise hosted app popup', () => {
       expect(hostedTheme(hosted)[0]).toContain("detail: { theme: 'dark' }")
       expect(hostedTheme(hosted)[0]).not.toContain('dsh-module-dark')
       expect(hostedTheme(hosted)[0]).not.toContain('palette')
-      expect(hosted.webContents.insertCSS).not.toHaveBeenCalled()
+      expect(hosted.webContents.insertCSS).toHaveBeenCalledWith(expect.stringContaining('dialog.reader .reader-frame'))
+      expect(hosted.webContents.insertCSS.mock.calls.flat().join(' ')).not.toContain('--dsw-alias')
 
       f.host.present(f.owner, { ...presentation, hostedAppBounds })
       await flush()
@@ -314,6 +357,49 @@ describe('enterprise hosted app popup', () => {
       expect(note).toHaveBeenCalledWith('[enterprise-app] theme_delivery_failed')
       expect(host.snapshot().hostedApp).toEqual({ kind: 'app', slug: 'writing-assistant', phase: 'ready' })
     } finally { host.dispose() }
+  })
+
+  it('measures the hosted app content column and re-measures when the view width changes', async () => {
+    const f = fixture()
+    try {
+      const popup = await prepareHostedPopup(f)
+      popup(popupDetails(hostedAppUrl))
+      await flush()
+      const hosted = fake.views[1]
+      hosted.webContents.executeJavaScript.mockImplementation(async (script: string) =>
+        String(script).includes('dsh-hosted-content-inset') ? 550 : undefined)
+      f.host.present(f.owner, { ...presentation, hostedAppBounds })
+      await flush()
+      expect(f.host.snapshot().hostedApp).toEqual({
+        kind: 'app', slug: 'writing-assistant', phase: 'ready', contentInset: 550
+      })
+      hosted.webContents.executeJavaScript.mockImplementation(async (script: string) =>
+        String(script).includes('dsh-hosted-content-inset') ? 688 : undefined)
+      f.host.present(f.owner, { ...presentation, hostedAppBounds: { ...hostedAppBounds, width: 900 } })
+      await flush()
+      expect(f.host.snapshot().hostedApp).toEqual({
+        kind: 'app', slug: 'writing-assistant', phase: 'ready', contentInset: 688
+      })
+    } finally { f.host.dispose() }
+  })
+
+  it('opens relative app links from both the Apps and Square catalogs in the hosted view', async () => {
+    for (const [sourcePath, destination] of [
+      ['/workspace/apps', 'https://enterprise.example/apps/writing-assistant'],
+      ['/workspace/square', 'https://enterprise.example/workspace/apps/writing-assistant']
+    ] as const) {
+      fake.views.length = 0
+      fake.sessions.length = 0
+      const f = fixture()
+      try {
+        const popup = await prepareHostedPopup(f, sourcePath)
+        vi.mocked(shell.openExternal).mockClear()
+        expect(popup(popupDetails(destination))).toEqual({ action: 'deny' })
+        await flush()
+        expect(shell.openExternal).not.toHaveBeenCalled()
+        expect(f.host.snapshot().hostedApp).toMatchObject({ kind: 'app', slug: 'writing-assistant', phase: 'ready' })
+      } finally { f.host.dispose() }
+    }
   })
 
   it('opens in a separate native view and restores the existing application list on return', async () => {
@@ -610,6 +696,26 @@ describe('enterprise knowledge file preview', () => {
     } finally { f.host.dispose() }
   })
 
+  it('measures the knowledge preview content column again when the view width changes', async () => {
+    const f = fixture()
+    try {
+      const popup = await prepareHostedPopup(f, '/workspace/knowledge/space/3')
+      popup(popupDetails(knowledgeFileUrl))
+      await flush()
+      const preview = fake.views[1]
+      let inset = 94
+      preview.webContents.executeJavaScript.mockImplementation(async (script: string) =>
+        script.includes('dsh-hosted-content-inset') ? inset : undefined)
+      f.host.present(f.owner, { ...presentation, hostedAppBounds })
+      await flush()
+      expect(f.host.snapshot().hostedApp).toEqual({ kind: 'knowledge-file', slug: 'file-42', phase: 'ready', contentInset: 94 })
+      inset = 24
+      f.host.present(f.owner, { ...presentation, hostedAppBounds: { ...hostedAppBounds, width: 900 } })
+      await flush()
+      expect(f.host.snapshot().hostedApp).toEqual({ kind: 'knowledge-file', slug: 'file-42', phase: 'ready', contentInset: 24 })
+    } finally { f.host.dispose() }
+  })
+
   it('keeps the enterprise cookie on preview requests and passes signed storage URLs through', async () => {
     const f = fixture()
     try {
@@ -815,12 +921,79 @@ it('carries host language on first load and updates a hidden document without re
     await f.host.open('new')
     expect(view.webContents.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/c/new?embed=dsh&dshTheme=dark&dshLocale=en')
     const loads = view.webContents.loadURL.mock.calls.length
+    view.webContents.executeJavaScript.mockImplementation(async (script: string) => script.includes('dsh:navigate') ? true : undefined)
     await f.host.open('new')
+    expect(view.webContents.executeJavaScript).toHaveBeenCalledWith(expect.stringContaining('resetDraft: true'))
     expect(view.webContents.loadURL).toHaveBeenCalledTimes(loads)
     view.webContents.executeJavaScript.mockClear()
     view.webContents.emit('did-navigate-in-page', {}, 'https://enterprise.example/workspace/c/new', true)
-    expect(view.webContents.executeJavaScript).toHaveBeenLastCalledWith(expect.stringContaining('dshHostLocale = "en"'))
+    expect(view.webContents.executeJavaScript).toHaveBeenCalledWith(expect.stringContaining('dshHostLocale = "en"'))
   } finally { f.host.dispose() }
+})
+
+describe.each(['bisheng', 'dtt'] as const)('%s desktop history', mode => {
+  it('shares one timeout retry per page and opens a conversation from the recovered list', async () => {
+    const f = fixture(mode)
+    try {
+      f.host.present(f.owner, presentation)
+      await flush()
+      const read = fake.sessions[0].fetch
+      read.mockClear()
+      read.mockRejectedValueOnce(new DOMException('timeout', 'TimeoutError'))
+        .mockResolvedValueOnce(Response.json({ data: [{ chat_id: 'other' }] }))
+        .mockResolvedValueOnce(Response.json({ status_code: 200, data: [{ chat_id: 'recovered', name: 'Recovered' }] }))
+      const first = f.host.history(1)
+      const same = f.host.history(1)
+      expect((await f.host.history(2)).items[0]?.id).toBe('other')
+      for (const result of await Promise.all([first, same])) {
+        expect(result.items).toMatchObject([{ id: 'recovered', title: 'Recovered' }])
+      }
+      expect(read).toHaveBeenCalledTimes(3)
+      expect(read.mock.calls[2][0]).toBe(read.mock.calls[0][0])
+      expect(read.mock.calls[2][1]).toMatchObject({ redirect: 'error' })
+      expect(read.mock.calls[2][1].signal).not.toBe(read.mock.calls[0][1].signal)
+      await f.host.open('recovered')
+      expect(fake.views[0].webContents.loadURL.mock.lastCall[0]).toContain('/workspace/c/recovered?')
+    } finally { f.host.dispose() }
+  })
+
+  it('bounds failed retries, rejects denied and malformed pages without partial grants, then allows manual retry', async () => {
+    const f = fixture(mode)
+    try {
+      f.host.present(f.owner, presentation)
+      await flush()
+      const read = fake.sessions[0].fetch
+      read.mockClear()
+      read.mockRejectedValueOnce(new Error('net::ERR_CONNECTION_RESET'))
+        .mockResolvedValueOnce(new Response('', { status: 504 }))
+        .mockResolvedValueOnce(new Response('', { status: 401 }))
+        .mockResolvedValueOnce(new Response('', { status: 403 }))
+        .mockResolvedValueOnce(Response.json({ status_code: 403, data: [{ chat_id: 'denied' }] }))
+        .mockResolvedValueOnce(Response.json({ data: [{ chat_id: 'partial' }, { chat_id: '../invalid' }] }))
+      for (let i = 0; i < 5; i++) await expect(f.host.history(1)).rejects.toThrow()
+      expect(read).toHaveBeenCalledTimes(6)
+      await expect(f.host.open('denied')).rejects.toThrow()
+      await expect(f.host.open('partial')).rejects.toThrow()
+      expect((await f.host.history(1)).items[0]?.id).toBe('cloud-a')
+    } finally { f.host.dispose() }
+  })
+
+  it('cancels history backoff on account change before the next attempt', async () => {
+    const f = fixture(mode)
+    try {
+      f.host.present(f.owner, presentation)
+      await flush()
+      const read = fake.sessions[0].fetch
+      read.mockClear()
+      read.mockRejectedValueOnce(new DOMException('timeout', 'TimeoutError'))
+      const pending = f.host.history(1)
+      await flush()
+      f.change({ connected: true, connectionKey: 'tenant-b' })
+      await expect(pending).rejects.toThrow('identity changed')
+      expect(read.mock.calls[0][1].signal.aborted).toBe(true)
+      expect(read).toHaveBeenCalledOnce()
+    } finally { f.host.dispose() }
+  })
 })
 
 it('reads cloud history through a fixed host endpoint and validates selection against that identity', async () => {
@@ -921,8 +1094,11 @@ it('discards a navigation completion after the enterprise identity changes', asy
     await f.host.history(1)
     const view = fake.views[0]
     let finish!: (accepted: boolean) => void
-    view.webContents.executeJavaScript.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    view.webContents.executeJavaScript.mockImplementation(async (script: string) => {
+      if (script.includes('dsh:navigate')) return new Promise(resolve => { finish = resolve })
+    })
     const pending = f.host.open('cloud-a')
+    await flush()
     f.change({ connected: false, connectionKey: 'tenant-a' })
     finish(false)
     await pending
@@ -987,6 +1163,16 @@ it('accepts workspace docking only from the current conversation main frame', as
     report(wc.mainFrame, { open: true, path })
     await wc.loadURL('https://enterprise.example/workspace/c/second')
     expect(f.host.snapshot().workspaceDockOpen).toBe(false)
+    report(wc.mainFrame, { open: true, path: '/workspace/c/second' })
+    expect(f.host.snapshot().workspaceDockOpen).toBe(true)
+    wc.navigateInPage('https://enterprise.example/workspace/c/second?tab=activity')
+    expect(f.host.snapshot().workspaceDockOpen).toBe(true)
+    wc.navigateInPage('https://enterprise.example/workspace/c/third')
+    expect(f.owner.webContents.send).toHaveBeenLastCalledWith('enterprise-chat:changed', expect.objectContaining({ workspaceDockOpen: false }))
+    report(wc.mainFrame, { open: true, path: '/workspace/c/third' })
+    expect(f.host.snapshot().workspaceDockOpen).toBe(true)
+    f.change({ connected: false, connectionKey: 'tenant-a' })
+    expect(f.host.snapshot().workspaceDockOpen).toBe(false)
   } finally { f.host.dispose() }
 })
 
@@ -1010,6 +1196,45 @@ it('opens only account-published module entries and clears them with the identit
     f.change({ connected: false, connectionKey: 'tenant-a' })
     expect(f.host.snapshot().navigation).toBeUndefined()
     await expect(f.host.openPage('knowledge')).rejects.toThrow('unavailable')
+  } finally { f.host.dispose() }
+})
+
+it.each(['bisheng', 'dtt'] as const)('loads %s module pages as a new document instead of trusting in-page event routing', async mode => {
+  const f = fixture(mode)
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const view = fake.views[0]
+    const entries = ['capabilities', 'square'].map(id => ({ id, label: id, path: `/${id}`, primary: true, active: false }))
+    view.webContents.emit('ipc-message', { senderFrame: view.webContents.mainFrame }, 'enterprise-chat:navigation', { path: '/workspace/', navigation: { entries } })
+    view.webContents.executeJavaScript.mockImplementation(async (script: string) => script.includes('dsh:navigate') ? true : undefined)
+    view.webContents.loadURL.mockClear()
+    await f.host.openPage('capabilities')
+    expect(view.webContents.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/capabilities?embed=dsh&dshTheme=dark')
+    expect(view.webContents.executeJavaScript.mock.calls.some(([script]: [string]) => String(script).includes('dsh:navigate'))).toBe(false)
+    await f.host.openPage('square')
+    expect(view.webContents.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/square?embed=dsh&dshTheme=dark')
+    expect(view.webContents.executeJavaScript.mock.calls.some(([script]: [string]) => String(script).includes('dsh:navigate'))).toBe(false)
+  } finally { f.host.dispose() }
+})
+
+it.each(['bisheng', 'dtt'] as const)('connects before opening a module page when the %s view is not ready yet', async mode => {
+  const f = fixture(mode)
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const view = fake.views[0].webContents
+    const entries = [{ id: 'knowledge', label: 'Knowledge', path: '/knowledge', primary: true, active: false }]
+    view.emit('ipc-message', { senderFrame: view.mainFrame }, 'enterprise-chat:navigation', { path: '/workspace/', navigation: { entries } })
+    const host = f.host as any
+    host.view = undefined
+    host.origin = undefined
+    host.state = { phase: 'ready' }
+    const before = fake.views.length
+    await f.host.openPage('knowledge')
+    expect(fake.views.length).toBe(before + 1)
+    expect(fake.views.at(-1).webContents.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/knowledge?embed=dsh&dshTheme=dark')
+    expect(f.host.snapshot().phase).toBe('ready')
   } finally { f.host.dispose() }
 })
 
@@ -1245,6 +1470,8 @@ it.each(['close', 'logout', 'timeout'])('discards a delayed settings backdrop on
     else if (action === 'logout') f.change({ connected: false, connectionKey: 'tenant-a' })
     else {
       await elapse(300)
+      expect(background.setVisible).not.toHaveBeenLastCalledWith(false)
+      await elapse(1_200)
       expect(background.setVisible).toHaveBeenLastCalledWith(false)
     }
     finishCapture(image)
@@ -1432,10 +1659,12 @@ it.each(['/workspace/c/new', '/workspace/knowledge'])('presents body dialogs acr
     report(wc.mainFrame, true, '/workspace/c/old')
     expect(view.setBounds).toHaveBeenLastCalledWith(region)
     report(wc.mainFrame, true)
+    await flush()
     expect(view.setBounds).toHaveBeenLastCalledWith({ x: 0, y: 0, width: 1100, height: 800 })
     expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#00000000')
     expect(wc.focus).toHaveBeenCalledTimes(1)
-    expect(wc.executeJavaScript.mock.calls.some(([script]: [string]) => script.includes('left: 240px; top: 56px'))).toBe(true)
+    expect(wc.executeJavaScript.mock.calls.some(([script]: [string]) =>
+      script.includes('left: clamp(0px, calc(100vw - 860px), 240px)') && script.includes('top: clamp(0px, calc(100dvh - 744px), 56px)'))).toBe(true)
     report(wc.mainFrame, false)
     expect(view.setBounds).toHaveBeenLastCalledWith(region)
     expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#141416')
@@ -1460,7 +1689,8 @@ it.each(['win32', 'darwin'] as const)('keeps %s detail dialogs in the content re
       for (const open of [true, false]) {
         wc.emit('ipc-message', { senderFrame: wc.mainFrame }, 'enterprise-chat:modal', { open, path })
       }
-      expect(view.setBounds.mock.calls).toEqual([[bounds], [bounds]])
+      expect(view.getBounds()).toEqual(bounds)
+      expect(view.setBounds).not.toHaveBeenCalled()
       expect(wc.focus).toHaveBeenCalledTimes(1)
       expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#141416')
     }
@@ -1490,6 +1720,7 @@ it.each(['light', 'dark'] as const)('uses the workspace surface on %s Chat route
     expect(lastThemeScript()).toContain('.dsh-chat-surface{--dsh-chat-background:rgb(44 45 46)}')
     const modal = (open: boolean) => contents.emit('ipc-message', { senderFrame: contents.mainFrame }, 'enterprise-chat:modal', { open, path: '/workspace/c/new' })
     modal(true)
+    await flush()
     expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#00000000')
     expect(view.setBorderRadius).toHaveBeenLastCalledWith(0)
     modal(false)
@@ -1527,13 +1758,14 @@ it('crops the native Chat view behind the sidebar while keeping the page geometr
     f.host.present(f.owner, { ...presentation, bounds, coveredLeft: 250 })
     expect(view.setBounds).toHaveBeenLastCalledWith({ x: 266, y: 56, width: 750, height: 700 })
     expect(wc.executeJavaScript.mock.calls.some(([script]: [string]) =>
-      script.includes('left: -250px; top: 0px') && script.includes('width: 1000px; height: 700px'))).toBe(true)
+      script.includes('left: -250px; top: 0px') && script.includes('--dsh-chat-viewport-width: 1000px;') && script.includes('width: 1000px; height: 700px'))).toBe(true)
 
     f.host.present(f.owner, { ...presentation, bounds })
     expect(view.setBounds).toHaveBeenLastCalledWith(bounds)
     const viewportScripts = wc.executeJavaScript.mock.calls.map(([script]: [string]) => script)
       .filter((script: string) => script.includes('dsh-window-dialog-viewport'))
-    expect(viewportScripts.at(-1)).toContain('const css = ""')
+    expect(viewportScripts.at(-1)).toContain('left: 0px; top: 0px')
+    expect(viewportScripts.at(-1)).toContain('--dsh-chat-viewport-width: 100vw;')
     expect(() => parseChatPresentation({ ...presentation, bounds, coveredLeft: 1001 })).toThrow('Invalid Chat coverage.')
   } finally { f.host.dispose() }
 })
@@ -1561,7 +1793,14 @@ it('refreshes tools only after a current account browser completes an availabili
     await flush()
     const view = fake.views[0], isolated = fake.sessions[0]
     const [filter, completed] = isolated.webRequest.onCompleted.mock.calls[0]
-    expect(filter.urls).toEqual(['https://enterprise.example/api/v1/dsh/capabilities/*/availability'])
+    expect(filter.urls).toEqual([
+      'https://enterprise.example/api/v1/dsh/capabilities/*/availability',
+      'https://enterprise.example/workspace/api/v1/dsh/capabilities/*/availability',
+      'https://enterprise.example/api/v1/user/avatar',
+      'https://enterprise.example/workspace/api/v1/user/avatar',
+      'https://enterprise.example/api/v1/user/profile/nickname',
+      'https://enterprise.example/workspace/api/v1/user/profile/nickname'
+    ])
     const saved = { url: 'https://enterprise.example/api/v1/dsh/capabilities/38/availability',
       method: 'PUT', statusCode: 200, webContentsId: view.webContents.id }
     f.owner.webContents.send.mockClear()
@@ -1571,6 +1810,9 @@ it('refreshes tools only after a current account browser completes an availabili
       { url: 'https://enterprise.example/api/v1/dsh/capabilities/38/run' }]) completed({ ...saved, ...change })
     expect(f.owner.webContents.send).toHaveBeenCalledTimes(0)
     completed(saved)
+    expect(f.owner.webContents.send).toHaveBeenCalledExactlyOnceWith('enterprise-chat:tools-changed')
+    f.owner.webContents.send.mockClear()
+    completed({ ...saved, url: 'https://enterprise.example/workspace/api/v1/dsh/capabilities/38/availability' })
     expect(f.owner.webContents.send).toHaveBeenCalledExactlyOnceWith('enterprise-chat:tools-changed')
     f.change({ connected: true, connectionKey: 'tenant-b' })
     expect(isolated.webRequest.onCompleted).toHaveBeenLastCalledWith(null)
@@ -2069,7 +2311,10 @@ describe('cloud conversation deletion', () => {
       const epoch = f.host.snapshot().epoch
       fake.sessions[0].fetch.mockResolvedValueOnce(new Response(JSON.stringify({ status_code: 200 })))
       expect(await f.host.remove('cloud-a', epoch)).toEqual({ epoch })
-      expect(fake.sessions[0].fetch).toHaveBeenLastCalledWith('https://enterprise.example/api/v1/chat/cloud-a', expect.objectContaining({ method: 'DELETE', redirect: 'error', signal: expect.any(AbortSignal) }))
+      const deletions = fake.sessions[0].fetch.mock.calls.filter(([, options]: [string, RequestInit?]) => options?.method === 'DELETE')
+      expect(deletions).toEqual([
+        ['https://enterprise.example/api/v1/chat/cloud-a', expect.objectContaining({ method: 'DELETE', redirect: 'error', signal: expect.any(AbortSignal) })]
+      ])
       expect(fake.views[0].webContents.loadURL).toHaveBeenLastCalledWith('https://enterprise.example/workspace/c/new?embed=dsh&dshTheme=dark')
       await expect(f.host.open('cloud-a')).rejects.toThrow('current Chat history')
       // A lagging/in-flight list response cannot restore a deleted row or its grant.
@@ -2139,7 +2384,9 @@ describe('cloud conversation deletion', () => {
       await f.host.history(1)
       await f.host.open('cloud-a')
       fake.sessions[0].fetch.mockResolvedValueOnce(new Response(JSON.stringify({ status_code: 200 })))
-      fake.views[0].webContents.executeJavaScript.mockRejectedValueOnce(new Error('navigation failed'))
+      fake.views[0].webContents.executeJavaScript.mockImplementation(async (script: string) => {
+        if (script.includes('dsh:navigate')) throw new Error('navigation failed')
+      })
       // Old contract: the committed deletion still resolved, then the failed navigation painted the reconnect page.
       // New contract: the document never left /workspace, so the session stays ready instead of becoming a dead error.
       await expect(f.host.remove('cloud-a', f.host.snapshot().epoch)).resolves.toBeDefined()
@@ -2159,7 +2406,10 @@ describe('enterprise Chat local web override', () => {
       await flush()
       expect(f.enterprise.webSession).toHaveBeenCalledWith('tenant-a')
       expect(fake.views[0].webContents.loadURL).toHaveBeenCalledWith(expect.stringMatching(/^http:\/\/localhost:4001\/workspace\/\?/u))
-      expect(fake.sessions[0].cookies.set).toHaveBeenCalledWith(expect.objectContaining({ url: 'http://localhost:4001', secure: false }))
+      const cookies = fake.sessions[0].cookies.set
+      expect(cookies).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path: '/', httpOnly: true, secure: false }))
+      expect(new URL(cookies.mock.lastCall[0].url).href).toBe('http://localhost:4001/')
+      expect(cookies.mock.invocationCallOrder[0]).toBeLessThan(fake.views[0].webContents.loadURL.mock.invocationCallOrder[0])
     } finally { f.host.dispose() }
   })
 
@@ -2174,6 +2424,67 @@ describe('enterprise Chat local web override', () => {
       expect(fake.sessions[0].cookies.set).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://enterprise.example', secure: true }))
     } finally { f.host.dispose() }
   })
+
+  it('authorizes hosted apps loaded from the loopback dev origin', async () => {
+    fake.packaged = false
+    vi.stubEnv('DSH_DESKTOP_ENTERPRISE_WEB_ORIGIN', 'http://localhost:4001')
+    const f = fixture()
+    try {
+      const origin = 'http://localhost:4001'
+      const localAppUrl = `${origin}/apps/writing-assistant/`
+      f.host.present(f.owner, presentation)
+      await flush()
+      const contents = fake.views[0].webContents
+      await contents.loadURL(`${origin}/workspace/apps`)
+      const handler: PopupHandler = contents.setWindowOpenHandler.mock.lastCall[0]
+      handler({ ...popupDetails(localAppUrl), referrer: { url: contents.getURL(), policy: 'default' } })
+      await flush()
+      expect(f.host.snapshot().hostedApp).toEqual({ kind: 'app', slug: 'writing-assistant', phase: 'ready' })
+      const guest = fake.views[1].webContents
+      const beforeRequest: Parameters<Electron.WebRequest['onBeforeRequest']>[0] = guest.session.webRequest.onBeforeRequest.mock.calls[0].find((argument: unknown) => typeof argument === 'function')
+      const beforeHeaders: Parameters<Electron.WebRequest['onBeforeSendHeaders']>[0] = guest.session.webRequest.onBeforeSendHeaders.mock.calls[0].find((argument: unknown) => typeof argument === 'function')
+      if (!beforeRequest || !beforeHeaders) throw new Error('Expected hosted request handlers to be installed')
+      const request = {
+        url: `${origin}/apps/writing-assistant/api/me`,
+        resourceType: 'xhr' as const,
+        method: 'GET', id: 1, timestamp: 0, referrer: localAppUrl, uploadData: [],
+        webContentsId: guest.id,
+        requestHeaders: { Accept: 'application/json' }
+      }
+      const allowed = vi.fn()
+      beforeRequest(request, allowed)
+      expect(allowed).toHaveBeenCalledWith({ cancel: false })
+      const attached = vi.fn<(response: Electron.BeforeSendResponse) => void>()
+      beforeHeaders(request, attached)
+      expect(attached).toHaveBeenCalledWith({ requestHeaders: { Accept: 'application/json', Cookie: 'bs_credits_3007=test-cookie' } })
+    } finally { f.host.dispose() }
+  })
+})
+
+it('opens the host navigation only for the visible compact macOS module', async () => {
+  vi.stubGlobal('process', { ...process, platform: 'darwin' })
+  const f = fixture()
+  try {
+    const compact = { ...presentation, workspaceModule: 'knowledge', showNavigationToggle: true, locale: 'zh' }
+    f.host.present(f.owner, compact)
+    await flush()
+    const contents = fake.views[0].webContents
+    await contents.loadURL('https://enterprise.example/workspace/knowledge')
+    expect(contents.send).toHaveBeenCalledWith('enterprise-chat:navigation-toggle', 'zh')
+    const channel = 'enterprise-chat:expand-workspace-navigation'
+    f.owner.webContents.send.mockClear()
+    const expand = (senderFrame: unknown, path = '/workspace/knowledge') => contents.emit('ipc-message', { senderFrame }, channel, { path })
+    expand({})
+    expand(contents.mainFrame, '/workspace/apps')
+    expect(f.owner.webContents.send).not.toHaveBeenCalled()
+    expand(contents.mainFrame)
+    expect(f.owner.webContents.focus).toHaveBeenCalledOnce()
+    expect(f.owner.webContents.send).toHaveBeenCalledExactlyOnceWith(channel)
+    f.host.present(f.owner, { ...compact, visible: false })
+    expect(contents.send).toHaveBeenLastCalledWith('enterprise-chat:navigation-toggle', null)
+    expand(contents.mainFrame)
+    expect(f.owner.webContents.focus).toHaveBeenCalledOnce()
+  } finally { f.host.dispose(); vi.unstubAllGlobals() }
 })
 
 describe('enterprise Chat presentation script deduplication', () => {
@@ -2190,7 +2501,9 @@ describe('enterprise Chat presentation script deduplication', () => {
         f.host.present(f.owner, { ...presentation, locale: 'zh', bounds: { ...presentation.bounds, width } })
       }
       await flush()
-      expect(view.webContents.executeJavaScript).not.toHaveBeenCalled()
+      const resizeScripts = view.webContents.executeJavaScript.mock.calls.map(([script]: [string]) => script)
+      expect(resizeScripts).toHaveLength(3)
+      expect(resizeScripts.every((script: string) => script.includes('dshChatViewportRevision'))).toBe(true)
       expect(view.webContents.send).not.toHaveBeenCalledWith('enterprise-chat:navigation-toggle', expect.anything())
 
       f.host.present(f.owner, { ...presentation, theme: 'light', locale: 'en' })
@@ -2201,21 +2514,30 @@ describe('enterprise Chat presentation script deduplication', () => {
     } finally { f.host.dispose() }
   })
 
-  it('encodes settings backdrops as JPEG when supported and skips resizing when dimensions already match', async () => {
-    const { SettingsBackdrop } = await import('../src/main/enterprise/settings-backdrop')
+  it.each(['http://127.0.0.1:43129', 'dsh-app://app'])('paints settings backdrops in the Chromium frame at %s', async (origin) => {
+    const { SettingsBackdrop } = await import('../packages/dtt-desktop-enterprise/desktop/settings-backdrop')
     const resize = vi.fn()
-    const toJPEG = vi.fn(() => Buffer.from('jpeg-bytes'))
-    const executed: Array<Array<{ code: string }>> = []
+    const toDataURL = vi.fn(() => 'data:image/png;base64,cG5n')
+    const mount = vi.fn()
+    const mountImage = vi.fn()
+    const remove = vi.fn()
+    const location = { origin }
+    const renderer = createContext({
+      location,
+      document: {
+        body: { append: mount },
+        createElement: () => ({ remove, setAttribute: vi.fn(), style: {}, attachShadow: () => ({ append: mountImage }) })
+      },
+      Image: class { style = {}; decode = async () => {} },
+      requestAnimationFrame: queueMicrotask
+    })
     const owner = {
       isDestroyed: () => false,
       webContents: {
-        mainFrame: {},
+        mainFrame: { origin },
         getZoomFactor: () => 1,
-        getURL: () => 'http://127.0.0.1:43129/chat',
-        executeJavaScriptInIsolatedWorld: vi.fn(async (_world: number, sources: Array<{ code: string }>) => {
-          executed.push(sources)
-          return true
-        })
+        getURL: () => `${origin}/chat`,
+        executeJavaScriptInIsolatedWorld: vi.fn(async (_world: number, [{ code }]: [{ code: string }]) => runInContext(code, renderer))
       }
     } as unknown as Electron.BrowserWindow
     const view = {
@@ -2224,27 +2546,37 @@ describe('enterprise Chat presentation script deduplication', () => {
       webContents: {
         capturePage: vi.fn(async () => ({
           isEmpty: () => false,
-          getSize: () => ({ width: 800, height: 600 }),
+          // Retina capture: 2x the DIP bounds. It must be kept at physical
+          // resolution so displaying it at 100% stays sharp.
+          getSize: () => ({ width: 1600, height: 1200 }),
           resize,
-          toJPEG,
-          toDataURL: () => 'data:image/png;base64,png-fallback'
+          toDataURL
         }))
       }
     } as unknown as Electron.WebContentsView
-    const backdrop = new SettingsBackdrop(() => {})
+    const note = vi.fn()
+    const backdrop = new SettingsBackdrop(note)
     backdrop.ensure(owner, view, 12, () => {})
     await flush()
+    expect(mount).toHaveBeenCalledOnce()
+    expect(note).not.toHaveBeenCalled()
     expect(resize).not.toHaveBeenCalled()
-    expect(toJPEG).toHaveBeenCalledWith(85)
-    expect(executed[0]?.[0]?.code).toContain('data:image/jpeg;base64,')
+    expect(toDataURL).toHaveBeenCalledOnce()
+    expect(mountImage).toHaveBeenLastCalledWith(expect.objectContaining({ src: 'data:image/png;base64,cG5n' }))
+    backdrop.clear()
+    expect(remove).toHaveBeenCalledOnce()
+
+    backdrop.ensure(owner, view, 12, () => {})
+    await flush()
+    expect(mount).toHaveBeenCalledTimes(2)
+    expect(mountImage).toHaveBeenLastCalledWith(expect.objectContaining({ src: 'data:image/png;base64,cG5n' }))
     backdrop.clear()
 
-    toJPEG.mockClear()
-    executed.length = 0
-    backdrop.ensure(owner, view, 12, () => {}, false)
+    location.origin = 'https://other.example'
+    backdrop.ensure(owner, view, 12, () => {})
     await flush()
-    expect(toJPEG).not.toHaveBeenCalled()
-    expect(executed[0]?.[0]?.code).toContain('data:image/png;base64,png-fallback')
+    expect(mount).toHaveBeenCalledTimes(2)
+    expect(note).toHaveBeenCalledWith('[enterprise-settings] backdrop_failed stage=paint')
     backdrop.clear()
   })
 })

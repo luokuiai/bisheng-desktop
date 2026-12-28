@@ -1,14 +1,25 @@
 const packageJson = require('./package.json')
-const build = require('./electron-builder.release.cjs')
+const build = packageJson.build
+const { desktopArtifactPrefix } = require('./scripts/desktop-artifacts.cjs')
+const { getWindowsSigningConfig } = require('./scripts/windows-signing.cjs')
+const prefix = desktopArtifactPrefix(process.env.DESKTOP_ARTIFACT_PREFIX ?? 'tantan-ai')
 
 module.exports = {
   ...build,
   directories: {
-    ...packageJson.build.directories,
+    ...build.directories,
     output: 'dist-dev'
   },
   extraMetadata: {
-    productName: packageJson.build.productName
+    ...build.extraMetadata,
+    dshDesktopUpdatesEnabled: true,
+    dshDesktopUpdateSource: 'enterprise'
   },
+  artifactName: prefix + '-${os}-${arch}.${ext}',
+  nsis: {
+    ...build.nsis,
+    artifactName: prefix + '-windows-${arch}-setup.${ext}'
+  },
+  win: { ...build.win, ...getWindowsSigningConfig() },
   publish: [{ provider: 'generic', url: '' }]
 }

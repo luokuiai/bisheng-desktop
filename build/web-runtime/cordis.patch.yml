@@ -1,0 +1,48 @@
+# Web runtime profile defaults. Keep Models enabled for manual configuration.
+- id: ui-brand-official
+  disabled: true
+- id: ui-settings-models
+  name: '@deepseek-ai/dsh-client-ui-settings-models'
+  config:
+    credentialOnboarding: false
+
+# Keep local history, manual export and third-party model configuration.
+# Disable upstream reporting and automatic DeepSeek model discovery.
+- id: session-telemetry-otel
+  disabled: true
+- id: session-log-deepseek
+  disabled: true
+- id: ui-settings-session-log
+  disabled: true
+- id: plugin-package-inventory-deepseek
+  disabled: true
+- id: desktop-product-telemetry
+  disabled: true
+- id: product-analytics
+  disabled: true
+- id: llm-deepseek
+  disabled: true
+- id: llm-deepseek-account
+  disabled: true
+
+- insert:
+    - id: dsh-desktop-client-ui
+      name: dsh-desktop-client-ui
+
+    - id: dsh-desktop-enterprise
+      name: dsh-desktop-enterprise
+
+    - id: dsh-desktop-workbenches
+      name: dsh-desktop-workbenches
+      config:
+        root: !!js dshHomePath('desktop-workbenches')
+
+    - id: dsh-desktop-office
+      name: dsh-desktop-office
+      config:
+        root: !!js dshHomePath('office-web')
+
+    - id: dsh-ppt-composer
+      name: 'dsh-ppt-composer'
+      config:
+        root: !!js dshHomePath('kimi-ppt')

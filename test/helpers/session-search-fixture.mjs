@@ -7,7 +7,7 @@ export function createSessionSearchFixture(workspaceSource, desktopSource, { gro
   const React = runtime.react || defaultReact
   const { createRoot } = runtime['react-dom/client'] || defaultReactDOM
   const jsx = runtime['react/jsx-runtime'] || defaultJsx
-  const primitives = runtime['@deepseek-ai/dsh-client-ui-primitives'] || new Proxy({}, { get: (_, name) => name === 'relativeTime'
+  const primitives = runtime['@deepseek-ai/dsh-client-ui-primitives'] || runtime['@deepseek-ai/dsh-client-ui-primitives/client'] || new Proxy({}, { get: (_, name) => name === 'relativeTime'
     ? () => ({ unit: 'day', n: 1 })
     : name.startsWith('Icon') ? icons[name] ?? (() => null)
       : ({ children, anchor }) => React.createElement(React.Fragment, null, anchor || children) })
@@ -15,7 +15,7 @@ export function createSessionSearchFixture(workspaceSource, desktopSource, { gro
     const listeners = new Set()
     return { getSnapshot: () => value, set(next) { value = next; listeners.forEach(fn => fn()) }, subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) } }
   } }
-  const modules = { react: React, 'react/jsx-runtime': jsx, '@deepseek-ai/cordis': { Service: class {} }, '@deepseek-ai/dsh-client-store': store, '@deepseek-ai/dsh-client-ui-primitives': primitives }
+  const modules = { react: React, 'react/jsx-runtime': jsx, '@deepseek-ai/cordis': { Service: class {} }, '@deepseek-ai/dsh-client-store': store, '@deepseek-ai/dsh-client-ui-primitives': primitives, '@deepseek-ai/dsh-client-ui-primitives/client': primitives }
   function load(source, exports) {
     let runtime
     const previous = window.__ModuleLoader__
@@ -23,7 +23,7 @@ export function createSessionSearchFixture(workspaceSource, desktopSource, { gro
       if (name in modules) return modules[name]
       throw new Error(`Unexpected fixture dependency: ${name}`)
     }) } }
-    try { new Function(source.replace('exports.apply = apply', `${exports}; exports.apply = apply`))() }
+    try { new Function(source.replace(/exports\.apply\s*=\s*apply/, `${exports}; exports.apply = apply`))() }
     finally { window.__ModuleLoader__ = previous }
     return runtime
   }
@@ -63,6 +63,13 @@ export function createSessionSearchFixture(workspaceSource, desktopSource, { gro
     searchSessions,
     searchResultLimit: 20,
     open: id => opened.push(`work:${id}`),
+    useSectionScroller: () => ({ bindScrollerRef: () => {} }),
+    useWorkspaceActionRequest: () => null,
+    useContextMenu: () => ({ getTriggerProps: () => ({}), menuProps: { open: false, onClose: () => {}, items: [] } }),
+    useContextMenuOpener: () => ({ open: false, openMenu: () => {}, closeMenu: () => {}, getTriggerProps: () => ({}), menuProps: { open: false, onClose: () => {}, items: [] } }),
+    useWorkspaceAccess: () => true,
+    useSessionAccess: () => true,
+    renderFactorySlot: () => null,
     actions,
     renderSlot: (name, props, options) => {
       if (desktopControls && name === 'sidebar.workspaces.search') {

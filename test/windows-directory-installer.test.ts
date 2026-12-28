@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { assertWindowsExecutable, directoryInstallSection, directoryInstallerExits, directoryInstallUtil } from '../scripts/windows-directory-installer.mjs'
+import { assertWindowsExecutable, directoryInstallSection, directoryInstallerExits, directoryInstallUtil } from '../scripts/release/windows-directory-installer.mjs'
 
 const require = createRequire(import.meta.url)
 const template = join(dirname(require.resolve('app-builder-lib/package.json')), 'templates', 'nsis', 'installSection.nsh')
@@ -46,7 +46,7 @@ describe('pinned NSIS directory transaction', () => {
   it('uses noninteractive defaults for directory transaction failures in NSIS silent mode', async () => {
     const source = await readFile(new URL('../build/installer-directories.nsh', import.meta.url), 'utf8')
     const dialogs = source.match(/^\s*MessageBox .*$/gmu) ?? []
-    expect(dialogs).toHaveLength(5)
+    expect(dialogs).toHaveLength(1)
     expect(dialogs.filter(line => line.includes('MB_RETRYCANCEL')).every(line => line.includes('/SD IDCANCEL'))).toBe(true)
     expect(dialogs.filter(line => line.includes('MB_ICONSTOP'))).toEqual([expect.stringContaining('/SD IDOK')])
   })

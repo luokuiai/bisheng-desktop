@@ -17,7 +17,7 @@ try {
   const start = inspector.indexOf('//#region lib/types/client/bottom/keyboard.js')
   const end = inspector.indexOf('function registerInspectorPage(')
   assert.ok(start >= 0 && end > start, 'Installed InspectorPage and resize handle are available')
-  const chromeCss = await readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css'), 'utf8')
+  const chromeCss = await readFile(join(root, 'packages/dtt-desktop-ui/workspace/static/workspace-chrome.css'), 'utf8')
   const html = join(temporary, 'index.html')
   await writeFile(html, `<!doctype html><html data-platform="darwin"><head><style>
     ${JSON.parse(layoutCss[1])}\n${chromeCss}
@@ -33,7 +33,7 @@ try {
     import * as react_jsx_runtime from 'react/jsx-runtime'
     import { createRoot } from 'react-dom/client'
     import { flushSync } from 'react-dom'
-    import { createWorkspaceChrome } from './packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.js'
+    import { createWorkspaceChrome } from './packages/dtt-desktop-ui/workspace/static/workspace-chrome.js'
     const _deepseek_ai_dsh_client_ui_primitives = {
       Tooltip: ({children}) => children,
       Button: ({variant,size,icon,...props}) => <button {...props}>{icon}</button>,

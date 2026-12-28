@@ -5,7 +5,7 @@ import {
   assertWorkDeliverableFileUnchanged,
   createWorkDeliverableProposalStore,
   proposalView
-} from '../packages/dsh-desktop-enterprise/work-deliverables.js'
+} from '../packages/dtt-desktop-enterprise/work-deliverables.js'
 
 function fixture() {
   let currentTime = 1_000

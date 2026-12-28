@@ -17,7 +17,7 @@ try {
   const css = await Promise.all([
     installedCss('conversation', 'ConversationRoot'),
     installedCss('chat', 'ChatView'),
-    readFile(join(root, 'packages/dsh-desktop-client-ui/workspace/static/work-conversation.css'), 'utf8')
+    readFile(join(root, 'packages/dtt-desktop-ui/workspace/static/work-conversation.css'), 'utf8')
   ])
   const html = join(temporary, 'index.html')
   await writeFile(html, `<!doctype html><meta charset="utf-8"><style>

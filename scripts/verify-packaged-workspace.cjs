@@ -11,7 +11,10 @@ function verifyPackagedWorkspace(resources, prepared) {
     archivePath: entry.slice(1),
     comparisonPath: entry.replaceAll('\\', '/')
   }))
-  if (entries.some(({ comparisonPath }) => comparisonPath.startsWith('/node_modules/dsh-desktop-client-ui/workspace/'))) {
+  if (entries.some(({ comparisonPath }) =>
+    comparisonPath.startsWith('/node_modules/dsh-desktop-client-ui/workspace/')
+    || comparisonPath.startsWith('/node_modules/dtt-desktop-ui/workspace/')
+  )) {
     throw new Error('Packaged desktop workspace contains its build-time sources')
   }
   const emitted = new Set(fs.readdirSync(prepared, { recursive: true, withFileTypes: true })

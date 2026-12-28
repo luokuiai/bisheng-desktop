@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createWorkDeliverableSpaceMemory } from '../packages/dsh-desktop-enterprise/work-deliverables.js'
+import { createWorkDeliverableSpaceMemory } from '../packages/dtt-desktop-enterprise/work-deliverables.js'
 
 describe('Work deliverable target memory', () => {
   it('keeps a confirmed space for the same session object and account only', () => {

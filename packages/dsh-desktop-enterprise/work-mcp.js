@@ -44,7 +44,7 @@ export class WorkBrokerTransport {
 }
 
 export async function withWorkMcp(request, connectionKey, signal, use) {
-  const client = new Client({ name: 'bisheng-desktop-work', version: '1.0.0' })
+  const client = new Client({ name: 'desktop-work', version: '1.0.0' })
   const transport = new WorkBrokerTransport(request, connectionKey, signal)
   try {
     await client.connect(transport)
@@ -85,7 +85,7 @@ export function createWorkMcpSession(request) {
       }
       let entry = active
       if (!entry) {
-        const client = new Client({ name: 'bisheng-desktop-work', version: '1.0.0' })
+        const client = new Client({ name: 'desktop-work', version: '1.0.0' })
         const transport = new WorkBrokerTransport(request, connectionKey, lifetimeSignal)
         entry = {
           connectionKey,

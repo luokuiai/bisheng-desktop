@@ -3,7 +3,7 @@ import {
   parseSafeWorkDeliverableFileName,
   rotateWorkDeliverableFileName,
   runWorkDeliverableUpload
-} from '../packages/dsh-desktop-enterprise/work-deliverables.js'
+} from '../packages/dtt-desktop-enterprise/work-deliverables.js'
 
 describe('Work deliverable file naming', () => {
   it('keeps extensions intact for multi-dot, no-extension, and Unicode names', () => {

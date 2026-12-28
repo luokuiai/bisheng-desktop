@@ -24,6 +24,27 @@ describe('desktop update state', () => {
     expect(status.phase).toBe('up-to-date')
     expect(status.manual).toBe(true)
   })
+
+  it('carries downgrade through transient events and clears it on reset', () => {
+    const base = { ...initialUpdateStatus('1.5.0'), downgrade: true }
+    expect(reduceUpdateStatus(base, { type: 'available', version: '1.2.0' }).downgrade).toBe(true)
+    expect(reduceUpdateStatus(base, { type: 'progress', percent: 40 }).downgrade).toBe(true)
+    expect(reduceUpdateStatus(base, { type: 'downloaded', version: '1.2.0' }).downgrade).toBe(true)
+    expect(reduceUpdateStatus(base, { type: 'reset' }).downgrade).toBeUndefined()
+  })
+
+  it('clamps invalid download percentages', () => {
+    const status = {
+      ...initialUpdateStatus('1.0.0'),
+      availableVersion: '1.1.0'
+    }
+
+    expect(reduceUpdateStatus(status, { type: 'progress', percent: -5 }).percent).toBe(0)
+    expect(reduceUpdateStatus(status, { type: 'progress', percent: 140 }).percent).toBe(100)
+    expect(
+      reduceUpdateStatus(status, { type: 'progress', percent: Number.NaN }).percent
+    ).toBe(0)
+  })
 })
 
 it('preserves startup source and release notes after opening the browser', () => {

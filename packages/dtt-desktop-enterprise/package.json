@@ -1,0 +1,15 @@
+{
+  "name": "dtt-desktop-enterprise",
+  "version": "0.1.0",
+  "description": "TanTan-AI (DTT) enterprise product adapters, work deliverables, and runtime helpers.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./work-deliverables": "./work-deliverables.js",
+    "./package.json": "./package.json"
+  },
+  "license": "MIT",
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": "0.2.3-alpha.3"
+  }
+}

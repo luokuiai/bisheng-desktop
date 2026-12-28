@@ -58,7 +58,24 @@ describe('desktop update card visibility', () => {
   })
 })
 
-describe('an explicit action opens the browser download', () => {
+describe('downgrade copy', () => {
+  it('names the downgrade in both locales', () => {
+    const status: UpdateStatus = {
+      phase: 'downloading',
+      currentVersion: '1.5.0',
+      availableVersion: '1.2.0',
+      manual: true,
+      downgrade: true,
+      percent: 30
+    }
+    expect(updateHeadline(status, 'zh').title).toContain('降级')
+    expect(updateMessage(status, 'zh')).toContain('1.2.0')
+    expect(updateHeadline(status, 'en').title.toLowerCase()).toContain('downgrad')
+    expect(updateMessage(status, 'en')).toContain('1.2.0')
+  })
+})
+
+describe('accepting an update is what starts the download', () => {
   it('asks rather than announcing a download already under way', () => {
     const available: UpdateStatus = {
       phase: 'available',
@@ -67,25 +84,62 @@ describe('an explicit action opens the browser download', () => {
       manual: false
     }
     expect(updateMessage(available, 'zh')).toBe('发现新版本 0.4.4，是否更新？')
-    expect(updateMessage(available, 'en')).toBe('TanTan-AI 0.4.4 is available. Update now?')
+    expect(updateMessage(available, 'en')).toBe('DSH Desktop 0.4.4 is available. Update now?')
+  })
+})
+
+
+
+const downloading: UpdateStatus = {
+  phase: 'downloading', currentVersion: '1.0.0', availableVersion: '1.1.0', manual: false, percent: 30
+}
+const downloaded: UpdateStatus = {
+  phase: 'downloaded', currentVersion: '1.0.0', availableVersion: '1.1.0', manual: false
+}
+
+describe('manual update presentation lifecycle', () => {
+  it('reopens a cached release only for a new manual request', () => {
+    const previous: UpdateStatus = { ...downloading, manual: true, presentationId: 1 }
+    expect(isNewManualPresentation({ ...previous, percent: 80 }, previous)).toBe(false)
+    expect(isNewManualPresentation({ ...previous, phase: 'downloaded' }, previous)).toBe(false)
+    expect(isNewManualPresentation({ ...previous, presentationId: 2 }, previous)).toBe(true)
+    expect(isNewManualPresentation({ ...previous, manual: false, source: 'runtime', presentationId: 2 }, previous)).toBe(false)
   })
 
-  it('explains when the current build does not support updates', () => {
-    const unsupported: UpdateStatus = {
-      phase: 'unsupported',
-      currentVersion: '1.0.0',
-      manual: true,
-      message: 'Online updates are unavailable in this build.'
-    }
-    expect(updateHeadline(unsupported, 'zh')).toEqual({
-      title: '当前构建不支持在线更新',
-      description: '当前构建不支持在线更新。'
-    })
-    expect(updateHeadline(unsupported, 'en')).toEqual({
-      title: 'Online updates are not available',
-      description: 'Online updates are unavailable in this build.'
-    })
-    expect(updateMessage(unsupported, 'zh')).toBe('当前构建不支持在线更新。')
-    expect(updateMessage(unsupported, 'en')).toBe('Online updates are unavailable in this build.')
+  it('opens the first live manual result and supports older producers without IDs', () => {
+    expect(isNewManualPresentation({ ...downloaded, manual: true })).toBe(true)
+    expect(isNewManualPresentation({ ...downloaded, manual: true, phase: 'checking' }, downloaded)).toBe(true)
+    expect(isNewManualPresentation({ ...downloading, manual: true }, { ...downloading, manual: true })).toBe(false)
+  })
+
+  it('distinguishes bootstrap snapshots from live manual requests without changing their request identity', () => {
+    const historical: UpdateStatus = { ...downloaded, phase: 'up-to-date', manual: true, presentationId: 7 }
+    expect(isNewManualPresentation(historical, undefined, 'snapshot')).toBe(false)
+    expect(isNewManualPresentation(historical, historical)).toBe(false)
+    expect(shouldShowUpdate(historical, false)).toBe(false)
+    expect(shouldShowUpdate({ ...historical, phase: 'available' }, false)).toBe(true)
+    expect(isNewManualPresentation({ ...historical, presentationId: 8 }, historical)).toBe(true)
+  })
+
+  it('names the available version in the notification title in both languages', () => {
+    const status: UpdateStatus = { ...downloaded, phase: 'available' }
+    expect(updateHeadline(status, 'zh').title).toBe('检测到新版本 v1.1.0')
+    expect(updateHeadline(status, 'en').title).toBe('New version v1.1.0 available')
+  })
+})
+
+describe('About rollback choices', () => {
+  const releases = ['0.13.0', '0.12.0', '0.11.0', '0.12.0-rc.10', '0.12.0-rc.9'].map(version => ({ version, tag: `v${version}`, archiveUrl: `https://example.invalid/${version}/` }))
+
+  it('filters out the current and future versions from a mixed catalogue', () => {
+    expect(rollbackReleases(releases, '0.12.0').map(release => release.version)).toEqual(['0.12.0-rc.10', '0.12.0-rc.9', '0.11.0'])
+    expect(releases[0]?.version).toBe('0.13.0')
+  })
+
+  it('returns an empty state when no historical versions exist', () => {
+    expect(rollbackReleases(releases, '0.11.0')).toEqual([])
+    expect(rollbackReleases([], '0.12.0')).toEqual([])
+    expect(rollbackEmptyMessage('zh')).toBe('暂无可回退的历史版本')
+    expect(rollbackEmptyMessage('en')).toBe('No older versions available to roll back to')
   })
 })

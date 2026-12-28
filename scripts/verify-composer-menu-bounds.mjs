@@ -34,7 +34,7 @@ try {
   }).join('')
   const cornerShape = theme.match(/var corner_shape_css_default = ("[^\n]+");/)?.[1]
   assert.ok(cornerShape, 'Installed Harness corner shape stylesheet')
-  const workspace = join(root, 'packages/dsh-desktop-client-ui/workspace')
+  const workspace = join(root, 'packages/dtt-desktop-ui/workspace')
   const prepared = join(root, 'node_modules/@deepseek-ai/dsh-web-frontend/dist/desktop-workspace')
   await Promise.all(['workspace.css', 'workspace-chrome.css', 'work-conversation.css'].map(file => cp(join(prepared, file), join(temporary, file))))
   const styleStart = trigger.indexOf('\t\tconst css = ')

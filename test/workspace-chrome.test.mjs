@@ -4,10 +4,11 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { installedWorkspaceTooltip } from './helpers/workspace-tooltip-fixture.mjs'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { buildDestinations, createWorkspaceChrome, sidebarShortcut, workspaceScene } from '../packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.js'
+import { buildDestinations, createWorkspaceChrome, sidebarShortcut, workspaceScene } from '../packages/dtt-desktop-ui/workspace/static/workspace-chrome.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 let root, container
+const disposers = []
 const theme = { subscribe: () => () => {}, snapshot: () => 'light', set: vi.fn() }
 const pluginEntry = { id: 'panel:plugins', kind: 'panel', route: '/plugins', panelId: 'plugins', icon: 'plugins', label: 'Plugins' }
 const plugins = [
@@ -32,12 +33,102 @@ beforeEach(() => {
 afterEach(async () => {
   if (root) await act(async () => root.unmount())
   container.remove()
+  disposers.splice(0).reverse().forEach(dispose => dispose())
   delete document.documentElement.dataset.platform
   vi.unstubAllGlobals()
 })
 
+it('places the Windows workspace toggle before the caption menu and keeps the schedule heading sticky', async () => {
+  const chromeCss = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
+  expect(chromeCss).toContain('--dsh-frame-top-clearance: 0px;')
+  expect(chromeCss).toContain('--dsh-toolbar-start: 15px;')
+  expect(chromeCss).toMatch(/header\[data-window-drag\] > button:first-child\s*\{\s*margin-left:\s*0 !important;/u)
+  expect(chromeCss).toContain('@media (max-width: 1127px)')
+  expect(chromeCss).toContain('padding-top: calc((var(--dsh-workspace-bar, 50px) - 28px) / 2);')
+  expect(chromeCss).toMatch(/body\[data-dsh-workspace-scene=chat\] \.dshWorkspaceToolbar\s*\{\s*--dsh-toolbar-start:\s*3px;/u)
+  expect(chromeCss).toContain('--dsh-windows-menu-start: 50px;')
+  expect(chromeCss).toMatch(/html\[data-windows-titlebar\] body\[data-dsh-workspace-scene\] \.hHd-Xa_toggle\s*\{\s*display:\s*none !important;/u)
+  const surfacesCss = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
+  expect(surfacesCss).toMatch(/\[data-testid="task-manager-page"\] \.t-XoWW_pageHeading\s*\{[^}]*position:\s*sticky;[^}]*inset-block-start:\s*0;/u)
+})
+
+it('hides the chat sidebar utility footer inside the workspace shell', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
+  expect(css).toMatch(/body\[data-dsh-workspace-scene\] \[data-dsh-sidebar-root\] \[data-dsh-sidebar-settings\] \{\s*display:\s*none !important;/u)
+})
+
+it('centers the image and code submenu titles with the fullscreen breadcrumb', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
+  expect(css).toMatch(/\[data-platform=darwin\]\[data-fullscreen=true\] body\[data-dsh-workspace-native=image\][\s\S]*?\.dig-project-nav \.dig-project-surface\s*\{[^}]*padding-block-start:\s*0;/u)
+  expect(css).toMatch(/\[data-platform=darwin\]\[data-fullscreen=true\] body\[data-dsh-workspace-native=image\][\s\S]*?\.dig-project-nav \.dig-project-surface > header\s*\{[^}]*height:\s*var\(--dsh-workspace-bar\);[^}]*padding-block:\s*0;[^}]*align-items:\s*center;/u)
+  expect(css).toMatch(/\[data-platform=darwin\]\[data-fullscreen=true\] body\[data-dsh-workspace-native=code\][\s\S]*?\.cwl-embedded \.cwl-projects > \.cwl-projects-top\s*\{[^}]*height:\s*var\(--dsh-workspace-bar\);[^}]*min-height:\s*var\(--dsh-workspace-bar\);[^}]*margin-block-start:\s*0;/u)
+})
+
+it('centers the collapsed board rail, pulls its title left, and equalizes project cards', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
+  expect(css).toMatch(/\[data-luokui-board-nav\]\[data-sk-nav-rail="true"\] > div\s*\{[^}]*margin-inline-start:\s*4px;[^}]*margin-inline-end:\s*4px;/u)
+  expect(css).toMatch(/\[data-luokui-board-nav\]\[data-sk-nav-rail="true"\] \+ \.sk-page\s*\{[^}]*padding-inline-start:\s*8px;/u)
+  expect(css).toMatch(/\.sk-project-grid\s*\{[^}]*align-items:\s*stretch;[^}]*grid-auto-rows:\s*1fr;/u)
+  expect(css).toMatch(/\.sk-project-card\s*\{[^}]*height:\s*100%;/u)
+})
+
+it('keeps a 10px gap above macOS fullscreen page headers and the mode switch', async () => {
+  const chromeCss = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
+  expect(chromeCss).toContain(`html[data-platform=darwin][data-fullscreen=true] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshModes:has(> :is(.dshRemoteContent, #dsh-panel-work:not([hidden]))) {
+  margin-block-start: calc(-1 * var(--dsh-workspace-bar) + 10px);
+  height: calc(100% + var(--dsh-workspace-bar) - 10px);
+}`)
+  const conversationCss = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
+  expect(conversationCss).toContain(`html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
+  top: calc(anchor(top) - var(--dsh-workspace-bar) + 10px);
+}`)
+})
+
+it('keeps the schedule page on the shared workspace main surface', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
+  expect(css).toContain(`body[data-dsh-workspace-scene] [data-testid="task-manager-page"] .t-XoWW_pageHeading {`)
+  expect(css).toContain('background: var(--dsh-workspace-main-surface);')
+  expect(css).toContain('body[data-dsh-workspace-scene] .dshWorkContent :is(.t-XoWW_page, .t-XoWW_detail, .t-XoWW_saveFooter) {\n  background: var(--dsh-workspace-main-surface);\n}')
+  expect(css).toContain('body[data-dsh-workspace-native=image] .dig-page {\n  background: var(--dsh-workspace-main-surface);\n}')
+  expect(css).toContain('body[data-dsh-workspace-native=image] .dig-studio > .dig-gallery-toggle-seat {\n  z-index: 21;\n}')
+})
+
+it('freezes the plugin page header parts while the plugin list scrolls', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
+  expect(css).toContain(`body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-bar]::before {
+  /* Keep the whole right workspace on the same main surface as its content
+     instead of leaving a darker bg-base band behind the plugin header. */
+  background: var(--dsh-workspace-main-surface);
+}`)
+  expect(css).toContain(`body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-bar][data-natural] > header[data-window-drag] {
+  height: var(--plugin-header-rest-height) !important;
+  clip-path: none !important;
+}`)
+  expect(css).toContain(`body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshWorkContent [data-plugin-bar] [data-plugin-header-part] {
+  translate: none !important;
+  width: var(--plugin-part-width) !important;
+  clip-path: none !important;
+}`)
+  const Chrome = createWorkspaceChrome(React)
+  const fixture = document.body.appendChild(document.createElement('div'))
+  const snapshot = { mode: 'work' }
+  try {
+    fixture.innerHTML = '<div data-plugin-bar><div data-plugin-header-part="intro" inert></div></div>'
+    await act(async () => root.render(React.createElement(Chrome, {
+      path: '/plugins', navigation: { navigate: vi.fn(), snapshot: () => snapshot }, theme, t: key => key
+    })))
+    expect(fixture.querySelector('[data-plugin-header-part="intro"]').hasAttribute('inert')).toBe(false)
+    const intro = fixture.querySelector('[data-plugin-header-part="intro"]')
+    intro.setAttribute('inert', '')
+    await act(async () => { await Promise.resolve() })
+    expect(intro.hasAttribute('inert')).toBe(false)
+  } finally {
+    fixture.remove()
+  }
+})
+
 it('bounds fixed navigation, account and sidebar fill above the shared bottom slot', async () => {
-  const css = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
   expect(css).toMatch(/\[data-shell-bottom\]\s*\{\s*anchor-name:\s*--dsh-workspace-bottom;/)
   const navigation = css.match(/\.dshWorkspaceRail,\.dshWorkspaceDirectory\s*\{([^}]+)\}/)?.[1]
   expect(navigation).toContain('inset-block-end: anchor(--dsh-workspace-bottom top, 0px)')
@@ -151,8 +242,9 @@ it('shows the brand without a home action and keeps native and enterprise destin
 })
 
 it('keeps compact routes as icon-only controls', async () => {
-  const Tooltip = await installedWorkspaceTooltip()
-  const css = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+  vi.stubGlobal('matchMedia', query => ({ matches: query === '(any-hover: hover)' }))
+  const Tooltip = await installedWorkspaceTooltip(disposers)
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
   const Chrome = createWorkspaceChrome(React, { Tooltip })
   const plugin = { ...pluginEntry, label: '代码审查与团队协作工作台' }
   const snapshot = { connected: true, workspaceEntries: [plugin],
@@ -164,12 +256,19 @@ it('keeps compact routes as icon-only controls', async () => {
   const rail = container.querySelector('.dshWorkspaceRail')
   expect(css).not.toContain('.dshWorkspaceRail .dshWorkspaceRoute:hover::after')
   expect(css).not.toContain('anchor-name: --dsh-rail-item')
+  expect(css).toContain('body[data-dsh-rail-hint-native] [role=tooltip][data-portal]:has([data-workspace-rail-hint]) {\n  opacity: 0 !important;\n  animation: none !important;\n}')
+  expect(css).toContain('[role=tooltip][data-portal]:has([data-workspace-rail-hint])::after')
+  expect(css).toContain('transform: translateY(-50%) rotate(45deg);')
+  expect(css).toContain('background: var(--dsw-alias-bg-layer-3);')
+  expect(css).toContain('border: 1px solid var(--dsw-alias-border-l3);')
+  expect(css).toContain('border-left: 1px solid var(--dsw-alias-border-l3);')
+  expect(css).toContain('border-bottom: 1px solid var(--dsw-alias-border-l3);')
   for (const [path, label] of [['/chat', 'AI 对话'], ['/plugins', plugin.label], ['/apps', '企业应用与项目管理中心']]) {
     const button = rail.querySelector(`[data-workspace-route="${path}"]`)
     expect(button.getAttribute('aria-label')).toBe(label)
     expect(button.hasAttribute('title')).toBe(false)
-    await act(async () => button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
-    await act(async () => button.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })))
+    await act(async () => button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })))
+    await act(async () => button.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse' })))
   }
   const button = rail.querySelector('[data-workspace-route="/apps"]')
   await act(async () => {
@@ -177,7 +276,7 @@ it('keeps compact routes as icon-only controls', async () => {
     button.focus()
   })
   await act(async () => button.blur())
-  await act(async () => button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
+  await act(async () => button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })))
   expect(document.body.querySelector('[data-workspace-rail-hint]')).not.toBeNull()
   await act(async () => container.querySelector('[data-workspace-sidebar-toggle]').click())
   expect(container.querySelector('.dshWorkspaceDirectory [data-workspace-route="/plugins"]').title).toBe(plugin.label)
@@ -189,7 +288,7 @@ it('keeps the divider aligned with the tightly inset brand and account and retai
   sessions.className = 'pI_x6G_sidebarCol'
   sessions.innerHTML = '<div data-dsh-sidebar-root></div>'
   try {
-    const css = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
     // jsdom does not expose pseudo-element computed styles. Apply those same
     // selectors to a probe child so their actual declarations can cascade.
     // This fixture has no bottom panel; jsdom cannot resolve CSS anchors.
@@ -280,7 +379,7 @@ it.each(['compact', 'expanded'])('draws the %s divider only beside a docked list
   const sheet = document.head.appendChild(document.createElement('style'))
   const content = document.body.appendChild(document.createElement('main'))
   try {
-    const css = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
     sheet.textContent = css.replaceAll('::after', ' > [data-test-after]')
     const Chrome = createWorkspaceChrome(React)
     const navigate = path => act(async () => root.render(React.createElement(Chrome, {
@@ -362,7 +461,7 @@ it('keeps the same navigation column and selected width on chat, panels and temp
     frame.className = 'pI_x6G_frame'
     frame.innerHTML = '<main></main><div data-shell-overlay></div>'
     const pluginArea = frame.querySelector('main')
-    sheet.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    sheet.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
     // Use the published plugin selectors, with CSS nesting expanded for jsdom.
     for (const plugin of plugins) {
       const owner = `body[data-dsh-workspace-scene=workspace][data-dsh-workspace-native=${plugin.surface}]:has(${plugin.selector})`
@@ -461,7 +560,7 @@ it.each(plugins.filter(plugin => plugin.surface !== 'agents'))('changes only the
       body[data-dsh-workspace-native=board][data-dsh-workspace-density=expanded] .sk-workspace-layout > [data-luokui-board-nav] {
         visibility: visible; pointer-events: auto;
       }`
-    sheet.append(await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8'))
+    sheet.append(await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8'))
     pane.innerHTML = plugin.html
     const sidebar = pane.querySelector('aside') ?? pane
     const surface = pane.querySelector(plugin.surfaceSelector)
@@ -549,7 +648,7 @@ it('keeps the Team conversation and window canvas on the current theme when the 
   const frame = document.body.appendChild(document.createElement('main'))
   try {
     const sheets = await Promise.all(['workspace-chrome', 'workspace-plugin-surfaces'].map(name =>
-      readFile(`packages/dsh-desktop-client-ui/workspace/static/${name}.css`, 'utf8')))
+      readFile(`packages/dtt-desktop-ui/workspace/static/${name}.css`, 'utf8')))
     style.textContent = `
       :root { --dsw-alias-bg-layer-1: #ffffff; }
       body[data-ds-dark-theme] { --dsw-alias-bg-layer-1: #232324; }
@@ -606,7 +705,7 @@ it('gives the Windows workspace list fade the desktop sidebar surface', async ()
   const fixture = document.body.appendChild(document.createElement('div'))
   const root = document.documentElement
   try {
-    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    style.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
     document.body.dataset.dshWorkspaceScene = 'chat'
     fixture.innerHTML = `
       <div class="dshChatWorkspaceList"><span class="bhn1Oq_fade"></span></div>
@@ -626,27 +725,41 @@ it('gives the Windows workspace list fade the desktop sidebar surface', async ()
   }
 })
 
-it('normalizes thin outline icons only inside workspace routes', async () => {
+it('normalizes hosted outline icons only inside workspace routes', async () => {
   const style = document.head.appendChild(document.createElement('style'))
-  const fixture = document.body.appendChild(document.createElement('div'))
+  const sprite = document.body.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'))
   try {
-    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
-    fixture.innerHTML = `
-      <button class="dshWorkspaceRoute">
-        <svg id="outline" viewBox="0 0 16 16" fill="none" stroke-width="1"></svg>
-        <svg id="filled" viewBox="0 0 16 16" fill="currentColor" stroke-width="1"></svg>
-      </button>
-      <div class="dshWorkspaceRail"><button class="dshWorkspaceRoute"><span>
-        <svg id="wrapped" viewBox="0 0 16 16" fill="none" stroke-width="1"></svg>
-      </span></button></div>
-      <svg id="outside" viewBox="0 0 16 16" fill="none" stroke-width="1"></svg>`
-    const stroke = id => getComputedStyle(fixture.querySelector(id)).getPropertyValue('stroke-width')
-    expect(stroke('#outline')).toBe('1.1')
-    expect(stroke('#wrapped')).toBe('1.36')
-    expect(stroke('#filled')).not.toBe('1.1')
-    expect(stroke('#outside')).not.toBe('1.1')
+    style.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
+    expect(style.textContent).toMatch(/\.dshWorkspaceRail \.dshWorkspaceRoute > :not\(svg\) svg\s*\{\s*inline-size:\s*21px;\s*block-size:\s*21px;/u)
+    expect(style.textContent).toMatch(/:is\(\.dshWorkspaceRail,\.dshWorkspaceDirectory\) \.dshWorkspaceRoute svg\[data-icon\]\s*\{\s*stroke-width:\s*1\.35;/u)
+    sprite.innerHTML = `<symbol id="thin-icon" viewBox="0 0 16 16" fill="none" stroke-width="1">
+      <path vector-effect="non-scaling-stroke" d="M0 0h10v10z" stroke="currentColor"></path>
+    </symbol>`
+    const Chrome = createWorkspaceChrome(React, vi.fn())
+    const snapshot = {
+      workspaceEntries: [{
+        id: 'custom', kind: 'panel', route: '/plugins', panelId: 'plugins', label: 'Plugins',
+        renderGlyph: () => React.createElement('svg', { 'data-icon': 'thin-icon' },
+          React.createElement('use', { href: '#thin-icon' }))
+      }]
+    }
+    const render = () => act(async () => root.render(React.createElement(Chrome, {
+      path: '/', navigation: { navigate: vi.fn(), snapshot: () => snapshot }, theme, t: key => key
+    })))
+    await render()
+    await render()
+    const use = container.querySelector('.dshWorkspaceRail [data-workspace-route="/plugins"] use')
+    expect(use.getAttribute('href')).toBe('#thin-icon-rail-normalized')
+    expect(document.getElementById('thin-icon-rail-normalized-rail-normalized')).toBeNull()
+    const normalized = document.getElementById('thin-icon-rail-normalized')
+    expect(normalized?.getAttribute('stroke-width')).toBeNull()
+    expect(normalized?.querySelector('[stroke-width]')).toBeNull()
+    expect(normalized?.querySelector('[vector-effect]')).toBeNull()
+    const original = document.getElementById('thin-icon')
+    expect(original?.getAttribute('stroke-width')).toBe('1')
+    expect(original?.querySelector('[vector-effect]')).not.toBeNull()
   } finally {
-    fixture.remove()
+    sprite.remove()
     style.remove()
   }
 })
@@ -681,7 +794,7 @@ it('keeps the session column at its own width and both conversation surfaces flu
   const frame = document.body.appendChild(document.createElement('div'))
   try {
     const sheets = await Promise.all(['workspace-chrome', 'work-conversation'].map(name =>
-      readFile(`packages/dsh-desktop-client-ui/workspace/static/${name}.css`, 'utf8')))
+      readFile(`packages/dtt-desktop-ui/workspace/static/${name}.css`, 'utf8')))
     sheet.textContent = sheets.join('\n')
     frame.className = 'pI_x6G_frame'
     // Harness wraps slot components in a display:contents provider.
@@ -734,7 +847,7 @@ it('keeps the session column at its own width and both conversation surfaces flu
 it('hides the header identity on desktop workspace pages while leaving the footer and template previews available', async () => {
   const sheet = document.head.appendChild(document.createElement('style'))
   try {
-    sheet.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    sheet.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
     const Chrome = createWorkspaceChrome(React)
     const navigation = { navigate: vi.fn() }
     const render = path => act(async () => root.render(React.createElement(React.Fragment, null,
@@ -757,7 +870,7 @@ it('hides the header identity on desktop workspace pages while leaving the foote
 it('uses the native right-panel glyph for marked plugin toggles in the titlebar', async () => {
   const sheet = document.head.appendChild(document.createElement('style'))
   try {
-    sheet.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    sheet.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
     const Chrome = createWorkspaceChrome(React)
     await act(async () => root.render(React.createElement(Chrome, {
       path: '/ai-image-generation', native: true, navigation: { navigate: vi.fn() }, t: key => key

@@ -12,7 +12,7 @@ import * as jsxRuntime from 'react/jsx-runtime'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 
 const harnessRequire = createRequire(import.meta.url)
-const workspace = resolve('packages/dsh-desktop-client-ui/workspace')
+const workspace = resolve('packages/dtt-desktop-ui/workspace')
 const { createElement: element } = React
 let managerPage, idleInstall, settingsControls, container, root
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -37,7 +37,7 @@ beforeAll(async () => {
   const source = await readFile(location.replace('package.json', 'lib/client.js'), 'utf8')
   const span = ({ children }) => element('span', null, children)
   const primitives = {
-    ...Object.fromEntries((source.match(/(?<=_primitives\.)(?:Icon|PluginArtwork)\w+/g) ?? []).map(name => [name, span])),
+    ...Object.fromEntries((source.match(/(?<=_deepseek_ai_dsh_client_ui_primitives_client\.)(?:Icon|PluginArtwork)\w+/g) ?? []).map(name => [name, span])),
     Button: forwardRef(({ variant, size, icon, children, ...props }, ref) =>
       element('button', { ...props, ref }, icon, children)),
     Switch: ({ checked, disabled, label, title, onChange }) =>
@@ -48,17 +48,22 @@ beforeAll(async () => {
     Modal: ({ open, children }) => open ? children : null,
     Tooltip: ({ children }) => children,
     StateDot: span,
+    DetailDocument: span,
     Tag: span,
     useAnchoredPosition: () => null,
+    useDetailDocumentLabels: () => ({}),
+    detailDocumentState: () => ({}),
     useDismissOnOutsidePointer() {}
   }
   const modules = {
     react: React, 'react/jsx-runtime': jsxRuntime, 'react-dom': ReactDOM,
     '@deepseek-ai/dsh-client-ui-primitives': primitives,
-    '@deepseek-ai/dsh-client-ui-slots': {}, '@deepseek-ai/dsh-client-store': {}
+    '@deepseek-ai/dsh-client-ui-primitives/client': primitives,
+    '@deepseek-ai/dsh-client-ui-slots': {}, '@deepseek-ai/dsh-client-ui-slots/client': {},
+    '@deepseek-ai/dsh-client-store': {}
   }
   const loader = { load({ factory }) { ({ managerPage, idleInstall } = factory(id => modules[id])) } }
-  vm.runInNewContext(source.replace('exports.apply = apply;', 'exports.managerPage = PluginManagerWithControls; exports.idleInstall = IDLE_INSTALL; exports.apply = apply;'), {
+  vm.runInNewContext(source.replace('exports.apply=apply;', 'exports.managerPage = PluginManagerWithControls; exports.idleInstall = IDLE_INSTALL; exports.apply=apply;'), {
     document,
     window: { __ModuleLoader__: loader }
   })
@@ -75,13 +80,13 @@ afterEach(async () => {
 })
 
 const experimental = '@deepseek-ai/dsh-experimental-agent-team-profile'
-const optional = '@deepseek-ai/dsh-experimental-tool-worktree'
+const optional = '@deepseek-ai/dsh-experimental-inspector-profile'
 
 function managerFixture(board) {
   const install = vi.fn(), refresh = vi.fn(), setEnabled = vi.fn()
   const state = {
-    status: 'ready', refreshStatus: 'idle', busy: [], notice: null, highlight: null, confirm: null,
-    install: idleInstall,
+    status: 'ready', refreshStatus: 'idle', busy: [], notice: null, highlight: null, confirm: null, update: null,
+    install: idleInstall, versions: {},
     packages: [
       { name: experimental, official: true, enabled: false, availability: 'present', rows: [] },
       { name: optional, official: true, enabled: true, availability: 'present', rows: [] }
@@ -93,9 +98,19 @@ function managerFixture(board) {
       t: (key, values) => values?.name ? `${key} ${values.name}` : key, ensure() {}, resolveText: text => text,
       renderSlot: (name, props, options) => name === 'plugins.controls' ? board ? props.render(settingsControls) : options.fallback : null,
       useConfigurations: select => select({}), usePluginManager: select => select(state),
-      useConfigLedger: select => select({ items: [], rows: new Set(), bundles: new Set() }),
+      useConfigLedger: select => select({ items: [], rows: new Set(), bundles: new Set(), sections: [] }),
       useStore: select => select({ view, tab: 'installed' }), usePluginTabs: select => select([]),
       actions: { setView: next => { view = next }, setTab() {} },
+      useDocumentPortal: () => ({ children }) => children,
+      useBundleDetails: select => select({ status: 'idle', data: null }),
+      useLocale: select => select('en'),
+      createHeaderRef: () => () => {},
+      clearHighlight() {},
+      configForm: {},
+      useClientSync: select => select({ syncing: false, failures: [] }),
+      setRowEnabled() {}, retryClient() {}, installFrom() {}, openGitUpdate() {}, dismissNotice() {},
+      loadBundleDetails() {}, loadDetail() {}, retryDetail() {}, detailImage: undefined,
+      renderFactorySlot: () => null,
       openInstall: install, refresh, setEnabled
     })))
   }
@@ -110,14 +125,14 @@ it('keeps the installed list from shrinking the sticky plugin toolbar', async ()
   const style = document.head.appendChild(document.createElement('style'))
   document.body.dataset.dshWorkspaceScene = 'workspace'
   try {
-    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
+    style.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
     const page = managerFixture(false)
     page.state.packages.push(...Array.from({ length: 40 }, (_, i) => ({
       name: `@fixture/installed-${i}`, installed: true, enabled: true, availability: 'profile', rows: []
     })))
     await page.render()
     const panel = container.querySelector('[data-plugin-panel]')
-    const heading = panel.querySelector(':scope > header')
+    const heading = panel.querySelector(':scope > header') ?? panel.firstElementChild
     expect(getComputedStyle(heading).position).toBe('sticky')
     for (const child of panel.children) expect(getComputedStyle(child).flexShrink).toBe('0')
     expect(container.querySelectorAll('[data-plugin-package]').length).toBeGreaterThanOrEqual(40)
@@ -139,7 +154,7 @@ it('uses Board UI for the plugin list actions and keeps the add menu reachable b
   const refresh = labelled('refresh')
   expect(add.classList.contains('bg-button-primary')).toBe(true)
   expect(more.classList.contains('bg-button-primary')).toBe(true)
-  expect(refresh.classList.contains('bg-button-ghost-background')).toBe(true)
+  expect(refresh.classList.contains('border-border-button-default')).toBe(true)
   expect(button('moreAction').classList.contains('bg-button-ghost-background')).toBe(true)
   await act(async () => add.click())
   refresh.click()
@@ -188,7 +203,7 @@ it('keeps the Board UI experimental-list back button at its own height on macOS'
   document.body.dataset.dshWorkspaceScene = 'workspace'
   container.classList.add('dshWorkContent')
   try {
-    style.textContent = await readFile('packages/dsh-desktop-client-ui/workspace/static/workspace-chrome.css', 'utf8')
+    style.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
     const page = managerFixture(true)
     await page.render()
     await act(async () => button('moreAction').click())

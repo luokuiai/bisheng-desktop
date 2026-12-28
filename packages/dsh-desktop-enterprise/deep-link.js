@@ -1,8 +1,17 @@
 export const ENTERPRISE_LOGIN_PROTOCOL = 'tantanai'
 export const ENTERPRISE_LOGIN_DEV_PROTOCOL = 'tantanai-dev'
 
-function isEnterpriseLoginProtocol(protocol) {
-  return protocol === `${ENTERPRISE_LOGIN_PROTOCOL}:` || protocol === `${ENTERPRISE_LOGIN_DEV_PROTOCOL}:`
+function acceptedProtocols(options = {}) {
+  const protocols = options.protocols
+  if (protocols === undefined) return [ENTERPRISE_LOGIN_PROTOCOL, ENTERPRISE_LOGIN_DEV_PROTOCOL]
+  if (!Array.isArray(protocols) || protocols.length === 0 || protocols.some(value => typeof value !== 'string' || !/^[a-z][a-z0-9+.-]{1,62}$/.test(value))) {
+    throw new Error('The enterprise login protocol configuration is invalid.')
+  }
+  return [...new Set(protocols)]
+}
+
+function isEnterpriseLoginProtocol(protocol, options) {
+  return acceptedProtocols(options).some(value => protocol === `${value}:`)
 }
 
 function isLoopbackHost(hostname) {
@@ -40,10 +49,12 @@ function isPrivateNetworkHost(hostname) {
   return /^f[cd][0-9a-f]{2}:/iu.test(ipv6Hostname(hostname))
 }
 
+// Keep the legacy API name for broker/client compatibility. It now covers all
+// non-loopback HTTP origins, including public IPs and domain names.
 export function isInsecurePrivateHttpOrigin(value) {
   try {
     const url = new URL(value)
-    return url.protocol === 'http:' && isPrivateNetworkHost(url.hostname)
+    return url.protocol === 'http:' && !isLoopbackHost(url.hostname)
   } catch {
     return false
   }
@@ -62,29 +73,33 @@ export function normalizeEnterpriseServerUrl(value, options = {}) {
   if (url.search || url.hash) {
     throw new Error('The BiSheng platform address must not contain a query or fragment.')
   }
-  if (url.pathname !== '/' && url.pathname !== '') {
-    throw new Error('The BiSheng platform address must be an origin without a path.')
-  }
+  const base = url.origin + url.pathname.replace(/\/+$/u, '')
   if (url.protocol === 'https:') {
-    return url.origin
+    return base
   }
   if (url.protocol === 'http:') {
-    if (options.allowInsecureLoopback === true && isLoopbackHost(url.hostname)) {
-      return url.origin
+    if (isLoopbackHost(url.hostname) || options.allowInsecurePrivateHttp === true) {
+      return base
     }
-    if (options.allowInsecurePrivateHttp === true && isPrivateNetworkHost(url.hostname)) {
-      return url.origin
-    }
-    if (isPrivateNetworkHost(url.hostname)) {
-      throw new Error('HTTP intranet addresses require explicit confirmation.')
-    }
-    throw new Error(
-      options.allowInsecureLoopback === true
-        ? 'HTTP BiSheng addresses are limited to 127.0.0.1 or [::1].'
-        : 'The BiSheng platform address must use HTTPS.'
-    )
+    throw new Error('HTTP addresses require explicit confirmation.')
   }
   throw new Error('The BiSheng platform address must use HTTP or HTTPS.')
+}
+
+/** Resolve platform routes below the configured reverse-proxy prefix. */
+export function resolveEnterpriseUrl(path, base) {
+  const root = new URL(base)
+  const prefix = root.pathname.replace(/\/+$/u, '')
+  if (typeof path !== 'string' || path.startsWith('//') || /[\\\s]/u.test(path)) {
+    throw new Error('Enterprise request left the confirmed platform origin or base path.')
+  }
+  const target = new URL(path.replace(/^\//u, ''), root.origin + prefix + '/')
+  if (!['http:', 'https:'].includes(root.protocol) || root.username || root.password || root.search || root.hash ||
+      target.origin !== root.origin || target.username || target.password ||
+      (prefix && target.pathname !== prefix && !target.pathname.startsWith(prefix + '/'))) {
+    throw new Error('Enterprise request left the confirmed platform origin or base path.')
+  }
+  return target
 }
 
 export function parseEnterpriseLoginDeepLink(value, options = {}) {
@@ -95,7 +110,7 @@ export function parseEnterpriseLoginDeepLink(value, options = {}) {
     throw new Error('The enterprise login link is not a valid URL.')
   }
   if (
-    !isEnterpriseLoginProtocol(url.protocol) ||
+    !isEnterpriseLoginProtocol(url.protocol, options) ||
     url.hostname !== 'login' ||
     url.pathname !== '' ||
     url.username ||
@@ -118,12 +133,10 @@ export function parseEnterpriseLoginDeepLink(value, options = {}) {
 }
 
 export function enterpriseLoginDeepLinkFromArgv(argv, options = {}) {
+  const protocols = acceptedProtocols(options)
   for (const argument of argv) {
     const lower = argument.toLowerCase()
-    if (
-      !lower.startsWith(`${ENTERPRISE_LOGIN_PROTOCOL}://`) &&
-      !lower.startsWith(`${ENTERPRISE_LOGIN_DEV_PROTOCOL}://`)
-    ) continue
+    if (!protocols.some(protocol => lower.startsWith(`${protocol}://`))) continue
     try {
       return parseEnterpriseLoginDeepLink(argument, options)
     } catch {

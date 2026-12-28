@@ -6,7 +6,7 @@ import { expect, it } from 'vitest'
 import YAML from 'yaml'
 
 it('exports each verified formal ZIP, manual-install DMG and YAML in its original format for one day', async () => {
-  const { jobs } = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/release.yml'), 'utf8'))
+  const { jobs } = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/dtt-release.yml'), 'utf8'))
   const steps = jobs.publish.steps
   const uploads = steps.filter(step => step.uses === 'actions/upload-artifact@v7')
   expect(uploads.map(step => step.with.name)).toEqual([
@@ -54,7 +54,7 @@ it('exports each verified formal ZIP, manual-install DMG and YAML in its origina
 })
 
 it.skipIf(process.platform === 'win32')('validates stable formal tags without requiring ModelScope credentials', async () => {
-  const { jobs } = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/release.yml'), 'utf8'))
+  const { jobs } = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/dtt-release.yml'), 'utf8'))
   const validation = jobs['validate-dispatch'].steps.find(step => step.name === 'Validate formal release tag')
   const env = { ...process.env, GITHUB_REF_NAME: 'v1.2.3', MODELSCOPE_TOKEN: '' }
   execFileSync('bash', ['-c', validation.run], { env, stdio: 'pipe' })
@@ -74,7 +74,7 @@ it.skipIf(process.platform === 'win32')('validates stable formal tags without re
 })
 
 it.skipIf(process.platform === 'win32')('accepts DTT tag commits reachable from DTT branches only', async () => {
-  const { jobs } = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/release.yml'), 'utf8'))
+  const { jobs } = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/dtt-release.yml'), 'utf8'))
   const validation = jobs['validate-dispatch'].steps.find(step => step.name === 'Validate DTT tag provenance')
   const directory = await mkdtemp(path.join(tmpdir(), 'dtt-tag-provenance-'))
   const git = (...args) => execFileSync('git', args, { cwd: directory, encoding: 'utf8', stdio: 'pipe' }).trim()
@@ -98,7 +98,7 @@ it.skipIf(process.platform === 'win32')('accepts DTT tag commits reachable from 
 })
 
 it('verifies draft handoff before exporting formal artifacts and publishing other channels', async () => {
-  const source = await readFile(path.resolve(import.meta.dirname, '../.github/workflows/release.yml'), 'utf8')
+  const source = await readFile(path.resolve(import.meta.dirname, '../.github/workflows/dtt-release.yml'), 'utf8')
   const jobs = YAML.parse(source).jobs
   const step = (job, name) => jobs[job].steps.find(item => item.name === name)
   const formal = "github.ref_type == 'tag'"
@@ -116,7 +116,7 @@ it('verifies draft handoff before exporting formal artifacts and publishing othe
   }
   for (const [name, job] of Object.entries(jobs)) {
     expect(job.steps.some(item => /actions\/download-artifact@/.test(item.uses ?? ''))).toBe(false)
-    if (name !== 'publish') expect(job.steps.some(item => /actions\/upload-artifact@/.test(item.uses ?? ''))).toBe(false)
+    if (name !== 'publish') expect(job.steps.some(item => /actions\/upload-artifact@/.test(item.uses ?? '') && item.with?.name !== 'windows-workbench-installation')).toBe(false)
   }
   expect(jobs).not.toHaveProperty('sign-windows')
   for (const job of ['publish', 'publish-prerelease', 'publish-signed']) {

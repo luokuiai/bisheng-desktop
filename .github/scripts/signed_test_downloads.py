@@ -28,7 +28,7 @@ def verify_and_summarize(
     if not TEST_VERSION_PATTERN.fullmatch(version):
         raise ValueError("signed_version must be a non-v semver")
     prefix = f"releases/test/{version}"
-    installers = installer_paths(directory, target, include_mac_x64)
+    installers = installer_paths(directory, target, include_mac_x64=include_mac_x64)
     for _, file in installers:
         verify_download(download_url(repo_id, prefix, file.name), file.stat().st_size)
 

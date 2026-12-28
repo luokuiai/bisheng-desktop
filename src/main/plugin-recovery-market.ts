@@ -1,5 +1,5 @@
-import type { PluginHealthReport, PluginUpgradeCandidate } from './state/plugin-market-check'
-import type { ProfileCompatibilityIssue } from './state/profile-compatibility'
+import type { PluginHealthReport, PluginUpgradeCandidate } from './recovery/plugin-market-check'
+import type { ProfileCompatibilityIssue } from './profile/profile-compatibility'
 
 /** Successful installs invalidate the old failure evidence for that plugin.
  * A fresh launch or a current blocking inspection can establish a new failure.
@@ -40,11 +40,7 @@ export interface PluginRecoveryCheck {
   removalRecommended?: boolean
 }
 
-/**
- * Enterprise edition: a community upgrade is not a recovery action. Drop the
- * candidate and recommend removal so the screen and the executor share one plan.
- * Calling this twice yields the same checks.
- */
+/** Keep enterprise recovery from upgrading community plugins unless explicitly allowed. */
 export function enterpriseRecoveryChecks(checks: readonly PluginRecoveryCheck[], communityUpgradeAllowed = false): PluginRecoveryCheck[] {
   if (communityUpgradeAllowed) return [...checks]
   return checks.map((check) => {
@@ -57,7 +53,7 @@ export function enterpriseRecoveryChecks(checks: readonly PluginRecoveryCheck[],
   })
 }
 
-/** Explicit upgrade actions stay upgrades. The enterprise edition refuses them instead of uninstalling. */
+/** Refuse explicit community upgrade actions while preserving uninstall actions. */
 export function communityUpgradeBlocked(action: string, targetType?: 'upgrade' | 'uninstall', communityUpgradeAllowed = false): boolean {
   if (communityUpgradeAllowed) return false
   return action === 'market-upgrade' || action === 'upgrade' || targetType === 'upgrade'

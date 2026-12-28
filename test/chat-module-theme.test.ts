@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { FRAME_DARK_CSS, MODULE_ROUTE_PATTERN, MODULE_THEME_CSS, darkDeclaration, hostedAppThemeScript, moduleThemePaletteCss, moduleThemeScript } from '../src/main/enterprise/chat-module-theme'
-import { chatLayoutCss } from '../src/main/enterprise/chat-layout'
-import type { EnterprisePalette } from '../src/shared/enterprise-chat-view'
+import { FRAME_DARK_CSS, MODULE_ROUTE_PATTERN, MODULE_THEME_CSS, darkDeclaration, hostedAppThemeScript, moduleThemePaletteCss, moduleThemeScript } from '../packages/dsh-desktop-enterprise/desktop/chat-module-theme'
+import { FULLSCREEN_MODULE_CAPTION_CSS, READER_FRAME_LAYOUT_CSS, chatLayoutCss } from '../packages/dsh-desktop-enterprise/desktop/chat-layout'
+import type { EnterprisePalette } from '../packages/dsh-desktop-enterprise/desktop/shared/enterprise-chat-view'
 
 const palette: EnterprisePalette = {
   surface: [44, 44, 46], raised: [53, 54, 56], strong: [97, 102, 107],
@@ -44,16 +44,43 @@ describe('enterprise module page theme', () => {
   it('applies the compact channel reader layout on every platform', () => {
     for (const platform of ['darwin', 'win32', 'linux'] as const) {
       const css = chatLayoutCss(platform)
-      expect(css).toContain('[class~="text-[32px]"][class~="leading-[40px]"]')
-      expect(css).toContain('--dsh-module-title-size')
+      expect(css).toContain('.dsh-chat-header')
     }
+    expect(chatLayoutCss('darwin')).toContain('[class~="text-[32px]"][class~="leading-[40px]"]')
+    expect(chatLayoutCss('darwin')).toContain('--dsh-module-caption-height')
     expect(chatLayoutCss('darwin')).toContain('dsh-module-caption-drag')
     expect(chatLayoutCss('win32')).not.toContain('dsh-module-caption-drag')
-    expect(chatLayoutCss('darwin')).toContain('grid-template-rows: var(--dsh-module-caption-height, 40px)')
-    expect(chatLayoutCss('win32')).not.toContain('grid-template-rows: var(--dsh-module-caption-height, 40px)')
-    expect(chatLayoutCss('darwin')).toContain('[data-dsh-module-navigation-toggle]')
-    expect(chatLayoutCss('darwin')).toContain('margin-inline-start: 48px')
-    expect(chatLayoutCss('win32')).not.toContain('data-dsh-module-navigation-toggle')
+    expect(chatLayoutCss('darwin')).toContain('grid-template-rows: var(--dsh-module-caption-height, 50px)')
+    expect(chatLayoutCss('win32')).not.toContain('grid-template-rows: var(--dsh-module-caption-height, 50px)')
+    expect(chatLayoutCss('darwin')).toContain('--dsh-module-caption-height: 50px')
+    expect(chatLayoutCss('darwin')).toContain('[class*="_frame_"]')
+    expect(chatLayoutCss('darwin')).toContain('[class*="_articleToolbar_"]')
+    expect(chatLayoutCss('darwin')).toMatch(/inset: calc\(\(var\(--dsh-module-caption-height, 50px\) - 29px\) \/ 2\) auto auto 10px;/u)
+    expect(chatLayoutCss('darwin')).toContain('#dsh-module-navigation-toggle')
+    expect(chatLayoutCss('darwin')).toContain('margin-inline-start: 0 !important;')
+    expect(chatLayoutCss('darwin')).toContain('[data-slot="sheet-content"]')
+    expect(chatLayoutCss('darwin')).toContain('font-size: 18px;')
+    expect(chatLayoutCss('darwin')).toContain('font-size: 20px !important;')
+    expect(chatLayoutCss('darwin')).toContain('line-height: 28px !important;')
+    expect(chatLayoutCss('darwin')).toContain('button:is([aria-label^="返回"]')
+    expect(chatLayoutCss('darwin')).toContain('data:image/svg+xml')
+    expect(chatLayoutCss('darwin')).toContain('[data-slot="sheet-content"][data-state="open"]')
+    expect(chatLayoutCss('darwin')).toContain('[data-slot="sheet-content"] :is(')
+    expect(chatLayoutCss('darwin')).toContain('height: var(--dsh-module-caption-height, 50px) !important;')
+    expect(chatLayoutCss('darwin')).not.toContain('max-width: none !important;')
+    expect(chatLayoutCss('win32')).not.toContain('#dsh-module-navigation-toggle')
+    expect(chatLayoutCss('win32')).not.toContain('--dsh-module-caption-height: 50px')
+  })
+  it('uses the 32px shell caption band for module pages in macOS fullscreen', () => {
+    expect(FULLSCREEN_MODULE_CAPTION_CSS).toContain('--dsh-module-caption-height: 32px !important;')
+  })
+  it('aligns reader iframes with the dialog header inset for raw JSON error output', () => {
+    expect(READER_FRAME_LAYOUT_CSS).toContain('dialog.reader .reader-frame')
+    expect(READER_FRAME_LAYOUT_CSS).toContain('box-sizing: border-box !important;')
+    expect(READER_FRAME_LAYOUT_CSS).toContain('padding-inline: 20px !important;')
+    for (const platform of ['darwin', 'win32', 'linux'] as const) {
+      expect(chatLayoutCss(platform)).toContain(READER_FRAME_LAYOUT_CSS)
+    }
   })
   it('matches module routes but never conversation routes', () => {
     const route = new RegExp(MODULE_ROUTE_PATTERN, 'u')
@@ -146,6 +173,7 @@ describe('enterprise module page theme', () => {
     const layoutRule = rules.find(rule => rule.startsWith('html.dsh-module-dark body[data-dsh-chat-theme] :is(.dsh-web-chat,'))
     const rootRule = rules.find(rule => rule.startsWith('html.dsh-host-dark:root{'))
     expect(layoutRule?.slice(layoutRule.indexOf('{'))).toBe(rootRule?.slice(rootRule.indexOf('{')))
+    expect(css).toContain('html.dsh-module-dark body[data-dsh-chat-theme] :is(.dsh-web-chat,.dsh-web-chat > main,.dsh-chat-menu,.dsh-chat-preview-modal,.dsh-knowledge-dialog){--bg-page:44 44 46 !important}')
 
     const head = fakeHead()
     const className = new Set<string>()

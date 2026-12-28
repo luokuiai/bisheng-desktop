@@ -6,7 +6,7 @@ import {
   applyWorkDeliverables,
   isWorkDeliverableError,
   workDeliverableErrorPayload
-} from '../packages/dsh-desktop-enterprise/work-deliverables.js'
+} from '../packages/dtt-desktop-enterprise/work-deliverables.js'
 
 const token = 'a'.repeat(43)
 

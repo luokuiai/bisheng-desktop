@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { getModelStatus, listTasks } from '../packages/dsh-desktop-client-ui/workspace/static/workspace-host.js'
+import { getModelStatus, listTasks } from '../packages/dtt-desktop-ui/workspace/static/workspace-host.js'
 
 it('uses the routable configured model, even when another provider lists the same name', async () => {
   const catalog = { default: { provider: 'local', model: 'shared' }, routableProviders: ['other'], groups: [

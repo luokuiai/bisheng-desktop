@@ -11,8 +11,8 @@ const root = resolve(import.meta.dirname, '..')
 const dir = await mkdtemp(join(tmpdir(), 'bisheng-session-search-'))
 try {
   const workspace = await readFile(join(root, 'node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js'), 'utf8')
-  const desktop = await readFile(join(root, 'packages/dsh-desktop-client-ui/client.js'), 'utf8')
-  const desktopWorkspace = join(root, 'packages/dsh-desktop-client-ui/workspace')
+  const desktop = await readFile(join(root, 'packages/dtt-desktop-ui/client.js'), 'utf8')
+  const desktopWorkspace = join(root, 'packages/dtt-desktop-ui/workspace')
   const frontend = join(root, 'node_modules/@deepseek-ai/dsh-web-frontend/dist')
   const html = await readFile(join(frontend, 'index.html'), 'utf8')
   const entry = html.match(/<script[^>]*src="([^"?]+)/)?.[1]
@@ -25,7 +25,7 @@ try {
   const boardCss = await readFile(join(frontend, 'desktop-workspace/workspace.css'), 'utf8')
   const chromeCss = await readFile(join(desktopWorkspace, 'static/workspace-chrome.css'), 'utf8')
   await build({ stdin: { contents: `
-    import * as desktopControls from './packages/dsh-desktop-client-ui/workspace/chat-controls.tsx'
+    import * as desktopControls from './packages/dtt-desktop-ui/workspace/chat-controls.tsx'
     import { createSessionSearchFixture } from './test/helpers/session-search-fixture.mjs'
     const workspace = ${JSON.stringify(workspace)}
     const desktop = ${JSON.stringify(desktop)}

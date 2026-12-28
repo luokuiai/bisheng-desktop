@@ -7,13 +7,9 @@ type TestDom = { window: Window & typeof globalThis }
 const { JSDOM } = createRequire(import.meta.url)('jsdom') as { JSDOM: new (html: string, options: { pretendToBeVisual: boolean }) => TestDom }
 const ipc = vi.hoisted(() => ({ handlers: new Map<string, (event: unknown, value: unknown) => void>() }))
 vi.mock('electron', () => ({
-  contextBridge: { exposeInMainWorld: vi.fn() },
-  webFrame: { executeJavaScript: vi.fn(), getZoomFactor: () => 1 },
-  webUtils: { getPathForFile: () => '' },
   ipcRenderer: {
     on: (channel: string, listener: (event: unknown, value: unknown) => void) => ipc.handlers.set(channel, listener),
     removeListener: (channel: string) => ipc.handlers.delete(channel),
-    sendSync: () => ({}),
     invoke: async (channel: string) => channel === 'updates:status'
       ? { phase: 'idle', currentVersion: '1.1.9', manual: false }
       : {}
@@ -24,8 +20,6 @@ let dom: TestDom | undefined
 afterEach(async () => {
   dom?.window.dispatchEvent(new dom.window.Event('unload'))
   dom?.window.close()
-  // Closing jsdom queues child-list observer deliveries; flush them before
-  // removing browser globals used by the real preload callbacks.
   await Promise.resolve()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -44,17 +38,11 @@ async function mount() {
   })
   vi.stubGlobal('window', dom.window)
   vi.stubGlobal('document', dom.window.document)
-  vi.stubGlobal('navigator', dom.window.navigator)
-  vi.stubGlobal('location', dom.window.location)
   vi.stubGlobal('HTMLElement', dom.window.HTMLElement)
-  vi.stubGlobal('Element', dom.window.Element)
+  vi.stubGlobal('ShadowRoot', dom.window.ShadowRoot)
   vi.stubGlobal('MutationObserver', dom.window.MutationObserver)
-  // Sidebar placement is unrelated to update IPC delivery. Keep its queued
-  // frames inert so jsdom teardown cannot run them against a closed window.
-  dom.window.requestAnimationFrame = vi.fn(() => 0)
-  vi.stubGlobal('requestAnimationFrame', dom.window.requestAnimationFrame)
-  dom.window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })
-  await import('../src/preload/index')
+  const module = await import('../src/preload/desktop-update-ui')
+  module.mountDesktopUpdateUi()
   await Promise.resolve()
   const host = document.getElementById('dsh-desktop-update-root')
   if (!host) throw new Error('Production preload did not mount the update UI')
@@ -65,7 +53,11 @@ async function mount() {
     emit: (phase: UpdateStatus['phase'], extra: Partial<UpdateStatus> = {}) => ipc.handlers.get('updates:status-changed')?.({}, {
       currentVersion: '1.1.9', manual: false, presentationId: 0, phase, ...extra
     }),
-    close: () => shadow.querySelector<HTMLButtonElement>('.close')?.click()
+    close: () => {
+      const closeButton = shadow.querySelector<HTMLButtonElement>('.dialog-close')
+      if (closeButton) closeButton.click()
+      else dom?.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape' }))
+    }
   }
 }
 

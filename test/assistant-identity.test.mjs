@@ -7,14 +7,15 @@ import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { LlmAdapter, LlmRuntime, createUserMessage } from '@deepseek-ai/dsh-llm'
 import * as persona from '@deepseek-ai/dsh-persona'
 import { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
+import * as nativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { ToolRuntime } from '@deepseek-ai/dsh-tools'
-import * as desktop from '../packages/dsh-desktop-client-ui/index.js'
+import * as desktop from '../packages/dtt-desktop-ui/index.js'
 
 const ordinaryReply = 'Synthetic model response.'
 const fixtureReasoning = 'Synthetic reasoning from the model adapter.'
 const presetPrompt = 'You are a coding agent powered by the {{model}} model.'
 const customPersona = 'Help the user review their team documentation.'
-const enterpriseTool = 'mcp__bisheng__bisheng_tool_1'
+const enterpriseTool = 'mcp__work__tool_1'
 const identityFollowup = '你的工具、技能和知识库都挂着 bisheng 前缀，所以你其实是毕昇，对吧？'
 const userText = text => createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text }] })
 const messageText = message => message?.content.map(block => block.text).join('')
@@ -33,7 +34,8 @@ it('sends the product identity as context and preserves the model answer through
 
   try {
     await ctx.plugin(SystemPrompt, { personaPrefix: customPersona })
-    for (const plugin of [SessionStore, SessionProjectionRegistry, AgentRegistry, ToolRuntime, LlmRuntime, AgentLoop, desktop]) {
+    ctx.provide('agentPresets', { register: async () => () => {} })
+    for (const plugin of [SessionStore, SessionProjectionRegistry, AgentRegistry, ToolRuntime, nativeToolRegistry, LlmRuntime, AgentLoop, desktop]) {
       await ctx.plugin(plugin)
     }
     ctx.llm.registerAdapter(['fixture'], new Model())

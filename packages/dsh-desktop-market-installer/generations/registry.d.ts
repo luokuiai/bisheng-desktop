@@ -15,9 +15,6 @@ export interface RegistryLayout {
   lockFile: string
 }
 
-/** Packages that live in the shared Profile tree and are never generations. */
-export const SHARED_TREE_ONLY: ReadonlySet<string>
-
 export function registryLayout(dshHome: string): RegistryLayout
 export function ensureRegistryDirectories(dshHome: string): Promise<RegistryLayout>
 export function generationId(pluginName: string, version: string, lockfileText: string): string
@@ -38,6 +35,7 @@ export function writeGenerationMeta(
 export function listGenerations(dshHome: string): Promise<Generation[]>
 export function readDesired(dshHome: string): Promise<string[]>
 export function writeDesired(dshHome: string, generationIds: string[]): Promise<void>
+export function pruneMissingDesiredGenerations(dshHome: string): Promise<string[]>
 export function disableGeneration(dshHome: string, pluginName: string): Promise<boolean>
 export function isGenerationPlugin(dshHome: string, pluginName: string): Promise<boolean>
 export function resolveEnabledGenerations(dshHome: string): Promise<Map<string, Generation>>

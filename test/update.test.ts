@@ -35,6 +35,24 @@ describe('desktop update policy', () => {
 })
 
 describe('macOS update metadata', () => {
+  it('exports an ARM64-only feed when Intel was not built', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'dsh-update-metadata-arm64-'))
+    temporaryRoots.push(root)
+    const input = path.join(root, 'latest-mac-arm64.yml')
+    const output = path.join(root, 'latest-mac.yml')
+    const arm64 = metadata('arm64', '2026-08-14T01:00:00.000Z')
+    await writeFile(input, stringify(arm64))
+    await execFile(process.execPath, [
+      path.join(projectRoot, 'scripts', 'release', 'merge-mac-update-metadata.mjs'), input, output
+    ])
+    expect(parse(await readFile(output, 'utf8'))).toEqual({
+      ...arm64,
+      files: [arm64.files[1], arm64.files[0]],
+      path: 'dsh-desktop-mac-arm64.zip',
+      sha512: 'zip-arm64'
+    })
+  })
+
   it('merges both architectures with ZIP payloads and verified DMG installation entries', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'dsh-update-metadata-'))
     temporaryRoots.push(root)
@@ -51,7 +69,7 @@ describe('macOS update metadata', () => {
       writeFile(x64Path, stringify(metadata('x64', '2026-08-14T02:00:00.000Z')), 'utf8')
     ])
     await execFile(process.execPath, [
-      path.join(projectRoot, 'scripts', 'merge-mac-update-metadata.mjs'),
+      path.join(projectRoot, 'scripts', 'release', 'merge-mac-update-metadata.mjs'),
       armPath,
       x64Path,
       outputPath
@@ -65,12 +83,12 @@ describe('macOS update metadata', () => {
     }
     expect(merged.version).toBe('0.2.0')
     expect(merged.files.map((file) => file.url)).toEqual([
-      'luokui-ai-mac-arm64.dmg',
-      'luokui-ai-mac-arm64.zip',
-      'luokui-ai-mac-x64.dmg',
-      'luokui-ai-mac-x64.zip'
+      'dsh-desktop-mac-arm64.dmg',
+      'dsh-desktop-mac-arm64.zip',
+      'dsh-desktop-mac-x64.dmg',
+      'dsh-desktop-mac-x64.zip'
     ])
-    expect(merged.path).toBe('luokui-ai-mac-arm64.zip')
+    expect(merged.path).toBe('dsh-desktop-mac-arm64.zip')
     expect(merged.releaseDate).toBe('2026-08-14T02:00:00.000Z')
   })
 })
@@ -80,12 +98,12 @@ function metadata(architecture: 'arm64' | 'x64', releaseDate: string) {
     version: '0.2.0',
     files: [
       {
-        url: `luokui-ai-mac-${architecture}.zip`,
+        url: `dsh-desktop-mac-${architecture}.zip`,
         sha512: `zip-${architecture}`,
         size: 100
       },
       {
-        url: `luokui-ai-mac-${architecture}.dmg`,
+        url: `dsh-desktop-mac-${architecture}.dmg`,
         sha512: `dmg-${architecture}`,
         size: 200
       }

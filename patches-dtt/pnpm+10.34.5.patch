@@ -1,0 +1,12 @@
+diff --git a/node_modules/pnpm/dist/pnpm.cjs b/node_modules/pnpm/dist/pnpm.cjs
+index 89c59b8b..f6b24de2 100644
+--- a/node_modules/pnpm/dist/pnpm.cjs
++++ b/node_modules/pnpm/dist/pnpm.cjs
+@@ -47244,6 +47244,7 @@ var require_fetchFromRegistry = __commonJS({
+             headers,
+             redirect: "manual",
+             retry: opts?.retry,
++            ...(opts?.signal ? { signal: opts.signal } : {}),
+             timeout: opts?.timeout ?? 6e4
+           });
+           if (!(0, fetch_js_1.isRedirect)(response.status) || redirects >= MAX_FOLLOWED_REDIRECTS) {

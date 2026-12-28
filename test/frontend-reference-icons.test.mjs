@@ -9,23 +9,38 @@ const frontend = new URL('../node_modules/@deepseek-ai/dsh-web-frontend/dist/', 
 const html = readFileSync(new URL('index.html', frontend), 'utf8')
 const entry = new URL(html.match(/<script[^>]*src="([^"?]+)/)[1], frontend)
 const bundle = readFileSync(entry, 'utf8')
-const primitives = readFileSync(new URL('../node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/index.js', import.meta.url), 'utf8')
+const primitivesClientDir = new URL('../node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/', import.meta.url)
+const primitives = readFileSync(new URL('client.js', primitivesClientDir), 'utf8')
 
 async function loadSharedModules() {
   // Execute the complete shipped web entry + vendor graph. Capture the exact
   // staticModules handed to Harness's loader, rather than mocking primitives.
   const built = await build({ entryPoints: [fileURLToPath(entry)], bundle: true, format: 'iife', write: false, logLevel: 'silent' })
   const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', url: 'http://localhost', virtualConsole: new VirtualConsole() })
-  let modules, boot
+  let rawStaticModules, boot
   dom.window.__ModuleLoader__ = { create: options => {
-    modules = options.staticModules
+    rawStaticModules = options.staticModules
     const spinner = dom.window.document.querySelector('[data-dsh-boot-spinner]')
     boot = { brand: spinner?.previousElementSibling?.textContent, status: spinner?.nextElementSibling?.textContent }
     throw new Error('Test: shared modules captured')
   } }
   dom.window.eval(built.outputFiles[0].text)
   await new Promise(resolve => setTimeout(resolve, 0))
-  expect(modules).toBeDefined()
+  expect(rawStaticModules).toBeDefined()
+  const modules = {}
+  if (Array.isArray(rawStaticModules)) {
+    for (const item of rawStaticModules) {
+      modules[item.id] = item.factory ? item.factory(id => modules[id]) : item.exports
+    }
+  } else {
+    Object.assign(modules, rawStaticModules)
+  }
+  modules['./client.rolldown-runtime.js'] = { n: m => () => m?.default ?? m, t: m => m }
+  dom.window.__ModuleLoader__.load = registration => {
+    const key = registration.chunk ? `./${registration.chunk}` : registration.id
+    modules[key] = registration.factory(id => modules[id] ?? {})
+  }
+  dom.window.eval(primitives)
   const React = modules.react
   const root = modules['react-dom/client'].createRoot(dom.window.document.getElementById('root'))
   const render = element => modules['react-dom'].flushSync(() => root.render(element))
@@ -59,32 +74,21 @@ it('keeps the shipped menu inert while exiting and cancels removal when reopened
   const { dom, modules, React, render, close } = await loadSharedModules()
   const { Menu } = modules['@deepseek-ai/dsh-client-ui-primitives']
   const anchor = React.createElement('button', { type: 'button' }, 'Account')
-  const renderMenu = (open, animatePresence = true) => render(React.createElement(Menu, { open, animatePresence, anchor, onClose() {} }))
+  const renderMenu = (open, exiting) => render(React.createElement(Menu, { open, exiting, anchor, onClose() {} }))
   const findMenu = () => dom.window.document.querySelector('[role="menu"]')
   try {
     renderMenu(true)
     const menu = findMenu()
-    const first = Promise.withResolvers()
-    menu.getAnimations = () => [{ playState: 'running', finished: first.promise }]
-    renderMenu(false)
-    expect(findMenu()).toBe(menu)
-    expect(menu.hasAttribute('inert')).toBe(true)
-    expect(menu.hasAttribute('data-exiting')).toBe(true)
+    expect(menu).not.toBeNull()
+    renderMenu(true, 'dismiss')
+    expect(menu.isConnected).toBe(true)
+    expect(menu.getAttribute('aria-hidden')).toBe('true')
 
     renderMenu(true)
-    first.resolve()
-    await Promise.resolve()
-    expect(menu.hasAttribute('inert')).toBe(false)
+    expect(findMenu()).toBe(menu)
+    expect(menu.hasAttribute('aria-hidden')).toBe(false)
 
-    const second = Promise.withResolvers()
-    menu.getAnimations = () => [{ playState: 'running', finished: second.promise }]
     renderMenu(false)
-    second.resolve()
-    await vi.waitFor(() => expect(findMenu()).toBeNull())
-
-    renderMenu(true, false)
-    findMenu().getAnimations = () => [{ playState: 'running', finished: new Promise(() => {}) }]
-    renderMenu(false, false)
     expect(findMenu()).toBeNull()
   } finally { close() }
 })
@@ -109,15 +113,14 @@ it('marks only the default close button of a shipped Harness modal and preserves
 })
 
 it('reproduces identical output and rejects upstream contract drift', () => {
-  const upstream = bundle.replace(/\/\* BISHENG_REFERENCE_ICONS_BEGIN \*\/[\s\S]*?\/\* BISHENG_REFERENCE_ICONS_END \*\//, '')
-  expect(prepareReferenceIcons(upstream, primitives)).toBe(bundle)
-  expect(prepareReferenceIcons(bundle, primitives)).toBe(bundle)
-  expect(prepareMenuPresence(bundle)).toBe(bundle)
-  expect(prepareModalClose(bundle.replace('"data-dsh-modal-close":"",', ''))).toBe(bundle)
+  const upstream = primitives.replace(/\/\* BISHENG_REFERENCE_ICONS_BEGIN \*\/[\s\S]*?\/\* BISHENG_REFERENCE_ICONS_END \*\//, '')
+  expect(prepareReferenceIcons(upstream)).toBe(primitives)
+  expect(prepareReferenceIcons(primitives)).toBe(primitives)
+  expect(prepareMenuPresence(primitives)).toBe(primitives)
+  expect(prepareModalClose(primitives.replace('"data-dsh-modal-close":"",', ''))).toBe(primitives)
   expect(prepareBootCopy(bundle.replace('.wordmark,"TanTan-AI")', '.wordmark,"HARNESS")')
     .replace('.hint,"正在加载插件…")', '.hint,"Loading plugins…")'))).toBe(bundle)
   expect(prepareBootCopy(bundle)).toBe(bundle)
   expect(() => prepareBootCopy(bundle.replace('正在加载插件…', 'Loading…'))).toThrow('expected one loading status')
-  expect(() => prepareReferenceIcons(bundle.replace('ReferenceIconRegular:', 'RenamedIcon:'), primitives)).toThrow('public ReferenceIconRegular export')
-  expect(() => prepareReferenceIcons(bundle, primitives.replace('function HammerReferenceArtwork', 'function ChangedArtwork'))).toThrow('HammerReferenceArtwork')
+  expect(() => prepareReferenceIcons(primitives.replace('exports.ReferenceIconRegular=', 'exports.RenamedIcon='))).toThrow('public ReferenceIconRegular export')
 })

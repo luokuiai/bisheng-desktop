@@ -8,7 +8,7 @@ let source
 beforeAll(async () => {
   plugin = await loadDesktopClient()
   source = await readFile(
-    new URL('../packages/dsh-desktop-client-ui/client.js', import.meta.url),
+    new URL('../packages/dtt-desktop-ui/client.js', import.meta.url),
     'utf8'
   )
 })

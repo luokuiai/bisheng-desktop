@@ -106,7 +106,9 @@ describe('BiSheng compatible client API mock', () => {
       },
       llm: { registerAdapter: () => () => undefined },
       effect: (callback: () => unknown) => callback(),
-      provide: () => undefined
+      provide: () => undefined,
+      // Optional install services are absent; the route must still register with a closed runtime.
+      inject: () => undefined
     }
 
     applyEnterprise(ctx as never)
@@ -115,10 +117,24 @@ describe('BiSheng compatible client API mock', () => {
       '/api/enterprise.market.state',
       '/api/enterprise.market.catalog',
       '/api/enterprise.market.action',
+      '/api/enterprise.workbenches/work-ui-client.js',
+      '/api/enterprise.workbenches/welcome-cases-client.js',
+      '/api/enterprise.workbenches/welcome-cases.json',
+      '/api/enterprise.workbenches/cloud-collection-client.js',
+      '/api/enterprise.workbenches/workbench-card-client.js',
+      '/api/enterprise.workbenches/workbench-counts-client.js',
+      '/api/enterprise.workbenches/client.js',
+      '/api/enterprise.workbenches/cloud',
+      '/api/enterprise.workbenches/favorites',
+      '/api/enterprise.workbenches/favorites/write',
+      '/api/enterprise.workbenches/screenshot',
       '/api/enterprise.workbenches/catalog',
       '/api/enterprise.workbenches/detail',
       '/api/enterprise.workbenches/verify',
+      '/api/desktop-workbenches/enterprise-access-check',
+      '/api/desktop-workbenches/enterprise-install',
       '/api/enterprise.state',
+      '/api/enterprise.profile.refresh',
       '/api/enterprise.base.inspect',
       '/api/enterprise.login.start',
       '/api/enterprise.login.manual',
@@ -126,7 +142,9 @@ describe('BiSheng compatible client API mock', () => {
       '/api/enterprise.deep-link.confirm',
       '/api/enterprise.models.refresh',
       '/api/enterprise.refresh',
-      '/api/enterprise.logout'
+      '/api/enterprise.logout',
+      '/api/enterprise.chat.history',
+      '/api/enterprise.chat.delete'
     ])
     expect(routes.every(route => route.requestBody === 'buffered')).toBe(true)
   })
@@ -408,5 +426,41 @@ describe('BiSheng compatible client API mock', () => {
         usage: { used: 12, limit: 99 }
       }]
     })[0]?.usage).toMatchObject({ used: 12, limit: 99, source: 'live' })
+  })
+
+  it('preserves context_window and max_tokens declarations from model root or capabilities', () => {
+    const models = parseModelsLenient({
+      object: 'list',
+      data: [
+        {
+          id: 'model-with-root-limits',
+          context_window: 256000,
+          max_tokens: 4096,
+          capabilities: { streaming: true, tools: true, reasoning_content: false }
+        },
+        {
+          id: 'model-with-cap-limits',
+          capabilities: {
+            streaming: true,
+            tools: true,
+            reasoning_content: false,
+            context_window: 128000,
+            max_tokens: 8192
+          }
+        }
+      ]
+    })
+    expect(models[0]).toMatchObject({
+      id: 'model-with-root-limits',
+      context_window: 256000,
+      max_tokens: 4096,
+      capabilities: { context_window: 256000, max_tokens: 4096 }
+    })
+    expect(models[1]).toMatchObject({
+      id: 'model-with-cap-limits',
+      context_window: 128000,
+      max_tokens: 8192,
+      capabilities: { context_window: 128000, max_tokens: 8192 }
+    })
   })
 })

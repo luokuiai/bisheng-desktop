@@ -16,7 +16,7 @@ export class WindowsUpdater extends electronUpdater.NsisUpdater {
     })
   }
 
-  async installDownloadedUpdate(): Promise<void> {
+  async installDownloadedUpdate(isAuthorized: () => boolean): Promise<void> {
     const installer = this.installerPath
     const digest = this.downloadedUpdateHelper?.downloadedFileInfo?.sha512
     if (!installer || !digest) throw new Error('No downloaded Windows installer is ready.')
@@ -24,8 +24,9 @@ export class WindowsUpdater extends electronUpdater.NsisUpdater {
     const hash = createHash('sha512')
     for await (const chunk of createReadStream(installer)) hash.update(chunk)
     if (hash.digest('base64') !== digest) throw new Error('The downloaded Windows update failed SHA-512 verification.')
+    if (!isAuthorized()) throw new Error('The Windows update offer changed during verification.')
     app.once('quit', (_event, exitCode) => {
-      if (exitCode === 0) this.install(true, true)
+      if (exitCode === 0 && isAuthorized()) this.install(true, true)
     })
     app.quit()
   }
@@ -36,7 +37,8 @@ export class WindowsUpdater extends electronUpdater.NsisUpdater {
     const [file] = files
     if (files.length !== 1 || !file || !file.url.href.startsWith(`${file.url.origin}/`) ||
         file.url.protocol !== 'https:' || !/-x64-setup\.exe$/iu.test(file.url.pathname) || file.packageInfo ||
-        !/^[A-Za-z0-9+/]{86}==$/u.test(file.info.sha512)) {
+        !/^[A-Za-z0-9+/]{86}==$/u.test(file.info.sha512) ||
+        (file.info.size !== undefined && (!Number.isSafeInteger(file.info.size) || file.info.size <= 0))) {
       throw new Error('The Windows update feed must offer one HTTPS x64 installer with a SHA-512 digest.')
     }
     return retryUpdateDownload(

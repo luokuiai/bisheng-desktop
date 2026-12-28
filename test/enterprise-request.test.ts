@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { requestJson } from '../packages/dsh-desktop-enterprise/contract.js'
-import { requestEnterpriseJson, requestEnterpriseStream } from '../src/main/enterprise/enterprise-request'
+import { requestEnterpriseJson, requestEnterpriseStream } from '../packages/dsh-desktop-enterprise/desktop/enterprise-request'
 
 it('keeps the network error code and uses neutral copy for streaming and JSON transport failures', async () => {
   const fetchImpl = vi.fn(async () => { throw new TypeError('Failed to fetch') })
@@ -89,4 +89,18 @@ describe('enterprise stream conversation metadata', () => {
     })).rejects.toThrow('audit context must be a JSON object')
     expect(fetchImpl).not.toHaveBeenCalled()
   })
+})
+
+it('classifies truncated responses without retrying writes or masking permission denials', async () => {
+  for (const status of [200, 403]) {
+    const fetchImpl = vi.fn(async () => new Response(new ReadableStream({
+      start(controller) { controller.error(new DOMException('timeout', 'TimeoutError')) }
+    }), { status }))
+    await expect(requestEnterpriseJson(fetchImpl, 'https://platform.example.com', '/api/v1/dsh/profile', {
+      method: 'POST', body: {}, uncertainOnTransport: true
+    })).rejects.toMatchObject(status === 403
+      ? { status, code: 'request_failed', uncertain: false, message: 'TanTan-AI rejected the request (403).' }
+      : { code: 'network_error', type: 'timeout', uncertain: true })
+    expect(fetchImpl).toHaveBeenCalledOnce()
+  }
 })

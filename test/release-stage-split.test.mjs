@@ -7,10 +7,10 @@ import { expect, it } from 'vitest'
 import YAML from 'yaml'
 
 const root = path.resolve(import.meta.dirname, '..')
-const { jobs } = YAML.parse(await readFile(path.join(root, '.github/workflows/release.yml'), 'utf8'))
+const { jobs } = YAML.parse(await readFile(path.join(root, '.github/workflows/dtt-release.yml'), 'utf8'))
 const step = (job, name) => jobs[job].steps.find(item => item.name === name)
 
-it('gates Windows builds on shared checks while retaining native coverage', async () => {
+it('gates Windows builds on shared checks while retaining package validation', async () => {
   expect(jobs['windows-preflight'].needs).toBe('validate-dispatch')
   expect(jobs['windows-x64'].needs).toBe('windows-preflight')
   expect(jobs['windows-preflight'].if).toBe(jobs['windows-x64'].if)
@@ -18,18 +18,10 @@ it('gates Windows builds on shared checks while retaining native coverage', asyn
   expect(jobs['windows-x64']['runs-on']).toBe('windows-2022')
   expect(jobs['windows-preflight'].steps.some(item => item.run === 'npm run typecheck')).toBe(true)
   expect(jobs['windows-x64'].steps.some(item => item.run === 'npm run typecheck')).toBe(false)
-  const checks = step('windows-preflight', 'Check Windows release tooling').run
-  const config = await readFile(path.join(root, 'vitest.windows.config.ts'), 'utf8')
-  for (const name of ['release.test.ts', 'formal-release-handoff.test.mjs', 'sign-windows-unpacked.test.ts', 'finalize-windows-release.test.ts']) {
-    expect(checks).toContain(`test/${name}`)
-    expect(config).not.toContain(`'test/${name}'`)
-  }
-  expect(step('windows-x64', 'Run focused Windows regressions').run).toBe('npx --no-install vitest run --config vitest.windows.config.ts')
-  expect(step('windows-x64', 'Run complete Windows test suite').run).toBe('npx --no-install vitest run')
   expect(step('windows-x64', 'Smoke test packaged Windows Harness').run).toContain('GetCurrentProcessId')
 })
 
-it('prepares application inputs once before CI tests and reuses the build for packaging', () => {
+it('prepares application inputs once and reuses the build for packaging', () => {
   for (const job of ['macos', 'macos-x64', 'windows-x64']) {
     const steps = jobs[job].steps
     const builds = steps.filter(item => item.run?.includes('npm run build'))
@@ -39,15 +31,13 @@ it('prepares application inputs once before CI tests and reuses the build for pa
     expect(builds[0].run).toContain('--ENTERPRISE_PLATFORM_ORIGIN=')
     expect(builds[0].env.DESKTOP_BUILD_MODE).toContain("&& 'production' || 'development'")
     const tests = steps.filter(item => item.run?.startsWith('npx --no-install vitest run'))
-    expect(tests.length).toBeGreaterThan(0)
-    for (const test of tests) expect(steps.indexOf(test)).toBeGreaterThan(buildIndex)
+    expect(tests).toHaveLength(0)
     const packages = steps.filter(item =>
       item.run?.includes('--publish never') || item.run?.includes('scripts/package-signed-macos.sh')
     )
     expect(packages.length).toBeGreaterThan(0)
     for (const pack of packages) {
       expect(steps.indexOf(pack)).toBeGreaterThan(buildIndex)
-      for (const test of tests) expect(steps.indexOf(pack)).toBeGreaterThan(steps.indexOf(test))
       expect(pack.run).not.toContain('npm run build')
     }
     // These commands would trigger npm pretest hooks and prepare Office again.
@@ -70,7 +60,7 @@ it('reuses checkout history and installs formal release note tooling once', () =
 
 it('builds, signs and stages Windows installers directly and preserves development installers', () => {
   const build = step('windows-x64', 'Build Windows application once').run
-  expect(build).toBe('node scripts/verify-target.mjs win32 x64 && npm run build -- --mode "$env:DESKTOP_BUILD_MODE" --ENTERPRISE_PLATFORM_ORIGIN="$env:ENTERPRISE_PLATFORM_ORIGIN"')
+  expect(build).toBe('node scripts/verify/verify-target.mjs win32 x64 && npm run build -- --mode "$env:DESKTOP_BUILD_MODE" --ENTERPRISE_PLATFORM_ORIGIN="$env:ENTERPRISE_PLATFORM_ORIGIN"')
   const signingEnv = {
     DESKTOP_WINDOWS_SIGNING: 'certum',
     CERTUM_EMAIL: '${{ secrets.CERTUM_EMAIL }}',
@@ -79,10 +69,10 @@ it('builds, signs and stages Windows installers directly and preserves developme
   }
   const release = step('windows-x64', 'Build Windows release package')
   expect(release.run)
-    .toBe('node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.release.cjs')
+    .toBe('node scripts/release/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.release.cjs')
   expect(release.env).toEqual(signingEnv)
   const development = step('windows-x64', 'Build Windows branch package')
-  expect(development.run).toBe('node scripts/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs')
+  expect(development.run).toBe('node scripts/release/electron-builder-windows.mjs --win --x64 --publish never --config electron-builder.dev.cjs')
   expect(development.env).toEqual(signingEnv)
   const install = step('windows-x64', 'Install ssign for Windows signing')
   expect(install.if).toBeUndefined()
@@ -90,7 +80,8 @@ it('builds, signs and stages Windows installers directly and preserves developme
   const verify = step('windows-x64', 'Verify Windows Authenticode signatures')
   expect(verify.if).toBeUndefined()
   expect(verify.run).toContain('Get-AuthenticodeSignature')
-  expect(verify.run).toContain("dist-dev")
+  expect(verify.env.SIGNED_APP).toContain('dist-dev\\win-unpacked\\TanTan-AI.exe')
+  expect(verify.env.SIGNED_APP).toContain('dist\\win-unpacked\\TanTan-AI.exe')
   const upload = step('windows-x64', 'Stage Windows assets in draft release').run
   for (const asset of ['$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe', '$env:DESKTOP_ARTIFACT_PREFIX-windows-x64-setup.exe.blockmap', 'latest.yml']) {
     expect(upload).toContain(`dist/${asset}`)

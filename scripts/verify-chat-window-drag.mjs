@@ -17,7 +17,7 @@ try {
   await build({ stdin: { contents: `
     import assert from 'node:assert/strict'
     import { app, BrowserWindow, WebContentsView } from 'electron'
-    import { chatLayoutCss } from './src/main/enterprise/chat-layout'
+    import { chatLayoutCss } from './packages/dsh-desktop-enterprise/desktop/chat-layout'
     app.setPath('userData', ${JSON.stringify(join(temporary, 'profile'))})
     app.whenReady().then(async () => {
       const window = new BrowserWindow({ title: 'Chat window drag verification',

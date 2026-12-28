@@ -1,17 +1,23 @@
 import { createServer } from 'node:http'
-import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, it, vi } from 'vitest'
-import { HarnessRuntime } from '../src/main/runtime/harness-runtime'
-import { resolveTestNodeExecutable } from './node-executable'
+import { writeDesktopProductPatch } from '../packages/dtt-desktop-enterprise/desktop/product-overlay'
+import { DesktopHostProcess } from '../src/main/shell/backend/host-process'
+import { ensureHostBundle, hostBundle } from './host/host-bundle-helper'
+
+const require = createRequire(import.meta.url)
+const electron = require('electron') as string
 
 it('defaults Work to the enterprise model after login and excludes local CLI routes', async () => {
+  await ensureHostBundle()
   const root = resolve(import.meta.dirname, '..')
+  const metadata: unknown = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
   const home = await mkdtemp(join(tmpdir(), 'dsh-model-display-'))
-  const profile = join(home, 'profiles', 'web')
+  const profile = join(home, 'profiles', 'desktop')
   const cliProvider = 'local-claude-code'
   const cliFixture = join(profile, 'cli.mjs')
   vi.stubEnv('DEEPSEEK_API_KEY', '')
@@ -55,23 +61,8 @@ it('defaults Work to the enterprise model after login and excludes local CLI rou
   await new Promise<void>(resolve => broker.listen(0, '127.0.0.1', resolve))
   const address = broker.address()
   if (!address || typeof address === 'string') throw new Error('Broker port required')
-  const runtime = new HarnessRuntime({
-    dshEntryPath: join(root, 'node_modules/@deepseek-ai/dsh/lib/bin.js'),
-    nodeEntryPath: join(root, 'build/harness-node-entry.mjs'),
-    nodeExecutablePath: resolveTestNodeExecutable(),
-    dshPatchPath: join(root, 'build/dsh-desktop.patch.yml'),
-    dshSafePatchPath: join(root, 'build/dsh-desktop-safe.patch.yml'),
-    dshHome: home,
-    logPath: join(home, 'runtime.log'),
-    preferredPort: 0,
-    startupTimeoutMs: 30_000,
-    launchProcess: (executable, args, options) => spawn(executable, args, options),
-    extraEnvironment: {
-      DSH_DESKTOP_ENTERPRISE_BROKER_URL: `http://127.0.0.1:${address.port}`,
-      DSH_DESKTOP_ENTERPRISE_BROKER_CAPABILITY: 'model-sync-test'
-    },
-    onChanged() {}
-  })
+
+  let host: DesktopHostProcess | undefined
   try {
     await mkdir(profile, { recursive: true })
     await writeFile(join(profile, 'package.json'), JSON.stringify({
@@ -90,6 +81,7 @@ export function apply(ctx) {
   ctx.effect(() => handle)
 }
 `)
+    await writeFile(join(profile, 'cordis.yml'), '[]\n')
     await writeFile(join(profile, 'cordis.patch.yml'), `
 - id: agent-default-model
   config:
@@ -99,12 +91,23 @@ export function apply(ctx) {
     - id: cli-fixture
       name: ${JSON.stringify(pathToFileURL(cliFixture).href)}
 `)
-    await runtime.start(home)
-    expect(runtime.snapshot().phase, runtime.snapshot().logs.join('\n')).toBe('ready')
-    const { url, authToken } = runtime.snapshot()
-    if (!url || !authToken) throw new Error('Harness endpoint is required')
-    const login = await fetch(`${url}/?token=${encodeURIComponent(authToken)}`, { redirect: 'manual' })
-    const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+    host = new DesktopHostProcess({
+      node: electron,
+      entry: hostBundle,
+      runtimeDir: root,
+      projectDir: profile,
+      dshHome: home,
+      profile: 'desktop',
+      primaryRuntime: join(home, 'unused-runtime'),
+      environment: {
+        DSH_DESKTOP_PATCH_FILE: await writeDesktopProductPatch(home, 'desktop', metadata),
+        DSH_DESKTOP_ENTERPRISE_BROKER_URL: `http://127.0.0.1:${address.port}`,
+        DSH_DESKTOP_ENTERPRISE_BROKER_CAPABILITY: 'model-sync-test'
+      }
+    })
+    const ready = await host.start()
+    const cookie = await host.readyCookie()
+    const url = ready.url
     let sequence = 0
     const invoke = async (method: string, args = {}, expectedError?: string) => {
       const response = await fetch(new URL(`/api/${method}`, url), {
@@ -148,16 +151,16 @@ export function apply(ctx) {
       sessionId, requestId: 'first-enterprise-prompt', mode: 'queue',
       content: [{ type: 'text', text: 'Check the default model.' }]
     } })
-    await expect.poll(() => requestedModels[0]).toBe('bisheng:2')
+    await expect.poll(() => requestedModels[0], { timeout: 15_000 }).toBe('bisheng:2')
     const refresh = await fetch(new URL('/api/enterprise.models.refresh', url), {
       method: 'POST', headers: { Cookie: cookie, 'content-type': 'application/json' }, body: '{}'
     })
     expect(refresh.status).toBe(200)
     expect(await model()).toMatchObject({ id: 'bisheng:2', name: '阿里云百炼 / 1111' })
   } finally {
-    await runtime.stop()
+    await host?.stop()
     await new Promise<void>((resolve, reject) => broker.close(error => error ? reject(error) : resolve()))
     vi.unstubAllEnvs()
     await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   }
-}, 60_000)
+}, 90_000)
