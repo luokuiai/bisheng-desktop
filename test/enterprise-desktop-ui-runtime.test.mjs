@@ -450,19 +450,19 @@ function electronFixture() {
           const wideUtilities = utilitySelector + '[data-wide="true"]'
           const repairSelector = wideUtilities + ' button[data-dsh-repair-entry]'
           const phoneSelector = wideUtilities + ' button[data-dsh-mobile-entry]'
-          await waitFor(repairSelector)
-          await waitFor(phoneSelector)
           // The launcher moves into a portal after the workspace has mounted.
           // Re-query the attached buttons instead of measuring the old React tree.
           const visible = selector => Array.from(document.querySelectorAll(selector)).find(b => b.offsetWidth > 0)
           const accountSelector = '[data-dsh-account-launcher] button[aria-haspopup="menu"]'
           const deadline = performance.now() + 10_000
-          while ((!visible(accountSelector) || !visible(repairSelector)) && performance.now() < deadline) {
+          let trigger, repairButton, phoneButton
+          while (performance.now() < deadline) {
+            trigger = visible(accountSelector)
+            repairButton = visible(repairSelector)
+            phoneButton = document.querySelector(phoneSelector)
+            if (trigger && !trigger.disabled && repairButton && phoneButton) break
             await new Promise(resolve => requestAnimationFrame(resolve))
           }
-          const trigger = visible(accountSelector)
-          const repairButton = visible(repairSelector)
-          const phoneButton = document.querySelector(phoneSelector)
           if (!trigger || trigger.disabled || !repairButton || !phoneButton) throw new Error('Launcher controls are unavailable')
           const triggerRect = trigger.getBoundingClientRect()
           const repairRect = repairButton.getBoundingClientRect()
