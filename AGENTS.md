@@ -54,7 +54,7 @@
 - 改写沿用本仓库的 TypeScript、两空格、单引号和无分号风格。上游行为变化写进 `divergences`，不靠注释里的机器路径说明。
 - 对版本敏感的上游类型和调用集中到对应目录的 `upstream-api.ts`。该文件还没有；新增这类调用时先建它。
 - 新壳测试放 `test/shell/`，Host 子进程测试放 `test/host/`。会启动 Electron 子进程的文件列入 `vitest.config.ts` 的 `WINDOWS_SERIAL_SUITES`。
-- 本仓库提交说明用中文。改动基线的 PR 按模块列出移植、有意差异和跳过。
+- 改动基线的 PR 按模块列出移植、有意差异和跳过。
 
 ## 2. 代码规范
 

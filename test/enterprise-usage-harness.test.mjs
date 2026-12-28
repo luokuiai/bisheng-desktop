@@ -21,6 +21,16 @@ import { formatFileMention } from '@deepseek-ai/dsh-file-reference/grammar'
 const handles = []
 afterEach(() => { for (const h of handles.splice(0)) h.dispose(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers() })
 
+function waitForTurnEvents(readEvents) {
+  return vi.waitFor(() => {
+    const events = readEvents()
+    expect(events.filter(event => event.event_type === 'dsh_user_submission')).toHaveLength(1)
+    const spans = events.filter(event => event.event_type === 'dsh_agent_span').map(event => event.span_type)
+    expect(spans).toEqual(expect.arrayContaining(['model', 'driver']))
+    return events
+  }, { timeout: 3000 })
+}
+
 function setup() {
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2026-11-30T15:50:00Z'))
@@ -170,10 +180,7 @@ describe('usage public Harness event adapter', () => {
       handle = await ctx.agents.create({ sessionId: SessionId('e2e-usage-thirdparty'), agentOptions: { provider: 'third-party-fixture', model: 'fixture' } })
       handle.agent.send(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text }] }), 'next-turn', true)
       await handle.agent.whenIdle()
-      await new Promise(resolve => setTimeout(resolve, 1100))
-      const events = batches.flatMap(batch => batch.events)
-      expect(events.filter(event => event.event_type === 'dsh_user_submission')).toHaveLength(1)
-      expect(events.filter(event => event.event_type === 'dsh_agent_span').map(event => event.span_type)).toEqual(expect.arrayContaining(['model', 'driver']))
+      const events = await waitForTurnEvents(() => batches.flatMap(batch => batch.events))
       expect(events.find(event => event.event_type === 'dsh_user_submission')).toMatchObject({ query_text: query, has_attachment: attached })
       expect(JSON.stringify(events)).not.toContain('not-collected')
       expect(JSON.stringify(events.filter(event => event.event_type !== 'dsh_user_submission'))).not.toContain('private accepted input')
@@ -231,9 +238,7 @@ describe('usage public Harness event adapter', () => {
       handle = await ctx.agents.create({ sessionId: SessionId('e2e-real-web-owner'), agentOptions: { provider: 'third-party-owner-fixture', model: 'fixture' } })
       handle.agent.send(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'private owner input' }] }), 'next-turn', true)
       await handle.agent.whenIdle()
-      await vi.waitFor(() => expect(reports.flatMap(item => item.batch.events).filter(event => event.event_type === 'dsh_user_submission')).toHaveLength(1), { timeout: 3000 })
-      const events = reports.flatMap(item => item.batch.events)
-      expect(events.filter(event => event.event_type === 'dsh_agent_span').map(event => event.span_type)).toEqual(expect.arrayContaining(['model', 'driver']))
+      const events = await waitForTurnEvents(() => reports.flatMap(item => item.batch.events))
       expect(events.find(event => event.event_type === 'dsh_client_capture')).toMatchObject({ runtime: 'web' })
       expect(reports.every(item => item.bearer === 'Bearer fixture-original-desktop-access')).toBe(true)
       expect(events.find(event => event.event_type === 'dsh_user_submission')?.query_text).toBe('private owner input')
