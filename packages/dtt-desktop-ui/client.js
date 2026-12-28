@@ -3993,7 +3993,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       ctx.effect(() => ctx.locale.register(DELIVERABLE_NS, DELIVERABLE_COPY), 'desktop work deliverable locale')
       const t = ctx.locale.bind(DELIVERABLE_NS)
       ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
-        name: 'tool.call.toolview', id: 'desktop-work-deliverable-save', key: 'bisheng_knowledge_save', locale: DELIVERABLE_NS,
+        name: 'tool.call.toolview', id: 'desktop-work-deliverable-save', key: 'knowledge_save', locale: DELIVERABLE_NS,
         inject: () => ({ surface, proposals, prompt, t })
       }, WorkDeliverableToolView))
       ctx.slots.inject('shell.overlay', () => ctx.slots.register({
