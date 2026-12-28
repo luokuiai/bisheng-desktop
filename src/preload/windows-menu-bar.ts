@@ -34,7 +34,7 @@ export function mountWindowsMenuBar(options: MenuBarOptions): { dispose(): void 
     :host { position: fixed; top: 0; left: var(--dsh-windows-menu-start, 48px); z-index: 1100;
       height: var(--dsh-windows-titlebar-height, 32px); display: flex; align-items: center;
       font-family: var(--dsw-font-family, "Segoe UI", sans-serif); -webkit-app-region: no-drag; }
-    :host([data-standalone]) { left: 12px; }
+    :host([data-standalone]) { left: 0; }
     [role=menubar] { display: flex; gap: 2px; }
     button { height: 28px; padding: 0 10px; border: 0; border-radius: 6px;
       background: transparent; color: var(--dsw-alias-label-secondary, #5f6368);

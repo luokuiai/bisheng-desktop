@@ -1,8 +1,7 @@
 /* The Harness frame still owns the content, bottom and overlay slots. This
    layout only takes over while one of the workspace routes is selected. */
 body[data-dsh-workspace-scene] {
-  /* Match the native caption row: the Windows overlay buttons occupy the top
-     32px, so the workspace bar uses the same height. */
+  /* Match the native caption row on platforms that reserve one. */
   --dsh-workspace-bar: calc(32px * var(--dsh-caption-scale, 1));
   /* Wide enough for the destination labels and for the caption sidebar toggle,
      which sits at --dsh-toolbar-start and used to touch the 150px edge. */
@@ -34,6 +33,11 @@ html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-s
   --dsh-workspace-bar: calc(50px * var(--dsh-caption-scale, 1));
   /* Keep a little space beyond the macOS traffic lights in windowed mode. */
   --dsh-workspace-compact-nav-width: calc(88px * var(--dsh-caption-scale, 1));
+}
+/* Windows/Linux draw the native caption buttons inside an overlay. Every
+   workspace surface reserves that same toolbar row instead of starting under it. */
+html[data-windows-titlebar] body[data-dsh-workspace-scene] {
+  --dsh-workspace-bar: var(--dsh-windows-titlebar-height, 40px);
 }
 /* The desktop shell places workspace page titles in the caption row, so the
    upstream frame's 48px clearance would push those rows below the controls. */
@@ -262,6 +266,12 @@ html body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene] .dshModes {
   overflow: hidden;
   background: var(--dsh-workspace-main-surface);
 }
+/* Windows/Linux keep the toolbar row clear: the card starts 8px below it
+   rather than cancelling the frame's top padding with a negative margin. */
+html[data-windows-titlebar] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene] .dshModes {
+  height: calc(100% - 16px);
+  margin: 8px 8px 8px 4px;
+}
 html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshModes:has(> :is(.dshRemoteContent, #dsh-panel-work:not([hidden]))) {
   margin-block-start: calc(8px - var(--dsh-workspace-bar));
   height: calc(100% + var(--dsh-workspace-bar) - 16px);
@@ -467,8 +477,13 @@ html[data-windows-titlebar]:not([data-fullscreen]) body[data-dsh-workspace-scene
   --dsh-toolbar-start: 3px;
 }
 html[data-windows-titlebar] body[data-dsh-workspace-scene] [data-dsh-windows-menu] {
-  --dsh-windows-menu-start: 50px;
+  --dsh-windows-menu-start: 0px;
   --dsh-windows-titlebar-height: var(--dsh-workspace-bar);
+}
+/* The collapsed session list exposes its opener first; the menu follows the
+   control instead of leaving an empty seat before it when the list is open. */
+html[data-windows-titlebar] body[data-dsh-workspace-scene=chat]:has(.pI_x6G_frame[data-sidebar-collapsed]) [data-dsh-windows-menu] {
+  --dsh-windows-menu-start: 40px;
 }
 html[data-windows-titlebar] body[data-dsh-workspace-scene] .hHd-Xa_toggle {
   display: none !important;
