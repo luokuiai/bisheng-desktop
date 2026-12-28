@@ -9,7 +9,7 @@ export const DTT_LEGACY_DELETIONS = new Set([
 
 export const DTT_UPSTREAM_OVERRIDES = [
   { file: '.github/workflows/release.yml', mode: '100644', oid: '37628a635013d727eed6635be3e99206899ca2a9', reason: 'upstream release workflow with push tags disabled' },
-  { file: 'AGENTS.md', mode: '100644', oid: '637843303e833623f5478595d3adb9cff34c1e57', reason: 'DTT secondary-fork priority rules pointer to docs/dtt-fork-sync-standards.md' },
+  { file: 'AGENTS.md', mode: '100644', oid: 'ae06aaff66fe8602bd0474afb5acad3cc55fd5b4', reason: 'DTT fork rules and language-neutral commit guidance' },
   { file: 'packages/dsh-desktop-market-installer/client.js', mode: '100644', oid: 'a4a4679538928bc6cb869212c08ebd06a534ee8f', reason: 'DTT market installer client customization' },
   { file: 'packages/dsh-desktop-market-installer/generations/installer.mjs', mode: '100644', oid: 'a4192511dd1a8f7e89aa3c3457c8476ec8688aaf', reason: 'DTT market installer customization' },
   { file: 'packages/dsh-desktop-market-installer/generations/package-backend.mjs', mode: '100644', oid: '320c31629018dffa7e2d9f1ed0426c14e29dd913', reason: 'DTT market installer backend customization' },
