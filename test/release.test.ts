@@ -459,7 +459,7 @@ describe('GitHub release contract', () => {
       'utf8'
     )
 
-    expect(workflow).toContain('runner: macos-15')
+    expect(workflow).toContain('runner: nomac')
     expect(workflow).toContain('runner: macos-15-intel')
     expect(workflow).toContain('runs-on: ${' + '{ matrix.runner }}')
     expect(workflow).toContain('runs-on: ubuntu-24.04')

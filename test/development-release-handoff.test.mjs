@@ -116,6 +116,12 @@ it('packages PRs and develop pushes, and uploads original-format assets only on 
     push: { branches: ['develop'] }
   })
   const build = workflow.jobs.build
+  expect(build['runs-on']).toBe('${{ matrix.runner }}')
+  expect(build.strategy.matrix.include.map(({ target, runner }) => [target, runner])).toEqual([
+    ['mac-arm64', 'nomac'],
+    ['mac-x64', 'macos-15-intel'],
+    ['windows-x64', 'windows-2022']
+  ])
   expect(build.strategy.matrix.include.map(({ script, installer }) => [script, installer])).toEqual([
     ['package:dev:mac:arm64', 'luokui-ai-mac-arm64.dmg'],
     ['package:dev:mac:x64', 'luokui-ai-mac-x64.dmg'],
