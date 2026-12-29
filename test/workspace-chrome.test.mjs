@@ -63,6 +63,11 @@ it('hides the chat sidebar utility footer inside the workspace shell', async () 
   expect(css).toMatch(/body\[data-dsh-workspace-scene\] \[data-dsh-sidebar-root\] \[data-dsh-sidebar-settings\] \{\s*display:\s*none !important;/u)
 })
 
+it('centers the sidebar search icon with the collapse and compose icons', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
+  expect(css).toMatch(/body\[data-dsh-workspace-scene=chat\] \[data-dsh-sidebar-root\] \.bhn1Oq_searchButton > svg \{\s*transform:\s*translateY\(1px\);\s*\}/u)
+})
+
 it('centers the image and code submenu titles with the fullscreen breadcrumb', async () => {
   const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
   expect(css).toMatch(/\[data-platform=darwin\]\[data-fullscreen=true\] body\[data-dsh-workspace-native=image\][\s\S]*?\.dig-project-nav \.dig-project-surface\s*\{[^}]*padding-block-start:\s*0;/u)

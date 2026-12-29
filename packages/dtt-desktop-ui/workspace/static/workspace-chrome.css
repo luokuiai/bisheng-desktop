@@ -1024,6 +1024,11 @@ body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] .bhn1Oq_searchButton
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
 }
+/* The magnifier's optical mass sits above its glyph box; nudge it down so the
+   search, compose and sidebar-collapse icons share one vertical center line. */
+body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] .bhn1Oq_searchButton > svg {
+  transform: translateY(1px);
+}
 body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [class*="_newSessionRow"] {
   width: 100%;
   height: auto;
