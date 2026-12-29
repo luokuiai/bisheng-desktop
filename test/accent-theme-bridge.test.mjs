@@ -3,6 +3,12 @@ import { readFile } from 'node:fs/promises'
 import { describe, expect, it, vi } from 'vitest'
 import { ACCENT_SHADES, accentRampFor } from '../packages/dsh-client-ui-source/ui-theme/src/accent-settings.ts'
 import { bootThemeInjections } from '../packages/dsh-client-ui-source/ui-theme/src/boot-theme.ts'
+import {
+  ACCENT_CHANGE_EVENT,
+  ACCENT_STORAGE_KEY,
+  TAILWIND_RAMPS,
+  applyAccent,
+} from '../packages/dtt-desktop-ui/workspace/components/application/theme/accent.ts'
 import { ENTERPRISE_ACCENT_SHADES, parseChatPresentation } from '../packages/dsh-desktop-enterprise/desktop/shared/enterprise-chat-view.ts'
 import { ENTERPRISE_ACCENT_CSS_VARIABLES, moduleThemeScript } from '../packages/dsh-desktop-enterprise/desktop/chat-module-theme.ts'
 
@@ -97,6 +103,43 @@ describe('accent theme bridge', () => {
       expect(tokens[`--dsh-accent-${shade}`]).toBe(ramp[shade])
     }
     expect(tokens['--dsw-alias-state-business-primary']).toBe(ramp[600])
+  })
+
+  it('projects workspace accent choices onto both roots and notifies the host bridge', () => {
+    const root = document.documentElement
+    const body = document.body
+    const bridgeEvents = []
+    const changeEvents = []
+    const onBridge = event => bridgeEvents.push(event.detail)
+    const onChange = event => changeEvents.push(event.detail)
+    window.addEventListener('dsh-desktop:set-accent', onBridge)
+    window.addEventListener(ACCENT_CHANGE_EVENT, onChange)
+    try {
+      applyAccent({ kind: 'preset', hue: 'violet' }, 'docs_picker')
+      const ramp = TAILWIND_RAMPS.violet
+      for (const shade of ACCENT_SHADES) {
+        expect(root.style.getPropertyValue(`--color-accent-${shade}`)).toBe(ramp[shade])
+        expect(root.style.getPropertyValue(`--dsh-accent-${shade}`)).toBe(ramp[shade])
+        expect(body.style.getPropertyValue(`--color-accent-${shade}`)).toBe(ramp[shade])
+        expect(body.style.getPropertyValue(`--dsh-accent-${shade}`)).toBe(ramp[shade])
+      }
+      expect(root.getAttribute('data-accent')).toBe('violet')
+      expect(JSON.parse(localStorage.getItem(ACCENT_STORAGE_KEY)).selection).toEqual({ kind: 'preset', hue: 'violet' })
+      expect(changeEvents.at(-1)).toEqual({ kind: 'preset', hue: 'violet' })
+      expect(bridgeEvents.at(-1)).toMatchObject({ accent: 'violet' })
+
+      applyAccent(null, 'docs_picker')
+      expect(root.getAttribute('data-accent')).toBeNull()
+      expect(root.style.getPropertyValue('--dsh-accent-600')).toBe('')
+      expect(body.style.getPropertyValue('--dsh-accent-600')).toBe('')
+      expect(localStorage.getItem(ACCENT_STORAGE_KEY)).toBeNull()
+      expect(changeEvents.at(-1)).toBeNull()
+      expect(bridgeEvents.at(-1)).toMatchObject({ accent: 'deep-teal', ramp: null })
+    } finally {
+      window.removeEventListener('dsh-desktop:set-accent', onBridge)
+      window.removeEventListener(ACCENT_CHANGE_EVENT, onChange)
+      applyAccent(null, 'docs_picker')
+    }
   })
 
   it('lets workspace token aliases inherit the desktop accent while retaining defaults', async () => {

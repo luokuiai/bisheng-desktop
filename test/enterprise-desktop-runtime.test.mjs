@@ -37,6 +37,8 @@ beforeEach(async () => {
     capture = vi.fn(async () => ({ dataURL: 'fixture-frame' }))
     retry = vi.fn()
     usage = vi.fn(async () => ({ used: 2 }))
+    notifications = vi.fn(async () => ({ messages: [], tasks: [], requests: [] }))
+    notificationAction = vi.fn(async () => ({ ok: true }))
     history = vi.fn(async page => ({ page }))
     open = vi.fn(async () => {})
     openPage = vi.fn(async () => {})
@@ -199,12 +201,13 @@ describe('enterprise desktop product runtime', () => {
     const presentation = { visible: true }
     const rows = [
       ['present', [presentation], [window, presentation]], ['capture', [], [window]], ['retry', [], []], ['usage', [], []],
+      ['notifications', [], []], ['notification-action', [{ action: 'mark_all_read' }], [{ action: 'mark_all_read' }]],
       ['history', [2], [2]], ['open-page', ['page'], ['page']], ['open', ['conversation', 'project'], ['conversation', 'project']],
       ['remove', ['conversation', 3], ['conversation', 3]], ['rename', ['conversation', 'Title', 3], ['conversation', 'Title', 3]],
       ['projects-state', [], []], ['project-action', [{ kind: 'select' }, 3], [{ kind: 'select' }, 3]],
       ['project-conversations', [2, 3], [2, 3]], ['focus-settings', [], []]
     ]
-    const method = { 'open-page': 'openPage', 'projects-state': 'projectsState', 'project-action': 'projectAction', 'project-conversations': 'projectConversations', 'focus-settings': 'focusSettings' }
+    const method = { 'open-page': 'openPage', 'projects-state': 'projectsState', 'project-action': 'projectAction', 'project-conversations': 'projectConversations', 'focus-settings': 'focusSettings', 'notification-action': 'notificationAction' }
     for (const [channel, args, expected] of rows) {
       await handler('enterprise-chat:' + channel)(event, ...args)
       expect(chat[method[channel] ?? channel]).toHaveBeenLastCalledWith(...expected)

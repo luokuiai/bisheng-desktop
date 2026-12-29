@@ -35,7 +35,7 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-work > .pI_x6G_centerCol {
   box-shadow: none;
 }
 /* Both modes share a single focusable switch. Anchor it to the active card
-   so neither the session list nor an open dock counts toward its center. */
+   so neither the session list nor an open dock counts toward its position. */
 body[data-dsh-workspace-scene=chat] #dsh-panel-work:not([hidden]) > .pI_x6G_centerCol,
 body[data-dsh-workspace-scene=chat] #dsh-panel-chat:not([hidden]) {
   anchor-name: --dsh-mode-card;
@@ -44,17 +44,95 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-chat:not([hidden]) {
   position: absolute;
   position-anchor: --dsh-mode-card;
   anchor-name: --dsh-workspace-mode-row;
-  top: anchor(top);
+  top: calc(anchor(top) + 5px);
   left: anchor(left);
   right: anchor(right);
   height: var(--dsh-mode-header-height);
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0;
   z-index: 1;
   pointer-events: none;
   -webkit-app-region: no-drag;
 }
 .dshWorkspaceModePicker > * { pointer-events: auto; }
+/* Blank Sessions hide the native breadcrumb. Keep the same left-hand title
+   visible beside the mode switch while the native header stays blank. */
+.dshWorkspacePickerTitle {
+  display: none;
+  position: absolute;
+  inset-inline-start: 12px;
+  top: 50%;
+  translate: 0 -50%;
+  max-width: 120px;
+  overflow: hidden;
+  padding: 4px 8px;
+  border-radius: var(--dsw-radius-md);
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+body[data-dsh-workspace-scene=chat] .dshModes:has(> #dsh-panel-work:not([hidden]) .wSkVaW_headerBlank) .dshWorkspacePickerTitle {
+  display: block;
+}
+/* Keep the title and mode switch in one left-aligned row. The header is still
+   the upstream title/action owner, while the picker occupies the adjacent
+   space in the same visual row. */
+body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_header {
+  position: absolute;
+  inset: calc(-1 * var(--dsh-mode-header-height) + 5px) 0 auto;
+  z-index: 2;
+  box-sizing: border-box;
+  block-size: var(--dsh-mode-header-height);
+  inline-size: 100%;
+  margin: 0;
+  margin-inline: 0;
+  padding-block: 8px;
+  padding-inline: 20px 28px;
+  pointer-events: none;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_header > * {
+  pointer-events: auto;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_titleRow {
+  align-items: center;
+}
+body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_titleCluster {
+  align-items: center;
+}
+/* Match the demo segmented control: p-1 track, gap-0.5, item px-3 py-0.5,
+   14px icon, Body 2/Medium labels. */
+body[data-dsh-workspace-scene=chat] .dshWorkspaceModePicker .dshChatSegment > [role="radiogroup"],
+body[data-dsh-workspace-scene=chat] .dshWorkspaceModePicker .dshModesTabs {
+  box-sizing: border-box;
+  min-height: 30px;
+  padding: 4px;
+  gap: 2px;
+  border-radius: 10px;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkspaceModePicker .dshChatSegmentItem,
+body[data-dsh-workspace-scene=chat] .dshWorkspaceModePicker .dshModesTabs button {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 22px;
+  height: 22px;
+  padding: 2px 12px;
+  gap: 6px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+}
+body[data-dsh-workspace-scene=chat] .dshWorkspaceModePicker .dshChatSegmentItem > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
 /* Keep the conversation's right-sidebar opener on the same row as the mode
    switch instead of in the separate conversation header row below it. */
 body[data-dsh-workspace-scene=chat] .dshModes #dsh-panel-work [data-sidebar-right-expand] {
@@ -73,14 +151,18 @@ html[data-platform=darwin] .dshModes > .dshWorkspaceModePicker { -webkit-app-reg
    paints above the toolbar, which keeps its own buttons reachable. The Work
    conversation header stays in the card below the switch on both platforms. */
 html[data-platform=darwin] body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
-  top: calc(anchor(top) - var(--dsh-workspace-bar));
+  top: calc(anchor(top) - var(--dsh-workspace-bar) + 5px);
   height: var(--dsh-workspace-bar);
    /* Above the shell overlay layer (z-index 20) that hosts the toolbar. */
   z-index: 30;
 }
 /* macOS fullscreen keeps the mode switch 10px below the window edge. */
 html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
-  top: calc(anchor(top) - var(--dsh-workspace-bar) + 10px);
+  top: calc(anchor(top) - var(--dsh-workspace-bar) + 15px);
+}
+html[data-platform=darwin] body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_header {
+  inset-block-start: calc(-1 * var(--dsh-workspace-bar) + 5px);
+  block-size: var(--dsh-workspace-bar);
 }
 html[data-platform=darwin][data-dsh-modal-open] .dshWorkspaceModePicker { display: none; }
 /* The switch sits above the toolbar but outside its drag region, so a real
@@ -662,14 +744,9 @@ body[data-dsh-workspace-scene=chat] .wSkVaW_root .Sixlwa_bubble { border: none; 
 }
 .dshWorkSpeak:hover,.dshWorkSpeak[aria-pressed=true] { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 /* The Work header owns the full conversation width: its title sits on the
-   left and the collapse / expand controls on the right, while the mode switch
-   stays centered above the active card. */
+   left beside the mode switch and the collapse / expand controls stay right. */
 body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_header {
-  box-sizing: border-box;
-  inline-size: 100%;
   max-inline-size: none;
-  margin-inline: 0;
-  padding-inline: 20px 28px;
 }
 /* Match the transcript column's left edge: the current title and the tab row
    both carried an 8px inset that put them beside, not on, the message border. */

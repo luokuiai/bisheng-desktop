@@ -160,6 +160,8 @@ export async function createEnterpriseProductRuntime(context: EnterpriseProductC
       'enterprise-chat:state',
       'enterprise-chat:retry',
       'enterprise-chat:usage',
+      'enterprise-chat:notifications',
+      'enterprise-chat:notification-action',
       'enterprise-chat:profile',
       'enterprise-chat:history',
       'enterprise-chat:open',
@@ -233,6 +235,16 @@ export async function createEnterpriseProductRuntime(context: EnterpriseProductC
       assertTrustedMainWindowEvent(event)
       if (!enterpriseChat) throw new Error('Enterprise usage unavailable.')
       return enterpriseChat.usage()
+    })
+    ipcMain.handle('enterprise-chat:notifications', (event) => {
+      assertTrustedMainWindowEvent(event)
+      if (!enterpriseChat) throw new Error('Enterprise notifications unavailable.')
+      return enterpriseChat.notifications()
+    })
+    ipcMain.handle('enterprise-chat:notification-action', (event, input: unknown) => {
+      assertTrustedMainWindowEvent(event)
+      if (!enterpriseChat) throw new Error('Enterprise notifications unavailable.')
+      return enterpriseChat.notificationAction(input)
     })
     ipcMain.handle('enterprise-chat:profile', (event) => {
       assertTrustedMainWindowEvent(event)

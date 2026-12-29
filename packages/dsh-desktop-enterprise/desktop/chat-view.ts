@@ -510,26 +510,30 @@ export class EnterpriseChatView {
   }
 
   /** Fixed self-service reads reuse the identity-owned cookie session, never renderer URLs. */
-  private selfServiceReader(epoch: number): { assertCurrent: () => void; read: (path: string) => Promise<unknown> } {
+  private selfServiceReader(epoch: number): { assertCurrent: () => void; read: (path: string) => Promise<unknown>; request: (path: string, init?: { method?: string; body?: unknown }) => Promise<unknown> } {
     if (epoch !== this.generation || !this.isolated || !this.origin || !this.enterprise.snapshot().connected) throw new Error('Enterprise identity changed.')
     const isolated = this.isolated, origin = this.origin
     const assertCurrent = () => {
       if (epoch !== this.generation || isolated !== this.isolated || !this.enterprise.snapshot().connected) throw new Error('Enterprise identity changed.')
     }
     let renewal: Promise<void> | undefined
-    const read = async (path: string): Promise<unknown> => {
-      const request = () => {
+    const request = async (path: string, init: { method?: string; body?: unknown } = {}): Promise<unknown> => {
+      const send = () => {
         assertCurrent()
-        return isolated.fetch(resolveEnterpriseUrl(path, this.base ?? origin).href, { redirect: 'error', signal: AbortSignal.timeout(15_000) })
+        const method = init.method ?? 'GET'
+        return isolated.fetch(resolveEnterpriseUrl(path, this.base ?? origin).href, {
+          method, redirect: 'error', signal: AbortSignal.timeout(15_000),
+          ...(init.body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(init.body) })
+        })
       }
-      let response = await request()
+      let response = await send()
       if (response.status === 401) {
         await response.body?.cancel()
         assertCurrent()
         renewal ??= this.connect()
         await renewal
         assertCurrent()
-        response = await request()
+        response = await send()
       }
       if (!response.ok) {
         await response.body?.cancel()
@@ -552,7 +556,61 @@ export class EnterpriseChatView {
       if (!result || typeof result !== 'object' || !('status_code' in result) || result.status_code !== 200 || !('data' in result)) throw new Error('Usage unavailable.')
       return result.data
     }
-    return { assertCurrent, read }
+    return { assertCurrent, read: path => request(path), request }
+  }
+
+  /** Inbox notifications and pending approvals reuse the active enterprise browser session. */
+  async notifications(): Promise<Record<string, unknown>> {
+    const epoch = this.generation
+    if (!this.enterprise.snapshot().connected) throw new Error('Enterprise identity changed.')
+    if (this.state.phase !== 'ready') await this.connect(true)
+    const { assertCurrent, request } = this.selfServiceReader(epoch)
+    const read = async (path: string) => {
+      try { return await request(path) } catch { return undefined }
+    }
+    const [messages, tasks, requests, counts] = await Promise.all([
+      read('/api/v1/message/list?tab=notify&read_state=all&page=1&page_size=50'),
+      read('/api/v1/approval/my-tasks'),
+      read('/api/v1/approval/my-requests'),
+      read('/api/v1/message/unread_count')
+    ])
+    assertCurrent()
+    return { epoch, messages, tasks, requests, counts }
+  }
+
+  async notificationAction(input: unknown): Promise<{ ok: true }> {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid notification action.')
+    const value = input as Record<string, unknown>
+    const action = typeof value.action === 'string' ? value.action : ''
+    const messageId = Number(value.messageId)
+    const taskId = Number(value.taskId)
+    const decision = value.decision === 'reject' ? 'reject' : value.decision === 'approve' ? 'approve' : undefined
+    const epoch = this.generation
+    if (!this.enterprise.snapshot().connected) throw new Error('Enterprise identity changed.')
+    if (this.state.phase !== 'ready') await this.connect(true)
+    const { assertCurrent, request } = this.selfServiceReader(epoch)
+    if (action === 'mark_read') {
+      if (!Number.isSafeInteger(messageId) || messageId <= 0) throw new Error('Invalid message.')
+      await request('/api/v1/message/mark_read', { method: 'POST', body: { message_ids: [messageId] } })
+    } else if (action === 'mark_all_read') {
+      await request('/api/v1/message/mark_all_read', { method: 'POST', body: {} })
+    } else if (action === 'delete') {
+      if (!Number.isSafeInteger(messageId) || messageId <= 0) throw new Error('Invalid message.')
+      await request(`/api/v1/message/${messageId}`, { method: 'DELETE' })
+    } else if (action === 'cleanup_read') {
+      const list = await request('/api/v1/message/list?tab=notify&read_state=read&page=1&page_size=50') as { data?: Array<{ id?: unknown }> }
+      for (const row of Array.isArray(list?.data) ? list.data : []) {
+        const id = Number(row?.id)
+        if (Number.isSafeInteger(id) && id > 0) await request(`/api/v1/message/${id}`, { method: 'DELETE' })
+      }
+    } else if (action === 'decision') {
+      if (!Number.isSafeInteger(taskId) || taskId <= 0 || !decision) throw new Error('Invalid approval decision.')
+      await request(`/api/v1/approval/tasks/${taskId}/decision`, { method: 'POST', body: { action: decision } })
+    } else {
+      throw new Error('Unsupported notification action.')
+    }
+    assertCurrent()
+    return { ok: true }
   }
 
   async usage(): Promise<EnterpriseUsage> {

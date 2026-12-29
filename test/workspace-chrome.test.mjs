@@ -53,7 +53,7 @@ it('places the Windows workspace toggle before the caption menu and keeps the sc
   expect(chromeCss).toMatch(/html\[data-windows-titlebar\] body\[data-dsh-workspace-scene\]:not\(\[data-dsh-workspace-scene=chat\]\) \.hHd-Xa_toggle\s*\{\s*display:\s*none !important;/u)
   expect(chromeCss).toMatch(/body\[data-dsh-workspace-scene=chat\] \[data-dsh-sidebar-root\] > \.hHd-Xa_toggle\s*\{[^}]*display:\s*inline-flex !important;[^}]*position:\s*absolute;[^}]*inset:\s*8px auto auto 12px;/u)
   expect(chromeCss).not.toContain('.dshWorkspaceChatSidebarToggle')
-  expect(chromeCss).toContain('.dshWorkspaceRail .dshWorkspaceNavBrand img { inline-size: 44px; block-size: 44px; }')
+  expect(chromeCss).toContain('.dshWorkspaceRail .dshWorkspaceNavBrand img { inline-size: 40px; block-size: 40px; }')
   const surfacesCss = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
   expect(surfacesCss).toMatch(/\[data-testid="task-manager-page"\] \.t-XoWW_pageHeading\s*\{[^}]*position:\s*sticky;[^}]*inset-block-start:\s*0;/u)
 })
@@ -66,6 +66,41 @@ it('hides the chat sidebar utility footer inside the workspace shell', async () 
 it('centers the sidebar search icon with the collapse and compose icons', async () => {
   const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
   expect(css).toMatch(/body\[data-dsh-workspace-scene=chat\] \[data-dsh-sidebar-root\] \.bhn1Oq_searchButton > svg \{\s*transform:\s*translateY\(1px\);\s*\}/u)
+})
+
+it('keeps the conversation title beside the larger mode switch on one row', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
+  expect(css).toMatch(/\.dshModes > \.dshWorkspaceModePicker\s*\{[\s\S]*?top:\s*calc\(anchor\(top\) \+ 5px\);[\s\S]*?align-items:\s*center;[\s\S]*?justify-content:\s*center;[\s\S]*?padding-inline:\s*0;/u)
+  expect(css).toMatch(/body\[data-dsh-workspace-scene=chat\] #dsh-panel-work \.wSkVaW_header\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?inset:\s*calc\(-1 \* var\(--dsh-mode-header-height\) \+ 5px\) 0 auto;[\s\S]*?block-size:\s*var\(--dsh-mode-header-height\);/u)
+  expect(css).toMatch(/\.dshWorkspaceModePicker \.dshChatSegment > \[role="radiogroup"\],[\s\S]*?min-height:\s*30px;[\s\S]*?padding:\s*4px;[\s\S]*?gap:\s*2px;[\s\S]*?border-radius:\s*10px;/u)
+  expect(css).toMatch(/\.dshWorkspaceModePicker \.dshChatSegmentItem,[\s\S]*?\.dshWorkspaceModePicker \.dshModesTabs button\s*\{[\s\S]*?min-width:\s*0;[\s\S]*?min-height:\s*22px;[\s\S]*?height:\s*22px;[\s\S]*?padding:\s*2px 12px;[\s\S]*?gap:\s*6px;[\s\S]*?font-size:\s*13px;[\s\S]*?line-height:\s*18px;[\s\S]*?font-weight:\s*500;/u)
+  expect(css).toMatch(/\.dshWorkspaceModePicker \.dshChatSegmentItem > svg\s*\{[\s\S]*?width:\s*14px;[\s\S]*?height:\s*14px;/u)
+  expect(css).toMatch(/\.dshWorkspacePickerTitle\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?inset-inline-start:\s*12px;[\s\S]*?padding:\s*4px 8px;/u)
+  expect(css).toMatch(/\.dshModes:has\(> #dsh-panel-work:not\(\[hidden\]\) \.wSkVaW_headerBlank\) \.dshWorkspacePickerTitle\s*\{\s*display:\s*block;/u)
+  expect(css).toMatch(/html\[data-platform=darwin\] body\[data-dsh-workspace-scene=chat\] #dsh-panel-work \.wSkVaW_header\s*\{[\s\S]*?inset-block-start:\s*calc\(-1 \* var\(--dsh-workspace-bar\) \+ 5px\);/u)
+})
+
+it('hides the workspace rail scrollbar so overflowing destinations keep their alignment', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
+  expect(css).toMatch(/\.dshWorkspaceRail nav\s*\{[^}]*padding-inline:\s*4px;[^}]*overflow:\s*hidden auto;\s*scrollbar-width:\s*none !important;/u)
+  expect(css).toMatch(/body\[data-dsh-desktop-ui="dsh"\] \.dshWorkspaceRail > nav\s*\{[^}]*overflow-x:\s*hidden;[^}]*overflow-y:\s*auto;[^}]*scrollbar-width:\s*none !important;[^}]*-ms-overflow-style:\s*none;/u)
+  expect(css).toMatch(/body\[data-dsh-desktop-ui="dsh"\] \.dshWorkspaceRail > nav::-webkit-scrollbar\s*\{\s*width:\s*0 !important;\s*height:\s*0 !important;\s*display:\s*none;\s*\}/u)
+})
+
+it('keeps the Bot conversation beside its docked portal sidebar', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
+  expect(css).toMatch(/html body\[data-dsh-desktop-ui=dsh\]\[data-dsh-workspace-scene\]\[data-dsh-workspace-native=agents\] \.dshModes \{\s*margin-inline-start:\s*var\(--dsh-plugin-rail-inset, 0px\);\s*width:\s*calc\(100% - var\(--dsh-plugin-rail-inset, 0px\)\);\s*\}/u)
+})
+
+it('separates the image studio navigation from the workspace card edge', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
+  expect(css).toMatch(/body\[data-dsh-workspace-native=image\] \.dig-body > \.dig-project-nav:not\(\[data-dig-nav-collapsed=true\]\) \{\s*border-inline-start:\s*1px solid color-mix\(in srgb, var\(--dsw-alias-border-l2\) 70%, transparent\);\s*\}/u)
+})
+
+it('keeps the Bot inspector inside the workspace card and drops its titlebar button', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
+  expect(css).toMatch(/html body\[data-dsh-workspace-scene\]\[data-dsh-workspace-native=agents\] > \.bt-panel \{\s*top:\s*calc\(var\(--dsh-workspace-bar, 48px\) \+ 8px\) !important;\s*bottom:\s*3px;\s*\}/u)
+  expect(css).toMatch(/body\[data-dsh-workspace-native=agents\] \[data-workspace-right-sidebar-slot\] \.bt-editor-toggle \{\s*display:\s*none !important;\s*\}/u)
 })
 
 it('centers the image and code submenu titles with the fullscreen breadcrumb', async () => {
@@ -83,7 +118,7 @@ it('centers the collapsed board rail, pulls its title left, and equalizes projec
   expect(css).toMatch(/\.sk-project-card\s*\{[^}]*height:\s*100%;/u)
 })
 
-it('keeps a 10px gap above macOS fullscreen page headers and the mode switch', async () => {
+it('keeps the macOS fullscreen mode row 5px below its existing inset', async () => {
   const chromeCss = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
   expect(chromeCss).toContain(`html[data-platform=darwin][data-fullscreen=true] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshModes:has(> :is(.dshRemoteContent, #dsh-panel-work:not([hidden]))) {
   margin-block-start: calc(8px - var(--dsh-workspace-bar));
@@ -91,7 +126,7 @@ it('keeps a 10px gap above macOS fullscreen page headers and the mode switch', a
 }`)
   const conversationCss = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
   expect(conversationCss).toContain(`html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
-  top: calc(anchor(top) - var(--dsh-workspace-bar) + 10px);
+  top: calc(anchor(top) - var(--dsh-workspace-bar) + 15px);
 }`)
 })
 
@@ -476,7 +511,7 @@ it('keeps the same navigation column and selected width on chat, panels and temp
     const openAccount = vi.fn()
     accountButton.addEventListener('click', openAccount)
     const compactTrack = track()
-    expect(compactTrack.replace(/\s/gu, '')).toBe('calc(88px*var(--dsh-caption-scale,1))')
+    expect(compactTrack.replace(/\s/gu, '')).toBe('calc(60px*var(--dsh-caption-scale,1))')
     expect(container.querySelector('.dshWorkspaceDirectory')).toBeNull()
     expect(container.querySelector('[data-workspace-sidebar-toggle]')).toBeNull()
 
@@ -688,7 +723,7 @@ it('normalizes hosted outline icons only inside workspace routes', async () => {
   const sprite = document.body.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'))
   try {
     style.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
-    expect(style.textContent).toMatch(/\.dshWorkspaceRail \.dshWorkspaceRoute > :not\(svg\) svg\s*\{\s*inline-size:\s*21px;\s*block-size:\s*21px;/u)
+    expect(style.textContent).toMatch(/\.dshWorkspaceRail \.dshWorkspaceRoute > :not\(svg\) svg\s*\{\s*inline-size:\s*19px;\s*block-size:\s*19px;/u)
     expect(style.textContent).toMatch(/:is\(\.dshWorkspaceRail,\.dshWorkspaceDirectory\) \.dshWorkspaceRoute svg\[data-icon\]\s*\{\s*stroke-width:\s*1\.35;/u)
     sprite.innerHTML = `<symbol id="thin-icon" viewBox="0 0 16 16" fill="none" stroke-width="1">
       <path vector-effect="non-scaling-stroke" d="M0 0h10v10z" stroke="currentColor"></path>

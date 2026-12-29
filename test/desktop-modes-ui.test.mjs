@@ -232,9 +232,13 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
 
     },
     uiWorkspace,
-    sessions: { binding: id => id === 'draft' ? { session: liveSession } : undefined, list: { getSnapshot: () => sessionList, subscribe: fn => { sessionListeners.add(fn); return () => sessionListeners.delete(fn) } } },
+    sessions: {
+      ...(navigationOptions.createSession ? { create: (...args) => navigationOptions.createSession(...args) } : {}),
+      binding: id => id === 'draft' ? { session: liveSession } : undefined,
+      list: { getSnapshot: () => sessionList, subscribe: fn => { sessionListeners.add(fn); return () => sessionListeners.delete(fn) } }
+    },
     layout: { selectPanel: setPanel, panelInfo: { getSnapshot: () => panelState, subscribe: fn => { panelListeners.add(fn); return () => panelListeners.delete(fn) } } },
-    locale: { register: (ns, copy) => dictionaries.set(ns, copy), bind: ns => key => navigationOptions.localized || key.startsWith('hostedApp') || key.startsWith('hostedFile') || key.startsWith('navigation') || key === 'reorderNavigation' || key === 'multiAgentCollaboration' ? dictionaries.get(ns)?.[activeLocale]?.[key] : key, getSnapshot: () => ({ active: activeLocale }), subscribe: fn => { localeListeners.add(fn); return () => localeListeners.delete(fn) }, resolveText: text => typeof text === 'string' ? text : text[activeLocale] ?? text.en },
+    locale: { register: (ns, copy) => dictionaries.set(ns, copy), bind: ns => key => navigationOptions.localized || key.startsWith('hostedApp') || key.startsWith('hostedFile') || key.startsWith('navigation') || key === 'reorderNavigation' || key === 'multiAgentCollaboration' || key === 'blankSessionTitle' ? dictionaries.get(ns)?.[activeLocale]?.[key] : key, getSnapshot: () => ({ active: activeLocale }), subscribe: fn => { localeListeners.add(fn); return () => localeListeners.delete(fn) }, resolveText: text => typeof text === 'string' ? text : text[activeLocale] ?? text.en },
     effect(fn) { const dispose = fn(); if (typeof dispose === 'function') disposers.push(dispose) },
     slots: {
       inject(name, fn) { if ([footerSlot, 'shell.overlay', 'desktop.mode.content', 'sidebar.session.action', 'sidebar.workspaces.collection', 'sidebar.primaryNavigation', 'conversation.session.header.toolbar', 'conversation.input.model', 'conversation.input.activity', 'conversation.hero.brand.title'].includes(name)) return fn() },
@@ -299,6 +303,12 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
   const workBody = React.createElement(React.Fragment, null,
     navigationOptions.sessionToolbar && React.createElement(sessionToolbar.component, { row: React.createElement('button', { 'data-test-session-action': '', onClick: navigationOptions.sessionToolbar }, 'Session action') }),
     React.createElement('textarea', { 'aria-label': 'work draft', defaultValue: 'retained draft' }))
+  const sessionActionFallback = () => {
+    const button = React.createElement('button', { 'data-navigation-id': 'new', 'aria-label': 'Start a new session', 'aria-keyshortcuts': 'Meta+N', onClick: () => uiWorkspace.startSession() }, 'New session')
+    return navigationOptions.tooltipSessionAction
+      ? React.createElement('span', { 'data-session-tooltip': '' }, button)
+      : button
+  }
   const work = navigationOptions.renderWork?.(workBody, sessionToolbar.component) ?? workBody
   const workspaces = () => React.createElement(history.component, {
     ...history.props, mode: 'projects', query: '', archivedOnly: false,
@@ -324,7 +334,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
     return React.createElement(React.Fragment, null,
       React.createElement(sidebar.component, {
         ...props, wide: navigationOptions.wide ?? true, shortcutKeys: ['⌘', 'N'],
-        fallback: React.createElement('button', { 'data-navigation-id': 'new', 'aria-label': 'Start a new session', 'aria-keyshortcuts': 'Meta+N', onClick: () => uiWorkspace.startSession() }, 'New session')
+        fallback: sessionActionFallback()
       }),
       React.createElement(primary.component, {
         ...primary.props, wide: navigationOptions.wide ?? true, expandSidebar: navigationOptions.expandSidebar,
@@ -344,7 +354,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
         : React.createElement(React.Fragment, null,
             React.createElement(sidebar.component, {
               ...sidebar.props, wide: navigationOptions.wide ?? true, shortcutKeys: ['⌘', 'N'],
-              fallback: React.createElement('button', { 'data-navigation-id': 'new', 'aria-label': 'Start a new session', 'aria-keyshortcuts': 'Meta+N', onClick: () => uiWorkspace.startSession() }, 'New session')
+              fallback: sessionActionFallback()
             }),
             React.createElement(primary.component, { ...primary.props, wide: navigationOptions.wide ?? true, expandSidebar: navigationOptions.expandSidebar, renderAction: ({ id, label, onClick, expanded, active }) => React.createElement('button', { 'data-navigation-id': id, 'aria-expanded': expanded, 'aria-current': active ? 'page' : undefined, 'aria-label': label, onClick }, label), panels: [{ id: 'plugins', label: 'Plugins' }, ...(navigationOptions.panels || [])], startSession: (...args) => { expect(args).toHaveLength(0); uiWorkspace.startSession() }, selectPanel: setPanel, renderPanelIcon: () => null }),
             workspaces(), React.createElement(SidebarFooter),
@@ -425,6 +435,25 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
   }
 }
 const mountWorkspaceRoutes = (connected = false) => mount(connected, {}, false, undefined, false, { workspaceRoutes: true })
+
+it('opens the command palette from the upstream sidebar search icon without expanding the inline field', async () => {
+  await mountWorkspaceRoutes(false)
+  const header = document.createElement('div')
+  header.setAttribute('data-sidebar-workspace-header', '')
+  header.innerHTML = '<div class="fixture_searchSlot"><button type="button" class="fixture_searchButton" aria-expanded="false"></button></div>'
+  document.body.append(header)
+  disposers.push(() => header.remove())
+  const button = header.querySelector('button')
+  let expanded = false
+  button.addEventListener('click', () => { expanded = true })
+  const opened = vi.fn()
+  window.addEventListener('dtt:open-command-palette', opened)
+  disposers.push(() => window.removeEventListener('dtt:open-command-palette', opened))
+  await act(async () => { button.click() })
+  expect(opened).toHaveBeenCalledOnce()
+  expect(expanded).toBe(false)
+  expect(button.getAttribute('aria-expanded')).toBe('false')
+})
 
 it('closes transient overlays before the workspace destination changes', async () => {
   const close = vi.fn()
@@ -861,6 +890,7 @@ it('places the AI Chat switch in the conversation area and keeps login gating an
   expect(view.selected()).toBe('work')
   expect(container.querySelector('.dshWorkspaceToolbar .dshWorkspaceModePicker')).toBeNull()
   expect(container.querySelectorAll('.dshModes .dshWorkspaceModePicker button')).toHaveLength(2)
+  expect(container.querySelector('.dshWorkspaceModePicker [data-dsh-picker-title]').textContent).toBe('New session')
   expect(container.querySelector('.dshModesHeader')).toBeNull()
   const newSession = container.querySelector('.dshChatSidebarNew button')
   expect(newSession.textContent).toBe('New session')
@@ -1059,28 +1089,46 @@ it('passes the native new session action and shortcut to the sidebar compose row
   expect(startSession).toHaveBeenCalledTimes(1)
 })
 
-it('keeps the current blank Work session and its draft across repeated New Session actions', async () => {
+it('starts a new Work session when the sidebar wraps its native action in a tooltip element', async () => {
   const startSession = vi.fn()
-  const onNewDecision = vi.fn()
-  const view = await mount(false, {}, false, undefined, false, { workspaceRoutes: true, renderWorkspace: true, startSession, onNewDecision })
+  const view = await mount(false, {}, false, undefined, false, {
+    workspaceRoutes: true, renderWorkspace: true, startSession, tooltipSessionAction: true,
+    chatControls: { ChatSegment: () => null }
+  })
+  await act(async () => view.controller.navigate('/chat'))
+  await view.workSession(false)
+  const button = container.querySelector('.dshChatSidebarNew button')
+  expect(button?.textContent).toBe('New session')
+  await act(async () => button.click())
+  expect(startSession).toHaveBeenCalledTimes(1)
+})
+
+it('creates a fresh Work session for every New Session action even when a blank session is open', async () => {
+  const createSession = vi.fn(async () => `fresh-${createSession.mock.calls.length}`)
+  const openSession = vi.fn()
+  const startSession = vi.fn()
+  const view = await mount(false, {}, false, undefined, false, {
+    workspaceRoutes: true, renderWorkspace: true, startSession, createSession, openSession
+  })
   const draft = view.draft()
   draft.value = 'Unsent draft'
   const clickNew = () => container.querySelector('.dshChatSidebarNew button').click()
   await act(async () => { clickNew(); clickNew() })
   await view.startSession()
+  await act(async () => { await Promise.resolve(); await Promise.resolve() })
   expect(startSession).not.toHaveBeenCalled()
-  expect(onNewDecision.mock.calls).toEqual([[true], [true], [true]])
-  expect(view.draft()).toBe(draft)
-  expect(view.draft().value).toBe('Unsent draft')
+  expect(createSession).toHaveBeenCalledTimes(3)
+  expect(createSession.mock.calls).toEqual([[{ workspaceId: 'work' }], [{ workspaceId: 'work' }], [{ workspaceId: 'work' }]])
+  expect(openSession.mock.calls).toEqual([
+    ['fresh-1', 'explicit-session'],
+    ['fresh-2', 'explicit-session'],
+    ['fresh-3', 'explicit-session']
+  ])
 
-  await view.workSession(false)
-  onNewDecision.mockClear()
-  await act(async () => { clickNew(); clickNew() })
-  expect(onNewDecision.mock.calls).toEqual([[false], [true]])
-  expect(startSession).toHaveBeenCalledOnce()
   await view.startSession('another-workspace')
-  expect(onNewDecision).toHaveBeenLastCalledWith(false)
-  expect(startSession).toHaveBeenLastCalledWith('another-workspace')
+  await act(async () => { await Promise.resolve(); await Promise.resolve() })
+  expect(createSession).toHaveBeenLastCalledWith({ workspaceId: 'another-workspace' })
+  expect(openSession).toHaveBeenLastCalledWith('fresh-4', 'explicit-session')
 })
 
 it.each([

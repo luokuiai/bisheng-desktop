@@ -103,7 +103,7 @@ async function runElectron(executable, fixture, environment, quitTimeout = 15_00
   }
 }
 
-it.skipIf(!supported)('opens account settings and keeps one phone action in the real Electron account menu', async () => {
+it.skipIf(!supported)('shows the redesigned workspace rail and opens enterprise sign-in from the account menu', async () => {
   const executable = createRequire(import.meta.url)('electron')
   if (typeof executable !== 'string') throw new Error('Run this suite in ordinary Node with the native Electron dependency installed')
   const fixture = await realpath(await mkdtemp(join(tmpdir(), 'dsh-enterprise-ui-')))
@@ -163,7 +163,7 @@ it.skipIf(!supported)('opens account settings and keeps one phone action in the 
     expect(proof).toEqual({
       signedOut: true, bridge: true, securePreferences: true, hostEndpoint: 200, accountConnected: false,
       accountPhase: 'idle', desktopVersion: version, harnessVersion: expect.any(String), loginForm: true, workModeMounted: true,
-      escapeClosed: true, accountRepairEntries: 0, accountPhoneEntries: 1, launcherRepairEntries: 1, launcherPhoneEntries: 0,
+      escapeClosed: true, accountRepairEntries: 0, accountPhoneEntries: 0, launcherRepairEntries: 1, launcherPhoneEntries: 0,
       wideLauncherAligned: true,
       repairDraftOpened: true
     })
@@ -286,7 +286,8 @@ async function measureMessageDialog({ css, rootClass, dialogClass }) {
     const frame = document.createElement('iframe')
     Object.assign(frame.style, { width: width + 'px', height: height + 'px' })
     const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }))
-    frame.srcdoc = `<!doctype html><style>:root{color-scheme:${theme}}${css}</style>
+    frame.srcdoc = `<!doctype html><style>:root{color-scheme:${theme}}${css}
+      *,*::before,*::after{animation:none!important;transition:none!important}</style>
       <div class="${rootClass}" role="presentation">
         <div role="dialog" class="${dialogClass} dshApprovalsDialog">
           <div class="dshApprovalsPanel">
@@ -302,11 +303,11 @@ async function measureMessageDialog({ css, rootClass, dialogClass }) {
     await loaded
     const bounds = selector => frame.contentDocument.querySelector(selector).getBoundingClientRect()
     measurements.push({
-      dialog: bounds('.dshApprovalsDialog').width,
-      sidebar: bounds('.dshApprovalsNav').width,
-      content: bounds('.dshSettingsRemote').width,
-      height: bounds('.dshApprovalsDialog').height,
-      standardModal: bounds('#standard').width
+      dialog: Math.round(bounds('.dshApprovalsDialog').width),
+      sidebar: Math.round(bounds('.dshApprovalsNav').width),
+      content: Math.round(bounds('.dshSettingsRemote').width),
+      height: Math.round(bounds('.dshApprovalsDialog').height),
+      standardModal: Math.round(bounds('#standard').width)
     })
     frame.remove()
   }
@@ -450,27 +451,32 @@ function electronFixture() {
           const wideUtilities = utilitySelector + '[data-wide="true"]'
           const repairSelector = wideUtilities + ' button[data-dsh-repair-entry]'
           const phoneSelector = wideUtilities + ' button[data-dsh-mobile-entry]'
+          const railSettingsSelector = '[data-dsh-rail-settings]'
+          const railNotificationsSelector = '[data-dsh-rail-notifications]'
           // The launcher moves into a portal after the workspace has mounted.
           // Re-query the attached buttons instead of measuring the old React tree.
           const visible = selector => Array.from(document.querySelectorAll(selector)).find(b => b.offsetWidth > 0)
           const accountSelector = '[data-dsh-account-launcher] button[aria-haspopup="menu"]'
           const deadline = performance.now() + 10_000
-          let trigger, repairButton, phoneButton
+          let trigger, repairButton, phoneButton, railSettingsButton, railNotificationsButton
           while (performance.now() < deadline) {
             trigger = visible(accountSelector)
-            repairButton = visible(repairSelector)
+            repairButton = document.querySelector(repairSelector)
             phoneButton = document.querySelector(phoneSelector)
-            if (trigger && !trigger.disabled && repairButton && phoneButton) break
+            railSettingsButton = visible(railSettingsSelector)
+            railNotificationsButton = visible(railNotificationsSelector)
+            if (trigger && !trigger.disabled && repairButton && phoneButton && railSettingsButton && railNotificationsButton) break
             await new Promise(resolve => requestAnimationFrame(resolve))
           }
-          if (!trigger || trigger.disabled || !repairButton || !phoneButton) throw new Error('Launcher controls are unavailable')
+          if (!trigger || trigger.disabled || !repairButton || !phoneButton || !railSettingsButton || !railNotificationsButton) throw new Error('Launcher controls are unavailable')
           const triggerRect = trigger.getBoundingClientRect()
-          const repairRect = repairButton.getBoundingClientRect()
+          const settingsRect = railSettingsButton.getBoundingClientRect()
+          const notificationsRect = railNotificationsButton.getBoundingClientRect()
           const phoneRect = phoneButton.getBoundingClientRect()
-          const wideLauncherAligned = triggerRect.width > 0 && repairRect.width > 0 && phoneRect.width === 0 &&
-            (triggerRect.right <= repairRect.left + 1 || repairRect.right <= triggerRect.left + 1 ||
-              triggerRect.bottom <= repairRect.top + 1 || repairRect.bottom <= triggerRect.top + 1)
-          if (!wideLauncherAligned) throw new Error('Launcher alignment: ' + JSON.stringify({ triggerRect, repairRect, phoneRect }))
+          const center = rect => rect.left + rect.width / 2
+          const wideLauncherAligned = triggerRect.width > 0 && settingsRect.width > 0 && notificationsRect.width > 0 && phoneRect.width === 0 &&
+            Math.abs(center(triggerRect) - center(settingsRect)) <= 2 && Math.abs(center(settingsRect) - center(notificationsRect)) <= 2
+          if (!wideLauncherAligned) throw new Error('Launcher alignment: ' + JSON.stringify({ triggerRect, settingsRect, notificationsRect, phoneRect }))
           trigger.click()
           const menu = await waitFor('.dshAccountMenu[role="menu"]')
           const buttons = Array.from(menu.querySelectorAll('button'))
@@ -483,6 +489,9 @@ function electronFixture() {
           }
           const signIn = buttons.find(button => /登录企业账号|^Sign in$/.test(button.innerText.trim()))
           if (!signIn) throw new Error('Enterprise Sign in menu item missing')
+          if (!menu.innerText.includes('品牌主题与强调色') && !menu.innerText.includes('Brand theme and accent')) {
+            throw new Error('Redesigned account menu actions missing')
+          }
           signIn.click()
           await waitFor('[data-shortcut-modal="settings"]')
           await waitFor('.dshEnterprise input[placeholder="https://platform.example.com"]')

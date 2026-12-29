@@ -61,6 +61,8 @@ if (isEnterpriseAppUrl(location.href) && !process.argv.includes('--dsh-desktop-s
     state: (): Promise<EnterpriseChatViewState> => ipcRenderer.invoke('enterprise-chat:state'),
     retry: (): Promise<void> => ipcRenderer.invoke('enterprise-chat:retry'),
     usage: (): Promise<import('./shared/enterprise-usage').EnterpriseUsage> => ipcRenderer.invoke('enterprise-chat:usage'),
+    notifications: (): Promise<unknown> => ipcRenderer.invoke('enterprise-chat:notifications'),
+    notificationAction: (input: unknown): Promise<unknown> => ipcRenderer.invoke('enterprise-chat:notification-action', input),
     profile: (): Promise<import('../../dtt-desktop-enterprise/desktop/shared/enterprise-profile').EnterpriseProfile | null> => ipcRenderer.invoke('enterprise-chat:profile'),
     history: (page: number) => ipcRenderer.invoke('enterprise-chat:history', page),
     openPage: (id: string): Promise<void> => ipcRenderer.invoke('enterprise-chat:open-page', id),

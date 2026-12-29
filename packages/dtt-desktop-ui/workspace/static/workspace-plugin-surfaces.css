@@ -41,6 +41,13 @@ body[data-dsh-workspace-native=image] .dig-body > .dig-project-nav {
   padding: 0;
   background: var(--dsh-workspace-sidebar-surface);
 }
+body[data-dsh-workspace-native=image] .dig-body > .dig-project-nav:not([data-dig-nav-collapsed=true]) {
+  border-inline-start: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 70%, transparent);
+}
+body[data-dsh-workspace-native=image][data-dsh-workspace-density=compact]
+  .dig-body > .dig-project-nav {
+  border-inline-start: 0;
+}
 body[data-dsh-workspace-native=image] .dig-project-nav > .dig-project-surface {
   flex: 1;
   border: 0;
@@ -237,6 +244,17 @@ body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] .dshModes {
 body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-panel {
   background: var(--dsh-workspace-main-surface);
   max-inline-size: calc(100% - var(--dsh-workspace-nav-width));
+}
+/* Keep the Bot inspector within the workspace card instead of running from the
+   caption down to the window edge. */
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-panel {
+  top: calc(var(--dsh-workspace-bar, 48px) + 8px) !important;
+  bottom: 3px;
+}
+/* Bot's header pill already toggles the quick editor; omit the duplicate button
+   in the titlebar. */
+body[data-dsh-workspace-native=agents] [data-workspace-right-sidebar-slot] .bt-editor-toggle {
+  display: none !important;
 }
 
 /* The board module paints the workspace avatar twice (sidebar identity row and
