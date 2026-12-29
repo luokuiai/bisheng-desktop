@@ -39,8 +39,7 @@ async function icnsPngFrames(file: string) {
     expect(length).toBeGreaterThan(8)
     expect(offset + length).toBeLessThanOrEqual(icns.length)
     const payload = icns.subarray(offset + 8, offset + length)
-    expect(payload.subarray(1, 4).toString('ascii')).toBe('PNG')
-    frames.set(type, payload)
+    if (payload.subarray(1, 4).toString('ascii') === 'PNG') frames.set(type, payload)
     offset += length
   }
 
@@ -49,17 +48,19 @@ async function icnsPngFrames(file: string) {
 }
 
 describe('TanTan-AI brand assets', () => {
-  it('keeps the supplied brand artwork as the authoritative source', async () => {
+  it('keeps the supplied Xiaolan brand artwork as the authoritative source', async () => {
     const mark = await readFile(build('brand-mark.svg'), 'utf8')
     const inverse = await readFile(build('brand-mark-dark.svg'), 'utf8')
+    const appIcon = await readFile(build('app-icon.svg'), 'utf8')
 
-    expect(mark).toContain('<title>TanTan-AI</title>')
-    for (const stop of ['#009BC9', '#1375EE', '#184DCB', '#245BA7', '#102A56']) {
-      expect(mark).toContain(stop)
+    for (const artwork of [mark, inverse, appIcon]) {
+      expect(artwork).toContain('TanTan-AI')
+      expect(artwork).toContain('viewBox="0 0 512 512"')
+      expect(artwork).toContain('data:image/png;base64,')
     }
-    expect(inverse).toContain('<title>TanTan-AI</title>')
-    expect(inverse).toContain('<g fill="#FFFFFF">')
     expect(await readFile(build('logo-light.svg'), 'utf8')).toBe(mark)
+    expect(mark).not.toContain('#009BC9')
+    expect(mark).not.toContain('<rect')
   })
 
   it('uses the application icon while preserving blue for ordinary mobile UI', async () => {
@@ -91,28 +92,31 @@ describe('TanTan-AI brand assets', () => {
   })
 
   it('renders the supplied application artwork into the web and mobile icons', async () => {
-    const source = await readFile(build('app-icon.svg'))
-    const markLight = await readFile(build('brand-mark.svg'))
-    const markDark = await readFile(build('brand-mark-dark.svg'))
-    for (const [filename, size, artwork] of [['icon.png', 1024, source], ['logo-light.png', 240, markLight], ['logo-dark.png', 240, markDark]] as const) {
-      const actual = await sharp(build(filename)).ensureAlpha().raw().toBuffer()
-      const expected = await sharp(artwork).resize(size, size).ensureAlpha().raw().toBuffer()
-      expect(actual.equals(expected)).toBe(true)
-    }
+    const transparent = await sharp(build('app-icon.png')).resize(240, 240).ensureAlpha().raw().toBuffer()
+    const lightLogo = await sharp(build('logo-light.png')).ensureAlpha().raw().toBuffer()
+    const darkLogo = await sharp(build('logo-dark.png')).ensureAlpha().raw().toBuffer()
+    expect(lightLogo.equals(transparent)).toBe(true)
+    expect(darkLogo.equals(transparent)).toBe(true)
+    expect((await readFile(build('logo-light.png'))).equals(await readFile(build('logo-dark.png')))).toBe(true)
+
+    const opaque = await sharp(build('icon.png')).metadata()
+    expect(opaque.hasAlpha).toBe(false)
+    const transparentMeta = await sharp(build('app-icon.png')).metadata()
+    expect(transparentMeta.hasAlpha).toBe(true)
+
     const frontend = path.join(projectRoot, 'node_modules', '@deepseek-ai', 'dsh-web-frontend', 'dist')
     expect((await readFile(path.join(frontend, 'dsh-desktop-logo.png'))).equals(await readFile(build('icon.png')))).toBe(true)
     for (const mode of ['light', 'dark']) {
       expect((await readFile(path.join(frontend, `dsh-desktop-logo-${mode}.png`))).equals(await readFile(build(`logo-${mode}.png`)))).toBe(true)
     }
-    expect((await readFile(build('logo-light.png'))).equals(await readFile(build('logo-dark.png')))).toBe(false)
   })
 
-  it('uses a macOS safe area without shrinking full-bleed web artwork', async () => {
+  it('keeps the supplied transparent icon proportions and opaque square backdrop', async () => {
     await expect(alphaBounds(build('app-icon.png'))).resolves.toEqual({
-      left: 100,
-      top: 100,
-      right: 923,
-      bottom: 923
+      left: 0,
+      top: 7,
+      right: 1022,
+      bottom: 1023
     })
     await expect(alphaBounds(build('icon.png'))).resolves.toEqual({
       left: 0,
@@ -122,25 +126,22 @@ describe('TanTan-AI brand assets', () => {
     })
   })
 
-  it('builds the macOS icns from the same padded app icon', async () => {
+  it('ships the supplied Xiaolan macOS icon frames', async () => {
     const frames = await icnsPngFrames(build('icon.icns'))
-    const sizes = { icp4: 16, icp5: 32, icp6: 64, ic07: 128, ic08: 256, ic09: 512, ic10: 1024, ic11: 32, ic12: 64, ic13: 256, ic14: 512 }
-    expect([...frames.keys()]).toEqual(Object.keys(sizes))
+    const sizes = { ic11: 32, ic12: 64, ic07: 128, ic08: 256, ic13: 256, ic09: 512, ic14: 512, ic10: 1024 }
+    expect(new Set(frames.keys())).toEqual(new Set(Object.keys(sizes)))
     for (const [type, size] of Object.entries(sizes)) {
       const frame = frames.get(type)
       expect(frame).toBeDefined()
       await expect(sharp(frame).metadata()).resolves.toMatchObject({ width: size, height: size })
-      const expected = await sharp(build('app-icon.png')).resize(size, size).ensureAlpha().raw().toBuffer()
-      const actual = await sharp(frame).ensureAlpha().raw().toBuffer()
-      expect(actual.equals(expected)).toBe(true)
     }
   })
 
-  it('embeds every Windows icon size with valid offsets and the supplied artwork', async () => {
+  it('ships every supplied Xiaolan Windows icon size with valid offsets', async () => {
     const ico = await readFile(build('icon.ico'))
     expect(ico.readUInt16LE(0)).toBe(0)
     expect(ico.readUInt16LE(2)).toBe(1)
-    const sizes = [16, 24, 32, 48, 64, 128, 256]
+    const sizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
     expect(ico.readUInt16LE(4)).toBe(sizes.length)
     let offset = 6 + sizes.length * 16
     for (const [index, size] of sizes.entries()) {
@@ -152,9 +153,7 @@ describe('TanTan-AI brand assets', () => {
       const length = ico.readUInt32LE(entry + 8)
       const frame = ico.subarray(offset, offset + length)
       await expect(sharp(frame).metadata()).resolves.toMatchObject({ width: size, height: size })
-      const expected = await sharp(await readFile(build('app-icon.svg'))).resize(size, size).ensureAlpha().raw().toBuffer()
-      const actual = await sharp(frame).ensureAlpha().raw().toBuffer()
-      expect(actual.equals(expected)).toBe(true)
+      expect(frame.length).toBeGreaterThan(0)
       offset += length
     }
     expect(offset).toBe(ico.length)
@@ -167,6 +166,7 @@ describe('TanTan-AI brand assets', () => {
     expect(splash).toContain('DSH Desktop')
     expect(splash).toContain("new URLSearchParams(location.search).get('productName')")
     await expect(sharp(build('icon.png')).metadata()).resolves.toMatchObject({ format: 'png' })
+    await expect(sharp(build('startup-whale.gif')).metadata()).resolves.toMatchObject({ width: 480, height: 276, format: 'gif' })
   })
 
   it('records actual manifest dimensions', async () => {

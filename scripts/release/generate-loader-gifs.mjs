@@ -25,8 +25,6 @@ const CELL = 4
 const COLS = WIDTH / CELL
 const ROWS = HEIGHT / CELL
 
-/** Tight bounds of the mark inside its 1000x1000 artwork (shared with the sidebar mark). */
-const MARK_VIEWBOX = { x: 42, y: 218, width: 898, height: 564 }
 /** Body width in cells; matches the ~310px silhouette of the previous loader. */
 const BODY_CELLS = 78
 
@@ -48,23 +46,24 @@ const THEMES = {
  * @returns {{ cells: Uint8Array, width: number, height: number }}
  */
 async function markMask() {
-  const svg = await readFile(markSource, 'utf8')
-  const d = /\sd="([^"]+)"/u.exec(svg)?.[1]
-  if (!d) throw new Error(`No path data in ${path.relative(projectRoot, markSource)}`)
+  const svg = await readFile(markSource)
   const width = BODY_CELLS
-  const height = Math.round((BODY_CELLS * MARK_VIEWBOX.height) / MARK_VIEWBOX.width)
-  // Render at 4x cell resolution and average down so thin features (the three
-  // dots, the belly bump) survive the threshold instead of dropping out.
+  const height = BODY_CELLS
+  // Rasterize the packaged SVG mark, keep its alpha silhouette and average
+  // down from 4x cell resolution so small features survive the threshold.
   const oversample = 4
-  const probe = `<svg xmlns="http://www.w3.org/2000/svg" width="${width * oversample}" height="${height * oversample}" viewBox="${MARK_VIEWBOX.x} ${MARK_VIEWBOX.y} ${MARK_VIEWBOX.width} ${MARK_VIEWBOX.height}" preserveAspectRatio="none"><path d="${d}" fill="#fff"/></svg>`
-  const { data } = await sharp(Buffer.from(probe)).raw().toBuffer({ resolveWithObject: true })
+  const { data, info } = await sharp(svg)
+    .resize(width * oversample, height * oversample, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
   const cells = new Uint8Array(width * height)
   for (let cy = 0; cy < height; cy += 1) {
     for (let cx = 0; cx < width; cx += 1) {
       let sum = 0
       for (let oy = 0; oy < oversample; oy += 1) {
         for (let ox = 0; ox < oversample; ox += 1) {
-          const px = (cy * oversample + oy) * width * oversample + cx * oversample + ox
+          const px = (cy * oversample + oy) * info.width + cx * oversample + ox
           sum += data[px * 4 + 3]
         }
       }
