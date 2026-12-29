@@ -13,8 +13,8 @@ export const REPLY_ARRIVAL_MS = 800;
 /** Lift the cluster out of the disappearing empty state; land behind the badge. */
 export function FirstMessageHandoff({ handoff, badgeRef, replyRef, onArrive, onFinish }: {
   handoff: FirstMessageHandoffState;
-  badgeRef: RefObject<HTMLButtonElement>;
-  replyRef: RefObject<HTMLSpanElement>;
+  badgeRef: RefObject<HTMLButtonElement | null>;
+  replyRef: RefObject<HTMLSpanElement | null>;
   onArrive: (id: string) => void;
   onFinish: () => void;
 }) {

@@ -255,7 +255,7 @@ function createTokenEngine({
   initial: TokenInputValue;
   props: MutableRefObject<EngineProps>;
   viewRef: MutableRefObject<TokenView | null>;
-  elementRef: RefObject<HTMLDivElement>;
+  elementRef: RefObject<HTMLDivElement | null>;
   setEmpty: (empty: boolean) => void;
   setMenu: (menu: Menu | null) => void;
   setStatus: (update: (previous: string) => string) => void;
@@ -693,7 +693,7 @@ function TokenEditor({
   autoFocus,
   className,
 }: {
-  elementRef: RefObject<HTMLDivElement>;
+  elementRef: RefObject<HTMLDivElement | null>;
   viewRef: MutableRefObject<TokenView | null>;
   engine: Engine;
   hostClassName: (token: Token) => string;
@@ -912,8 +912,8 @@ function SuggestionMenu({
   onDismiss,
   className,
 }: {
-  anchorRef: RefObject<HTMLSpanElement>;
-  elementRef: RefObject<HTMLDivElement>;
+  anchorRef: RefObject<HTMLSpanElement | null>;
+  elementRef: RefObject<HTMLDivElement | null>;
   viewRef: MutableRefObject<TokenView | null>;
   menu: Menu | null;
   trigger: TokenTrigger | undefined;
@@ -926,7 +926,7 @@ function SuggestionMenu({
   const direction = useDirection();
   const popoverRef = useRef<HTMLElement | null>(null);
   const fade = useScrollFade();
-  const outsideRefs = useMemo(() => [elementRef, popoverRef] as RefObject<HTMLElement>[], [elementRef]);
+  const outsideRefs = useMemo(() => [elementRef, popoverRef] as RefObject<HTMLElement | null>[], [elementRef]);
   useDismissOnOutsidePress(isOpen, onDismiss, outsideRefs);
 
   // The menu hangs under the trigger character, so it stays put while the

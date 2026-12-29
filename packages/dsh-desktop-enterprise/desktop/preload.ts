@@ -45,6 +45,12 @@ if (isEnterpriseAppUrl(location.href) && !process.argv.includes('--dsh-desktop-s
       ipcRenderer.on('enterprise-chat:tools-changed', receive)
       return () => ipcRenderer.removeListener('enterprise-chat:tools-changed', receive)
     },
+    onOpenWorkDraft: (listener: (prompt: string) => void): (() => void) => {
+      if (typeof listener !== 'function') throw new TypeError('Work draft listener must be a function.')
+      const receive = (_event: Electron.IpcRendererEvent, prompt: unknown): void => { if (typeof prompt === 'string' && prompt.trim()) listener(prompt) }
+      ipcRenderer.on('enterprise-chat:open-work-draft', receive)
+      return () => ipcRenderer.removeListener('enterprise-chat:open-work-draft', receive)
+    },
     closeHostedApp: (restoreFocus?: boolean): Promise<void> => ipcRenderer.invoke('enterprise-chat:close-hosted-app', restoreFocus),
     retryHostedApp: (): Promise<void> => ipcRenderer.invoke('enterprise-chat:retry-hosted-app'),
     focusSettings: (): Promise<void> => ipcRenderer.invoke('enterprise-chat:focus-settings'),
@@ -58,6 +64,7 @@ if (isEnterpriseAppUrl(location.href) && !process.argv.includes('--dsh-desktop-s
     profile: (): Promise<import('../../dtt-desktop-enterprise/desktop/shared/enterprise-profile').EnterpriseProfile | null> => ipcRenderer.invoke('enterprise-chat:profile'),
     history: (page: number) => ipcRenderer.invoke('enterprise-chat:history', page),
     openPage: (id: string): Promise<void> => ipcRenderer.invoke('enterprise-chat:open-page', id),
+    openChatDraft: (prompt: string): Promise<void> => ipcRenderer.invoke('enterprise-chat:chat-draft', prompt),
     open: (id: string, projectId?: string): Promise<void> => ipcRenderer.invoke('enterprise-chat:open', id, projectId),
     remove: (id: string, epoch: number): Promise<{ epoch: number }> => ipcRenderer.invoke('enterprise-chat:remove', id, epoch),
     rename: (id: string, name: string, epoch: number): Promise<void> => ipcRenderer.invoke('enterprise-chat:rename', id, name, epoch),

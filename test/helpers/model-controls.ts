@@ -29,12 +29,21 @@ interface NativeControls {
 }
 
 export async function modelControls(initial: Model, options: { levels?: string[]; levelsOnly?: boolean; disabled?: boolean } = {}) {
-  const source = (await readFile(settingsModelsClient, 'utf8')).replace(/exports\.apply\s*=\s*apply;/, 'exports.controls = { ModelReasoningEfforts, ModelInputTypes, validateReasoningEfforts, en, zh }; exports.apply = apply;')
+  const source = (await readFile(settingsModelsClient, 'utf8')).replace(
+    'return module.exports}})',
+    'module.exports.controls = { ModelReasoningEfforts, ModelInputTypes, validateReasoningEfforts, en, zh }; return module.exports}})'
+  )
   let controls: NativeControls | undefined
   let typing: unknown
   const jsx = (type: unknown, props: Node['props']) => ({ type, props })
   const modules = {
-    react: { useState: () => [typing, (value: unknown) => { typing = value }] },
+    react: {
+      useState: () => [typing, (value: unknown) => { typing = value }],
+      createContext: () => ({ Provider: 'provider', Consumer: 'consumer' }),
+      useContext: () => undefined,
+      useEffect() {}, useLayoutEffect() {}, useMemo: (fn: () => unknown) => fn(),
+      useCallback: <T>(fn: T) => fn, useRef: (current: unknown) => ({ current })
+    },
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
     '@deepseek-ai/dsh-client-ui-primitives/client': { Switch: 'switch', Checkbox: 'checkbox', Tooltip: 'tooltip', IconTrashOutlineRegular: 'svg', IconPlusOutlineRegular: 'svg' },
     '@deepseek-ai/dsh-client-store': {}

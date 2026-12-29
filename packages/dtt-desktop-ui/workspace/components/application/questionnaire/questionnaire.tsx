@@ -269,7 +269,7 @@ function OtherRow({
   placeholder: string;
   draft: string;
   isSelected: boolean;
-  inputRef: React.RefObject<HTMLInputElement>;
+  inputRef: React.RefObject<HTMLInputElement | null>;
   onDraftChange: (text: string) => void;
   onSelectedChange: (selected: boolean) => void;
   onSubmit: () => void;

@@ -204,10 +204,9 @@ describe('sidebar browser popup docking', () => {
       path.join(projectRoot, 'node_modules', '@deepseek-ai', 'dsh-client-ui-sidebar-browser', 'lib', 'client.js'),
       'utf8'
     )
-    expect(source).toContain('openTab:url=>{props.openDocked(url)}')
-    expect(source).toContain('controller.openDocked=url=>ctx.sidebarRight.openTabIn(sessionId,`browser`,{params:{url},revealIfOpened:false})')
-    expect(source).not.toContain('sidebarRight.openTab(`browser`')
-    expect(source).not.toContain('tab.actions.openTab(`browser`')
-    expect(source).toContain('window.open(externalUrl,`_blank`,`noopener,noreferrer`)')
+    expect(source).toMatch(/openTab:\s*\(url\)\s*=>\s*\{\s*props\.openDocked\(url\);?\s*\}/u)
+    expect(source).toMatch(/controller\.openDocked\s*=\s*\(url\)\s*=>\s*ctx\.sidebarRight\.openTabIn\(sessionId,\s*["'`]browser["'`],\s*\{\s*params:\s*\{\s*url\s*\},\s*revealIfOpened:\s*false\s*\}\s*\)/u)
+    expect(source).not.toMatch(/(?:sidebarRight|tab\.actions)\.openTab\(\s*["'`]browser["'`]/u)
+    expect(source).toMatch(/window\.open\(externalUrl,\s*["'`]_blank["'`],\s*["'`]noopener,noreferrer["'`]\)/u)
   })
 })

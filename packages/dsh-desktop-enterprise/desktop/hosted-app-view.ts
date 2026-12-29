@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { session, shell, webFrameMain, WebContentsView, type BrowserWindow, type Rectangle, type Session } from 'electron'
-import type { EnterpriseHostedAppState, EnterprisePalette } from './shared/enterprise-chat-view'
+import type { EnterpriseAccent, EnterpriseHostedAppState, EnterprisePalette } from './shared/enterprise-chat-view'
 import { FRAME_DARK_CSS, MODULE_THEME_CSS, hostedAppThemeScript, moduleThemeScript } from './chat-module-theme'
 import { READER_FRAME_LAYOUT_CSS } from './chat-layout'
 import { enterpriseChatPathname } from './shared/enterprise-chat-path'
@@ -167,7 +167,7 @@ export class HostedAppView {
     private credential: () => EnterpriseWebSession | undefined,
     private changed: () => void,
     private note: (line: string) => void,
-    private appearance?: () => { theme: 'light' | 'dark', palette?: EnterprisePalette } | undefined
+    private appearance?: () => { theme: 'light' | 'dark', palette?: EnterprisePalette, accent?: EnterpriseAccent } | undefined
   ) {}
 
   snapshot(): EnterpriseHostedAppState | undefined {
@@ -396,11 +396,11 @@ export class HostedAppView {
       this.deliverHostedAppTheme(active, appearance.theme)
       return
     }
-    const summary = `${appearance.theme}:${appearance.palette ? appearance.palette.surface.join(' ') : 'absent'}`
+    const summary = `${appearance.theme}:${appearance.palette ? appearance.palette.surface.join(' ') : 'absent'}:${appearance.accent ? JSON.stringify(appearance.accent) : 'default'}`
     if (!styles && active.theme === summary) return
     active.theme = summary
     if (styles) void contents.insertCSS(MODULE_THEME_CSS).catch(() => this.note('[enterprise-app] theme_style_failed'))
-    void contents.executeJavaScript(moduleThemeScript(appearance.theme, appearance.palette))
+    void contents.executeJavaScript(moduleThemeScript(appearance.theme, appearance.palette, undefined, undefined, undefined, appearance.accent))
       .catch(() => this.note('[enterprise-app] theme_delivery_failed'))
   }
 

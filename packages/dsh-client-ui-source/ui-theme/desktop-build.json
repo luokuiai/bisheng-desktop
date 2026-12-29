@@ -1,0 +1,18 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-store",
+    "@deepseek-ai/dsh-client-ui-primitives/client",
+    "react",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/AppearanceRow.module.css": "_8HJdBW",
+    "client/FontFamilyRow.module.css": "vnGTiq",
+    "client/FontSettingsGroup.module.css": "_01tsjW",
+    "client/FontSizeRow.module.css": "bVCLcG"
+  },
+  "hostEntry": "index.ts",
+  "assets": [
+    "styles"
+  ]
+}

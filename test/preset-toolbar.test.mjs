@@ -1,15 +1,59 @@
 import { readFileSync } from 'node:fs'
-import ts from 'typescript'
+import vm from 'node:vm'
 import { expect, it, vi } from 'vitest'
 
 const source = readFileSync('node_modules/@deepseek-ai/dsh-client-ui-agent-preset/lib/client.js', 'utf8')
-const ast = ts.createSourceFile('client.js', source, ts.ScriptTarget.Latest, true)
-let section
-function visit(node) {
-  if (ts.isFunctionDeclaration(node) && node.name?.text === 'AgentPresetSection') section = node.getText(ast)
-  ts.forEachChild(node, visit)
+
+let hooks
+let jsxImpl
+const jsxRuntime = {
+  Fragment: Symbol.for('react.fragment'),
+  jsx: (type, props) => jsxImpl(type, props),
+  jsxs: (type, props) => jsxImpl(type, props)
 }
-visit(ast)
+const react = {
+  useState: (...args) => hooks.useState(...args),
+  useRef: (...args) => hooks.useRef(...args),
+  useEffect: (...args) => hooks.useEffect(...args),
+  useLayoutEffect: (...args) => hooks.useLayoutEffect(...args),
+  useMemo: fn => fn(),
+  useCallback: fn => fn,
+  useId: () => 'id'
+}
+const primitives = {
+  Button: () => {},
+  Modal: () => {},
+  Tag: () => {},
+  Tooltip: ({ children }) => children,
+  IconArchiveOutlineRegular: () => null,
+  IconBrowseOutlineRegular: () => null,
+  IconPlusOutlineRegular: () => null,
+  IconCloseOutlineRegular: () => null,
+  IconListPenOutlineRegular: () => null,
+  MarkdownText: () => null,
+  SegmentedTabs: () => null
+}
+const modules = {
+  react,
+  'react/jsx-runtime': jsxRuntime,
+  '@deepseek-ai/dsh-client-ui-primitives/client': primitives,
+  '@deepseek-ai/dsh-client-store': { createSnapshotStore: initial => ({ getSnapshot: () => initial, subscribe: () => () => {}, set() {} }) }
+}
+let loaded
+const loader = { load({ factory }) { loaded = factory(id => modules[id]) } }
+vm.runInNewContext(source.replace(
+  'return module.exports}})',
+  'return Object.assign({}, module.exports, { AgentPresetSection, PresetButton })}})'
+), { window: { __ModuleLoader__: loader }, document: undefined })
+const { AgentPresetSection, PresetButton } = loaded
+
+const textOf = node => typeof node === 'string'
+  ? node
+  : Array.isArray(node)
+    ? node.map(textOf).join('')
+    : node && typeof node === 'object' && node.props
+      ? textOf(node.props.children)
+      : ''
 
 it.each([['en', false], ['zh', false], ['en', true], ['zh', true]])('offers preset search and local import without an external action in %s with BoardUI enabled=%s', (lang, board) => {
   const Button = () => {}
@@ -18,12 +62,15 @@ it.each([['en', false], ['zh', false], ['en', true], ['zh', true]])('offers pres
   const open = vi.fn()
   const setSearch = vi.fn()
   let stateIndex = 0
-  const jsx = (type, props) => ({ type, props })
-  const render = new Function('react', 'react_jsx_runtime', '_deepseek_ai_dsh_client_ui_primitives_client', 'AgentPresetSection_module_css_default', 'document', 'window', `${section}; return AgentPresetSection`)(
-    { useState: initial => [initial, stateIndex++ === 0 ? setSearch : () => {}], useRef: current => ({ current }), useEffect() {}, useLayoutEffect() {} },
-    { jsx, jsxs: jsx }, { Button, Modal: () => {} }, {}, { documentElement: { lang } }, { open }
-  )
-  const tree = render({ useAgentPresetSection: fn => fn({ rows: [], view: null, error: null }), useDeveloperTools: fn => fn(false), t: key => key,
+  hooks = {
+    useState: initial => [initial, stateIndex++ === 0 ? setSearch : () => {}],
+    useRef: current => ({ current }),
+    useEffect() {},
+    useLayoutEffect() {}
+  }
+  primitives.Button = Button
+  jsxImpl = (type, props) => type === PresetButton ? PresetButton(props) : { type, props }
+  const tree = AgentPresetSection({ useAgentPresetSection: fn => fn({ rows: [], view: null, error: null }), useDeveloperTools: fn => fn(false), t: key => key,
     controls: board ? { Button: BoardButton, Input } : undefined })
   const nodes = []
   function walk(node) {
@@ -38,7 +85,7 @@ it.each([['en', false], ['zh', false], ['en', true], ['zh', true]])('offers pres
   const importButton = actions.props.children
   expect(importButton.type).toBe(board ? BoardButton : Button)
   expect(importButton.props.variant).toBe(board ? 'secondary' : 'outline')
-  expect(importButton.props.children).toBe('desktopImport')
+  expect(textOf(importButton.props.children)).toBe('desktopImport')
   const input = nodes.find(n => n.props?.type === 'file')
   const click = vi.fn(); input.props.ref.current = { click }
   importButton.props.onClick()
@@ -46,6 +93,6 @@ it.each([['en', false], ['zh', false], ['en', true], ['zh', true]])('offers pres
   expect(open).not.toHaveBeenCalled()
   const search = nodes.find(node => node.props?.type === 'search')
   expect(search.type).toBe(board ? Input : 'input')
-  search.props.onChange(board ? 'test' : { target: { value: 'test' } })
+  search.props.onChange(board ? 'test' : { currentTarget: { value: 'test' }, target: { value: 'test' } })
   expect(setSearch).toHaveBeenCalledWith('test')
 })

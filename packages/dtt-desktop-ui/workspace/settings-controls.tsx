@@ -1,12 +1,21 @@
 import { forwardRef, useCallback, useState, type ButtonHTMLAttributes, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { Button as SharedButton, Input as SharedInput, NativeSelect, Switch as SharedSwitch } from '@luokui/ui'
 import { Button } from '@/components/base/buttons/button'
 import { CloseButton } from '@/components/base/buttons/close-button'
 import { Input } from '@/components/base/input/input'
 import { SegmentedControl, SegmentedControlItem } from '@/components/base/segmented-control/segmented-control'
 import { Select, SelectItem } from '@/components/base/select/select'
-import { Switch } from '@/components/base/switch/switch'
 import { Tab, TabList, TabPanel, Tabs } from '@/components/base/tabs/tabs'
+
+type SettingsSwitchProps = {
+  label: string
+  checked: boolean
+  disabled?: boolean
+  title?: string
+  className?: string
+  onChange: (checked: boolean) => void
+}
 
 type SettingsSelectProps = {
   label: string
@@ -16,6 +25,29 @@ type SettingsSelectProps = {
   disabled?: boolean
   onChange: (id: string) => void
 }
+
+function WorkStepsSelect({ label, value, placeholder, options, disabled, onChange }: SettingsSelectProps) {
+  const selected = options.some(option => option.id === value) ? value ?? '' : ''
+  return <div className="dshSharedWorkspaceUi">
+    <NativeSelect size="sm" aria-label={label} data-window-drag-recall disabled={disabled} value={selected}
+      onKeyDown={event => {
+        // Let Chromium dismiss its picker before Harness handles Escape.
+        if (event.key === 'Escape' && event.currentTarget.matches(':open')) event.stopPropagation()
+      }} onChange={event => {
+        const next = event.currentTarget.value
+        if (next !== value && options.some(option => option.id === next)) onChange(next)
+      }}>
+      {selected === '' && <option value="" disabled>{placeholder}</option>}
+      {options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+    </NativeSelect>
+  </div>
+}
+
+const ShortcutButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(function ShortcutButton(props, ref) {
+  return <span className="dshSharedWorkspaceUi">
+    <SharedButton {...props} ref={ref} size="small" variant="secondary" data-window-drag-recall />
+  </span>
+})
 
 function SettingsSelect({ label, value, placeholder, options, disabled, onChange }: SettingsSelectProps) {
   const [dialog, setDialog] = useState<Element | null>(null)
@@ -33,25 +65,27 @@ function SettingsSelect({ label, value, placeholder, options, disabled, onChange
   </div>
 }
 
-type SettingsSwitchProps = {
-  label: string
-  checked: boolean
-  disabled?: boolean
-  title?: string
-  className?: string
-  onChange: (checked: boolean) => void
-}
-
-function SettingsSwitch({ label, checked, disabled, title, className, onChange }: SettingsSwitchProps) {
-  return <div className="dshSettingsControl" title={title}>
-    <Switch aria-label={label} data-window-drag-recall isSelected={checked} isDisabled={disabled} className={className} onChange={onChange} />
-  </div>
-}
-
 function SettingsInput(props: ComponentPropsWithoutRef<typeof Input>) {
   return <div className="dshSettingsControl">
     <Input {...props} />
   </div>
+}
+
+function SettingsSwitch({ label, checked, disabled, title, className, onChange }: SettingsSwitchProps) {
+  return <div className="dshSharedWorkspaceUi" title={title}>
+    <SharedSwitch aria-label={label} data-window-drag-recall isSelected={checked} isDisabled={disabled} className={className} onChange={onChange} />
+  </div>
+}
+
+function SettingsInputWithSearch(props: ComponentPropsWithoutRef<typeof Input>) {
+  const { type, value, placeholder, onChange, 'aria-label': label, ...otherProps } = props
+  if (type === 'search' && typeof value === 'string' && label && onChange && Object.values(otherProps).every(prop => prop === undefined)) {
+    return <div className="dshSharedWorkspaceUi min-w-0">
+      <SharedInput type="search" size="small" inputClassName="min-h-6" value={value}
+        aria-label={label} placeholder={placeholder} onChange={onChange} />
+    </div>
+  }
+  return <SettingsInput {...props} />
 }
 
 const SettingsButton = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<typeof Button>>(function SettingsButton({
@@ -153,10 +187,12 @@ function SettingsTabs({ label, value, onChange, items, children, fill, tabListCl
 export const settingsControls = {
   Select: SettingsSelect,
   Switch: SettingsSwitch,
-  Input: SettingsInput,
+  Input: SettingsInputWithSearch,
   Button: SettingsButton,
   PluginButton,
   StatusFilter,
   CloseButton: SettingsCloseButton,
-  Tabs: SettingsTabs
+  Tabs: SettingsTabs,
+  WorkStepsSelect,
+  ShortcutButton
 }

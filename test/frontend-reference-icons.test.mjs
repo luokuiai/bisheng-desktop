@@ -1,16 +1,18 @@
-import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { expect, it, vi } from 'vitest'
-import { prepareBootCopy, prepareMenuPresence, prepareModalClose, prepareReferenceIcons } from '../scripts/prepare-reference-icons.mjs'
 
 const frontend = new URL('../node_modules/@deepseek-ai/dsh-web-frontend/dist/', import.meta.url)
+const frontendSource = new URL('../packages/dsh-web-frontend-source/', import.meta.url)
+const frontendSourceDir = fileURLToPath(frontendSource)
 const html = readFileSync(new URL('index.html', frontend), 'utf8')
 const entry = new URL(html.match(/<script[^>]*src="([^"?]+)/)[1], frontend)
-const bundle = readFileSync(entry, 'utf8')
 const primitivesClientDir = new URL('../node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/', import.meta.url)
 const primitives = readFileSync(new URL('client.js', primitivesClientDir), 'utf8')
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 
 async function loadSharedModules() {
   // Execute the complete shipped web entry + vendor graph. Capture the exact
@@ -112,15 +114,46 @@ it('marks only the default close button of a shipped Harness modal and preserves
   } finally { close() }
 })
 
-it('reproduces identical output and rejects upstream contract drift', () => {
-  const upstream = primitives.replace(/\/\* BISHENG_REFERENCE_ICONS_BEGIN \*\/[\s\S]*?\/\* BISHENG_REFERENCE_ICONS_END \*\//, '')
-  expect(prepareReferenceIcons(upstream)).toBe(primitives)
-  expect(prepareReferenceIcons(primitives)).toBe(primitives)
-  expect(prepareMenuPresence(primitives)).toBe(primitives)
-  expect(prepareModalClose(primitives.replace('"data-dsh-modal-close":"",', ''))).toBe(primitives)
-  expect(prepareBootCopy(bundle.replace('.wordmark,"TanTan-AI")', '.wordmark,"HARNESS")')
-    .replace('.hint,"正在加载插件…")', '.hint,"Loading plugins…")'))).toBe(bundle)
-  expect(prepareBootCopy(bundle)).toBe(bundle)
-  expect(() => prepareBootCopy(bundle.replace('正在加载插件…', 'Loading…'))).toThrow('expected one loading status')
-  expect(() => prepareReferenceIcons(primitives.replace('exports.ReferenceIconRegular=', 'exports.RenamedIcon='))).toThrow('public ReferenceIconRegular export')
+it('keeps the frontend build manifest consistent with its owned sources and shipped files', () => {
+  const manifest = JSON.parse(readFileSync(new URL('desktop-source-build.json', frontend), 'utf8'))
+  expect(manifest).toMatchObject({
+    inputs: expect.any(Object),
+    theme: expect.any(Object),
+    files: expect.any(Object)
+  })
+  expect(Object.keys(manifest.files)).toEqual(expect.arrayContaining(['index.html', 'manifest.webmanifest']))
+  expect(Object.keys(manifest.files).some(name => /^assets\/index-[^/]+\.js$/.test(name))).toBe(true)
+  expect(Object.keys(manifest.files).some(name => /^assets\/index-[^/]+\.css$/.test(name))).toBe(true)
+  for (const [name, hash] of Object.entries(manifest.files)) {
+    expect(sha256(readFileSync(new URL(name, frontend))), `files:${name}`).toBe(hash)
+  }
+  for (const [name, hash] of Object.entries(manifest.inputs)) {
+    expect(sha256(readFileSync(new URL(name, frontendSource))), `inputs:${name}`).toBe(hash)
+  }
+  const sourceFiles = readdirSync(frontendSourceDir, { recursive: true })
+    .map(name => String(name).replaceAll('\\', '/'))
+    .filter(name => /\.(?:ts|css|html|json|webmanifest)$/.test(name))
+    .sort()
+  expect(Object.keys(manifest.inputs).sort()).toEqual(sourceFiles)
+
+  const primitivesSource = new URL('../packages/dsh-client-ui-source/ui-primitives/src/client/', import.meta.url)
+  const referenceIcons = readFileSync(new URL('ReferenceIcon.tsx', primitivesSource), 'utf8')
+  expect(referenceIcons).toContain("export type ReferenceIconKind = 'session' | 'file' | 'folder' | 'skill' | 'tool'")
+  expect(referenceIcons).toContain('function SkillReferenceArtwork')
+  expect(referenceIcons).toContain('function HammerReferenceArtwork')
+  expect(referenceIcons).toMatch(/case 'skill': return <SkillReferenceArtwork/)
+  expect(referenceIcons).toMatch(/case 'tool': return <HammerReferenceArtwork/)
+
+  const modalSource = readFileSync(new URL('Modal.tsx', primitivesSource), 'utf8')
+  expect(modalSource).toContain('data-dsh-modal-close=""')
+  expect(modalSource).toContain('aria-label={closeLabel}')
+  const menuSource = readFileSync(new URL('Menu.tsx', primitivesSource), 'utf8')
+  expect(menuSource).toMatch(/exiting\?: 'dismiss' \| 'replace' \| undefined/)
+  expect(menuSource).toContain('data-exiting=')
+  const menuExitSource = readFileSync(new URL('useMenuExit.ts', primitivesSource), 'utf8')
+  expect(menuExitSource).toContain('surface.inert = true')
+
+  const bootPage = readFileSync(new URL('shell/src/boot-page.ts', frontendSource), 'utf8')
+  expect(bootPage).toContain("this.wordmark = div(css.wordmark, 'TanTan-AI')")
+  expect(bootPage).toContain("this.hint = div(css.hint, '正在加载插件…')")
 })

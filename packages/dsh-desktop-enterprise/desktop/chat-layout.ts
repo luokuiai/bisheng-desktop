@@ -330,7 +330,7 @@ html[data-bisheng-surface="desktop"][data-dsh-page="apps"] .luokui-app-catalog[d
   min-inline-size: 0;
 }
 html[data-bisheng-surface="desktop"][data-dsh-page="apps"] .luokui-app-catalog[data-catalog="mine"] .luokui-app-search {
-  max-inline-size: min(220px, 60%);
+  max-inline-size: 280px;
 }
 html[data-bisheng-surface="desktop"][data-dsh-page="square"] .dsh-web-chat [class~="pt-[18px]"]:has(> div [role="radiogroup"]),
 html[data-bisheng-surface="desktop"][data-dsh-page="square"] .dsh-web-chat [class~="pt-[18px]"]:has(> div [role="tablist"]) {

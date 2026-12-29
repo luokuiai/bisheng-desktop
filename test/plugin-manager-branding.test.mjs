@@ -4,15 +4,14 @@ import { expect, it } from 'vitest'
 
 const source = await readFile(new URL('../node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/client.js', import.meta.url), 'utf8')
 
-function localeDictionary(name, endMarker) {
-  const prefix = `const ${name}=`
-  const start = source.indexOf(prefix)
-  const end = source.indexOf(endMarker, start)
-  return vm.runInNewContext(`(${source.slice(start + prefix.length, end).trim().replace(/;$/, '')})`)
+function localeDictionary(name) {
+  const match = source.match(new RegExp(String.raw`(?:const|let|var)\s+${name}\s*=\s*(\{[\s\S]*?\n\});`))
+  if (!match) throw new Error(`Missing locale dictionary: ${name}`)
+  return vm.runInNewContext(`(${match[1]})`)
 }
 
-const zh = localeDictionary('zh', ';const en=')
-const en = localeDictionary('en', ';const ja=')
+const zh = localeDictionary('zh')
+const en = localeDictionary('en')
 
 const brandedKeys = [
   'restartNotice',

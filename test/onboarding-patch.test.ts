@@ -1,9 +1,11 @@
-import { readFile } from 'node:fs/promises'
-import path from 'node:path'
-import vm from 'node:vm'
 import { getBuiltinModels } from '@earendil-works/pi-ai/providers/all'
 import { describe, expect, it } from 'vitest'
-import { projectRoot } from './patch-path'
+
+async function importOwnedUiSource(relativePath: string): Promise<Record<string, unknown>> {
+  // Vitest transpiles the owned TS source here; keep the dynamic specifier opaque
+  // to the root test tsconfig so it does not re-typecheck the plugin's ES2024 libs.
+  return await import(/* @vite-ignore */ relativePath) as Record<string, unknown>
+}
 
 const PI_AI_ONBOARDING_PROVIDERS = [
   'openai',
@@ -44,27 +46,16 @@ interface NativeOnboarding {
 }
 
 async function nativeOnboarding(): Promise<NativeOnboarding> {
-  const installed = await readFile(path.join(projectRoot, 'node_modules/@deepseek-ai/dsh-client-ui-settings-models/lib/client.js'), 'utf8')
-  // Execute the published factory, exposing its actual join/readiness functions;
-  // this does not reimplement or extract the decision logic into a fixture.
-  const source = installed.replace(/exports\.apply\s*=\s*apply;/, 'exports.onboarding = { joinProviderDirectory, onboardingReadiness, zh }; exports.apply = apply;')
-  let result: NativeOnboarding | undefined
-  const modules: Record<string, unknown> = {
-    react: {},
-    'react/jsx-runtime': {},
-    '@deepseek-ai/dsh-client-ui-primitives/client': {},
-    '@deepseek-ai/dsh-client-store': {}
+  // Use the owned source implementation directly; the Desktop build embeds the
+  // Models section without registering the web onboarding dialogs.
+  const directory = '../packages/dsh-client-ui-source/ui-settings-models/src/client/store.ts'
+  const locales = '../packages/dsh-client-ui-source/ui-settings-models/src/client/locales.ts'
+  const [store, copy] = await Promise.all([importOwnedUiSource(directory), importOwnedUiSource(locales)])
+  return {
+    joinProviderDirectory: store.joinProviderDirectory as NativeOnboarding['joinProviderDirectory'],
+    onboardingReadiness: store.onboardingReadiness as NativeOnboarding['onboardingReadiness'],
+    zh: copy.zh as Record<string, string>
   }
-  vm.runInNewContext(source, { window: { __ModuleLoader__: {
-    load({ factory }: { factory: (require: (id: string) => unknown) => { onboarding: NativeOnboarding } }) {
-      result = factory(id => {
-        if (!(id in modules)) throw new Error('Unexpected client dependency: ' + id)
-        return modules[id]
-      }).onboarding
-    }
-  } } })
-  if (!result) throw new Error('Published Models factory did not expose onboarding decisions')
-  return result
 }
 
 const directoryEntry = (provider: string, displayName = provider): DirectoryEntry => ({

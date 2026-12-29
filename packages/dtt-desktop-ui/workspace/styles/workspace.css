@@ -1,5 +1,7 @@
 body {
-  font-family: var(--font-inter), "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  text-rendering: optimizeLegibility;
 }
 
 :scope > .dshScheduleStatusFilter {

@@ -30,6 +30,7 @@ import { cx } from "@/utils/cx";
  * −0.7% lightness / 84% chroma, edge at −12% lightness / 97% chroma / −4°
  * hue — so every Tailwind hue has a matching lit sphere. */
 export const GLOSS_GRADIENTS = {
+  "deep-teal": ["#28b5b8", "#0f6d77"],
   red: ["#E74241", "#CF0100"],
   orange: ["#f47327", "#d83f00"],
   amber: ["#F09E38", "#E57F00"],

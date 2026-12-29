@@ -3,6 +3,8 @@ import { lockWorkspacePublication, publishWorkspace } from './publish-workspace-
 import { compile } from '@tailwindcss/node'
 import { Scanner } from '@tailwindcss/oxide'
 import postcss from 'postcss'
+import { createRequire } from 'node:module'
+import { createHash } from 'node:crypto'
 import { cp, mkdir, mkdtemp, readFile, writeFile, readdir, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,31 +13,102 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const source = path.join(root, 'packages/dtt-desktop-ui/workspace')
 const frontend = path.join(root, 'node_modules/@deepseek-ai/dsh-web-frontend/dist')
 const pageScopes = '(.dshWorkspacePages, .dshWorkspacePortal, [data-workspace-right-sidebar-slot])'
+const require = createRequire(import.meta.url)
+const sharedAccentVariables = {
+  '--color-accent-50': '--dsh-accent-50',
+  '--color-accent-100': '--dsh-accent-100',
+  '--color-accent-200': '--dsh-accent-200',
+  '--color-accent-300': '--dsh-accent-300',
+  '--color-accent-400': '--dsh-accent-400',
+  '--color-accent-500': '--dsh-accent-500',
+  '--color-accent-600': '--dsh-accent-600',
+  '--color-accent-700': '--dsh-accent-700',
+  '--color-accent-800': '--dsh-accent-800',
+  '--color-accent-900': '--dsh-accent-900',
+  '--color-accent-950': '--dsh-accent-950',
+}
 
-function adaptRootSelectors(sheet) {
+function adaptRootSelectors(sheet, documentResetExclusion = '.dshSettingsControl') {
   // Harness owns the document. Resets, dark palettes and themed images must
   // match at each scoped page or portal root when the document changes theme.
   sheet.walkRules(rule => {
     rule.selectors = rule.selectors.map(selector => {
-      const pageRoot = /^(?:html|body)(?=[\s.:[>]|$)/u.test(selector)
+      const pageRoot = /^(?:html|body|:host)(?=[\s.:[>]|$)/u.test(selector)
       const scoped = selector
-        .replace(/:root\b|(?<![\w.#-])(?:html|body)(?=[\s.,:{\[>]|$)/gu, ':scope')
+        .replace(/:root\b|:host(?![\w-])|(?<![\w.#-])(?:html|body)(?=[\s.,:{\[>]|$)/gu, ':scope')
         .replace(/^(?::scope)?\.dark(?=\s|$)/u, ':scope:where(.dark, .dark *)')
-      return pageRoot ? scoped.replace(/^:scope/u, ':scope:not(:where(.dshSettingsControl))') : scoped
+      return pageRoot ? scoped.replace(/^:scope/u, `:scope:not(:where(${documentResetExclusion}))`) : scoped
     })
   })
+}
+
+async function buildSharedUiStyles(outdir) {
+  const published = require.resolve('@luokui/ui/styles.css')
+  const sheet = postcss.parse(await readFile(published, 'utf8'))
+  // The vendored stylesheet declares the accent ramp on its scoped roots with
+  // fixed defaults. Read the desktop accent variables inherited from the
+  // document instead, keeping the original values as fallbacks.
+  sheet.walkDecls(decl => {
+    const source = sharedAccentVariables[decl.prop]
+    if (source && !decl.value.includes(source)) decl.value = `var(${source}, ${decl.value})`
+  })
+  // React Aria renders rail tooltips in a body portal outside the rail's scope.
+  const sharedUiRoots = '.dshSharedWorkspaceUi, [data-overlay-container]:has(> [data-workspace-rail-tooltip])'
+  adaptRootSelectors(sheet, sharedUiRoots)
+  // Register fonts under their own names so Harness's Inter faces keep their source.
+  sheet.walkDecls(/^(?:font-family|--font-inter)$/u, decl => {
+    decl.value = decl.value.replace(/\bInter(?: Variable| Fallback)?\b/gu, family => 'LUOKUI ' + family)
+  })
+  // Keep the shared Drawer responsive: slide the whole panel instead of waiting
+  // on the sidebar's slower 280ms ease. Applies to the plugin center and task
+  // drawers that portal into `.dshSharedWorkspaceUi`. Keep the overlay below the
+  // native workspace toolbar so drawers never cover the window controls/menu.
+  sheet.append(postcss.parse(`
+.group\\/drawer {
+  --sidebar-motion-duration: 180ms;
+  --sidebar-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  top: var(--dsh-workspace-bar, 0px) !important;
+  height: calc(var(--visual-viewport-height, 100dvh) - var(--dsh-workspace-bar, 0px)) !important;
+}
+.group\\/drawer > [data-rac] {
+  transition-property: transform, opacity, filter !important;
+  transition-duration: 180ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+.group\\/drawer > [data-rac][data-entering],
+.group\\/drawer > [data-rac][data-exiting] {
+  transform: translateX(calc(100% + 12px));
+}
+.group\\/drawer > div:first-child {
+  transition-duration: 180ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+`))
+  const scoped = postcss.atRule({ name: 'scope', params: `(${sharedUiRoots})` })
+  const output = postcss.root()
+  sheet.walkAtRules(/^(?:font-face|property|keyframes)$/u, rule => {
+    output.append(rule.clone())
+    rule.remove()
+  })
+  scoped.append(sheet.nodes.slice())
+  output.append(scoped)
+  const destination = path.join(outdir, 'shared-ui')
+  await mkdir(destination)
+  await cp(path.join(path.dirname(published), 'files'), path.join(destination, 'files'), { recursive: true })
+  await writeFile(path.join(destination, 'workspace.css'), output.toString())
 }
 
 async function buildWorkspace(outdir) {
   await cp(path.join(source, 'public'), outdir, { recursive: true })
   await cp(path.join(source, 'static'), outdir, { recursive: true })
   await cp(path.join(source, 'NOTICE.md'), path.join(outdir, 'NOTICE.txt'))
+  await buildSharedUiStyles(outdir)
 
   // The Harness module loader owns these singletons. Libraries in the workspace
   // bundle import the same objects as the surrounding slot (including portals).
   const hostModules = new Set(['react', 'react-dom', 'react/jsx-runtime'])
   await build({
-    entryPoints: ['pages.tsx', 'settings-controls.tsx', 'chat-controls.tsx', 'usage-profile.tsx', 'work-model-picker.tsx'].map(file => path.join(source, file)), outdir, bundle: true,
+    entryPoints: ['pages.tsx', 'settings-controls.tsx', 'chat-controls.tsx', 'usage-profile.tsx', 'work-model-picker.tsx', 'schedules-page.tsx'].map(file => path.join(source, file)), outdir, bundle: true,
     format: 'esm', platform: 'browser', target: 'chrome140', splitting: true,
     // Preserve the dsh-workspace filename prefix on CSS Module classes and
     // keyframes. Other independently built plugins share this document.
@@ -116,8 +189,8 @@ async function buildWorkspace(outdir) {
   }
 
   const additionalSheets = (await readdir(path.join(source, 'static'))).filter(name => name.endsWith('.css') && name !== 'inter.css')
-  const sheets = ['inter.css', 'workspace.css', 'pages.css', ...additionalSheets]
-  const entries = new Set(await readdir(outdir))
+  const sheets = ['inter.css', 'workspace.css', 'shared-ui/workspace.css', 'pages.css', 'schedules-page.css', ...additionalSheets]
+  const entries = new Set(await readdir(outdir, { recursive: true }).then(names => names.map(name => name.split(path.sep).join('/'))))
   return sheets.filter(name => entries.has(name)).map(name => `<link rel="stylesheet" href="/desktop-workspace/${name}">`).join('\n')
 
 }
@@ -152,6 +225,18 @@ try {
       await writeFile(nextHtml, next)
       await rename(nextHtml, entry)
     }
+    // The packaged frontend must include this same generated HTML integration,
+    // not the earlier Vite entry without workspace styles and runtime links.
+    const ownedFrontend = path.join(cache, 'owned-frontend')
+    const manifestPath = path.join(ownedFrontend, 'desktop-source-build.json')
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+    manifest.files['index.html'] = createHash('sha256').update(next).digest('hex')
+    await writeFile(path.join(ownedFrontend, 'index.html'), next)
+    const metadata = JSON.stringify(manifest, null, 2) + '\n'
+    await writeFile(manifestPath, metadata)
+    const pendingManifest = path.join(scratch, 'desktop-source-build.json')
+    await writeFile(pendingManifest, metadata)
+    await rename(pendingManifest, path.join(frontend, 'desktop-source-build.json'))
   } finally {
     try { await rm(scratch, { recursive: true, force: true }) } finally { await release?.() }
   }

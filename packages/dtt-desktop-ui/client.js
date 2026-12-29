@@ -77,6 +77,21 @@ window.__ModuleLoader__.load({
       return React.createElement(WorkConversationPart, { ...props, component: 'WorkSpeech' })
     }
 
+    function SchedulePanel({ schedule, subscribeChanged, getLocale }) {
+      const [Page, setPage] = React.useState(null)
+      const [failed, setFailed] = React.useState(false)
+      React.useEffect(() => {
+        let active = true
+        import('/desktop-workspace/schedules-page.js')
+          .then(module => { if (active) setPage(() => module.SchedulesPage || module.default) })
+          .catch(() => { if (active) setFailed(true) })
+        return () => { active = false }
+      }, [])
+      if (failed) return React.createElement('div', { role: 'alert', className: 'dshSchedulesLoadState' }, '加载失败')
+      if (!Page) return React.createElement('div', { role: 'status', className: 'dshSchedulesLoadState' }, '正在加载…')
+      return React.createElement(Page, { schedule, subscribeChanged, getLocale })
+    }
+
     async function bindWorkspaceHost() {
       const runtime = await import('/desktop-workspace/host-runtime.js')
       runtime.bindHost(require)
@@ -187,22 +202,36 @@ window.__ModuleLoader__.load({
       })
     }
 
-    function ChatSessionAction({ navigation, wide, fallback, t, shortcutKeys }) {
-      const isChat = React.useSyncExternalStore(navigation.subscribe, () => navigation.snapshot().workspacePath === '/chat')
-      const controls = useChatControls(isChat)
-      if (!isChat) return fallback
-      return React.createElement('div', { className: 'dshChatSidebarNew' },
-        controls
-          ? React.createElement(controls.ChatNewSession, {
-              label: typeof fallback?.props?.children === 'string' ? fallback.props.children : t('newSession'),
-              ariaLabel: fallback?.props?.['aria-label'] || t('newSession'),
-              shortcut: fallback?.props?.['aria-keyshortcuts'],
-              shortcutKeys: shortcutKeys ?? fallback?.props?.shortcutKeys,
-              onClick: fallback?.props?.onClick ?? (() => navigation.startSession?.())
-            })
-          : fallback)
+    function SidebarGlyph({ name, size = 16 }) {
+      if (name === 'edit') {
+        return React.createElement('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true },
+          React.createElement('path', { d: 'M16.7574 2.99678L14.7574 4.99678H5V18.9968H19V9.23943L21 7.23943V19.9968C21 20.5491 20.5523 20.9968 20 20.9968H4C3.44772 20.9968 3 20.5491 3 19.9968V3.99678C3 3.4445 3.44772 2.99678 4 2.99678H16.7574ZM20.4853 2.09729L21.8995 3.5115L12.7071 12.7039L11.2954 12.7064L11.2929 11.2897L20.4853 2.09729Z' }))
+      }
+      const paths = {
+        robot: 'M9 4h6l1 3h2a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2l1-3zM9 12h.01M15 12h.01M9.5 16h5M12 4v2'
+      }
+      return React.createElement('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+        React.createElement('path', { d: paths[name] || paths.edit }))
     }
 
+    function ChatSessionAction({ navigation, wide, fallback, t, shortcutKeys }) {
+      const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
+      if (state.workspacePath !== '/chat') return fallback
+      const key = state.mode === 'chat' ? 'newChat' : 'newWorkSession'
+      const localized = t(key)
+      const fallbackLabel = typeof fallback?.props?.children === 'string' ? fallback.props.children : undefined
+      const label = localized === key && fallbackLabel ? fallbackLabel : localized
+      const activate = fallback?.props?.onClick ?? (() => navigation.startSession?.())
+      return React.createElement('div', { className: 'dshChatSidebarNew' },
+        React.createElement('button', {
+          type: 'button', className: 'dshSidebarComposeRow', 'data-dsh-sidebar-new-session': '',
+          'aria-label': localized === key && fallback?.props?.['aria-label'] ? fallback.props['aria-label'] : label,
+          'aria-keyshortcuts': fallback?.props?.['aria-keyshortcuts'],
+          onClick: activate
+        },
+          React.createElement(SidebarGlyph, { name: 'edit', size: 16 }),
+          React.createElement('span', null, label)))
+    }
     function ChatSidebarSearch({ fallback, t, ...props }) {
       const controls = useChatControls(true)
       return controls ? React.createElement(controls.ChatSearch, {
@@ -211,15 +240,184 @@ window.__ModuleLoader__.load({
       }) : fallback
     }
 
+    function WorkVoiceButton({ input, t }) {
+      const [dictating, setDictating] = React.useState(false)
+      const recognitionRef = React.useRef(null)
+      const toggle = () => {
+        if (dictating) {
+          recognitionRef.current?.stop?.()
+          return
+        }
+        const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
+        if (!Recognition) {
+          window.dispatchEvent(new CustomEvent('dsh-desktop:toast', { detail: { message: t('workVoiceUnavailable') } }))
+          return
+        }
+        try {
+          const recognition = new Recognition()
+          recognition.lang = document.documentElement.lang || 'zh-CN'
+          recognition.continuous = false
+          recognition.interimResults = false
+          recognition.onresult = event => {
+            let spoken = ''
+            for (let index = event.resultIndex; index < event.results.length; index += 1) {
+              spoken += event.results[index]?.[0]?.transcript || ''
+            }
+            if (!spoken) return
+            const facade = input?.()
+            if (!facade) return
+            const actions = facade.actions
+            if (actions?.insertText && actions.captureInsertion && actions.persistDraft &&
+                actions.insertText(spoken, actions.captureInsertion())) actions.persistDraft()
+          }
+          recognition.onerror = () => setDictating(false)
+          recognition.onend = () => { setDictating(false); recognitionRef.current = null }
+          recognitionRef.current = recognition
+          setDictating(true)
+          recognition.start()
+        } catch {
+          setDictating(false)
+        }
+      }
+      React.useEffect(() => () => { recognitionRef.current?.abort?.(); recognitionRef.current = null }, [])
+      return React.createElement('button', {
+        type: 'button', className: 'dshWorkVoiceButton', 'data-active': dictating || undefined,
+        'aria-label': t('workVoiceInput'), 'aria-pressed': dictating, title: t('workVoiceInput'), onClick: toggle
+      }, React.createElement('svg', { width: 17, height: 17, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+        React.createElement('rect', { x: 9, y: 3, width: 6, height: 11, rx: 3 }),
+        React.createElement('path', { d: 'M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6' })))
+    }
+
+    function ComposerStatusTab({ navigation, t, useProjection }) {
+      const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
+      const inWork = state.workspacePath === '/chat' && state.mode === 'work'
+      const [projectName, setProjectName] = React.useState('')
+      const [branch, setBranch] = React.useState(() => t('workBranch'))
+      const [menu, setMenu] = React.useState(null)
+      const [drawerOpen, setDrawerOpen] = React.useState(() =>
+        typeof document !== 'undefined' && document.body.hasAttribute('data-dsh-work-context-drawer'))
+      const rootRef = React.useRef(null)
+      const pressure = typeof useProjection === 'function' ? useProjection('contextPressure') : undefined
+      const usedTokens = pressure?.projectedTokens ?? pressure?.pressureTokens
+      const contextWindow = pressure?.contextWindow
+      const contextPercent = typeof usedTokens === 'number' && typeof contextWindow === 'number' && contextWindow > 0
+        ? Math.min(100, Math.round(usedTokens / contextWindow * 100))
+        : 0
+      const publishDrawer = open => {
+        if (typeof document === 'undefined') return
+        document.body.toggleAttribute('data-dsh-work-context-drawer', open)
+        window.dispatchEvent(new CustomEvent('dsh-work-context-drawer-change', { detail: { open } }))
+        setDrawerOpen(open)
+      }
+      React.useEffect(() => {
+        const sync = () => setDrawerOpen(document.body.hasAttribute('data-dsh-work-context-drawer'))
+        sync()
+        window.addEventListener('dsh-work-context-drawer-change', sync)
+        return () => window.removeEventListener('dsh-work-context-drawer-change', sync)
+      }, [])
+      React.useEffect(() => {
+        if (!inWork) {
+          if (document.body.hasAttribute('data-dsh-work-context-drawer')) publishDrawer(false)
+          return
+        }
+        return () => {
+          if (document.body.hasAttribute('data-dsh-work-context-drawer')) publishDrawer(false)
+        }
+      }, [inWork, state.workspacePath])
+      React.useEffect(() => {
+        if (!inWork) return
+        const read = () => {
+          const label = document.querySelector('#dsh-panel-work .pXSMma_workspaceLabel')?.textContent?.trim()
+          if (label) setProjectName(label)
+          const permission = document.querySelector('#dsh-panel-work [data-slot="conversation.input.permission"] button')
+          if (permission) {
+            const text = t('workPermissionAuto')
+            const permissionLabel = permission.querySelector('[class*="_triggerLabel"]')
+            if (permissionLabel && permissionLabel.textContent === '工作区内修改' && text !== '工作区内修改') permissionLabel.textContent = text
+            if (permission.getAttribute('aria-label')?.includes('工作区内修改')) permission.setAttribute('aria-label', text)
+          }
+        }
+        read()
+        const panel = document.querySelector('#dsh-panel-work')
+        if (!panel) return
+        const observer = new MutationObserver(read)
+        observer.observe(panel, { childList: true, subtree: true, characterData: true })
+        return () => observer.disconnect()
+      }, [inWork, state.workspacePath, t])
+      React.useEffect(() => {
+        if (!menu) return
+        const close = event => {
+          if (rootRef.current?.contains(event.target)) return
+          setMenu(null)
+        }
+        const key = event => { if (event.key === 'Escape') setMenu(null) }
+        document.addEventListener('pointerdown', close, true)
+        window.addEventListener('keydown', key)
+        return () => { document.removeEventListener('pointerdown', close, true); window.removeEventListener('keydown', key) }
+      }, [menu])
+      if (!inWork) return null
+      const project = projectName || t('workLocal')
+      const branchLabel = branch === t('workBranch') ? t('workBranch') : branch
+      const contextLabel = `${contextPercent}%`
+      return React.createElement('div', { ref: rootRef, className: 'dshWorkStatusTab' },
+        React.createElement('div', { className: 'dshWorkStatusGroup' },
+          React.createElement('div', { className: 'dshWorkStatusTriggerWrap' },
+            React.createElement('button', {
+              type: 'button', className: 'dshWorkStatusTrigger', 'aria-haspopup': 'menu', 'aria-expanded': menu === 'branch',
+              onClick: () => setMenu(menu === 'branch' ? null : 'branch')
+            },
+              React.createElement('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+                React.createElement('circle', { cx: 6, cy: 5, r: 2.2 }), React.createElement('circle', { cx: 6, cy: 19, r: 2.2 }), React.createElement('circle', { cx: 18, cy: 9, r: 2.2 }), React.createElement('path', { d: 'M6 7.2v9.6M8.2 5H14a2 2 0 0 1 2 2v0' })),
+              React.createElement('span', null, branchLabel),
+              React.createElement('svg', { className: 'dshWorkStatusChevron', width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+                React.createElement('path', { d: 'm6 9 6 6 6-6' }))),
+            menu === 'branch' && React.createElement('div', { className: 'dshWorkStatusPopover', role: 'menu', 'aria-label': t('workBranch') },
+              ...[t('workBranch'), '开发分支'].map(option => React.createElement('button', {
+                key: option, type: 'button', role: 'menuitemradio', 'aria-checked': branchLabel === option,
+                onClick: () => { setBranch(option); setMenu(null) }
+              }, option)))),
+          React.createElement('div', { className: 'dshWorkStatusTriggerWrap' },
+            React.createElement('button', {
+              type: 'button', className: 'dshWorkStatusTrigger', 'aria-haspopup': 'menu', 'aria-expanded': menu === 'project',
+              onClick: () => setMenu(menu === 'project' ? null : 'project')
+            },
+              React.createElement('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+                React.createElement('path', { d: 'M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5v-11z' })),
+              React.createElement('span', null, project),
+              React.createElement('svg', { className: 'dshWorkStatusChevron', width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+                React.createElement('path', { d: 'm6 9 6 6 6-6' }))),
+            menu === 'project' && React.createElement('div', { className: 'dshWorkStatusPopover', role: 'menu', 'aria-label': t('projects') },
+              ...[project].map(option => React.createElement('button', {
+                key: option, type: 'button', role: 'menuitemradio', 'aria-checked': true,
+                onClick: () => setMenu(null)
+              }, option))))),
+        React.createElement('button', {
+          type: 'button', className: 'dshWorkContextMeter', 'aria-haspopup': 'dialog',
+          'aria-expanded': drawerOpen, 'aria-label': t('workContextAria', { percent: contextLabel }),
+          title: t('workContextAria', { percent: contextLabel }),
+          onClick: () => publishDrawer(!document.body.hasAttribute('data-dsh-work-context-drawer'))
+        },
+          React.createElement('i', { 'aria-hidden': true, style: { '--dsh-context-percent': `${contextPercent}%` } }),
+          contextLabel))
+    }
+
+    const LEGACY_WORK_WELCOME = new Set(['来一起创造', "Let's Create Together"])
+    function workWelcomeTitle(message, t, fallbackKey) {
+      const value = typeof message === 'string' ? message.trim() : ''
+      return !value || LEGACY_WORK_WELCOME.has(value) ? t(fallbackKey) : value
+    }
+
     function ConversationBrandTitle({ navigation, services, t }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
       const showArt = state.workspacePath === '/chat' && state.mode === 'work' && !state.panelOpen && Boolean(services)
       const controls = useChatControls(showArt)
       if (state.workspacePath === '/chat' && services) return React.createElement(WorkConversationPart, {
-        component: 'WorkWelcome', services, t, title: state.navigation?.branding?.welcomeMessage,
+        component: 'WorkWelcome', services, t,
+        title: workWelcomeTitle(state.navigation?.branding?.welcomeMessage, t, 'workWelcome'),
         HeroAgents: showArt ? controls?.HeroAgents : undefined
       })
-      return React.createElement('span', { 'data-dsh-welcome-title': true }, state.navigation?.branding?.welcomeMessage || t('welcomeMessage'))
+      return React.createElement('span', { 'data-dsh-welcome-title': true },
+        workWelcomeTitle(state.navigation?.branding?.welcomeMessage, t, 'welcomeMessage'))
     }
 
     const DELETE_SESSION_NS = 'dsh-desktop-delete-session'
@@ -274,13 +472,6 @@ window.__ModuleLoader__.load({
       return null
     }
 
-    // The right panel cannot claim layout width in the Work workspace dock, so
-    // the upstream header control only changes hidden state and has no visible
-    // effect. Shadow the single-slot registration with no occupant.
-    function HiddenRightbarExpandButton() {
-      return null
-    }
-
     function DeleteSessionDialog({ deletion, t }) {
       const request = React.useSyncExternalStore(deletion.subscribe, deletion.getSnapshot)
       return React.createElement(Modal, {
@@ -316,7 +507,7 @@ window.__ModuleLoader__.load({
     }
     const WORK_CONVERSATION_COPY = {
       zh: {
-        workWelcome: '有什么可以帮你？',
+        workWelcome: '你好，我是 LUOKUI Ai',
         quickSearch: '快速搜索',
         workThinking: '思考中',
         workEnterpriseModels: '企业模型',
@@ -331,10 +522,10 @@ window.__ModuleLoader__.load({
         workModelEmpty: '暂无可用的模型',
         workModelRetry: '重试',
         workModelAccountProvider: 'DeepSeek 账号',
-        workIntro: '对话使用已配置的模型。历史记录保存在当前工作区。',
+        workIntro: '对话使用已配置的模型与本地工作区，按需点击右侧 PPT / Word / Excel 展开模板',
         workAsk1: '介绍这个工作台能做什么',
-        workAsk2: '用三句话写一份产品更新',
-        workAsk3: '给排程应用取五个名字',
+        workAsk2: '梳理当前工作区核心模块',
+        workAsk3: '帮我规划季度汇报大纲',
         workSelectFolder: '请先选择工作区。',
         workDraft: '请先发送或清空当前草稿。',
         workHistory: '会话历史',
@@ -357,10 +548,11 @@ window.__ModuleLoader__.load({
         workFailed: '操作失败，请重试。',
         workSpeak: '朗读回复',
         workStopSpeech: '停止朗读',
-        workAccount: '账户设置'
+        workAccount: '账户设置',
+        workContextAria: '上下文已用 {percent}'
       },
       en: {
-        workWelcome: 'How can I help?',
+        workWelcome: "Hi, I'm LUOKUI Ai",
         quickSearch: 'Quick search',
         workThinking: 'Thinking',
         workEnterpriseModels: 'Enterprise models',
@@ -375,10 +567,10 @@ window.__ModuleLoader__.load({
         workModelEmpty: 'No models available',
         workModelRetry: 'Retry',
         workModelAccountProvider: 'DeepSeek Account',
-        workIntro: 'Chat with your configured model. History is saved in this workspace.',
+        workIntro: 'Chat with your configured model and local workspace; click PPT / Word / Excel on the right to open templates.',
         workAsk1: 'What can this workspace do?',
-        workAsk2: 'Write a product update in three sentences',
-        workAsk3: 'Suggest five names for a scheduling app',
+        workAsk2: 'Map the core modules of this workspace',
+        workAsk3: 'Help me outline a quarterly report',
         workSelectFolder: 'Choose a workspace first.',
         workDraft: 'Send or clear your current draft first.',
         workHistory: 'Chat history',
@@ -401,14 +593,15 @@ window.__ModuleLoader__.load({
         workFailed: 'Action failed. Try again.',
         workSpeak: 'Read response aloud',
         workStopSpeech: 'Stop reading',
-        workAccount: 'Account settings'
+        workAccount: 'Account settings',
+        workContextAria: '{percent} of context used'
       }
     }
     const MODES_COPY = {
-      zh: { ...WORK_CONVERSATION_COPY.zh,  workspaceImagePrompt: '请生成图像：{prompt}', workspaceAgentsUnavailable: '请先在插件管理中启用 Bot。', workspaceLoading: '正在打开工作台…', workspaceFailed: '工作台页面加载失败。', workspaceRetry: '重新加载', welcomeMessage: '来一起创造', welcome: '欢迎来到', newConversation: '新建对话', navigation: '导航', moreNavigation: '更多', recent: '对话', projects: '工作区', all: '所有会话', results: '搜索结果', cloud: '云端聊天', local: '本地工作', recentEmpty: '暂无最近会话', recentSearchEmpty: '当前列表没有匹配的会话', chat: '聊天', work: '工作', label: '聊天与工作', loading: '正在连接企业聊天…', error: '企业聊天连接失败，请重试', retry: '重新连接', refresh: '刷新聊天记录', historyLoading: '正在加载聊天记录…', historyError: '加载失败，点击重试', empty: '暂无聊天记录', more: '加载更多', newChat: '新聊天', signIn: '登录企业账号', signInTitle: '登录后使用聊天', signInDescription: '聊天由企业平台提供。登录后，即可使用平台中的模型和对话记录。', continueWork: '继续使用工作', close: '关闭', justNow: '刚刚',
+      zh: { ...WORK_CONVERSATION_COPY.zh,  workspaceImagePrompt: '请生成图像：{prompt}', workspaceAgentsUnavailable: '请先在插件管理中启用 Bot。', workspaceLoading: '正在打开工作台…', workspaceFailed: '工作台页面加载失败。', workspaceRetry: '重新加载', welcomeMessage: '你好，我是 LUOKUI Ai', welcome: '欢迎来到', newConversation: '新建对话', newWorkSession: '新工作会话', sidebarBotChat: 'Bot 群聊协同', sidebarRecentChats: '最近会话', sidebarLocalWork: '本地工作会话', workPlaceholder: '描述你想要构建的内容，/ 调用指令，@ 文件或对话', workBranch: '主分支', workPermissionAuto: '自动', workVoiceInput: '语音输入', workVoiceUnavailable: '语音输入暂未开放', navigation: '导航', moreNavigation: '更多', recent: '对话', projects: '工作区', all: '所有会话', results: '搜索结果', cloud: '云端聊天', local: '本地工作', recentEmpty: '暂无最近会话', recentSearchEmpty: '当前列表没有匹配的会话', chat: '聊天', work: '工作', label: '聊天与工作', loading: '正在连接企业聊天…', error: '企业聊天连接失败，请重试', retry: '重新连接', refresh: '刷新聊天记录', historyLoading: '正在加载聊天记录…', historyError: '加载失败，点击重试', empty: '暂无聊天记录', more: '加载更多', newChat: '新聊天', signIn: '登录企业账号', signInTitle: '登录后使用聊天', signInDescription: '聊天由企业平台提供。登录后，即可使用平台中的模型和对话记录。', continueWork: '继续使用工作', close: '关闭', justNow: '刚刚',
         reorderNavigation: '调整顺序', navigationOrderDescription: '拖动调整顺序，前 5 个显示在侧栏，其余放入“更多”。也可以使用上移、下移按钮。', navigationMoveUp: '上移', navigationMoveDown: '下移', navigationDirect: '侧栏', navigationOverflow: '更多', navigationOrderSave: '保存', navigationOrderCancel: '取消', navigationOrderError: '保存顺序失败，请重试。',
         multiAgentCollaboration: 'Bot', botBack: '返回', botBackToAgent: '返回经典 Agent 界面', hostedAppBack: '返回应用中心', hostedAppBackToSquare: '返回应用广场', hostedFileBack: '返回知识空间', hostedAppLoading: '正在打开应用…', hostedFileLoading: '正在打开文件…', hostedAppError: '应用加载失败。', hostedFileError: '文件加载失败。', hostedAppActionError: '操作失败，请重试。', hostedAppRetry: '重试' },
-      en: { ...WORK_CONVERSATION_COPY.en,  workspaceImagePrompt: 'Generate an image: {prompt}', workspaceAgentsUnavailable: 'Enable Bot in Plugins first.', workspaceLoading: 'Opening workspace…', workspaceFailed: 'Could not load the workspace.', workspaceRetry: 'Reload', welcomeMessage: "Let's Create Together", welcome: 'Welcome', newConversation: 'New conversation', navigation: 'Navigation', moreNavigation: 'More', recent: 'Conversations', projects: 'Workspaces', all: 'All conversations', results: 'Search results', cloud: 'Cloud chat', local: 'Local work', recentEmpty: 'No recent conversations', recentSearchEmpty: 'No matches in the current list', chat: 'Chat', work: 'Work', label: 'Chat and Work', loading: 'Connecting to enterprise Chat…', error: 'Could not connect to enterprise Chat. Try again.', retry: 'Reconnect', refresh: 'Refresh Chat history', historyLoading: 'Loading history…', historyError: 'Loading failed. Retry', empty: 'No chats yet', more: 'Load more', newChat: 'New chat', signIn: 'Sign in to your enterprise account', signInTitle: 'Sign in to use Chat', signInDescription: 'Chat is provided by your enterprise platform. Sign in to use its models and conversations.', continueWork: 'Continue in Work', close: 'Close', justNow: 'Now',
+      en: { ...WORK_CONVERSATION_COPY.en,  workspaceImagePrompt: 'Generate an image: {prompt}', workspaceAgentsUnavailable: 'Enable Bot in Plugins first.', workspaceLoading: 'Opening workspace…', workspaceFailed: 'Could not load the workspace.', workspaceRetry: 'Reload', welcomeMessage: "Hi, I'm LUOKUI Ai", welcome: 'Welcome', newConversation: 'New conversation', newWorkSession: 'New work session', sidebarBotChat: 'Bot group chat', sidebarRecentChats: 'Recent chats', sidebarLocalWork: 'Local work sessions', workPlaceholder: 'Describe what you want to build, / for commands, @ files or chats', workBranch: 'main', workPermissionAuto: 'Auto', workVoiceInput: 'Voice input', workVoiceUnavailable: 'Voice input is not available yet', navigation: 'Navigation', moreNavigation: 'More', recent: 'Conversations', projects: 'Workspaces', all: 'All conversations', results: 'Search results', cloud: 'Cloud chat', local: 'Local work', recentEmpty: 'No recent conversations', recentSearchEmpty: 'No matches in the current list', chat: 'Chat', work: 'Work', label: 'Chat and Work', loading: 'Connecting to enterprise Chat…', error: 'Could not connect to enterprise Chat. Try again.', retry: 'Reconnect', refresh: 'Refresh Chat history', historyLoading: 'Loading history…', historyError: 'Loading failed. Retry', empty: 'No chats yet', more: 'Load more', newChat: 'New chat', signIn: 'Sign in to your enterprise account', signInTitle: 'Sign in to use Chat', signInDescription: 'Chat is provided by your enterprise platform. Sign in to use its models and conversations.', continueWork: 'Continue in Work', close: 'Close', justNow: 'Now',
         reorderNavigation: 'Reorder navigation', navigationOrderDescription: 'Drag to reorder. The first 5 appear in the sidebar; the rest appear under More. You can also use the Move up and Move down buttons.', navigationMoveUp: 'Move up', navigationMoveDown: 'Move down', navigationDirect: 'Sidebar', navigationOverflow: 'More', navigationOrderSave: 'Save', navigationOrderCancel: 'Cancel', navigationOrderError: 'Could not save the order. Try again.',
         multiAgentCollaboration: 'Bot', botBack: 'Back', botBackToAgent: 'Back to classic Agent', hostedAppBack: 'Back to App Center', hostedAppBackToSquare: 'Back to Discover', hostedFileBack: 'Back to knowledge space', hostedAppLoading: 'Opening app…', hostedFileLoading: 'Opening file…', hostedAppError: 'Could not load the app.', hostedFileError: 'Could not load the file.', hostedAppActionError: 'The action failed. Try again.', hostedAppRetry: 'Retry' }
     }
@@ -467,6 +660,53 @@ window.__ModuleLoader__.load({
         return value
       }
       return sampledPalette.value
+    }
+
+    const ACCENT_SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
+    let sampledAccent
+    /** Resolve the host accent ramp into sRGB triplets for the embedded document. */
+    function hostAccent() {
+      if (!document.body) return undefined
+      const root = document.documentElement
+      const key = `${root.getAttribute('data-accent') || ''}|${document.body.style.getPropertyValue('--dsh-accent-600')}`
+      if (sampledAccent?.key === key) return sampledAccent.value
+      const probe = document.createElement('span')
+      probe.setAttribute('aria-hidden', 'true')
+      probe.style.cssText = 'position:fixed;left:-9999px;top:0;width:0;height:0;pointer-events:none'
+      document.body.appendChild(probe)
+      let canvas
+      let ctx
+      const value = {}
+      try {
+        canvas = document.createElement('canvas')
+        canvas.width = 1
+        canvas.height = 1
+        ctx = canvas.getContext('2d', { willReadFrequently: true })
+        for (const shade of ACCENT_SHADES) {
+          probe.style.color = `var(--dsh-accent-${shade}, rgb(1, 2, 3))`
+          const computed = getComputedStyle(probe).color
+          if (!computed || computed === 'rgb(1, 2, 3)') {
+            sampledAccent = { key, value: undefined }
+            return undefined
+          }
+          if (!ctx) {
+            sampledAccent = { key, value: undefined }
+            return undefined
+          }
+          ctx.clearRect(0, 0, 1, 1)
+          ctx.fillStyle = computed
+          ctx.fillRect(0, 0, 1, 1)
+          const data = ctx.getImageData(0, 0, 1, 1).data
+          value[shade] = [data[0], data[1], data[2]]
+        }
+        sampledAccent = { key, value }
+        return value
+      } catch {
+        sampledAccent = { key, value: undefined }
+        return undefined
+      } finally {
+        probe.remove()
+      }
     }
 
     /** One renderer-owned mode/history controller shared by the content and sidebar slots. */
@@ -528,14 +768,13 @@ window.__ModuleLoader__.load({
     const remoteModuleAliases = { capabilities: 'skills', skills: 'capabilities' }
     const workspaceDestinations = new Set(['chat', 'plugins', 'knowledge', 'channel', 'apps', 'capabilities', 'skills', 'square', 'lab', 'components', 'charts', 'icons', 'templates', 'admin', 'model', 'harness'])
     function createChatNavigation(ctx) {
-      let value = { mode: 'work', connected: false, phase: 'idle', epoch: undefined, items: [], page: 0, hasMore: false, historyPhase: 'idle', settingsOpen: false, signInPromptOpen: false, approvalsOpen: false, accountDialogOpen: false, settingsSurface: undefined, pageId: undefined, remotePageId: undefined, navigation: undefined, workLanding: false, nativeWork: true, panelOpen: false, activePanelId: null }
+      let value = { mode: 'work', connected: false, phase: 'idle', epoch: undefined, items: [], page: 0, hasMore: false, historyPhase: 'idle', settingsOpen: false, signInPromptOpen: false, approvalsOpen: false, accountDialogOpen: false, settingsSurface: undefined, pageId: undefined, remotePageId: undefined, remoteError: undefined, navigation: undefined, workLanding: false, nativeWork: true, panelOpen: false, activePanelId: null }
       const enabled = typeof document !== 'undefined' && Boolean(document.querySelector?.('link[href="/desktop-workspace/workspace.css"]'))
       const trail = []
       value.workspacePath = enabled ? '/chat' : undefined
       value.workspaceEntries = []
       const listeners = new Set()
       let active = false, revision = 0, historyRequest = 0, historyDirty = false
-      let pendingRemoteId
       let resumeChatAfterSignIn = false
       const publish = (patch) => {
         const keys = Object.keys(patch)
@@ -636,26 +875,22 @@ window.__ModuleLoader__.load({
         resumeChatAfterSignIn = false
         if (!value.connected) { publish({ signInPromptOpen: true }); return }
         const authorized = value.navigation?.entries.find(entry => entry.id === id || entry.id === remoteModuleAliases[id])
-        // A missing report means the enterprise document has not loaded yet.
-        // Show the scene so the host can connect and finish on `applyState`.
-        if (value.navigation !== undefined && !authorized) return
+        // Known web pages stay reachable before the account report arrives or
+        // when the report omits an entry; the host falls back to its known route.
         const moduleId = authorized?.id ?? id
         const request = ++routeRevision
         leaveBot()
         ctx.layout.selectPanel(null)
         publish({
           mode: 'chat', workspacePath: '/' + moduleId, workspaceNative: false,
-          pageId: moduleId, remotePageId: moduleId, signInPromptOpen: false
+          pageId: moduleId, remotePageId: moduleId, remoteError: undefined, signInPromptOpen: false
         })
-        if (!authorized) { pendingRemoteId = id; return }
-        pendingRemoteId = undefined
         const epoch = value.epoch
         try {
           await showEnterprisePage(moduleId)
-        } catch {
+        } catch (error) {
           if (!active || request !== routeRevision || epoch !== value.epoch || value.remotePageId !== moduleId) return
-          publish({ workspacePath: '/chat', mode: 'work', remotePageId: undefined, pageId: undefined })
-          void readHostState()
+          publish({ remoteError: error instanceof Error ? error.message : 'open-failed' })
         }
       }
       const navigate = (path, remember = true, afterOpen) => {
@@ -781,9 +1016,12 @@ publish({ items: [...new Map(items.map(item => [item.id, item])).values()], page
         const conversationChanged = next.conversationId !== value.conversationId
         const becameReady = next.phase === 'ready' && value.phase !== 'ready'
         const clearHistory = identityChanged || !next.connected
+        // Known module pages survive report refreshes that omit them; the
+        // embedded web route owns permission and availability placeholders.
         const remotePageId = value.remotePageId && next.connected && !identityChanged &&
-          (next.navigation ? next.navigation.entries.some(entry =>
-            entry.id === value.remotePageId || entry.id === remoteModuleAliases[value.remotePageId]) : true)
+          (workspaceRemoteIds.has(value.remotePageId) ||
+            !next.navigation || next.navigation.entries.some(entry =>
+              entry.id === value.remotePageId || entry.id === remoteModuleAliases[value.remotePageId]))
           ? value.remotePageId : undefined
         const remoteLost = value.remotePageId !== undefined && remotePageId === undefined
 if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
@@ -797,13 +1035,6 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
           pageId: next.navigation?.entries.find(entry => entry.active)?.id,
           mode: next.connected && !remoteLost ? resumeChat || signedIn && !value.workspacePath ? 'chat' : value.mode : 'work'
         })
-        if (pendingRemoteId !== undefined && next.navigation !== undefined) {
-          const id = pendingRemoteId
-          pendingRemoteId = undefined
-          const authorized = next.navigation.entries.find(entry => entry.id === id || entry.id === remoteModuleAliases[id])
-          if (remotePageId === id && authorized) void openRemoteModule(authorized.id)
-        }
-        if (!next.connected) pendingRemoteId = undefined
         if (signedIn) window.dispatchEvent(new CustomEvent('dsh-desktop:close-settings'))
         if (next.connected && next.phase === 'ready' && (refresh || identityChanged || signedIn || conversationChanged || becameReady)) void refreshHistory()
       }
@@ -849,7 +1080,8 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
           window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: 'enterprise-account' } }))
         },
         async openPage(id) {
-          if (!value.connected || !value.navigation?.entries.some(entry => entry.id === id)) return
+          if (!value.connected) return
+          if (!workspaceRemoteIds.has(id) && !value.navigation?.entries.some(entry => entry.id === id)) return
           if (value.workspacePath) return openRemoteModule(id)
           leaveBot()
           ctx.layout.selectPanel(null)
@@ -1032,6 +1264,18 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           window.addEventListener('dsh-desktop:approvals-visibility', approvals)
           window.addEventListener('dsh-desktop:account-dialog-visibility', accountDialog)
           window.addEventListener('dsh-desktop:settings-surface', settingsSurface)
+          const openWorkDraftPrompt = (prompt) => {
+            if (typeof prompt !== 'string' || !prompt.trim()) return
+            if (value.workspacePath !== '/chat') navigate('/chat')
+            if (value.mode !== 'chat' && !select('chat')) return
+            const bridge = window.dshEnterpriseChat
+            if (typeof bridge?.openChatDraft === 'function') {
+              void bridge.openChatDraft(prompt).catch(error => { console.warn('[desktop-workspace] Could not open the Chat draft', error) })
+            }
+          }
+          const openWorkDraft = (event) => openWorkDraftPrompt(event.detail?.prompt)
+          window.addEventListener('dsh-desktop:open-work-draft', openWorkDraft)
+          const stopWorkDraftBridge = window.dshEnterpriseChat?.onOpenWorkDraft?.((prompt) => openWorkDraftPrompt(prompt))
           window.addEventListener('focus', sync)
           document.addEventListener('visibilitychange', visibility)
           void sync()
@@ -1045,6 +1289,8 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             window.removeEventListener('dsh-desktop:approvals-visibility', approvals)
             window.removeEventListener('dsh-desktop:account-dialog-visibility', accountDialog)
             window.removeEventListener('dsh-desktop:settings-surface', settingsSurface)
+            window.removeEventListener('dsh-desktop:open-work-draft', openWorkDraft)
+            stopWorkDraftBridge?.()
             window.removeEventListener('focus', sync)
             document.removeEventListener('visibilitychange', visibility)
           }
@@ -1102,6 +1348,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
     /** Cloud identities stay namespaced; project ownership is projected by Harness. */
     function SharedCollection({ projects, items, mode, query, archivedOnly, searchPending = false, navigation, botNavigation, t, deleteText }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
+      const { action: botAction } = useBotReturn(botNavigation)
       const grouped = state.workspacePath === '/chat' && mode === 'projects'
       const hiddenWorkspaceId = useHiddenBotWorkspace(botNavigation, mode === 'projects' && !grouped && typeof window.dshDesktop?.restartHarness === 'function')
       const initialHistoryLoading = state.historyPhase === 'loading' && state.page === 0
@@ -1112,22 +1359,52 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         .map(item => ({ ...item, key: `chat:${item.id}`, kind: 'chat', updatedAt: Date.parse(item.updatedAt) || 0 }))
       const rows = (grouped ? cloud : [...local, ...cloud]).sort((a, b) => Number(!!b.blank) - Number(!!a.blank) || Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt || a.key.localeCompare(b.key))
       const renderLocal = item => React.createElement('div', { key: item.key, 'data-history-kind': 'work' }, item.render(state.mode === 'work'))
+      const showSidebarIntro = state.workspacePath === '/chat' && mode === 'projects' && !search && !archivedOnly
+      const showBotRow = showSidebarIntro && Boolean(botAction)
+      const [headerActions, setHeaderActions] = React.useState(null)
+      React.useLayoutEffect(() => {
+        if (!showSidebarIntro || typeof document === 'undefined') { setHeaderActions(null); return }
+        const find = () => document.querySelector('[data-dsh-sidebar-root] [data-dsh-sidebar-header-actions]') ||
+          document.querySelector('[data-dsh-sidebar-root] [data-sidebar-workspace-header] [class*="headerActions"]')
+        const sync = () => { const node = find(); setHeaderActions(current => current === node ? current : node) }
+        sync()
+        const observer = new MutationObserver(sync)
+        observer.observe(document.body, { childList: true, subtree: true })
+        return () => observer.disconnect()
+      }, [showSidebarIntro])
+      const openBot = () => {
+        if (botAction) { botAction.open(); return }
+        document.querySelector('.dshWorkspaceRail [data-workspace-route="/multi-agent-chat"]')?.click()
+      }
+      const headingLabel = mode === 'projects'
+        ? (state.mode === 'chat' ? t('sidebarRecentChats') : t('sidebarLocalWork'))
+        : t(mode === 'search' ? 'results' : 'all')
+      const topCompose = headerActions ? require('react-dom').createPortal(
+        React.createElement('button', {
+          type: 'button', className: 'dshSidebarTopCompose', 'aria-label': t('newWorkSession'), title: t(state.mode === 'chat' ? 'newChat' : 'newWorkSession'),
+          onClick: () => (document.querySelector('.dshSidebarComposeRow') || document.querySelector('[data-dsh-sidebar-new-session]'))?.click()
+        }, React.createElement(SidebarGlyph, { name: 'edit', size: 16 })), headerActions) : null
       return React.createElement('div', { className: 'dshSharedCollection', 'data-mode': state.mode },
-        projects(state.mode === 'work', hiddenWorkspaceId),
-        grouped && local.map(renderLocal),
-        (!grouped || state.connected) && React.createElement(ListSection, {
+        showBotRow && React.createElement('button', { type: 'button', className: 'dshSidebarBotRow', onClick: openBot },
+          React.createElement(SidebarGlyph, { name: 'robot', size: 16 }),
+          React.createElement('span', null, t('sidebarBotChat'))),
+        React.createElement(ListSection, {
           className: 'dshRecentHistory',
           'aria-label': t(mode === 'projects' ? 'recent' : mode === 'search' ? 'results' : 'all'),
           headingClassName: 'dshHistoryHeading',
-          heading: React.createElement('span', null, t(mode === 'projects' ? 'recent' : mode === 'search' ? 'results' : 'all')),
+          heading: React.createElement('span', null, headingLabel),
           after: React.createElement(React.Fragment, null,
             state.historyPhase === 'error' && React.createElement('button', { type: 'button', className: 'dshHistoryNotice', onClick: () => navigation.refreshHistory() }, t('historyError')),
             initialHistoryLoading && React.createElement('div', { className: 'dshHistoryNotice', role: 'status' }, t('historyLoading')),
             rows.length === 0 && !resultsPending && React.createElement('div', { className: 'dshHistoryNotice' }, t(search ? 'recentSearchEmpty' : 'recentEmpty')),
             state.hasMore && !archivedOnly && React.createElement('button', { type: 'button', className: 'dshHistoryNotice', disabled: state.historyPhase === 'loading', onClick: () => navigation.refreshHistory(true) }, t('more')))
-        }, rows.map(item => item.kind === 'work'
-          ? renderLocal(item)
-          : React.createElement(CloudHistoryRow, { key: item.key, item, selected: state.mode === 'chat' && !state.pageId && state.conversationId === item.id, navigation, t, deleteText, workspace: state.workspacePath === '/chat' }))))
+        },
+          projects(state.mode === 'work', hiddenWorkspaceId),
+          grouped && local.map(renderLocal),
+          rows.map(item => item.kind === 'work'
+            ? renderLocal(item)
+            : React.createElement(CloudHistoryRow, { key: item.key, item, selected: state.mode === 'chat' && !state.pageId && state.conversationId === item.id, navigation, t, deleteText, workspace: state.workspacePath === '/chat' }))),
+        topCompose)
     }
     const historyDateFormatter = new Intl.DateTimeFormat(undefined, { month: 'numeric', day: 'numeric' })
     function historyTime(date, t) {
@@ -1197,13 +1474,24 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
                   .find(entry => (entry.getAttribute('aria-label') || '').trim() === text)
                 const anchor = hovered ? hovered.getBoundingClientRect() : undefined
                 const railRight = rail ? rail.getBoundingClientRect().right : rect.x
-                const width = Math.min(240, Math.max(127, 39 + text.length * 14))
+                let textWidth = 0
+                try {
+                  const range = document.createRange()
+                  range.selectNodeContents(label)
+                  textWidth = range.getBoundingClientRect().width
+                } catch {}
+                if (!(textWidth > 0)) {
+                  for (const glyph of text) {
+                    textWidth += /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/u.test(glyph) ? 13 : 7
+                  }
+                }
+                const width = Math.min(360, Math.max(44, Math.ceil(textWidth) + 29))
                 const height = 33
                 railHint = {
                   text,
                   bounds: {
                     x: Math.round(Math.min(Math.max(0, anchor ? anchor.right : railRight + 8), Math.max(0, innerWidth - width - 8))),
-                    y: Math.round(Math.min(Math.max(0, anchor ? anchor.top : rect.y + rect.height / 2 - height / 2), Math.max(0, innerHeight - height - 8))),
+                    y: Math.round(Math.min(Math.max(0, anchor ? anchor.top + anchor.height / 2 - height / 2 : rect.y + rect.height / 2 - height / 2), Math.max(0, innerHeight - height - 8))),
                     width, height
                   }
                 }
@@ -1609,6 +1897,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           const hostOverlayOpen = overlays.isModalOpen(remote?.element) || appRoot?.inert || document.documentElement.hasAttribute('data-dsh-about-open')
           const workspaceCard = inChatWorkspace && nativeChat && !remote
           const palette = hostPalette(workspaceCard || (remotePage && !remote))
+          const accent = hostAccent()
           const card = workspaceCard ? panel.current : modes
           const cardStyle = card && typeof getComputedStyle === 'function' ? getComputedStyle(card) : undefined
           // Keep the native view inside the skin card's inner corners.
@@ -1637,14 +1926,12 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           void bridge.present({
             visible: remote ? settingsVisible && remoteBounds.width > 0 : remotePageVisible || chatVisible,
             ...(state.remotePageId ? { workspaceModule: state.remotePageId } : {}),
-            ...(remotePageVisible && document.documentElement.dataset.platform === 'darwin' &&
-              document.documentElement.dataset.fullscreen !== 'true' && document.body.dataset.dshWorkspaceNavDensity === 'compact'
-              ? { showNavigationToggle: true } : {}),
             ...(railHint && !modalPresent && !hostOverlayOpen && !safeModePageOpen ? { railHint } : {}),
             ...(modalPresent && !safeModePageOpen && (nativeChat || remotePage) ? { backdrop: true } : {}),
             ...(accountMenuOpen && !modalPresent && !safeModePageOpen ? { backdrop: true } : {}),
             ...(remote ? { settings: remote.section } : {}),
             ...(palette ? { palette } : {}),
+            ...(accent ? { accent } : {}),
             ...(workspaceCard ? { workspaceCard } : {}),
             radius,
             bounds: remote ? remoteBounds : { x, y, width: Math.max(0, rect.right - x), height },
@@ -1765,6 +2052,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         chromeLayout.observe(document.body, { childList: true })
         const presentationStyle = new MutationObserver(present)
         presentationStyle.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme', 'data-dsh-workspace-nav-density', 'data-dsh-workspace-native'] })
+        presentationStyle.observe(document.documentElement, { attributes: true, attributeFilter: ['data-accent'] })
         const overlays = observeHostOverlays(present)
         const unsubscribeLocale = locale.subscribe(present)
         window.addEventListener('resize', present)
@@ -1807,7 +2095,11 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           ref: remoteSeat, id: 'dsh-panel-remote', role: 'tabpanel', 'aria-label': t('chat'),
           className: 'dshModeBody dshRemoteContent', 'data-dsh-remote-module': state.remotePageId,
           'data-dsh-guest-navigation-toggle': state.phase === 'ready' && !hostedApp ? '' : undefined
-        }, hostedApp ? React.createElement(HostedAppContent, { key: hostedAppSlug, app: hostedApp, seat: hostedSeat, sourcePath: state.path, t }) : null),
+        }, hostedApp ? React.createElement(HostedAppContent, { key: hostedAppSlug, app: hostedApp, seat: hostedSeat, sourcePath: state.path, t }) :
+          state.remoteError ? React.createElement('div', { className: 'dshRemoteError', role: 'alert' },
+            React.createElement('p', null, state.remoteError),
+            React.createElement('button', { type: 'button', onClick: () => { void navigation.openRemoteModule(state.remotePageId) } }, t('workspaceRetry')))
+          : null),
         React.createElement('section', { ref: panel, id: 'dsh-panel-chat', role: 'tabpanel', 'aria-label': t('chat'), hidden: !nativeChat, className: 'dshModeBody' },
           hostedApp && !state.remotePageId ? React.createElement(HostedAppContent, { key: hostedAppSlug, app: hostedApp, seat: hostedSeat, sourcePath: state.path, t }) : React.createElement('div', { className: 'dshChatStatus', role: 'status' },
             React.createElement('p', null, state.phase === 'error' ? t('error') : state.phase === 'ready' ? '' : t('loading')),
@@ -2092,33 +2384,37 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
     const WORKSPACE_CHROME_COPY = {
       zh: {
         chat: 'AI 对话', 'multi-agent-chat': MODES_COPY.zh.multiAgentCollaboration, 'ai-chat': '代码工作台',
+        menuChat: '对话', menuBot: 'Bot', menuTasks: '任务', menuImages: '生图', menuCode: '代码', menuSchedules: '自动化',
+        menuKnowledge: '知识', menuSubscriptions: '订阅', menuPlugins: '插件', menuApps: '应用', menuSkills: '技能',
         'ai-image-generation': '图像生成', 'project-board': '任务看板',
         plugins: '插件', knowledge: '知识空间', channel: '订阅', apps: '应用', skills: '工具与技能', square: '发现广场',
         lab: '组件实验室', charts: '数据图表', icons: '图标库', templates: '整页模板', admin: 'AI 管理后台',
         components: 'AI 组件目录', settings: '设置', model: '模型连接', harness: '任务执行台',
         'templates/dashboard': '通用仪表盘', 'templates/marketing': '营销分析', 'templates/finance': '财务分析',
         'templates/hr': '人力资源', 'templates/medical-profile': '健康档案',
-        toolbar: '桌面窗口工具栏', expand: '展开导航栏', collapse: '收起导航栏', workspace: '工作台',
+        toolbar: '桌面窗口工具栏', expand: '展开导航栏', collapse: '收起导航栏', chatSidebarExpand: '展开会话栏', workspace: '工作台',
         navigation: '工作台导航', quickNavigation: '工作台快捷导航', spaces: '工作空间',
         dark: '切换深色模式', light: '切换浅色模式', native: '桌面会话与插件', unavailable: '工作台导航加载失败',
         loading: '正在打开工作台…'
       },
       en: {
         chat: 'AI chat', 'multi-agent-chat': MODES_COPY.en.multiAgentCollaboration, 'ai-chat': 'Code workspace',
+        menuChat: 'Chat', menuBot: 'Bot', menuTasks: 'Tasks', menuImages: 'Images', menuCode: 'Code', menuSchedules: 'Automation',
+        menuKnowledge: 'Knowledge', menuSubscriptions: 'Subscriptions', menuPlugins: 'Plugins', menuApps: 'Apps', menuSkills: 'Skills',
         'ai-image-generation': 'Image generation', 'project-board': 'Task board',
         plugins: 'Plugins', knowledge: 'Knowledge', channel: 'Subscriptions', apps: 'Apps', skills: 'Tools and skills', square: 'Discover',
         lab: 'Component lab', charts: 'Charts', icons: 'Icons', templates: 'Page templates', admin: 'AI administration',
         components: 'AI components', settings: 'Settings', model: 'Model connection', harness: 'Task console',
         'templates/dashboard': 'Dashboard', 'templates/marketing': 'Marketing analytics', 'templates/finance': 'Financial analytics',
         'templates/hr': 'Human resources', 'templates/medical-profile': 'Health profile',
-        toolbar: 'Desktop toolbar', expand: 'Expand navigation', collapse: 'Collapse navigation', workspace: 'Workspace',
+        toolbar: 'Desktop toolbar', expand: 'Expand navigation', collapse: 'Collapse navigation', chatSidebarExpand: 'Expand chat sidebar', workspace: 'Workspace',
         navigation: 'Workspace navigation', quickNavigation: 'Quick navigation', spaces: 'Workspace',
         dark: 'Switch to dark mode', light: 'Switch to light mode', native: 'Desktop sessions and plugins', unavailable: 'Workspace navigation could not load',
         loading: 'Opening workspace…'
       }
     }
 
-    function WorkspaceChromeMount({ navigation, shortcuts, t }) {
+    function WorkspaceChromeMount({ navigation, shortcuts, theme, t }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
       const { workspacePath, workspaceNative } = state
       const [result, setResult] = React.useState(null)
@@ -2139,7 +2435,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           result?.failed && React.createElement(Button, { type: 'button', onClick: navigation.openDesktop }, t('native')))
       }
       return React.createElement(result.Chrome, {
-        path: workspacePath.split(/[?#]/u, 1)[0], native: workspaceNative === true, navigation, shortcuts, t
+        path: workspacePath.split(/[?#]/u, 1)[0], native: workspaceNative === true, navigation, shortcuts, theme, t
       })
     }
 
@@ -2247,6 +2543,11 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           name: 'shell.overlay', id: 'desktop-workspace-chrome', locale: WORKSPACE_CHROME_NS,
           inject: () => ({
             navigation, shortcuts: ctx.get?.('shortcuts'),
+            theme: {
+              subscribe: listener => ctx.on('theme/change', listener),
+              snapshot: () => ctx.theme.getTheme().active.colorScheme,
+              set: mode => ctx.theme.setTheme(mode)
+            },
             t: ctx.locale.bind(WORKSPACE_CHROME_NS)
           })
         }, WorkspaceChromeMount))
@@ -2389,6 +2690,23 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       ctx.slots.inject('conversation.input.activity', () => ctx.slots.register({
         name: 'conversation.input.activity', id: 'desktop-work-composer-decoration', priority: -10, inject: () => ({ navigation })
       }, WorkComposerDecoration))
+      ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+        name: 'conversation.input.dock', id: 'desktop-work-composer-status', order: -20,
+        inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS) })
+      }, ComposerStatusTab))
+      ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
+        name: 'conversation.input.right', id: 'desktop-work-voice', order: 10,
+        inject: () => ({
+          t: ctx.locale.bind(MODES_NS),
+          input: () => {
+            const panel = document.querySelector('#dsh-panel-work [data-conversation-session]')
+            const sessionId = panel?.getAttribute('data-conversation-session')
+            if (!sessionId || typeof ctx.sessions?.scope !== 'function' || typeof ctx.conversation?.input?.for !== 'function') return null
+            const scope = ctx.sessions.scope(sessionId)
+            return scope ? ctx.conversation.input.for(scope) : null
+          }
+        })
+      }, WorkVoiceButton))
       ctx.slots.inject('conversation.input.model', () => ctx.slots.register({
         name: 'conversation.input.model', id: 'desktop-work-model-picker', priority: -10,
         inject: sessionId => {
@@ -3809,10 +4127,10 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       '--dsw-radius-lg': both('16px'),
       '--dsw-radius-xl': both('16px'),
       '--dsw-radius-panel': both('24px'),
-      '--dsw-alias-button-primary-fill': both('var(--dsw-static-blue-500)'),
+      '--dsw-alias-button-primary-fill': both('var(--dsh-accent-500, var(--dsw-alias-state-business-primary))'),
       '--dsw-alias-button-primary-hover': {
-        light: 'var(--dsw-static-blue-600)',
-        dark: 'var(--dsw-static-blue-400)'
+        light: 'var(--dsh-accent-600, var(--dsw-alias-state-business-primary))',
+        dark: 'var(--dsh-accent-400, var(--dsw-alias-state-business-primary))'
       },
       '--dsw-alias-label-primary-foreground': both('var(--dsw-static-neutral-bluish-00)'),
       '--dsw-specific-bubble': {
@@ -4364,7 +4682,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         color: var(--dsw-alias-label-primary);
       }
       body[data-dsh-desktop-ui="dsh"] [data-dsh-sidebar-root] .hHd-Xa_panelRow[aria-current="page"] {
-        background: var(--dsw-static-blue-500);
+        background: var(--dsh-accent-500, var(--dsw-alias-state-business-primary));
         color: var(--dsw-static-neutral-bluish-00);
       }
       body[data-dsh-desktop-ui="dsh"] [data-dsh-sidebar-root] .hHd-Xa_panelRow[aria-current="page"] svg {
@@ -4408,8 +4726,8 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         box-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 18px 40px -28px rgb(0 0 0 / 0.38);
       }
       body[data-dsh-desktop-ui="dsh"] [data-composer-card]:focus-within {
-        border-color: color-mix(in srgb, var(--dsw-static-blue-500) 45%, var(--dsw-alias-border-l2));
-        box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-static-blue-500) 10%, transparent), 0 18px 40px -28px rgb(0 0 0 / 0.38);
+        border-color: color-mix(in srgb, var(--dsh-accent-500, var(--dsw-alias-state-business-primary)) 45%, var(--dsw-alias-border-l2));
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsh-accent-500, var(--dsw-alias-state-business-primary)) 10%, transparent), 0 18px 40px -28px rgb(0 0 0 / 0.38);
       }
 
       /* Thin scrollbars keep the card surface calm. */
@@ -4527,16 +4845,12 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             --dsh-module-top: 12px;
             --dsh-module-title: 1.25rem;
           }
-          body[data-dsh-desktop-ui="dsh"] [data-plugin-panel] > header[data-window-drag] {
-            padding-top: 0;
-          }
           body[data-dsh-desktop-ui="dsh"] .dshWorkContent [data-plugin-panel] {
+            --dsh-module-gutter: 18px;
+            --dsh-module-top: 12px;
+            --dsh-module-title: 0.875rem;
             max-inline-size: none;
-            padding-inline: var(--dsh-module-gutter);
-          }
-          /* Match the schedule page's compact title inset on the plugins and board pages. */
-          body[data-dsh-desktop-ui="dsh"] .dshWorkContent .X_2TxG_page {
-            --plugin-page-top-inset: calc((var(--dsh-workspace-bar, 50px) - 32px) / 2);
+            padding-inline: 0;
           }
           body[data-dsh-desktop-ui="dsh"] .dshWorkContent .sk-page[data-super-kanban="page"] {
             padding-block-start: 9px;
@@ -4546,41 +4860,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           body[data-dsh-desktop-ui="dsh"] .dshWorkContent :is([data-plugin-panel] > header[data-window-drag], [data-testid="task-manager-page"] .t-XoWW_pageHeading, .dshWbMarketHeader) {
             padding-block-start: var(--dsh-module-top);
           }
-          /* Plugin headers share the centered 960px column with the content
-             below, and keep their top rows fixed while the body scrolls. */
-          body[data-dsh-desktop-ui="dsh"] .dshWorkContent .X_2TxG_detail > [data-plugin-detail-top],
-          body[data-dsh-desktop-ui="dsh"] .dshWorkContent .X_2TxG_moreHead {
-            box-sizing: border-box;
-            position: sticky;
-            inset-block-start: 0;
-            z-index: 20;
-            background: var(--dsw-alias-bg-base, #ffffff);
-          }
-          body[data-dsh-desktop-ui="dsh"] .dshWorkContent .X_2TxG_detail > [data-plugin-detail-top] > .X_2TxG_crumb {
-            align-self: flex-start;
-          }
-          /* The plugin manager measures its scroll-linked header parts from a
-             resting clone, so the caption-row inset, title line height and the
-             compact-navigation clearing inset must all be part of that layout. */
-          @media (max-width: 1127px) {
-            html[data-platform="darwin"]:not([data-fullscreen="true"]) body[data-dsh-desktop-ui="dsh"][data-dsh-workspace-scene="workspace"][data-dsh-workspace-nav-density="compact"] .dshWorkContent .X_2TxG_pageHeading {
-              margin-inline-start: 16px;
-            }
-            html[data-platform="darwin"]:not([data-fullscreen="true"]) body[data-dsh-desktop-ui="dsh"][data-dsh-workspace-scene="workspace"][data-dsh-workspace-nav-density="compact"] .dshWorkContent .X_2TxG_pageTabs {
-              padding-inline-start: 16px;
-            }
-          }
-          body[data-dsh-desktop-ui="dsh"] .dshWorkContent .X_2TxG_pageTitle {
-            margin-block: 0;
-            font-size: var(--dsh-module-title);
-            font-weight: 600;
-          }
-          html[data-platform="darwin"] body[data-dsh-desktop-ui="dsh"][data-dsh-workspace-scene="workspace"] .dshWorkContent .X_2TxG_pageTitle {
-            line-height: 32px !important;
-            margin-block: 0 !important;
-          }
           html[data-platform="darwin"]:not([data-fullscreen="true"]) body[data-dsh-desktop-ui="dsh"] .dshWorkContent :is(
-            [data-plugin-panel] > header[data-window-drag],
             [data-testid="task-manager-page"] .t-XoWW_pageHeading,
             .dshWbMarketHeader,
             .cwl-conversation-header,
@@ -4597,9 +4877,6 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             background: var(--dsw-alias-bg-layer-1);
           }
           body[data-dsh-desktop-ui="dsh"] .dshWorkContent :is(
-            [data-plugin-panel] > header[data-window-drag],
-            [data-plugin-panel] header[data-window-drag],
-            [data-plugin-panel] header:has(h1[class*="_pageTitle"]),
             [data-testid="task-manager-page"] .t-XoWW_pageHeading,
             .dshWbMarketHeader, .dig-head, .bt-head, .cwl-conversation-header,
             .sk-workspace-layout header
@@ -4612,6 +4889,16 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             font-weight: 600;
           }
           body[data-dsh-desktop-ui="dsh"] .dshWorkContent :is([data-plugin-panel] > header[data-window-drag], .dshWbMarketHeader) h1 {
+            margin-block-start: 6px;
+          }
+          /* Restore the plugin page's original compact title metrics. */
+          body[data-dsh-desktop-ui="dsh"] .dshWorkContent [data-plugin-panel] > header[data-window-drag] h1 {
+            margin-block: 0;
+            font-size: var(--dsh-module-title);
+            line-height: 1.428571;
+            font-weight: 600;
+          }
+          body[data-dsh-desktop-ui="dsh"] .dshWorkContent [data-plugin-panel] > header[data-window-drag] h1 {
             margin-block-start: 6px;
           }
           body[data-dsh-desktop-ui="dsh"] .dshWorkContent :is(.dshWbMarketHeader, .workspace-template > header, .dig-head) {
@@ -4667,6 +4954,21 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           })
         )
       )
+      if (typeof ctx.inject === 'function') {
+        ctx.inject(['remote.schedule'], scoped => {
+          const remote = scoped.get?.('remote') ?? ctx.remote
+          const schedule = scoped.get?.('remote.schedule') ?? remote?.schedule
+          if (!schedule) return
+          scoped.slots.inject('main', () => scoped.slots.register({
+            name: 'main', key: 'schedules', priority: -100,
+            inject: () => ({
+              schedule,
+              subscribeChanged: listener => remote?.$on?.('schedule/changed', listener),
+              getLocale: () => ctx.locale?.getSnapshot?.().active ?? 'zh'
+            })
+          }, SchedulePanel))
+        })
+      }
       ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({
         name: 'conversation.chat.assistant-actions', id: 'desktop-read-response',
         inject: sessionId => ({ sessionId, navigation, services, t: ctx.locale.bind(MODES_NS) })
@@ -4694,13 +4996,6 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           order: 350,
           priority: -100
         }, HiddenUnreadSessionMenuItem)
-      )
-      // Remove the inert right-panel expand button from the Work header.
-      ctx.slots.inject('conversation.session.header.corner', () =>
-        ctx.slots.register({
-          name: 'conversation.session.header.corner',
-          priority: -100
-        }, HiddenRightbarExpandButton)
       )
     }
 

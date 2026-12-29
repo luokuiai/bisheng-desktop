@@ -55,10 +55,12 @@ function keyEvent(name, target) {
 }
 
 function loadModelSelect() {
-  const source = readFileSync(clientPath, 'utf8').replace(
-    'exports.apply=apply;',
-    'exports.ModelSelect=ModelSelect;exports.apply=apply;'
+  const source = readFileSync(clientPath, 'utf8')
+  const exposed = source.replace(
+    'return module.exports}})',
+    'return Object.assign({}, module.exports, { ModelSelect })}})'
   )
+  if (exposed === source) throw new Error('Could not locate the model selection client module factory return')
   const states = []
   let cursor = 0
   const react = {
@@ -104,8 +106,22 @@ function loadModelSelect() {
   for (const name of ['IconCheckOutlineRegular', 'IconChevronDownOutlineRegular', 'IconChevronRightOutlineRegular', 'IconCloseFillRegular', 'IconDataOutlineRegular', 'IconWarningOutlineRegular']) {
     primitives[name] = () => ({ type: 'svg', props: {} })
   }
+  const modules = {
+    react,
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
+    '@deepseek-ai/dsh-client-ui-primitives/client': primitives,
+    '@deepseek-ai/cordis': {
+      Service: class Service {
+        constructor(ctx, name) {
+          this.ctx = ctx
+          this.name = name
+        }
+      }
+    },
+    '@deepseek-ai/dsh-client-store': {}
+  }
   let modelSelect
-  vm.runInNewContext(source, {
+  vm.runInNewContext(exposed, {
     HTMLInputElement,
     document: {
       body: {},
@@ -114,21 +130,10 @@ function loadModelSelect() {
     window: {
       __ModuleLoader__: {
         load({ factory }) {
-          const exported = factory(id => ({
-            react,
-            'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
-            'react-dom': { createPortal: node => node },
-            '@deepseek-ai/dsh-client-ui-primitives/client': primitives,
-            '@deepseek-ai/cordis': {
-              Service: class Service {
-                constructor(ctx, name) {
-                  this.ctx = ctx
-                  this.name = name
-                }
-              }
-            },
-            '@deepseek-ai/dsh-client-store': {}
-          })[id])
+          const exported = factory(id => {
+            if (!(id in modules)) throw new Error('Unexpected model selection dependency: ' + id)
+            return modules[id]
+          })
           modelSelect = exported.ModelSelect
         }
       }
@@ -245,8 +250,12 @@ it('highlights the row under the pointer and selects the first search match', ()
 
 it('keeps the installed bundle from treating the first model as active', () => {
   const client = readFileSync(clientPath, 'utf8')
-  expect(client).not.toContain('highlightedIndex??Math.max(0,currentVisibleIndex)')
-  expect(client).toContain('const index=highlightedIndex??currentVisibleIndex;return index<0||visibleModels.length===0?-1')
-  expect(client).toContain('activeModelIndex<0?event.key===`ArrowDown`?0:visibleModels.length-1:')
-  expect(client).toContain('onMouseMove:busy||index===activeModelIndex?void 0:()=>{if(showSearch)setHighlightedIndex(index)')
+  // Without a highlight, the active row is the selected row (or none), never a
+  // fallback to the first model row.
+  expect(client).not.toMatch(/Math\.max\(\s*0\s*,\s*currentVisibleIndex\s*\)/)
+  expect(client).toMatch(/highlightedIndex\s*\?\?\s*currentVisibleIndex/)
+  // Arrow keys enter the list from its matching edge when nothing is active.
+  expect(client).toMatch(/activeModelIndex\s*<\s*0\s*\?[\s\S]{0,200}ArrowDown[\s\S]{0,200}visibleModels\.length\s*-\s*1/)
+  // Pointer movement only updates a non-active row.
+  expect(client).toMatch(/onMouseMove:\s*busy\s*\|\|\s*index === activeModelIndex\s*\?\s*void 0\s*:\s*\(\) =>/)
 })

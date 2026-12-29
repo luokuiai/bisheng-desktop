@@ -3,18 +3,69 @@ import { createRequire } from 'node:module'
 import vm from 'node:vm'
 import { expect, it, vi } from 'vitest'
 
+const require = createRequire(import.meta.url)
+const clientPath = require.resolve('@deepseek-ai/dsh-client-ui-settings-models/package.json').replace('package.json', 'lib/client.js')
+const factoryReturn = 'return module.exports}})'
+
+const sourceMocks = vi.hoisted(() => ({
+  state: { effects: [], useState: initial => [initial, () => {}] },
+  jsx: (type, props) => ({ type, props })
+}))
+
+vi.mock('react', () => ({
+  useState: (...args) => sourceMocks.state.useState(...args),
+  useEffect: fn => sourceMocks.state.effects.push(fn),
+  useRef: value => ({ current: value }),
+  useCallback: fn => fn,
+  useMemo: fn => fn(),
+  useId: () => 'onboarding',
+  createContext: () => ({ Provider: ({ children }) => children }),
+  useContext: () => undefined
+}))
+vi.mock('react/jsx-runtime', () => ({
+  Fragment: Symbol.for('react.fragment'),
+  jsx: (type, props) => sourceMocks.jsx(type, props),
+  jsxs: (type, props) => sourceMocks.jsx(type, props)
+}))
+vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', () => new Proxy({}, {
+  get: () => props => ({ type: 'stub', props })
+}))
+vi.mock('@deepseek-ai/dsh-client-store', () => ({
+  createSnapshotStore: initial => ({ getSnapshot: () => initial, subscribe: () => () => {}, set() {} })
+}))
+
 const flatten = node => !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(flatten) : [node, ...flatten(node.props?.children), ...flatten(node.props?.footer)]
 const find = (tree, label) => flatten(tree).find(node => node.props?.['aria-label'] === label)
 const text = node => !node || typeof node === 'boolean' ? '' : typeof node === 'string' ? node : Array.isArray(node) ? node.map(text).join('') : text(node.props?.children)
 const button = (tree, label) => flatten(tree).find(node => node.type === 'button' && text(node) === label)
 
+async function evaluateClient(exposedNames, dependencies) {
+  const source = await readFile(clientPath, 'utf8')
+  const exposed = source.replace(factoryReturn, `return Object.assign({}, module.exports, { ${exposedNames.join(', ')} })}})`)
+  if (exposed === source) throw new Error('Could not locate the settings-models client module factory return')
+  let exported
+  vm.runInNewContext(exposed, { window: { __ModuleLoader__: { load({ factory }) {
+    exported = factory(id => {
+      if (!(id in dependencies)) throw new Error('Unexpected settings-models dependency: ' + id)
+      return dependencies[id]
+    })
+  } } } })
+  if (exported === undefined) throw new Error('Settings-models client factory did not return exports')
+  return exported
+}
+
+async function primitiveIconStubs() {
+  const primitivesSource = await readFile(require.resolve('@deepseek-ai/dsh-client-ui-primitives/client'), 'utf8')
+  const blocks = [...primitivesSource.matchAll(/__export\(\w+,\s*\{([\s\S]*?)\n\}\);/g)].map(match => match[1])
+  const block = blocks.find(entry => /\bIconCheckOutlineRegular\s*:/.test(entry)) ?? ''
+  const names = [...new Set([...block.matchAll(/^\s*(Icon\w+)\s*:\s*\(\)\s*=>/gm)].map(match => match[1]))]
+  if (names.length === 0) throw new Error('No icons exported from primitives package')
+  return Object.fromEntries(names.map(name => [name, () => ({ type: 'svg', props: {} })]))
+}
+
 async function mountComponent(editorName) {
-  const require = createRequire(import.meta.url)
-  const path = require.resolve('@deepseek-ai/dsh-client-ui-settings-models/package.json').replace('package.json', 'lib/client.js')
-  const source = (await readFile(path, 'utf8')).replace(/exports\.apply\s*=\s*apply;/, `exports.editor = ${editorName}; exports.apply = apply;`)
   const states = []
   let cursor = 0
-  let editor
   const jsx = (type, props) => {
     if (type === undefined) throw new Error('Undefined rendered component')
     return typeof type === 'function' ? type(props) : { type, props }
@@ -25,14 +76,27 @@ async function mountComponent(editorName) {
       if (!(index in states)) states[index] = typeof initial === 'function' ? initial() : initial
       return [states[index], value => { states[index] = typeof value === 'function' ? value(states[index]) : value }]
     },
-    useId: () => 'model-row', useMemo: fn => fn(), useEffect() {}, useRef(value) {
+    useId: () => 'model-row',
+    useMemo: fn => fn(),
+    useCallback: fn => fn,
+    useEffect() {},
+    useLayoutEffect() {},
+    useRef(value) {
       const index = cursor++
       if (!(index in states)) states[index] = { current: value }
       return states[index]
+    },
+    useSyncExternalStore(_subscribe, getSnapshot) {
+      return getSnapshot()
+    },
+    createContext(defaultValue) {
+      return { _currentValue: defaultValue, Provider: ({ children }) => children }
+    },
+    useContext(context) {
+      return context?._currentValue
     }
   }
-  const primitivesSource = await readFile(require.resolve('@deepseek-ai/dsh-client-ui-primitives/client'), 'utf8')
-  const primitives = Object.fromEntries([...primitivesSource.matchAll(/exports\.(Icon\w+)\s*=/g)].map(match => [match[1], () => ({ type: 'svg', props: {} })]))
+  const primitives = await primitiveIconStubs()
   primitives.useRowDragPreview = () => ({ start() {}, clear: () => false })
   primitives.AnimatedRows = props => ({ type: 'div', props })
   primitives.Tooltip = props => props.children
@@ -40,9 +104,19 @@ async function mountComponent(editorName) {
   primitives.Checkbox = props => ({ type: 'checkbox', props: { ...props, 'aria-label': props.label } })
   primitives.Switch = props => ({ type: 'switch', props: { ...props, 'aria-label': props.label } })
   primitives.Modal = props => props.open ? ({ type: 'dialog', props }) : null
-  vm.runInNewContext(source, { window: { __ModuleLoader__: { load({ factory }) {
-    editor = factory(id => ({ react, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' }, '@deepseek-ai/dsh-client-ui-primitives/client': primitives, '@deepseek-ai/dsh-client-store': {} })[id]).editor
-  } } } })
+  primitives.SegmentedControl = props => ({ type: 'div', props })
+  const modules = {
+    react,
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
+    '@deepseek-ai/dsh-client-ui-primitives/client': primitives,
+    '@deepseek-ai/dsh-client-store': {}
+  }
+  const exported = await evaluateClient(
+    ['DeepSeekModelsEditor', 'ModelListEditor', 'ModelInputTypes', 'CustomProviderCard'],
+    modules
+  )
+  const editor = exported[editorName]
+  if (typeof editor !== 'function') throw new Error(`${editorName} was not present in the built settings-models module`)
   return props => { cursor = 0; return editor(props) }
 }
 
@@ -115,16 +189,15 @@ it.each(['DeepSeekModelsEditor', 'ModelListEditor'])('%s expands options and edi
 })
 
 it.each(['loading', 'missing-key', 'ready', 'error'])('onboarding handles %s without an undefined readiness state', async status => {
-  const require = createRequire(import.meta.url)
-  const path = require.resolve('@deepseek-ai/dsh-client-ui-settings-models/package.json').replace('package.json', 'lib/client.js')
-  const source = (await readFile(path, 'utf8')).replace(/exports\.apply\s*=\s*apply;/, 'exports.dialog = DeepSeekOnboardingDialog; exports.apply = apply;')
-  let dialog
+  // The Desktop build embeds the Models section without registering the web
+  // onboarding dialogs, so exercise the owned component source directly.
+  const { DeepSeekOnboardingDialog: dialog } = await import(
+    /* @vite-ignore */ '../packages/dsh-client-ui-source/ui-settings-models/src/client/DeepSeekOnboardingDialog.tsx'
+  )
   const effects = []
-  const react = { useState: initial => [initial, () => {}], useEffect: fn => effects.push(fn), createContext: () => ({ Provider: ({ children }) => children }) }
-  const jsx = (type, props) => ({ type, props })
-  vm.runInNewContext(source, { window: { __ModuleLoader__: { load({ factory }) {
-    dialog = factory(id => ({ react, 'react/jsx-runtime': { jsx, jsxs: jsx }, '@deepseek-ai/dsh-client-ui-primitives/client': {}, '@deepseek-ai/dsh-client-store': {} })[id]).dialog
-  } } } })
+  sourceMocks.state.effects = effects
+  sourceMocks.state.useState = initial => [initial, () => {}]
+  sourceMocks.jsx = (type, props) => ({ type, props })
   const row = { entry: { provider: 'deepseek-official', settingsNs: 'llm-deepseek', settingsPath: [], active: true }, apiKeyEnv: 'TEST_ONLY', credential: { configured: status === 'ready', writable: true } }
   const state = { status: status === 'error' ? 'error' : status === 'loading' ? 'loading' : 'ready', rows: status === 'loading' ? [] : [row], namespaces: new Map([['llm-deepseek', {}]]), credentialError: null, writable: true }
   let completed = 0

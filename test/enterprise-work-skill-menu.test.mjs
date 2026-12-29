@@ -7,10 +7,10 @@ import { expect, it } from 'vitest'
 // TextSearchIndex replaced the primitives rankByName helper; its engine is inlined
 // ahead of the skill row and is not a separate named export.
 const client = readFileSync('node_modules/@deepseek-ai/dsh-client-ui-skill/lib/client.js', 'utf8')
-const engineStart = client.indexOf('function single(search,target)')
-const engineEnd = client.indexOf('var SkillRow_module_css_default')
+const engineStart = client.indexOf('function single(search, target)')
+const engineEnd = client.indexOf('// packages/dsh-client-ui-source/ui-skill/src/client/SkillRow.tsx', engineStart)
 if (engineStart < 0 || engineEnd < engineStart) throw new Error('Missing shipped skill search engine')
-const project = vm.runInNewContext('(function(skills, query) {' + client.slice(engineStart, engineEnd) + 'const t = key => key;' + shippedFixture(client).returnContaining('new TextSearchIndex(skills') + '})')
+const project = vm.runInNewContext('(function(skills, query) {' + client.slice(engineStart, engineEnd) + 'const skills2 = skills; const t = key => key;' + shippedFixture(client).returnContaining('new TextSearchIndex(skills') + '})')
 
 it('searches enterprise display labels and preserves descriptions independently of invocation keys', () => {
   const internal = 'bisheng-123456789012345678901234-22'

@@ -1,0 +1,14 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-store",
+    "@deepseek-ai/dsh-client-ui-primitives/client",
+    "react",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/TeamBoard.module.css": "fFVQGq",
+    "client/TeamCommandRow.module.css": "hFrzKG",
+    "client/TeamDisableConfirmation.module.css": "_8hSLwq",
+    "client/TeamModeToggle.module.css": "HoK_EW"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-store",
+    "react",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/AppFrame.module.css": "pI_x6G"
+  }
+}

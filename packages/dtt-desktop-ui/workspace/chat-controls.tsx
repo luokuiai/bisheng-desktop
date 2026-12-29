@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { RiChatNewLine, RiSearchLine } from '@remixicon/react'
+import { RiChat3Line, RiChatNewLine, RiSearchLine, RiTerminalBoxLine } from '@remixicon/react'
 import { Button } from '@/components/base/buttons/button'
 import { CloseButton } from '@/components/base/buttons/close-button'
 import { InputBase } from '@/components/base/input/input'
@@ -43,11 +43,13 @@ export function ChatSegment({ label, chat, work, mode, onChange }: ChatSegmentPr
       const [key] = keys
       if (key === 'chat' || key === 'work') onChange(key)
     }}>
-      <SegmentedControlItem id="chat" aria-controls="dsh-panel-chat" className="min-h-8 min-w-24 px-5">
-        {chat}
+      <SegmentedControlItem id="chat" aria-controls="dsh-panel-chat" className="dshChatSegmentItem min-h-8">
+        <RiChat3Line size={16} aria-hidden="true" />
+        <span>{chat}</span>
       </SegmentedControlItem>
-      <SegmentedControlItem id="work" aria-controls="dsh-panel-work" className="min-h-8 min-w-24 px-5">
-        {work}
+      <SegmentedControlItem id="work" aria-controls="dsh-panel-work" className="dshChatSegmentItem min-h-8">
+        <RiTerminalBoxLine size={16} aria-hidden="true" />
+        <span>{work}</span>
       </SegmentedControlItem>
     </SegmentedControl>
   </div>

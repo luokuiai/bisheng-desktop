@@ -59,7 +59,7 @@ export const DTT_UPSTREAM_OVERRIDES = [
   { file: 'src/preload/safe-mode-sidebar.ts', mode: '100644', oid: 'eed63d901ef6212ee9c89c4b7121f31db7339a9f', reason: 'DTT safe-mode sidebar preload' },
   { file: 'src/preload/update-download-progress.ts', mode: '100644', oid: '267589e0bb8299d8a8f88dafe8d07b4faae33d95', reason: 'DTT update download progress UI' },
   { file: 'src/preload/update-view.ts', mode: '100644', oid: '575e10e880939a74f8cafd813f934ed499af7f7a', reason: 'DTT update view preload' },
-  { file: 'src/preload/windows-menu-bar.ts', mode: '100644', oid: '876e2d3a3eaa9bb280ebd8c955d30d99ec60e9b4', reason: 'DTT Windows menu bar preload' },
+  { file: 'src/preload/windows-menu-bar.ts', mode: '100644', oid: 'a3ec6f288265d3e4b7e1a6b013170d96cfd120f4', reason: 'DTT Windows menu bar preload' },
   { file: 'src/preload/windows-titlebar.ts', mode: '100644', oid: 'd65035b8d8a50b95f4ca25f66c49ff4fa6428af9', reason: 'DTT Windows titlebar preload' },
   { file: 'src/shared/contracts.ts', mode: '100644', oid: '2ea263be5e50c31d9ebf5e18a15f4076b6a7750c', reason: 'DTT shared IPC contract extensions' },
   { file: 'src/shared/window-theme.ts', mode: '100644', oid: '03409484f7b52a3f98333e49fd51b44bcc11c161', reason: 'DTT window theme shared contract' }

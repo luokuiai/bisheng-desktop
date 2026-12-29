@@ -38,7 +38,8 @@ const dependencies = {
 function loadRuntime(packageName, internals) {
   const packageDir = dirname(require.resolve(packageName + '/package.json'))
   const source = readFileSync(join(packageDir, 'lib/client.js'), 'utf8')
-  const browserModule = source.replace(/exports\.apply\s*=\s*apply;/, 'exports.native = { ' + internals.join(', ') + ' }; exports.apply = apply;')
+  const factoryReturn = 'return module.exports}})'
+  const browserModule = source.replace(factoryReturn, `return Object.assign({}, module.exports, { ${internals.join(', ')} })}})`)
   if (browserModule === source) throw new Error('Could not locate the DSH client module factory return for ' + packageName)
   let api
   const loader = { load: ({ factory }) => { api = factory(name => dependencies[name]) } }
@@ -48,7 +49,7 @@ function loadRuntime(packageName, internals) {
   } finally {
     vi.unstubAllGlobals()
   }
-  return api.native
+  return api
 }
 
 let composer, InputTriggerController, input, root

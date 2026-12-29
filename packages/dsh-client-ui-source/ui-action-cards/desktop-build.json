@@ -1,0 +1,11 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-ui-primitives/client",
+    "react",
+    "react/jsx-runtime"
+  ],
+  "cssNames": {
+    "client/Card.module.css": "feqWlG",
+    "client/SettingsRow.module.css": "b0YfEq"
+  }
+}

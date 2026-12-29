@@ -28,7 +28,7 @@ export function captureGroupAvatars(root: HTMLDivElement | null): TravelingAvata
 
 /** Fly above both surfaces so neither the modal nor the chat scroller clips the journey. */
 export function GroupAvatarHandoff({ handoff, targetRef, onArrive, onFinish }: {
-  handoff: AvatarHandoff; targetRef: RefObject<HTMLDivElement>;
+  handoff: AvatarHandoff; targetRef: RefObject<HTMLDivElement | null>;
   onArrive: (id: string) => void; onFinish: () => void;
 }) {
   const { portal } = useWorkspace()

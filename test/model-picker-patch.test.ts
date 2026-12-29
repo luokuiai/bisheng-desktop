@@ -22,21 +22,18 @@ describe('DSH Desktop available-model picker', () => {
   it('ships one state-driven select-all toggle', async () => {
     const client = await readFile(settingsModelsClient, 'utf8')
 
-    expect(client).toContain('const allVisibleCandidatesPicked=')
-    expect(client).toContain('visibleCandidates.every(candidate=>isPicked(candidate.id))')
-    expect(client).toContain(
-      'children:t(allVisibleCandidatesPicked?`fetchDeselectAll`:`fetchSelectAll`)'
-    )
-    expect(client).toContain('const toggleVisibleCandidates=')
+    expect(client).toMatch(/const allVisibleCandidatesPicked\s*=\s*visibleCandidates\.length > 0 && visibleCandidates\.every\(\(candidate\)\s*=>\s*isPicked\(candidate\.id\)\)/u)
+    expect(client).toMatch(/children:\s*t\(allVisibleCandidatesPicked\s*\?\s*["'`]fetchDeselectAll["'`]\s*:\s*["'`]fetchSelectAll["'`]\)/u)
+    expect(client).toMatch(/const toggleVisibleCandidates\s*=/u)
   })
 
   it('includes English and Chinese copy for both toggle states', async () => {
     const client = await readFile(settingsModelsClient, 'utf8')
 
-    expect(client).toContain('fetchSelectAll:`Select all`')
-    expect(client).toContain('fetchDeselectAll:`Deselect all`')
-    expect(client).toContain('fetchSelectAll:`全选`')
-    expect(client).toContain('fetchDeselectAll:`取消全选`')
+    expect(client).toMatch(/fetchSelectAll:\s*["'`]Select all["'`]/u)
+    expect(client).toMatch(/fetchDeselectAll:\s*["'`]Deselect all["'`]/u)
+    expect(client).toMatch(/fetchSelectAll:\s*["'`]全选["'`]/u)
+    expect(client).toMatch(/fetchDeselectAll:\s*["'`]取消全选["'`]/u)
   })
 
   it('uses the official settings and credential controls directly', () => {
@@ -82,9 +79,9 @@ describe('DSH Desktop native model image-input declarations', () => {
   it('keeps both adapters wired to the shared native control and retires the custom toggle', async () => {
     const client = await readFile(settingsModelsClient, 'utf8')
     expect(client).toContain('function ModelInputTypes(')
-    expect(client).toContain('inputField:`inputModalities`')
-    expect(client).toContain('inputField:`input`')
-    expect(client).toContain('jsx)(ModelInputTypes,')
+    expect(client).toMatch(/inputField:\s*["'`]inputModalities["'`]/u)
+    expect(client).toMatch(/inputField:\s*["'`]input["'`]/u)
+    expect(client).toMatch(/jsx\)\(\s*ModelInputTypes,/u)
     expect(client).not.toContain('ModelImageInputToggle')
     expect(client).not.toContain('dshModelModalityToggleCompact')
   })

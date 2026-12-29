@@ -36,6 +36,8 @@ export interface EnterpriseChatPresentation {
   landingComposerCenter?: number
   /** Host surfaces and ink resolved from the active Harness theme; absent when they cannot be sampled. */
   palette?: EnterprisePalette
+  /** Host accent ramp so embedded pages follow the desktop Settings accent. */
+  accent?: EnterpriseAccent
 }
 
 /** Ephemeral compositor backing for host overlays; never persisted or sent to the remote page. */
@@ -65,6 +67,26 @@ export type EnterprisePalette = Record<EnterprisePaletteRole, readonly [number, 
   squareBanner?: readonly [number, number, number]
   /** Mask retains alpha so the host and embedded dialog dim the same underlying content. */
   mask?: readonly [number, number, number, number]
+}
+
+export const ENTERPRISE_ACCENT_SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const
+export type EnterpriseAccentShade = (typeof ENTERPRISE_ACCENT_SHADES)[number]
+export type EnterpriseAccentRgb = readonly [number, number, number]
+/** Durable desktop accent ramp, flattened to opaque sRGB channels for the embedded document. */
+export type EnterpriseAccent = Readonly<Record<EnterpriseAccentShade, EnterpriseAccentRgb>>
+
+function parseEnterpriseAccent(value: unknown): EnterpriseAccent | undefined {
+  if (value === undefined) return undefined
+  if (!value || typeof value !== 'object') throw new Error('Invalid Chat accent.')
+  const input = value as Record<string, unknown>
+  const entries = ENTERPRISE_ACCENT_SHADES.map((shade): [EnterpriseAccentShade, EnterpriseAccentRgb] => {
+    const channels = input[String(shade)]
+    if (!Array.isArray(channels) || channels.length !== 3 || channels.some(channel =>
+      typeof channel !== 'number' || !Number.isInteger(channel) || channel < 0 || channel > 255
+    )) throw new Error('Invalid Chat accent.')
+    return [shade, [channels[0] as number, channels[1] as number, channels[2] as number]]
+  })
+  return Object.fromEntries(entries) as EnterpriseAccent
 }
 
 function parseEnterprisePalette(value: unknown): EnterprisePalette | undefined {
@@ -187,6 +209,7 @@ export function parseChatPresentation(value: unknown): EnterpriseChatPresentatio
   if (input.backdrop !== undefined && typeof input.backdrop !== 'boolean') throw new Error('Invalid Chat backdrop.')
   if (input.showNavigationToggle !== undefined && typeof input.showNavigationToggle !== 'boolean') throw new Error('Invalid navigation toggle.')
   const palette = parseEnterprisePalette(input.palette)
+  const accent = parseEnterpriseAccent(input.accent)
   const workspaceCard = input.workspaceCard
   if (workspaceCard !== undefined && typeof workspaceCard !== 'boolean') throw new Error('Invalid Chat workspace card.')
   const radius = input.radius
@@ -211,6 +234,7 @@ export function parseChatPresentation(value: unknown): EnterpriseChatPresentatio
     ...(landingComposerWidth === undefined ? {} : { landingComposerWidth }),
     ...(landingComposerCenter === undefined ? {} : { landingComposerCenter }),
     ...(palette ? { palette } : {}),
+    ...(accent ? { accent } : {}),
     ...(input.backdrop === true ? { backdrop: true } : {}),
     ...(workspaceCard === undefined ? {} : { workspaceCard }),
     ...(radius === undefined ? {} : { radius }),
@@ -281,6 +305,19 @@ const modulePaths: Record<string, RegExp> = {
   apps: /^\/apps(?:\/[a-zA-Z0-9_-]+)*$/u,
   skills: /^\/skills$/u,
   square: /^\/square$/u
+}
+/** Known module routes used when the web navigation report has not listed an entry. */
+export const DEFAULT_ENTERPRISE_MODULE_PATHS: Readonly<Record<string, string>> = Object.freeze({
+  capabilities: '/capabilities',
+  knowledge: '/knowledge',
+  channel: '/channel',
+  apps: '/apps',
+  skills: '/skills',
+  square: '/square'
+})
+/** Route for an account-published module, or its built-in web destination before the report names it. */
+export function enterpriseModulePath(id: string, navigation?: EnterpriseNavigation): string | undefined {
+  return navigation?.entries.find(entry => entry.id === id)?.path ?? DEFAULT_ENTERPRISE_MODULE_PATHS[id]
 }
 const moduleGrants: Record<string, string> = { capabilities: 'home', knowledge: 'knowledge_space', channel: 'subscription', apps: 'apps', skills: 'home' }
 /** A reported approval backlog is advisory presentation data, never an authorization signal. */

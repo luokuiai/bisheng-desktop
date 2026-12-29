@@ -36,11 +36,11 @@ it.skipIf(!['darwin', 'win32'].includes(process.platform)).each(['fallback', 'en
 }, 30000)
 
 function appFrameStylesheet(layout) {
-  const marker = 'stylesheets:{"src/client/AppFrame.module.css":{text:context=>`'
+  const marker = 'src/client/AppFrame.module.css'
   const start = layout.indexOf(marker)
-  const end = start < 0 ? -1 : layout.indexOf('`}}', start + marker.length)
-  if (start < 0 || end < 0) throw new Error('AppFrame stylesheet missing')
-  return layout.slice(start + marker.length, end)
+  const literal = start < 0 ? undefined : layout.slice(start).match(/style\.textContent = ('(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`);/u)?.[1]
+  if (literal === undefined) throw new Error('AppFrame stylesheet missing')
+  return Function(`return ${literal}`)()
 }
 
 function main() {

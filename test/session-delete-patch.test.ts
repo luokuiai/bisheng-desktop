@@ -10,7 +10,14 @@ import { patchPath } from './patch-path'
 
 const projectRoot = path.resolve(import.meta.dirname, '..')
 
-const patchedPackages = [
+interface PatchedPackage {
+  name: string
+  file: string
+  markers: readonly string[]
+  installedMarkers?: readonly string[]
+}
+
+const patchedPackages: readonly PatchedPackage[] = [
   {
     name: 'dsh-session-persistence',
     file: 'lib/index.js',
@@ -44,12 +51,13 @@ const patchedPackages = [
   {
     name: 'dsh-client-ui-workspace',
     file: 'lib/client.js',
-    markers: ['async deleteSession(sessionId)', 'this.clearMain()', 'const retention=this.sessions.retainInfo(sessionId)', 'timer=setTimeout(finish,250)', 'await this.sessions.delete(sessionId)']
+    markers: ['async deleteSession(sessionId)', 'this.clearMain()', 'const retention=this.sessions.retainInfo(sessionId)', 'timer=setTimeout(finish,250)', 'await this.sessions.delete(sessionId)'],
+    installedMarkers: ['async deleteSession(sessionId)', 'this.clearMain()', 'const retention = this.sessions.retainInfo(sessionId)', 'timer = setTimeout(finish, 250)', 'await this.sessions.delete(sessionId)']
   }
-] as const
+]
 
 describe('permanent session deletion dependency patches', () => {
-  it.each(patchedPackages)('$name patch is reproducible and installed', async ({ name, file, markers }) => {
+  it.each(patchedPackages)('$name patch is reproducible and installed', async ({ name, file, markers, installedMarkers }) => {
     const [patch, installed] = await Promise.all([
       readFile(patchPath(`@deepseek-ai/${name}`), 'utf8'),
       readFile(path.join(projectRoot, 'node_modules', '@deepseek-ai', name, file), 'utf8')
@@ -57,6 +65,8 @@ describe('permanent session deletion dependency patches', () => {
 
     for (const marker of markers) {
       expect(patch).toContain(marker)
+    }
+    for (const marker of installedMarkers ?? markers) {
       expect(installed).toContain(marker)
     }
   })

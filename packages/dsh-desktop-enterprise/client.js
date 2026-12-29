@@ -634,7 +634,7 @@ window.__ModuleLoader__.load({
       style.textContent = `
         .dshEnterpriseMarket{color:var(--dsw-alias-label-primary);display:grid;gap:18px;min-width:0;container-type:inline-size}
         .dshEnterpriseMarketHead{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.dshEnterpriseMarketHead strong{font-size:15px;overflow-wrap:anywhere}.dshEnterpriseMarket p{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1.6}.dshEnterpriseMarketHead p{margin-top:5px}.dshEnterpriseMarketHead button{flex-shrink:0}
-        .dshEnterpriseMarketList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}.dshEnterpriseMarketCard{box-sizing:border-box;min-width:0;min-height:180px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;padding:16px;background:var(--dsw-alias-bg-layer-3);display:flex;flex-direction:column;gap:12px}.dshEnterpriseMarketCardHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.dshEnterpriseMarketCardTitle{min-width:0;flex:1}.dshEnterpriseMarketCard h3{margin:2px 0 4px;font-size:15px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dshEnterpriseMarketPublisher{font-size:12px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dshEnterpriseMarketCardControls{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;flex-shrink:0;gap:6px;flex-wrap:nowrap}.dshEnterpriseMarketCardControls>.primary{min-width:62px;text-align:center}.dshEnterpriseMarketDescription{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;min-height:42px}.dshEnterpriseMarketCardFooter{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto}.dshEnterpriseMarketVersion{font-size:11px;color:var(--dsw-alias-label-secondary);border:1px solid var(--dsw-alias-border-l2);border-radius:4px;padding:2px 6px}.dshEnterpriseMarketInstalled{font-size:12px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
+        .dshEnterpriseMarketList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:stretch}.dshEnterpriseMarketCard{box-sizing:border-box;min-width:0;min-height:180px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;padding:16px;background:var(--dsw-alias-bg-layer-3);display:flex;flex-direction:column;gap:12px}.dshEnterpriseMarketCardHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.dshEnterpriseMarketCardTitle{min-width:0;flex:1}.dshEnterpriseMarketCard h3{margin:2px 0 4px;font-size:15px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dshEnterpriseMarketPublisher{font-size:12px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dshEnterpriseMarketCardControls{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;flex-shrink:0;gap:6px;flex-wrap:nowrap}.dshEnterpriseMarketCardControls>.primary{min-width:62px;text-align:center}.dshEnterpriseMarketDescription{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;min-height:42px}.dshEnterpriseMarketCardFooter{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto}.dshEnterpriseMarketVersion{font-size:11px;color:var(--dsw-alias-label-secondary);border:1px solid var(--dsw-alias-border-l2);border-radius:4px;padding:2px 6px}.dshEnterpriseMarketInstalled{font-size:12px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
         .dshEnterpriseMarketActions{display:flex;align-items:center;gap:6px}
         .dshEnterpriseMarket button:not(.dshSettingsControl *){font:inherit;font-size:12px;cursor:pointer;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;padding:7px 12px;background:transparent;color:inherit}
         .dshEnterpriseMarket button.primary:not(.dshSettingsControl *){background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);border-color:transparent}
@@ -686,7 +686,7 @@ window.__ModuleLoader__.load({
       }, children)
     }
 
-    function EnterpriseMarketTab({ account }) {
+    function EnterpriseMarketTab({ account, query = '', embedded = false }) {
       const marketCopy = marketLabels()
       const controls = useSettingsModule('controls')
       const [catalog, setCatalog] = useState(null)
@@ -769,10 +769,16 @@ window.__ModuleLoader__.load({
       }
       const installed = new Map((catalog?.installed || []).map(item => [item.plugin_id, item]))
       const available = new Set((catalog?.data || []).map(item => item.id))
-      const rows = [...(catalog?.data || []), ...(catalog?.installed || []).filter(item => !available.has(item.plugin_id)).map(item => ({ id: item.plugin_id, display_name: item.display_name, description: item.description, versions: [], installedOnly: true }))]
+      const allRows = [...(catalog?.data || []), ...(catalog?.installed || []).filter(item => !available.has(item.plugin_id)).map(item => ({ id: item.plugin_id, display_name: item.display_name, description: item.description, versions: [], installedOnly: true }))]
+      const normalizedQuery = String(query || '').trim().toLowerCase()
+      const rows = normalizedQuery ? allRows.filter(plugin => {
+        const metadata = plugin.versions?.find?.(version => version.id === plugin.current_version_id)?.manifest?.plugin
+        return [plugin.display_name, plugin.description, metadata?.publisher, plugin.name]
+          .some(value => typeof value === 'string' && value.toLowerCase().includes(normalizedQuery))
+      }) : allRows
       const showEmpty = !loading && catalog && !rows.length
-      return h('section', { className: 'dshEnterpriseMarket' },
-        h('div', { className: 'dshEnterpriseMarketHead' },
+      return h('section', { className: `dshEnterpriseMarket${embedded ? ' dshEnterpriseMarketEmbedded' : ''}` },
+        embedded ? null : h('div', { className: 'dshEnterpriseMarketHead' },
           h('div', null, h('strong', null, catalog?.tenant?.name || account.tenant?.name || marketCopy.tab), showEmpty ? null : h('p', null, marketCopy.intro)),
           h(EnterpriseMarketButton, { controls, variant: 'outline', disabled: loading, onClick: refresh }, marketCopy.refresh)),
         loading ? h('p', { role: 'status' }, marketCopy.loading) : null,
@@ -864,7 +870,12 @@ window.__ModuleLoader__.load({
           disposeTab?.(); disposeTab = undefined; identity = next
           if (next) disposeTab = ctx.slots.inject('plugins.tab', () => ctx.slots.register({
             name: 'plugins.tab', id: 'enterprise-market', order: -20, label: () => marketLabels().tab
-          }, () => h(EnterpriseMarketTab, { key: next, account: currentAccount })))
+          }, props => h(EnterpriseMarketTab, {
+            key: next,
+            account: currentAccount,
+            query: props?.query,
+            embedded: props?.embedded === true,
+          })))
           retries = 0
         } catch {
           if (!disposed && currentRevision === revision) {
@@ -3462,11 +3473,6 @@ window.__ModuleLoader__.load({
       })
 
       if (typeof ctx.slots?.entries === 'function') {
-        ctx.slots.inject('sidebar.session.action', () => ctx.slots.register({
-          name: 'sidebar.session.action',
-          id: 'desktop-chat-session-action',
-          priority: -10
-        }, ({ children }) => children))
         ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
           name: 'settings.section.icon',
           id: ENTERPRISE_SECTION_ID,

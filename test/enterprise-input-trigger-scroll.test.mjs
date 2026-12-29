@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { shippedFixture } from './enterprise-harness-fixture.mjs'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import vm from 'node:vm'
@@ -10,30 +9,42 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const source = readFileSync(path.resolve('node_modules/@deepseek-ai/dsh-client-ui-input-trigger/lib/client.js'), 'utf8')
 const workUi = readFileSync(path.resolve('packages/dsh-desktop-enterprise/work-ui-client.js'), 'utf8')
-const fixture = shippedFixture(source)
-const { menuReduce, MenuView } = vm.runInNewContext(`(() => {
-  ${fixture.declarations('menuReduce', 'MenuView')}
-  return { menuReduce, MenuView }
-})()`, {
+const primitives = {
+  MenuSurface: React.forwardRef((props, ref) => React.createElement('div', { ...props, ref })),
+  useAnchoredMaxHeight: (_, cap) => cap,
+  IconChevronRightOutlineRegular: () => null,
+  ReferenceIconRegular: () => null
+}
+const modules = {
   react: React,
-  react_jsx_runtime: jsx,
-  document,
-  window,
-  getComputedStyle,
-  ResizeObserver: class {
-    observe() {}
-    disconnect() {}
-  },
-  Node,
-  clsx: (...values) => values.filter(Boolean).join(' '),
-  MenuView_module_css_default: new Proxy({}, { get: (_, key) => String(key) }),
-  _deepseek_ai_dsh_client_ui_primitives_client: {
-    MenuSurface: React.forwardRef((props, ref) => React.createElement('div', { ...props, ref })),
-    useAnchoredMaxHeight: (_, cap) => cap,
-    IconChevronRightOutlineRegular: () => null,
-    ReferenceIconRegular: () => null
+  'react/jsx-runtime': jsx,
+  '@deepseek-ai/cordis': { Service: class {} },
+  '@deepseek-ai/dsh-client-ui-primitives/client': primitives,
+  '@deepseek-ai/dsh-client-store': {
+    createSnapshotStore(initial) {
+      let snapshot = initial
+      const listeners = new Set()
+      return {
+        getSnapshot: () => snapshot,
+        subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
+        set(value) { snapshot = value; listeners.forEach(fn => fn()) }
+      }
+    }
   }
-})
+}
+let loaded
+const previousLoader = window.__ModuleLoader__
+window.__ModuleLoader__ = { load({ factory }) { loaded = factory(id => modules[id]) } }
+try {
+  vm.runInThisContext(source.replace(
+    'return module.exports}})',
+    'return Object.assign({}, module.exports, { menuReduce, MenuView })}})'
+  ))
+} finally {
+  if (previousLoader === undefined) delete window.__ModuleLoader__
+  else window.__ModuleLoader__ = previousLoader
+}
+const { menuReduce, MenuView } = loaded
 
 describe('input trigger menu scroll ownership', () => {
   let root, host, state, listeners, dispatch, scrollIntoView, onPick
@@ -56,6 +67,10 @@ describe('input trigger menu scroll ownership', () => {
     scrollIntoView = vi.fn()
     onPick = vi.fn()
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.stubGlobal('ResizeObserver', class {
+      observe() {}
+      disconnect() {}
+    })
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
       if (this.getAttribute('role') === 'listbox') return { top: 100, bottom: 492 }
       if (this.getAttribute('role') === 'option') {
@@ -63,7 +78,7 @@ describe('input trigger menu scroll ownership', () => {
         const scroll = this.parentElement.scrollTop
         return { top: 123 + index * 40 - scroll, bottom: 157 + index * 40 - scroll, height: 34 }
       }
-      return { top: 96, bottom: 496 }
+      return { top: 496, bottom: 496 }
     })
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(1000)
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView })

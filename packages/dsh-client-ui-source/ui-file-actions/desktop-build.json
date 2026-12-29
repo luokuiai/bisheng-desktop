@@ -1,0 +1,6 @@
+{
+  "hostModules": [
+    "@deepseek-ai/dsh-client-ui-primitives/client"
+  ],
+  "cssNames": {}
+}

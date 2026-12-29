@@ -13,12 +13,22 @@ async function components(packageName, names) {
   const declarations = []
   function visit(node) {
     if (ts.isFunctionDeclaration(node) && node.name && names.includes(node.name.text)) declarations.push(node.getText(source))
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && ['SIDEBAR_AUTO_COLLAPSE', 'RIGHTBAR_MAX_RATIO'].includes(node.name.text)) declarations.push('const ' + node.getText(source) + ';')
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && ['SIDEBAR_AUTO_COLLAPSE', 'RIGHTBAR_MAX_RATIO', 'SIDEBAR_DEFAULT', 'SIDEBAR_COLLAPSED', 'SIDEBAR_MIN', 'SIDEBAR_MAX', 'CENTER_MIN', 'RIGHTBAR_MIN', 'RIGHTBAR_DEFAULT_RATIO', 'SIDEBAR_DRAWER_BREAKPOINT'].includes(node.name.text)) declarations.push('const ' + node.getText(source) + ';')
     ts.forEachChild(node, visit)
   }
   visit(source)
-  const context = { react: React, react_jsx_runtime: { jsx, jsxs: jsx, Fragment: 'fragment' }, document: { title: 'Fixture', documentElement: { hasAttribute: () => false, dataset: {} } }, AppFrame_module_css_default: new Proxy({}, { get: (_, name) => name }), HeroShell_module_css_default: new Proxy({}, { get: (_, name) => name }), HeroFish: () => jsx('fish', {}) }
-  return vm.runInNewContext(declarations.join(String.fromCharCode(10)) + ';({' + names.join(',') + '})', context)
+  const code = declarations.join(String.fromCharCode(10))
+  const cssProxy = new Proxy({}, { get: (_, name) => name })
+  const context = {
+    document: { title: 'Fixture', documentElement: { hasAttribute: () => false, dataset: {} } },
+    AppFrame_default: cssProxy, HeroShell_default: cssProxy, HeroFish: () => jsx('fish', {}),
+    useSidebarPreview: () => ({ visible: false, phase: 'closed', column: { current: null }, leading: { current: null }, suppressHover: { current: false }, clearTimer() {}, keepOpen() {}, leave() {}, show() {} }),
+    window: {}
+  }
+  const jsxBindings = { jsx, jsxs: jsx, Fragment: 'fragment' }
+  for (const match of new Set(code.match(/\bimport_react\d*\b/g) ?? [])) context[match] = React
+  for (const match of new Set(code.match(/\bimport_jsx_runtime\d*\b/g) ?? [])) context[match] = jsxBindings
+  return vm.runInNewContext(code + ';({' + names.join(',') + '})', context)
 }
 
 describe('optional product content slots', () => {

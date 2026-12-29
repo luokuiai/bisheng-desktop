@@ -138,9 +138,12 @@ it.each([false, true])('renders native and third-party panel icons in More (lega
 
 it('places the More launcher in the shipped navigation grid seat rather than the gutter', async () => {
   const sidebar = await readFile('node_modules/@deepseek-ai/dsh-client-ui-sidebar/lib/client.js', 'utf8')
-  const panelListClass = sidebar.match(/"panelList":`([^`]+)`/)[1]
-  const nativeRule = sidebar.match(new RegExp('\\.' + panelListClass + '\\{([^}]+)\\}'))[1]
-  const nativeSeat = nativeRule.match(/grid-area:([^;]+)/)[1]
+  const panelListClass = sidebar.match(/["']?panelList["']?\s*:\s*([`"'])([^`"']+)\1/)?.[2]
+  if (!panelListClass) throw new Error('Shipped sidebar panelList class is unavailable')
+  const nativeRule = sidebar.match(new RegExp('\\.' + panelListClass + '\\{([^}]+)\\}'))?.[1]
+  if (!nativeRule) throw new Error(`Shipped sidebar CSS rule for ${panelListClass} is unavailable`)
+  const nativeSeat = nativeRule.match(/grid-area:([^;]+)/)?.[1]
+  if (!nativeSeat) throw new Error(`Shipped sidebar grid seat for ${panelListClass} is unavailable`)
   const enterpriseRule = source.match(/\.dshPrimaryNavigation\{([^}]+)\}/)[1]
   expect(enterpriseRule).toContain(`grid-area:${nativeSeat};`)
   expect(enterpriseRule).toContain('min-width:0;')

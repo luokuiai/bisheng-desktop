@@ -2,9 +2,14 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import vm from 'node:vm'
 import { Context, Service } from '@deepseek-ai/cordis'
+import * as clientStore from '@deepseek-ai/dsh-client-store'
 import * as gateway from '@deepseek-ai/dsh-api-gateway/client'
 import sessionRemote from '@deepseek-ai/dsh-api-session-controller/remote'
 import * as registry from '@deepseek-ai/dsh-typert-registry/client'
+import React from 'react'
+import * as ReactDOM from 'react-dom'
+import * as jsxRuntime from 'react/jsx-runtime'
+import * as zod from 'zod'
 import { describe, expect, it, vi } from 'vitest'
 
 const require = createRequire(import.meta.url)
@@ -26,17 +31,26 @@ const react = {
   useState: value => [value, () => {}], useRef: value => ({ current: value }),
   useMemo: fn => fn(), useEffect() {}, useLayoutEffect() {}, useId: () => 'test-model'
 }
-let modelClient
+const factoryReturn = 'return module.exports}})'
+const modelModule = modelSource.replace(factoryReturn, 'return Object.assign({}, module.exports, { ModelSelect, optionsOf, zh, en })}})')
+if (modelModule === modelSource) throw new Error('Could not locate the model selection client module factory return')
 const primitivesProxy = new Proxy({ rankByName: models => models }, { get: (t, p) => p in t ? t[p] : () => null })
-vm.runInNewContext(modelSource.replace('exports.apply=apply;', 'exports.ModelSelect=ModelSelect;exports.optionsOf=optionsOf;exports.zh=zh;exports.en=en;exports.apply=apply;'), {
+const modelDependencies = {
+  react,
+  'react/jsx-runtime': { jsx, jsxs: jsx },
+  'react-dom': {},
+  '@deepseek-ai/cordis': { Service },
+  '@deepseek-ai/dsh-client-store': { createSnapshotStore },
+  '@deepseek-ai/dsh-client-ui-primitives': primitivesProxy,
+  '@deepseek-ai/dsh-client-ui-primitives/client': primitivesProxy
+}
+let modelClient
+vm.runInNewContext(modelModule, {
   window: { __ModuleLoader__: { load({ factory }) {
-    modelClient = factory(id => ({
-      react, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-dom': {},
-      '@deepseek-ai/cordis': { Service },
-      '@deepseek-ai/dsh-client-store': { createSnapshotStore },
-      '@deepseek-ai/dsh-client-ui-primitives': primitivesProxy,
-      '@deepseek-ai/dsh-client-ui-primitives/client': primitivesProxy
-    })[id])
+    modelClient = factory(id => {
+      if (!(id in modelDependencies)) throw new Error('Unexpected model selection client dependency: ' + id)
+      return modelDependencies[id]
+    })
   } } }
 })
 const enterprise = 'bisheng-enterprise'
@@ -198,22 +212,34 @@ describe('model catalog revocation', () => {
 
 // Run the actual submission boundary with the same shared ModelDirectory used by the selector.
 const conversationSource = readFileSync(require.resolve('@deepseek-ai/dsh-client-ui-conversation/client'), 'utf8')
-const hubStart = conversationSource.indexOf('var InputHub=class')
-const hubEnd = (() => {
-  let depth = 0, quote = ''
-  for (let i = conversationSource.indexOf('{', hubStart); i < conversationSource.length; i++) {
-    const ch = conversationSource[i]
-    if (quote) {
-      if (ch === '\\') { i++; continue }
-      if (ch === quote) quote = ''
-    } else if (ch === '\'' || ch === '"' || ch === '`') quote = ch
-    else if (ch === '{') depth++
-    else if (ch === '}' && --depth === 0) return i + 1
-  }
-  return -1
-})()
-const hubSource = conversationSource.slice(hubStart, hubEnd)
-const InputHub = vm.runInNewContext(`${hubSource}; InputHub`, { window: { addEventListener: () => {}, removeEventListener: () => {} } })
+const conversationModule = conversationSource.replace(factoryReturn, 'return Object.assign({}, module.exports, { InputHub })}})')
+if (conversationModule === conversationSource) throw new Error('Could not locate the conversation client module factory return')
+const conversationStub = new Proxy({}, { get: () => () => null })
+const conversationDependencies = {
+  react: React,
+  'react/jsx-runtime': jsxRuntime,
+  'react-dom': ReactDOM,
+  zod,
+  '@deepseek-ai/cordis': { Context, Service },
+  '@deepseek-ai/dsh-client-store': clientStore,
+  '@deepseek-ai/dsh-client-ui-primitives/client': conversationStub,
+  '@deepseek-ai/dsh-client-ui-slots/client': conversationStub
+}
+let conversationClient
+vm.runInNewContext(conversationModule, {
+  window: {
+    __ModuleLoader__: { load({ factory }) {
+      conversationClient = factory(id => {
+        if (!(id in conversationDependencies)) throw new Error('Unexpected conversation client dependency: ' + id)
+        return conversationDependencies[id]
+      })
+    } },
+    addEventListener() {},
+    removeEventListener() {}
+  },
+  console
+})
+const { InputHub } = conversationClient
 function input(f) {
   const sendSession = vi.fn(async () => ({ kind: 'success' }))
   const services = { modelDirectories: { directoryFor: () => f.directory }, conversation: { sendSession } }
@@ -224,8 +250,9 @@ function input(f) {
 it('sends through the confirmed replacement and preserves attachments', async () => {
   const f = fixture(catalogValue([group(enterprise, ['bisheng:3'])]))
   const i = input(f)
-  expect(await i.send()).toEqual({ kind: 'success' })
-  expect(i.sendSession).toHaveBeenCalledWith(expect.anything(), 'Keep this draft', ['image-1'], 'queue', undefined, undefined)
+  const signal = new AbortController().signal
+  expect(await i.send(signal)).toEqual({ kind: 'success' })
+  expect(i.sendSession).toHaveBeenCalledWith(expect.anything(), 'Keep this draft', ['image-1'], 'queue', signal, undefined)
   expect(f.directory.store.getSnapshot().current).toEqual(replacement)
 })
 
@@ -256,19 +283,20 @@ it('submits an unopened model directory through the installed Cordis scopes', as
     await ctx.inject(['remote'], scope => scope.remote.$mount(sessionRemote))
     await ctx.plugin(modelClient.ModelDirectoryResolver)
 
-    // Use the shipped declaration so the fixture has Conversation's actual inject boundary.
-    const declaration = conversationSource.match(/const inject=(\[`slots`,[^\]]+\]);/)?.[1]
-    expect(declaration).toBeDefined()
-    const inject = vm.runInNewContext(declaration)
+    // Use the shipped export so the fixture has Conversation's actual inject boundary.
+    const inject = conversationClient.inject
+    expect(Array.isArray(inject)).toBe(true)
+    expect(inject).toContain('slots')
     for (const service of inject) {
       if (ctx.get(service) === undefined) ctx.provide(service, {})
     }
     let hub
     await ctx.inject(inject, scope => { hub = new InputHub(scope, key => key) })
     expect(hub).toBeDefined()
-    await expect(hub.sink(session, 'Keep this draft', ['image-1'], 'queue')).resolves.toEqual({ kind: 'success' })
+    const signal = new AbortController().signal
+    await expect(hub.sink(session, 'Keep this draft', ['image-1'], 'queue', signal)).resolves.toEqual({ kind: 'success' })
     expect(call).toHaveBeenCalledWith('/api', 'session/modelCatalog', { args: {} }, expect.any(AbortSignal))
-    expect(sendSession).toHaveBeenCalledWith(session, 'Keep this draft', ['image-1'], 'queue', undefined, undefined)
+    expect(sendSession).toHaveBeenCalledWith(session, 'Keep this draft', ['image-1'], 'queue', signal, undefined)
   } finally {
     await ctx.fiber.dispose()
   }

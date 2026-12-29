@@ -4,6 +4,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import jsYaml from 'js-yaml'
 import { describe, expect, it } from 'vitest'
+import { openingUserMessageTarget } from '../packages/dsh-client-ui-source/ui-chat/src/client/chat/opening-user-message'
 import { patchPath, projectRoot } from './patch-path'
 
 type PackageName = 'core' | 'adapter'
@@ -225,7 +226,7 @@ describe('DSH PPT built-in plugin', () => {
     expect(patch).not.toContain('conversation.hero.modeActions')
     expect(patch).not.toContain('heroModeCluster')
     expect(client.split('renderSlot("conversation.hero.options", {})')).toHaveLength(2)
-    expect(client).toContain('sessionId === void 0 ? null : (0, react_jsx_runtime.jsx)("div", {')
+    expect(client).toMatch(/sessionId === void 0 \? null :[\s\S]{0,200}"div",\s*\{\s*className:\s*[\w$]+\.heroOptions,\s*children:\s*renderSlot\("conversation\.hero\.options", \{\}\)\s*\}/)
     expect(client).toMatch(/input !== void 0 && sessionId !== void 0 \? renderSlot\("conversation\.composer\.dock", extensionZone \?\? \{\}\)\s*:\s*null/)
   })
 
@@ -254,13 +255,15 @@ describe('DSH PPT built-in plugin', () => {
       'lib',
       'client.js'
     ), 'utf8')
-    const promptRow = client.indexOf('className: InputBar_module_css_default.promptRow')
-    const accessory = client.indexOf('className: InputBar_module_css_default.accessory', promptRow)
-    const editor = client.indexOf('(0, react_jsx_runtime.jsx)(DraftEditor, {', promptRow)
+    const promptRow = client.search(/className:\s*InputBar_default\.promptRow\b/)
+    const afterPrompt = client.slice(promptRow)
+    const accessory = afterPrompt.indexOf('InputBar_default.accessory')
+    const editor = /DraftEditor,\s*\{/.exec(afterPrompt)
 
     expect(promptRow).toBeGreaterThan(-1)
-    expect(accessory).toBeGreaterThan(promptRow)
-    expect(editor).toBeGreaterThan(accessory)
+    expect(accessory).toBeGreaterThan(-1)
+    expect(editor).not.toBeNull()
+    expect(editor?.index).toBeGreaterThan(accessory)
     expect(client).toContain('children: accessory ?? (sessionId === void 0 ? null : renderSlot("conversation.input.accessory", extensionZone))')
   })
 
@@ -289,12 +292,6 @@ function sourceSlice(source: string, start: string, end: string): string {
 describe('opening PPT template card', () => {
   it('keeps the footer on the first loaded user message and its send echo', async () => {
     const chat = await readFile(path.join(projectRoot, 'node_modules', '@deepseek-ai', 'dsh-client-ui-chat', 'lib', 'client.js'), 'utf8')
-    const openingUserMessageTarget = new Function(`${sourceSlice(chat, 'function openingUserMessageTarget', 'function observedInputs')}\nreturn openingUserMessageTarget;`)() as (
-      hasMore: boolean,
-      order: readonly string[],
-      kindAt: (key: string) => string | undefined,
-      pendingInputs: readonly { requestId?: string; placement?: string }[]
-    ) => { leadingUserKey: string | null; leadingPendingId: string | null }
     const kindAt = (key: string) => ({ a: 'context', b: 'user', c: 'user' })[key]
 
     expect(openingUserMessageTarget(true, ['b'], kindAt, [])).toEqual({ leadingUserKey: null, leadingPendingId: null })
@@ -303,20 +300,21 @@ describe('opening PPT template card', () => {
       leadingPendingId: null
     })
     expect(openingUserMessageTarget(false, ['a'], kindAt, [
-      { id: 'steer' } as { requestId?: string },
+      { id: 'steer' },
       { requestId: 'echo', placement: 'transcript' }
     ])).toEqual({ leadingUserKey: null, leadingPendingId: 'echo' })
     expect(openingUserMessageTarget(false, [], () => undefined, [{ requestId: 'steer', placement: 'steering' }])).toEqual({
       leadingUserKey: null,
       leadingPendingId: null
     })
-    const flow = sourceSlice(chat, 'function ChatFlow(', 'const running = useSession')
-    expect(flow).toContain('const hasMore = useSession((snapshot) => snapshot.hasMore)')
-    expect(flow).not.toContain('useChat((snapshot) => snapshot.hasMore)')
+    const flow = sourceSlice(chat, 'var ChatFlow = ', 'const running = useSession')
+    expect(flow).toMatch(/const hasMore = useSession\(\(snapshot\d*\) => snapshot\d*\.hasMore\)/)
+    expect(flow).not.toMatch(/useChat\(\(snapshot\d*\) => snapshot\d*\.hasMore\)/)
     expect(chat).toContain('renderSlot("conversation.chat.userMessageFooter", { leading: true })')
     expect(chat).toContain('footer: item.requestId === leadingPendingId ? messageFooter : null')
     expect(chat).toContain('const showBubble = text !== "" || extraBlocks.length > 0 || footer != null')
-    expect(chat).toContain('index)), footer]')
+    const userContent = sourceSlice(chat, 'function UserContent(', '// packages/dsh-client-ui-source/ui-chat/src/client/chat/StatsPills.tsx')
+    expect(userContent).toMatch(/extraBlocks\.map\([\s\S]*?\),\s*footer\s*\]\s*\}\)/)
     expect(chat).toMatch(/"conversation\.chat\.userMessageFooter": \{\s*kind: "list",\s*scope: "session"/)
   })
 
