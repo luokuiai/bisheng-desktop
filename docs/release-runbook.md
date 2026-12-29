@@ -38,7 +38,7 @@ On a native Windows test machine, install a production-identity build configured
 
 ## Build layout and timing
 
-`windows-preflight` runs type checking and portable release/handoff/update-metadata tests on GitHub-hosted Ubuntu. Native dependency installation, Office/PPT preparation, application packaging, recovery UI checks, and packaged runtime checks remain on GitHub-hosted Windows. macOS ARM64 uses `macos-15`; Intel uses `macos-15-intel`. Shared runtime inputs are prepared on `macos-15`. No self-hosted runner or UKey signing job is required.
+`windows-preflight` runs type checking and portable release/handoff/update-metadata tests on GitHub-hosted Ubuntu. Native dependency installation, Office/PPT preparation, application packaging, recovery UI checks, and packaged runtime checks remain on GitHub-hosted Windows. NoMac prepares shared runtime inputs and builds macOS ARM64 packages. Intel builds use `macos-15-intel`.
 
 Windows builds the final NSIS installer once, then stages the installer, blockmap, and `latest.yml` in the draft Release. macOS builds ad-hoc signed DMG/ZIP files without a separate post-build signature-verification step. Neither platform performs certificate signing or notarization. Draft download digest checks and final package/header/update-hash checks must pass before publication.
 
@@ -70,7 +70,7 @@ Before delivering a rebuilt DMG, mount it read-only and check the top-level appl
 
 ## Native packaging runners
 
-The release and daily workflows use GitHub-hosted native runners: `macos-15` for ARM64, `macos-15-intel` for Intel, and `windows-2022` for Windows x64. `verify-target` checks the executing OS and architecture before packaging. Local packaging must also run on the corresponding native OS. Linux cannot build the locked Office runtime for these targets.
+The release and daily workflows use `nomac` for macOS ARM64, `macos-15-intel` for Intel, and `windows-2022` for Windows x64. Connect the repository through the NoMac Runner GitHub App before running ARM64 jobs. `verify-target` checks the executing OS and architecture before packaging. Local packaging must also run on the corresponding native OS. Linux cannot build the locked Office runtime for these targets.
 
 Shared runtime preparation caches Office downloads, templates, and generated PPT inputs. Windows caches Electron, electron-builder, and verified Office downloads before `npm ci --prefer-offline`; the cache never substitutes for native verification. Portable release checks and publication run on Ubuntu.
 

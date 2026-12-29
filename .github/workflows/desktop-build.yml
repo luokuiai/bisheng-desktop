@@ -22,7 +22,7 @@ jobs:
       matrix:
         include:
           - target: mac-arm64
-            runner: macos-15
+            runner: nomac
             arch: arm64
             script: package:dev:mac:arm64
             installer: luokui-ai-mac-arm64.dmg

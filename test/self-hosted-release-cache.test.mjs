@@ -23,16 +23,16 @@ it('bounds Node setup on hosted preparation workers and caches Windows npm downl
   expect(hostedSetup.with['cache-dependency-path']).toBe('package-lock.json')
 })
 
-it('keeps portable checks on Linux and macOS preparation and builds on hosted native runners', async () => {
+it('routes macOS preparation and ARM64 builds to NoMac and keeps native Intel builds', async () => {
   const source = await readFile(path.resolve(import.meta.dirname, '../.github/workflows/release.yml'), 'utf8')
   const { jobs } = YAML.parse(source)
   for (const name of ['validate-dispatch', 'windows-preflight', 'publish', 'publish-prerelease', 'publish-signed']) {
     expect(jobs[name]['runs-on']).toBe('ubuntu-24.04')
   }
-  expect(jobs['prepare-shared-runtime-assets']['runs-on']).toBe('macos-15')
+  expect(jobs['prepare-shared-runtime-assets']['runs-on']).toBe('nomac')
   expect(jobs.macos['runs-on']).toBe('${{ matrix.runner }}')
   expect(jobs.macos.strategy.matrix.include.map(({ arch, runner }) => ({ arch, runner }))).toEqual([
-    { arch: 'arm64', runner: 'macos-15' },
+    { arch: 'arm64', runner: 'nomac' },
     { arch: 'x64', runner: 'macos-15-intel' }
   ])
   expect(jobs['windows-x64']['runs-on']).toBe('windows-2022')
