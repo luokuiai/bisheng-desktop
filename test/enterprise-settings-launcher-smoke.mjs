@@ -45,12 +45,15 @@ try {
   await act(async () => root.render(React.createElement(AccountLauncher, { wide: true, settingsOpen: false, openSettings: () => fallback.push('open'), openSettingsSection: id => sections.push(id), t })))
   assert.equal(links.size, 1)
   await act(async () => { for (const callback of links) callback('bisheng://enterprise-login') })
+  // Signed-out sign-in keeps the real enterprise login section instead of the static profile page.
   assert.deepEqual(sections, ['enterprise-account'])
+  assert.deepEqual(fallback, [])
   await act(async () => {
     for (const id of ['desktop-ai-access', 'desktop-about', 'unowned-section']) dom.window.dispatchEvent(new dom.window.CustomEvent('dsh-desktop:open-settings-section', { detail: { id } }))
   })
-  assert.deepEqual(sections, ['enterprise-account', 'desktop-ai-access', 'desktop-about'])
-  assert.deepEqual(fallback, [])
+  assert.deepEqual(sections, ['enterprise-account'])
+  assert.deepEqual(fallback, ['open', 'open'])
+  fallback.length = 0
   await act(async () => root.render(React.createElement(AccountLauncher, { wide: false, settingsOpen: false, openSettings: () => fallback.push('fallback'), t })))
   assert.equal(links.size, 1)
   await act(async () => { for (const callback of links) callback('bisheng://enterprise-login') })
@@ -129,7 +132,6 @@ try {
     usage: { used: 3000000, limit: -1, source: 'live', quota_state: 'available' }
   }
   const props = { wide: true, settingsOpen: false, openSettingsSection: id => sections.push(id), t }
-  const credits = () => dom.window.document.querySelector('.dshAccountMenuCredits strong').textContent
   const update = async revision => act(async () => {
     for (const listener of updates) listener({ connected: true, epoch: 1, accountRevision: revision })
   })
@@ -155,23 +157,21 @@ try {
       assert.deepEqual(sections, ['general', 'models', 'enterprise-account'])
     }
     await act(async () => avatar().closest('button').click())
-    assert.equal(credits(), 'unlimitedUsage')
+    assert.equal(dom.window.document.querySelector('.dshAccountMenuWorkspace, [data-dsh-sidebar-account-menu]')?.className.includes('dshAccountMenuProfile'), true)
+    assert.equal(dom.window.document.querySelector('.dshAccountMenuCredits'), null)
     assert.equal(avatar().querySelector('img').src, 'https://enterprise.example/profile.png')
     await act(async () => avatar().querySelector('img').dispatchEvent(new dom.window.Event('error')))
     assert.equal(avatar().querySelector('img').src, accountState.user.avatar_url)
     accountState.usage.limit = null
     accountState.user.avatar = 'https://enterprise.example/saved.png'
     await update(2)
-    assert.equal(credits(), 'unlimitedUsage')
     assert.equal(avatar().querySelector('img').src, accountState.user.avatar)
     accountState.user.avatar = null
     accountState.usage.limit = 4300000
     await update(3)
-    assert.equal(credits(), '1.3')
     assert.equal(avatar().dataset.avatarVariant, 'initial')
     accountState.usage.source = 'unavailable'
     await update(4)
-    assert.equal(credits(), '—')
     await act(async () => { seat.remove(); changed() })
     assert.equal(dom.window.document.querySelectorAll('#root .dshAccountTrigger').length, 1)
     assert.equal(links.size, 1)

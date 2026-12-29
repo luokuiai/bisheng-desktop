@@ -142,7 +142,7 @@ it('keeps the Work right sidebar inside the card row so its top controls stay vi
   }
 })
 
-it('centers the mode switch on the active conversation card independently of either sidebar', async () => {
+it('anchors the left-aligned mode switch to the active conversation card independently of either sidebar', async () => {
   const sheet = document.head.appendChild(document.createElement('style'))
   const frame = document.body.appendChild(document.createElement('div'))
   try {
@@ -166,7 +166,7 @@ it('centers the mode switch on the active conversation card independently of eit
       if (rule.selector !== '.dshModes > .dshWorkspaceModePicker') return
       rule.walkDecls(/^(top|left|right)$/u, ({ prop, value }) => { pins[prop] = value })
     })
-    expect(pins).toEqual({ top: 'anchor(top)', left: 'anchor(left)', right: 'anchor(right)' })
+    expect(pins).toEqual({ top: 'calc(anchor(top) + 5px)', left: 'anchor(left)', right: 'anchor(right)' })
     const anchorName = element => getComputedStyle(element).getPropertyValue('anchor-name')
     const activeAnchor = () => getComputedStyle(picker).getPropertyValue('position-anchor')
     expect(activeAnchor()).toBe('--dsh-mode-card')
@@ -178,8 +178,9 @@ it('centers the mode switch on the active conversation card independently of eit
         expect(anchorName(work.querySelector('[data-rightbar-col]'))).not.toBe(activeAnchor())
         expect(anchorName(frame.querySelector('[data-slot=sidebar]'))).not.toBe(activeAnchor())
         expect(anchorName(chat)).not.toBe(activeAnchor())
-        expect(getComputedStyle(picker).placeItems).toBe('center')
-        expect(getComputedStyle(picker).display).toBe('grid')
+        expect(getComputedStyle(picker).alignItems).toBe('center')
+        expect(getComputedStyle(picker).justifyContent).toBe('center')
+        expect(getComputedStyle(picker).display).toBe('flex')
       }
     }
     frame.setAttribute('data-rightbar-fullscreen', '')
@@ -188,7 +189,7 @@ it('centers the mode switch on the active conversation card independently of eit
     chat.hidden = false
     expect(anchorName(chat)).toBe(activeAnchor())
     expect(anchorName(center)).not.toBe(activeAnchor())
-    expect(getComputedStyle(picker).display).toBe('grid')
+    expect(getComputedStyle(picker).display).toBe('flex')
   } finally {
     frame.remove()
     sheet.remove()

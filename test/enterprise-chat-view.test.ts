@@ -806,6 +806,39 @@ describe('enterprise Chat host boundary', () => {
     } finally { f.host.dispose() }
   })
 
+  it('reads inbox notifications and mutates messages and approvals through the isolated session', async () => {
+    const f = fixture()
+    try {
+      f.host.present(f.owner, presentation)
+      await flush()
+      const calls: Array<{ url: string, init?: RequestInit }> = []
+      fake.sessions[0].fetch.mockImplementation(async (url: string, init?: RequestInit) => {
+        calls.push({ url, init })
+        return new Response(JSON.stringify({ status_code: 200, data: { url, method: init?.method ?? 'GET' } }))
+      })
+      const inbox = await f.host.notifications()
+      expect(inbox.epoch).toBe(1)
+      expect(inbox.messages).toEqual({ url: 'https://enterprise.example/api/v1/message/list?tab=notify&read_state=all&page=1&page_size=50', method: 'GET' })
+      expect(inbox.tasks).toEqual({ url: 'https://enterprise.example/api/v1/approval/my-tasks', method: 'GET' })
+      expect(inbox.requests).toEqual({ url: 'https://enterprise.example/api/v1/approval/my-requests', method: 'GET' })
+      expect(inbox.counts).toEqual({ url: 'https://enterprise.example/api/v1/message/unread_count', method: 'GET' })
+
+      await f.host.notificationAction({ action: 'mark_read', messageId: 5 })
+      expect(calls.at(-1)).toMatchObject({ url: 'https://enterprise.example/api/v1/message/mark_read', init: { method: 'POST', body: JSON.stringify({ message_ids: [5] }) } })
+      await f.host.notificationAction({ action: 'mark_all_read' })
+      expect(calls.at(-1)).toMatchObject({ url: 'https://enterprise.example/api/v1/message/mark_all_read', init: { method: 'POST', body: '{}' } })
+      await f.host.notificationAction({ action: 'delete', messageId: 7 })
+      expect(calls.at(-1)).toMatchObject({ url: 'https://enterprise.example/api/v1/message/7', init: { method: 'DELETE' } })
+      await f.host.notificationAction({ action: 'decision', taskId: 9, decision: 'reject' })
+      expect(calls.at(-1)).toMatchObject({ url: 'https://enterprise.example/api/v1/approval/tasks/9/decision', init: { method: 'POST', body: JSON.stringify({ action: 'reject' }) } })
+      await expect(f.host.notificationAction({ action: 'unknown' })).rejects.toThrow('Unsupported notification action')
+      await expect(f.host.notificationAction({ action: 'mark_read', messageId: 0 })).rejects.toThrow('Invalid message')
+      await expect(f.host.notificationAction({ action: 'decision', taskId: 9, decision: 'maybe' })).rejects.toThrow('Invalid approval decision')
+      f.change({ connected: false, connectionKey: 'tenant-a' })
+      await expect(f.host.notifications()).rejects.toThrow('Enterprise identity changed')
+    } finally { f.host.dispose() }
+  })
+
   it('sets a host-only cookie before loading Chat and keeps Work switches reversible', async () => {
     const f = fixture()
     try {

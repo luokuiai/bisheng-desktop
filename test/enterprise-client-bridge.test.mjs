@@ -68,7 +68,7 @@ function loadClient(bridges = {}, language = 'en') {
   const document = {
     addEventListener: vi.fn(), removeEventListener: vi.fn(), getElementById: () => ({}),
     querySelector: vi.fn(selector => {
-      if (selector === '[data-workspace-account-slot]') return null
+      if (selector === '[data-workspace-account-slot]' || selector === '[data-workspace-theme-toggle]') return null
       throw new Error('Shell focus must use owner callbacks')
     })
   }
@@ -213,8 +213,8 @@ describe('enterprise client desktop bridge behavior', () => {
     expect(text(render(late, LateAbout))).not.toContain('stale-version')
   })
 
-  it.each([false, true])('offers phone pairing only through the available desktop capability (desktop capabilities: %s)', capabilities => {
-    const client = loadClient({ dshDesktop: capabilities ? { openRepairAgent: vi.fn(), openMobilePairing: vi.fn() } : { protocolVersion: 1 } })
+  it('offers the redesigned account menu actions instead of legacy phone and settings rows', () => {
+    const client = loadClient({ dshDesktop: { openRepairAgent: vi.fn(), openMobilePairing: vi.fn() } })
     client.effects.get('enterprise: settings copy')()
     const slot = client.slots.find(entry => entry.options.id === 'desktop-account-menu')
     const props = { ...slot.options.inject(), wide: true, openSettings: vi.fn() }
@@ -222,29 +222,28 @@ describe('enterprise client desktop bridge behavior', () => {
     accountMenu(view()).props.anchor.props.onClick()
     const tree = view()
     expect(accountMenu(tree).props.open).toBe(true)
-    expect(accountMenuItem(tree, 'Settings')).toBeDefined()
-    expect(Boolean(accountMenuItem(tree, 'Connect phone'))).toBe(capabilities)
+    expect(accountMenuItem(tree, 'Brand theme and accent')).toBeDefined()
+    expect(accountMenuItem(tree, 'Switch to dark mode')).toBeDefined()
+    expect(accountMenuItem(tree, 'Sign in')).toBeDefined()
+    expect(accountMenuItem(tree, 'Connect phone')).toBeUndefined()
+    expect(accountMenuItem(tree, 'Settings')).toBeUndefined()
     expect(accountMenuItem(tree, 'Repair Agent')).toBeUndefined()
     expect(client.slots.some(entry => entry.options.id === 'desktop-utilities')).toBe(false)
     client.hooks.dispose()
   })
 
-  it('retries failed mobile pairing in the account menu and closes it on success', async () => {
-    const openMobilePairing = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined)
-    const client = loadClient({ dshDesktop: { openMobilePairing } }, 'zh')
+  it('toggles the theme from the account menu using the shared theme event fallback', () => {
+    const client = loadClient()
     client.effects.get('enterprise: settings copy')()
     const slot = client.slots.find(entry => entry.options.id === 'desktop-account-menu')
-    const view = () => render(client, slot.component, slot.options.inject())
+    const props = { ...slot.options.inject(), openSettings: vi.fn() }
+    const view = () => render(client, slot.component, props)
+    const toggles = []
+    client.window.addEventListener('dsh-desktop:set-theme', event => toggles.push(event.detail))
     accountMenu(view()).props.anchor.props.onClick()
-    const pending = accountMenuItem(view(), '连接手机').props.onSelect()
-    expect(accountMenuItem(view(), '连接手机').props.disabled).toBe(true)
-    await pending
-    expect(accountMenu(view()).props.open).toBe(true)
-    expect(text(view())).toContain('无法打开手机配对窗口')
-    await accountMenuItem(view(), '重试').props.onSelect()
-    expect(openMobilePairing).toHaveBeenCalledTimes(2)
+    accountMenuItem(view(), 'Switch to dark mode').props.onSelect()
+    expect(toggles).toEqual([{ mode: 'dark' }])
     expect(accountMenu(view()).props.open).toBe(false)
-    expect(text(view())).not.toContain('无法打开手机配对窗口')
     client.hooks.dispose()
   })
 
@@ -279,7 +278,7 @@ describe('enterprise client desktop bridge behavior', () => {
     expect(subscription.focus.size).toBe(0)
   })
 
-  it('opens the requested enterprise section from the launcher and releases its event listener', async () => {
+  it('opens the requested settings page from the launcher and releases its event listener', async () => {
     const client = loadClient()
     const Launcher = client.component('desktop-account-menu')
     const openSettings = vi.fn(), openSettingsSection = vi.fn()
@@ -287,23 +286,25 @@ describe('enterprise client desktop bridge behavior', () => {
     let tree = render(client, Launcher, props)
     const login = nodes(tree).find(node => node.props?.onSelect && text(node) === 'login')
     login.props.onSelect()
+    // Signed-out sign-in still uses the upstream enterprise section so the real login form remains available.
     expect(openSettingsSection).toHaveBeenCalledExactlyOnceWith('enterprise-account')
     expect(openSettings).not.toHaveBeenCalled()
     for (const id of [undefined, '', 42, 'unknown', {}, null]) client.window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id } }))
-    expect(openSettingsSection).toHaveBeenCalledOnce()
+    expect(openSettings).not.toHaveBeenCalled()
     client.window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: 'desktop-ai-access' } }))
-    expect(openSettingsSection).toHaveBeenLastCalledWith('desktop-ai-access')
+    expect(openSettings).toHaveBeenCalledTimes(1)
     for (const id of ['general', 'models']) {
       client.window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id } }))
-      expect(openSettingsSection).toHaveBeenLastCalledWith(id)
     }
+    expect(openSettings).toHaveBeenCalledTimes(3)
     // Rerender with the same owner callbacks must not duplicate event subscriptions.
     tree = render(client, Launcher, props)
-    client.window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: 'enterprise-account' } }))
-    expect(openSettingsSection).toHaveBeenCalledTimes(5)
+    client.window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: 'general' } }))
+    expect(openSettings).toHaveBeenCalledTimes(4)
     client.hooks.dispose()
-    client.window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: 'enterprise-account' } }))
-    expect(openSettingsSection).toHaveBeenCalledTimes(5)
+    client.window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: 'general' } }))
+    expect(openSettings).toHaveBeenCalledTimes(4)
+    expect(openSettingsSection).toHaveBeenCalledOnce()
     await tick()
   })
 

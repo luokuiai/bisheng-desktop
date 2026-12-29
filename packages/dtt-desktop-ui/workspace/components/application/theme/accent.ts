@@ -168,29 +168,37 @@ const ACCENT_VARIABLE_PREFIXES = ["--color-accent-", "--dsh-accent-"] as const;
 
 export function applyAccent(selection: AccentSelection | null, source?: AccentChangeSource) {
   const root = document.documentElement;
+  const targets = [root, document.body].filter(Boolean) as HTMLElement[];
   if (isDefault(selection)) {
     cachedSelection = null;
-    for (const prefix of ACCENT_VARIABLE_PREFIXES) {
-      for (const s of ACCENT_SHADES) root.style.removeProperty(`${prefix}${s}`);
+    for (const target of targets) {
+      for (const prefix of ACCENT_VARIABLE_PREFIXES) {
+        for (const s of ACCENT_SHADES) target.style.removeProperty(`${prefix}${s}`);
+      }
     }
     root.removeAttribute("data-accent");
     try {
       localStorage.removeItem(ACCENT_STORAGE_KEY);
     } catch {}
     window.dispatchEvent(new CustomEvent(ACCENT_CHANGE_EVENT, { detail: null }));
+    window.dispatchEvent(new CustomEvent("dsh-desktop:set-accent", { detail: { accent: "deep-teal", ramp: null } }));
     return;
   }
   const ramp = rampFor(selection);
   if (!ramp) return;
   cachedSelection = selection;
-  for (const prefix of ACCENT_VARIABLE_PREFIXES) {
-    for (const s of ACCENT_SHADES) root.style.setProperty(`${prefix}${s}`, ramp[s]);
+  for (const target of targets) {
+    for (const prefix of ACCENT_VARIABLE_PREFIXES) {
+      for (const s of ACCENT_SHADES) target.style.setProperty(`${prefix}${s}`, ramp[s]);
+    }
   }
-  root.setAttribute("data-accent", "");
+  const accent = selection.kind === "preset" ? selection.hue : selection.hex;
+  root.setAttribute("data-accent", accent);
   try {
     localStorage.setItem(ACCENT_STORAGE_KEY, JSON.stringify({ selection, ramp }));
   } catch {}
   window.dispatchEvent(new CustomEvent(ACCENT_CHANGE_EVENT, { detail: selection }));
+  window.dispatchEvent(new CustomEvent("dsh-desktop:set-accent", { detail: { accent, ramp } }));
 }
 
 export function readStoredAccent(): AccentSelection | null {

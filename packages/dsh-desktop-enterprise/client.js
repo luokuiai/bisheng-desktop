@@ -1752,7 +1752,7 @@ window.__ModuleLoader__.load({
         repairHint: '提供故障排查手册和可撤销的修复工具。',
         compatibilityHint: '新版本发布后，检查已安装和自行开发的插件是否需要更新。',
         openFolder: '在文件管理器中打开', folderFailed: '无法打开此会话的工作目录。',
-        accountMenu: '账号菜单', enterpriseAccount: '企业账号', signedOut: '未登录', deviceOnly: '本机模式', signInHint: '登录后可使用企业功能', identityLoading: '正在读取账号…', identityError: '暂时无法读取账号', settings: '设置', accountSettings: '账号设置', approvals: '消息', approvalsPending: '待处理审批', login: '登录企业账号', logout: '退出登录', logoutBody: '退出后需要重新登录企业账号。本机设置、已安装插件和本地数据保留。', logoutFailed: '退出登录未完成，请重试。', cancel: '取消', again: '重试', close: '关闭', loggingOut: '正在退出登录…',
+        accountMenu: '账号菜单', enterpriseAccount: '企业账号', signedOut: '未登录', deviceOnly: '本机模式', signInHint: '登录后可使用企业功能', identityLoading: '正在读取账号…', identityError: '暂时无法读取账号', settings: '设置', accountSettings: '账号设置', activityProfile: '个人活动档案', brandAppearance: '品牌主题与强调色', themeDark: '切换深色模式', themeLight: '切换浅色模式', workspaceSubtitle: 'LUOKUI AI 企业工作台', approvals: '消息', approvalsPending: '待处理审批', login: '登录企业账号', logout: '退出登录', logoutBody: '退出后需要重新登录企业账号。本机设置、已安装插件和本地数据保留。', logoutFailed: '退出登录未完成，请重试。', cancel: '取消', again: '重试', close: '关闭', loggingOut: '正在退出登录…',
         contributionTitle: '今年的贡献', contributionUnit: '次', metricTotalTokens: '累计词元', metricPeakTokens: '峰值词元', metricStreak: '最长连续记录', days: '{count} 天',
         modeWeek: '每周', modeMonth: '每月', modeYear: '每年', heatmapAria: '用量活动热力图', heatmapTokens: '{count} Token', heatmapMessages: '{count} 条消息',
         trendTitle: '词元', trendAria: '词元趋势', today: '今天',
@@ -1769,7 +1769,7 @@ window.__ModuleLoader__.load({
         repairHint: 'Troubleshooting guides and reversible repair tools.',
         compatibilityHint: 'Check installed and custom plugins for compatibility after a new release.',
         openFolder: 'Open in file manager', folderFailed: 'Could not open this session’s workspace folder.',
-        accountMenu: 'Account menu', enterpriseAccount: 'Enterprise account', signedOut: 'Not signed in', deviceOnly: 'Device only', signInHint: 'Sign in to use enterprise features', identityLoading: 'Loading account…', identityError: 'Account unavailable', settings: 'Settings', accountSettings: 'Account settings', approvals: 'Messages', approvalsPending: 'Pending approvals', login: 'Sign in', logout: 'Log out', logoutBody: 'You will need to sign in again. Device settings, installed plugins and local data are kept.', logoutFailed: 'Logout did not complete. Try again.', cancel: 'Cancel', again: 'Retry', close: 'Close', loggingOut: 'Logging out…',
+        accountMenu: 'Account menu', enterpriseAccount: 'Enterprise account', signedOut: 'Not signed in', deviceOnly: 'Device only', signInHint: 'Sign in to use enterprise features', identityLoading: 'Loading account…', identityError: 'Account unavailable', settings: 'Settings', accountSettings: 'Account settings', activityProfile: 'Activity profile', brandAppearance: 'Brand theme and accent', themeDark: 'Switch to dark mode', themeLight: 'Switch to light mode', workspaceSubtitle: 'LUOKUI AI Workspace', approvals: 'Messages', approvalsPending: 'Pending approvals', login: 'Sign in', logout: 'Log out', logoutBody: 'You will need to sign in again. Device settings, installed plugins and local data are kept.', logoutFailed: 'Logout did not complete. Try again.', cancel: 'Cancel', again: 'Retry', close: 'Close', loggingOut: 'Logging out…',
         contributionTitle: "This year's contributions", contributionUnit: 'times', metricTotalTokens: 'Total tokens', metricPeakTokens: 'Peak tokens', metricStreak: 'Longest streak', days: '{count} days',
         modeWeek: 'Weekly', modeMonth: 'Monthly', modeYear: 'Yearly', heatmapAria: 'Usage activity heatmap', heatmapTokens: '{count} tokens', heatmapMessages: '{count} messages',
         trendTitle: 'Tokens', trendAria: 'Token trend', today: 'Today',
@@ -1785,6 +1785,29 @@ window.__ModuleLoader__.load({
 
     const openAccount = () => window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: ENTERPRISE_SECTION_ID } }))
 
+    const DTT_SETTINGS_PAGES = new Set(['general', 'profile', 'appearance', 'tools', 'storage'])
+    const DTT_SETTINGS_SECTION_PAGES = {
+      'general': 'general',
+      'appearance': 'appearance',
+      'profile': 'profile',
+      'tools': 'tools',
+      'storage': 'storage',
+      [ENTERPRISE_SECTION_ID]: 'profile',
+      'desktop-usage': 'profile',
+      'desktop-ai-access': 'tools',
+      'desktop-about': 'general',
+      'plugins': 'tools',
+      'models': 'tools',
+      'market': 'general'
+    }
+    let requestedSettingsPage = 'general'
+    let requestedSettingsLegacy = false
+    function settingsPageFor(value) {
+      if (typeof value !== 'string') return undefined
+      if (DTT_SETTINGS_PAGES.has(value)) return value
+      return DTT_SETTINGS_SECTION_PAGES[value]
+    }
+
     // Both views use the same host renderer. Web without workspace assets keeps its native controls.
     const settingsModules = new Map()
     function useSettingsModule(name) {
@@ -1797,7 +1820,11 @@ window.__ModuleLoader__.load({
             runtime.bindHost(require)
             return name === 'controls'
               ? import('/desktop-workspace/settings-controls.js').then(module => module.settingsControls)
-              : import('/desktop-workspace/usage-profile.js')
+              : name === 'desktop-settings'
+                ? import('/desktop-workspace/desktop-settings.js')
+                : name === 'desktop-overlays'
+                  ? import('/desktop-workspace/desktop-overlays.js')
+                  : import('/desktop-workspace/usage-profile.js')
           }).catch(error => {
             settingsModules.delete(name)
             console.warn('[enterprise-settings] Unable to load ' + name, error)
@@ -1824,10 +1851,36 @@ window.__ModuleLoader__.load({
       return { present: open || exiting, exiting }
     }
 
-    function SettingsControlsLayout({ open, render }) {
+    function DesktopSettingsControlsLayout({ open }) {
+      const settingsDialog = useSettingsModule('desktop-settings')
+      useEffect(() => {
+        const publish = value => window.dispatchEvent(new CustomEvent('dsh-desktop:settings-visibility', { detail: { open: value } }))
+        publish(open === true)
+        return () => publish(false)
+      }, [open])
+      if (!settingsDialog?.DesktopSettingsDialog) return null
+      return h(settingsDialog.DesktopSettingsDialog, {
+        open: open === true,
+        page: requestedSettingsPage,
+        onClose: () => window.dispatchEvent(new CustomEvent('dsh-desktop:close-settings'))
+      })
+    }
+
+    function LegacySettingsControlsLayout({ open, render }) {
       const controls = useSettingsModule('controls')
       const { present, exiting } = useDialogPresence(open)
       return present ? render(controls, exiting) : null
+    }
+
+    function SettingsControlsLayout({ open, render }) {
+      return requestedSettingsLegacy
+        ? h(LegacySettingsControlsLayout, { open, render })
+        : h(DesktopSettingsControlsLayout, { open })
+    }
+
+    function DesktopOverlaysHost() {
+      const overlays = useSettingsModule('desktop-overlays')
+      return overlays?.DesktopOverlays ? h(overlays.DesktopOverlays) : null
     }
 
     function PanelControlsLayout({ render }) {
@@ -2585,7 +2638,19 @@ window.__ModuleLoader__.load({
       const frame = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, 'aria-hidden': 'true' }
       if (kind === 'phone') return h('svg', frame, h('rect', { x: 6, y: 2, width: 12, height: 20, rx: 2 }), h('path', { d: 'M10 5h4M11 19h2' }))
       if (kind === 'account') return h('svg', frame, h('circle', { cx: 12, cy: 8, r: 3.5 }), h('path', { d: 'M5 21a7 7 0 0 1 14 0' }))
+      if (kind === 'palette') return h('svg', frame, h('path', { d: 'M12 3a9 9 0 0 0 0 18h1.4a2.1 2.1 0 0 0 1.5-3.5 2 2 0 0 1 1.5-3.3H18a3 3 0 0 0 3-3.2A9 9 0 0 0 12 3Z' }), h('circle', { cx: 7.5, cy: 11, r: 1, fill: 'currentColor', stroke: 'none' }), h('circle', { cx: 10, cy: 7.5, r: 1, fill: 'currentColor', stroke: 'none' }), h('circle', { cx: 14.5, cy: 7.5, r: 1, fill: 'currentColor', stroke: 'none' }))
+      if (kind === 'theme') return h('svg', frame, h('circle', { cx: 12, cy: 12, r: 5 }), h('path', { d: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4' }))
       return h('svg', frame, h('path', { d: kind === 'login' ? 'M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l4 4-4 4M3 12h11' : 'M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M13 7l5 5-5 5M8 12h13' }))
+    }
+
+    function RailBellIcon() {
+      return h('svg', { width: 19, height: 19, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+        h('path', { d: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9' }), h('path', { d: 'M10 21h4' }))
+    }
+
+    function RailGearIcon() {
+      return h('svg', { width: 19, height: 19, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+        h('circle', { cx: 12, cy: 12, r: 3 }), h('path', { d: 'M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.35a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.64 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.64a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.65a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.36 9c.13.6.64 1.03 1.56 1.03H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15Z' }))
     }
 
     function AccountBadge({ count }) {
@@ -2674,18 +2739,91 @@ window.__ModuleLoader__.load({
         alive.current = true
         return () => { alive.current = false }
       }, [])
+      const accountConnected = identity.account?.connected === true
       const openSection = useCallback(id => {
-        if (!['general', 'models', ENTERPRISE_SECTION_ID, 'desktop-ai-access', 'desktop-about', 'plugins'].includes(id)) return
+        const page = settingsPageFor(id)
+        if (!page) return
+        requestedSettingsPage = page
+        requestedSettingsLegacy = !accountConnected && page === 'profile'
         setMenuOpen(false); setApprovalsOpen(false)
-        if (typeof openSettingsSection === 'function') openSettingsSection(id)
-        else openSettings()
-      }, [openSettingsSection, openSettings])
+        if (requestedSettingsLegacy && typeof openSettingsSection === 'function') {
+          const legacyId = id === 'profile' ? ENTERPRISE_SECTION_ID : typeof id === 'string' ? id : 'general'
+          openSettingsSection(legacyId)
+        } else if (typeof openSettings === 'function') {
+          openSettings()
+        } else if (typeof openSettingsSection === 'function') {
+          const legacyId = id === 'profile' ? ENTERPRISE_SECTION_ID : typeof id === 'string' ? id : 'general'
+          openSettingsSection(legacyId)
+        }
+      }, [accountConnected, openSettingsSection, openSettings])
+      const [desktopVersion, setDesktopVersion] = useState('')
+      const hasBody = () => typeof document !== 'undefined' && document.body && typeof document.body.hasAttribute === 'function'
+      const [darkTheme, setDarkTheme] = useState(() => hasBody() && document.body.hasAttribute('data-ds-dark-theme'))
+      const [noticeCount, setNoticeCount] = useState(0)
       useEffect(() => {
-        const open = event => { openSection(event.detail?.id) }
+        let disposed = false
+        const info = window.dshDesktopEnterprise?.settingsInfo ?? window.dshDesktop?.settingsInfo
+        void Promise.resolve(info?.()).then(value => {
+          if (!disposed && value && typeof value.desktopVersion === 'string') setDesktopVersion(value.desktopVersion.trim())
+        }).catch(() => {})
+        return () => { disposed = true }
+      }, [])
+      useEffect(() => {
+        if (!hasBody()) return undefined
+        const sync = () => setDarkTheme(document.body.hasAttribute('data-ds-dark-theme'))
+        if (typeof MutationObserver !== 'function') { sync(); return undefined }
+        const observer = new MutationObserver(sync)
+        observer.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
+        sync()
+        return () => observer.disconnect()
+      }, [])
+      useEffect(() => {
+        const api = window.dshEnterpriseChat
+        if (!accountConnected || !api?.notifications) { setNoticeCount(0); return undefined }
+        let disposed = false
+        const rows = value => Array.isArray(value) ? value : Array.isArray(value?.data) ? value.data : []
+        const read = () => {
+          void api.notifications().then(data => {
+            if (disposed || !data || typeof data !== 'object') return
+            const unread = rows(data.messages).filter(item => item?.is_read !== true).length +
+              rows(data.tasks).filter(item => item?.status === 'pending').length +
+              rows(data.requests).filter(item => ['pending', 'exception', 'execute_failed'].includes(String(item?.status || '').toLowerCase())).length
+            setNoticeCount(unread)
+          }).catch(() => { /* Keep the pending approval badge if the inbox is unavailable. */ })
+        }
+        read()
+        const changed = () => read()
+        window.addEventListener('dsh-desktop:notifications-changed', changed)
+        window.addEventListener('focus', changed)
+        return () => {
+          disposed = true
+          window.removeEventListener('dsh-desktop:notifications-changed', changed)
+          window.removeEventListener('focus', changed)
+        }
+      }, [accountConnected])
+      useEffect(() => {
+        const open = event => {
+          // While the upstream enterprise sign-in panel is open, its own section
+          // navigation owns the active tab; keep that legacy shell mounted.
+          if (settingsOpen === true && requestedSettingsLegacy && settingsPageFor(event.detail?.id)) return
+          openSection(event.detail?.id)
+        }
+        const openPage = event => {
+          if (settingsOpen === true && requestedSettingsLegacy && settingsPageFor(event.detail?.page)) return
+          openSection(event.detail?.page)
+        }
         window.addEventListener(OPEN_SETTINGS_SECTION_EVENT, open)
+        window.addEventListener('dtt:open-settings-page', openPage)
+        const openApprovals = () => { setMenuOpen(false); setApprovalsOpen(true) }
+        window.addEventListener('dsh-desktop:open-approvals', openApprovals)
         const unsubscribe = window.dshDesktopEnterprise?.onLoginLink?.(() => openSection(ENTERPRISE_SECTION_ID))
-        return () => { window.removeEventListener(OPEN_SETTINGS_SECTION_EVENT, open); unsubscribe?.() }
-      }, [openSection])
+        return () => {
+          window.removeEventListener(OPEN_SETTINGS_SECTION_EVENT, open)
+          window.removeEventListener('dtt:open-settings-page', openPage)
+          window.removeEventListener('dsh-desktop:open-approvals', openApprovals)
+          unsubscribe?.()
+        }
+      }, [openSection, settingsOpen])
       useEffect(() => {
         const publish = open => window.dispatchEvent(new CustomEvent('dsh-desktop:settings-visibility', { detail: { open } }))
         publish(settingsOpen === true)
@@ -2741,7 +2879,14 @@ window.__ModuleLoader__.load({
         attempt: identity.imageAttempt,
         onImageError: identity.imageFailed
       }
-      return h('div', { className: workspace ? 'dshAccountLauncher dshAccountLauncherWorkspace' : 'dshAccountLauncher', 'data-dsh-account-launcher': '' },
+      const toggleTheme = () => {
+        setMenuOpen(false)
+        const workspaceToggle = document.querySelector('[data-workspace-theme-toggle]')
+        if (workspaceToggle) workspaceToggle.click()
+        else window.dispatchEvent(new CustomEvent('dsh-desktop:set-theme', { detail: { mode: darkTheme ? 'light' : 'dark' } }))
+      }
+      const versionLabel = desktopVersion ? (desktopVersion.startsWith('v') ? desktopVersion : `v${desktopVersion}`) : ''
+      const launcher = h('div', { className: workspace ? 'dshAccountLauncher dshAccountLauncherWorkspace' : 'dshAccountLauncher', 'data-dsh-account-launcher': '' },
         h(Menu, { open: menuOpen, animatePresence: workspace, onClose: () => { if (!busy) setMenuOpen(false) }, side: 'top', align: 'start', portal: true, autoFocus: true, className: 'dshAccountMenuAnchor', listClassName: `dshAccountMenu${workspace ? ' dshAccountMenuWorkspace dshWorkspacePopup' : wide ? ' dshAccountMenuWide' : ''}`,
           anchor: h('button', { ref: trigger, type: 'button', className: `dshAccountTrigger${wide ? '' : ' dshAccountTriggerRail'}`, 'aria-label': triggerLabel, title: wide ? undefined : label, 'aria-haspopup': 'menu', 'aria-expanded': menuOpen, disabled: settingsOpen || busy, onClick: () => {
             setPairFailed(false)
@@ -2750,20 +2895,28 @@ window.__ModuleLoader__.load({
           } },
             h('span', { className: 'dshAccountAvatarWrap' }, h(AccountAvatar, avatarProps), badge),
             wide && h('span', { className: 'dshAccountTriggerCopy' }, h('span', null, label)), wide && h(IconChevronDownOutlineRegular)) },
-          h('div', { className: 'dshAccountMenuIdentity', 'data-dsh-sidebar-account-menu': '' }, h(AccountAvatar, avatarProps), h('div', null, h('strong', null, label), h('small', null, t(connected ? 'enterpriseAccount' : 'signInHint'))),
-            connected && h('div', { className: 'dshAccountMenuCredits', role: 'status' }, h('strong', null, credits ?? '—'), h('small', null, t(credits === null ? 'creditsUnavailable' : 'creditsRemaining')))),
-          h(MenuItemButton, { icon: h(IconSettingsOutlineRegular), shortcut: settingsShortcut, disabled: busy, onSelect: () => { setMenuOpen(false); openSettings() } }, t('settings')),
-          connected && h(MenuItemButton, { icon: h(AccountMenuIcon, { kind: 'account' }), disabled: busy, onSelect: openAccountSettings }, t('accountSettings')),
-          Boolean(window.dshEnterpriseChat) && h(MenuItemButton, { icon: h(IconChecklistOutlineRegular), disabled: busy || !connected, onSelect: () => { setMenuOpen(false); setApprovalsOpen(true) } },
-            h('span', { className: 'dshAccountMenuRow' }, t('approvals'), badge)),
-          typeof window.dshDesktop?.openMobilePairing === 'function' && h(MenuItemButton, {
-            icon: h(AccountMenuIcon, { kind: 'phone' }), disabled: busy, onSelect: pairPhone
-          }, t('phone')),
+          h('div', { className: 'dshAccountMenuIdentity dshAccountMenuProfile', 'data-dsh-sidebar-account-menu': '' }, h(AccountAvatar, avatarProps),
+            h('div', { className: 'dshAccountMenuProfileText' },
+              h('div', { className: 'dshAccountMenuNameRow' }, h('strong', null, label), versionLabel && h('span', { className: 'dshAccountMenuVersion' }, versionLabel)),
+              h('small', null, t(connected ? 'workspaceSubtitle' : 'signInHint')))),
+          connected && h(MenuItemButton, { icon: h(AccountMenuIcon, { kind: 'account' }), disabled: busy, onSelect: () => openSection('profile') }, t('activityProfile')),
+          h(MenuItemButton, { icon: h(AccountMenuIcon, { kind: 'palette' }), disabled: busy, onSelect: () => openSection('appearance') }, t('brandAppearance')),
+          h(MenuItemButton, { icon: h(AccountMenuIcon, { kind: 'theme' }), disabled: busy, onSelect: toggleTheme }, t(darkTheme ? 'themeLight' : 'themeDark')),
           connected
-            ? h(MenuItemButton, { icon: h(AccountMenuIcon, { kind: 'logout' }), separatorBefore: true, danger: true, disabled: busy, onSelect: () => { setMenuOpen(false); setLogoutFailed(false); setLogoutOpen(true) } }, t('logout'))
+            ? h(MenuItemButton, { icon: h(AccountMenuIcon, { kind: 'logout' }), separatorBefore: true, danger: true, className: 'dshAccountMenuDangerItem', disabled: busy, onSelect: () => { setMenuOpen(false); setLogoutFailed(false); setLogoutOpen(true) } }, t('logout'))
             : h(MenuItemButton, { icon: h(AccountMenuIcon, { kind: 'login' }), separatorBefore: true, disabled: busy, onSelect: openAccountSettings }, t('login')),
           (pairFailed || identity.error) && h('p', { className: 'dshAccountMenuError', role: 'alert' }, t(pairFailed ? 'phoneError' : 'identityError')),
-          (pairFailed || identity.error) && h(MenuItemButton, { disabled: busy, onSelect: pairFailed ? pairPhone : () => identity.refresh() }, t('again'))),
+          (pairFailed || identity.error) && h(MenuItemButton, { disabled: busy, onSelect: pairFailed ? pairPhone : () => identity.refresh() }, t('again'))))
+      const noticeBadge = noticeCount > 0 ? noticeCount : pending
+      const railDock = workspace && h('div', { className: 'dshWorkspaceRailDock' },
+        h('button', { type: 'button', className: 'dshWorkspaceRailDockButton', 'aria-label': t('notifications'), title: t('notifications'), 'data-dsh-rail-notifications': '', onClick: () => window.dispatchEvent(new CustomEvent('dtt:open-notifications')) },
+          h(RailBellIcon), h('span', null, t('notifications')),
+          noticeBadge > 0 && h('span', { className: 'dshWorkspaceRailDockBadge', 'aria-label': `${noticeBadge}` }, noticeBadge > 99 ? '99+' : String(noticeBadge))),
+        h('button', { type: 'button', className: 'dshWorkspaceRailDockButton', 'aria-label': t('settings'), title: t('settings'), 'data-dsh-rail-settings': '', onClick: () => openSection('general') },
+          h(RailGearIcon), h('span', null, t('settings'))),
+        launcher)
+      return h(React.Fragment, null,
+        workspace ? railDock : launcher,
         Boolean(window.dshEnterpriseChat) && h(ApprovalsDialog, { open: approvalsOpen, onClose: closeApprovals, t }),
         h(LogoutDialog, { open: logoutOpen, busy, failed: logoutFailed, onCancel: closeLogout, onConfirm: () => { void confirmLogout() }, t }))
     }
@@ -3068,6 +3221,22 @@ window.__ModuleLoader__.load({
       .dshApprovalsContent{display:flex;flex-direction:column;flex:1;min-width:0}.dshApprovalsHeader{box-sizing:border-box;display:flex;flex:none;align-items:flex-start;justify-content:flex-end;gap:8px;height:54px;padding:20px 14px 8px 10px}.dshApprovalsClose{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer}.dshApprovalsClose:hover{background:var(--dsw-alias-interactive-bg-hover)}
       .dshApprovalsOptions{display:flex;flex-direction:column;flex:1;min-height:0;padding:0 24px 24px}.dshApprovalsOptions .dshSettingsRemote{flex:1;min-height:0;height:auto}
       @media(max-width:640px){.dshSettingsRemote{height:max(300px,calc(100vh - 280px))}.dshApprovalsNav{width:152px;gap:14px;padding:18px 8px}.dshApprovalsOptions{padding:0 16px 16px}}
+      /* DTT workspace account popover: compact, scrollless card with a real sign-out action. */
+      .dshAccountMenuWorkspace{box-sizing:border-box;width:252px!important;min-width:252px!important;max-width:min(252px,calc(100vw - 24px))!important;max-height:calc(100dvh - var(--dtt-overlay-content-top,var(--dsh-workspace-bar,var(--dsh-windows-titlebar-height,0px))) - 24px)!important;overflow-x:hidden!important;overflow-y:auto!important;padding:8px!important;border:0!important;border-radius:18px!important;background:var(--dsw-alias-bg-layer-1)!important;box-shadow:0 12px 38px rgba(0,0,0,.16),inset 0 0 0 1px var(--dsw-alias-border-l2)!important;scrollbar-width:none}
+      .dshAccountMenuWorkspace::-webkit-scrollbar{display:none;width:0;height:0}
+      .dshAccountMenuWorkspace .dshAccountMenuIdentity.dshAccountMenuProfile{display:flex;align-items:center;gap:10px;padding:8px 8px 12px;margin:0 0 4px;border-bottom:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary)}
+      .dshAccountMenuWorkspace .dshAccountMenuProfile .dshAccountAvatar{width:34px;height:34px;font-size:12px}
+      .dshAccountMenuWorkspace .dshAccountMenuProfileText{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+      .dshAccountMenuWorkspace .dshAccountMenuNameRow{display:flex;align-items:center;gap:6px;min-width:0}
+      .dshAccountMenuWorkspace .dshAccountMenuNameRow strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px;font-weight:600;color:var(--dsw-alias-label-primary)}
+      .dshAccountMenuWorkspace .dshAccountMenuVersion{flex:none;padding:1px 6px;border-radius:6px;background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 14%,transparent);color:var(--dsw-alias-state-business-primary);font-size:10px;line-height:15px;font-weight:600}
+      .dshAccountMenuWorkspace .dshAccountMenuProfileText small{font-size:11px;line-height:15px;color:var(--dsw-alias-label-secondary)}
+      .dshAccountMenuWorkspace [role=menuitem]{box-sizing:border-box;display:flex;align-items:center;gap:9px;width:100%;min-height:38px;padding:8px 10px!important;border:0;border-radius:12px!important;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px!important;font-weight:500!important;text-align:left;cursor:pointer}
+      .dshAccountMenuWorkspace [role=menuitem]:hover,.dshAccountMenuWorkspace [role=menuitem]:focus-visible{background:var(--dsw-alias-interactive-bg-hover)!important}
+      .dshAccountMenuWorkspace [role=menuitem] > svg{width:16px;height:16px;flex:none;color:var(--dsw-alias-label-secondary)}
+      .dshAccountMenuWorkspace [role=separator]{height:1px;margin:6px 4px;background:var(--dsw-alias-border-l1)}
+      .dshAccountMenuWorkspace .dshAccountMenuDangerItem,.dshAccountMenuWorkspace [role=menuitem][data-danger]{color:var(--dsw-alias-state-error-primary)!important;margin-top:4px;border-top:0}
+      .dshAccountMenuWorkspace .dshAccountMenuDangerItem svg{color:var(--dsw-alias-state-error-primary)!important}
     `
 
     const CLAIMED_ECHO_EMPTY = []
@@ -3386,6 +3555,22 @@ window.__ModuleLoader__.load({
       }, 'enterprise: claimed inbox echo')
       ctx.effect(bindWorkToolChanges, 'enterprise: refresh saved tool availability')
       ctx.effect(bindDesktopSettingsEvents, 'enterprise: desktop settings events')
+      ctx.effect(() => {
+        const onSection = event => {
+          const page = settingsPageFor(event.detail?.id)
+          if (page) requestedSettingsPage = page
+        }
+        const onPage = event => {
+          const page = settingsPageFor(event.detail?.page)
+          if (page) requestedSettingsPage = page
+        }
+        window.addEventListener(OPEN_SETTINGS_SECTION_EVENT, onSection)
+        window.addEventListener('dtt:open-settings-page', onPage)
+        return () => {
+          window.removeEventListener(OPEN_SETTINGS_SECTION_EVENT, onSection)
+          window.removeEventListener('dtt:open-settings-page', onPage)
+        }
+      }, 'enterprise: requested settings page')
       installStyles()
       installMarketStyles()
       ctx.effect(
@@ -3461,6 +3646,7 @@ window.__ModuleLoader__.load({
       registerSlot(ctx, 'settings.launcher', 'desktop-account-menu', SidebarAccountLauncher)
       registerSlot(ctx, 'settings.workspace.account', 'desktop-workspace-account-menu', WorkspaceAccountLauncher)
       registerSlot(ctx, 'settings.controls', 'desktop-settings-controls', SettingsControlsLayout)
+      ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: 'desktop-dtt-overlays', locale: DESKTOP_SETTINGS_NS }, DesktopOverlaysHost))
       registerSlot(ctx, 'plugins.controls', 'desktop-plugin-controls', PanelControlsLayout)
       registerSlot(ctx, 'schedule.controls', 'desktop-schedule-controls', PanelControlsLayout)
       registerSlot(ctx, 'settings.general.layout', 'desktop-general-cards', GeneralLayout)

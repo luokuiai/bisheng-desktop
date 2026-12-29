@@ -16,7 +16,7 @@ body[data-dsh-workspace-scene] {
      the host's first content layer, which follows the current theme. */
   --dsh-workspace-main-surface: var(--dsw-alias-bg-layer-1);
   --dsh-workspace-line: color-mix(in srgb, var(--dsw-alias-border-l2) 45%, transparent);
-  --dsh-workspace-compact-nav-width: 88px;
+  --dsh-workspace-compact-nav-width: 60px;
   --dsh-workspace-nav-width: var(--dsh-workspace-sidebar-width);
   --dsh-workspace-context-width: 0px;
   --dsh-workspace-sidebar-shadow: 0 1px 4px color-mix(in srgb, var(--dsw-alias-label-primary) 3%, transparent);
@@ -25,6 +25,26 @@ body[data-dsh-workspace-scene] {
 body[data-dsh-workspace-scene=chat] {
   --dsh-workspace-context-width: 276px;
 }
+/* Overlay bounds are relative to the workspace content area, below the caption row. */
+body[data-dsh-workspace-scene] {
+  --dtt-overlay-content-top: var(--dsh-workspace-bar, var(--dsh-windows-titlebar-height, 0px));
+  --dsh-frame-overlay-top: calc(var(--dtt-overlay-content-top) + 12px);
+}
+body [data-dsh-settings-overlay] {
+  box-sizing: border-box !important;
+  top: var(--dtt-overlay-content-top, 0px) !important;
+  bottom: 0 !important;
+  height: auto !important;
+  max-height: calc(100dvh - var(--dtt-overlay-content-top, 0px)) !important;
+  min-height: 0 !important;
+}
+body [data-dsh-settings-overlay] [role="dialog"] {
+  max-height: calc(100dvh - var(--dtt-overlay-content-top, 0px) - 32px) !important;
+}
+body [data-dsh-settings-overlay] > section {
+  height: min(584px, calc(100dvh - var(--dtt-overlay-content-top, 0px) - 32px)) !important;
+  max-height: calc(100dvh - var(--dtt-overlay-content-top, 0px) - 32px) !important;
+}
 body[data-ds-dark-theme][data-dsh-workspace-scene] {
   --dsh-workspace-shell-surface: var(--dsw-alias-bg-base);
 }
@@ -32,7 +52,7 @@ body[data-ds-dark-theme][data-dsh-workspace-scene] {
 html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-scene] {
   --dsh-workspace-bar: calc(50px * var(--dsh-caption-scale, 1));
   /* Keep a little space beyond the macOS traffic lights in windowed mode. */
-  --dsh-workspace-compact-nav-width: calc(88px * var(--dsh-caption-scale, 1));
+  --dsh-workspace-compact-nav-width: calc(60px * var(--dsh-caption-scale, 1));
 }
 /* Windows/Linux draw the native caption buttons inside an overlay. Every
    workspace surface reserves that same toolbar row instead of starting under it. */
@@ -726,7 +746,7 @@ body[data-dsh-workspace-scene] [data-dsh-sidebar-root] [data-dsh-sidebar-setting
 
 .dshWorkspaceRail {
   z-index:2;
-  align-items:center; inline-size:var(--dsh-workspace-compact-nav-width); padding:var(--dsh-workspace-nav-top-inset) 0 64px;
+  align-items:center; inline-size:var(--dsh-workspace-compact-nav-width); padding:var(--dsh-workspace-nav-top-inset) 0 140px;
   background:var(--dsh-workspace-sidebar-surface);
   transition: transform var(--dsh-workspace-motion),visibility var(--dsh-workspace-motion);
 }
@@ -734,9 +754,20 @@ html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-s
   inset-block-start: calc(var(--dsh-workspace-bar) - 24px);
 }
 .dshWorkspaceRail nav {
-   flex: 1; min-height: 0; align-self: stretch; align-items: stretch; gap: 4px;
-   padding-inline: 8px;
-   overflow: hidden auto; scrollbar-width: none;
+   flex: 1; min-height: 0; align-self: stretch; align-items: stretch; gap: 2px;
+   padding-inline: 4px;
+   overflow: hidden auto; scrollbar-width: none !important;
+}
+body[data-dsh-desktop-ui="dsh"] .dshWorkspaceRail > nav {
+   overflow-x: hidden;
+   overflow-y: auto;
+   scrollbar-width: none !important;
+   -ms-overflow-style: none;
+}
+body[data-dsh-desktop-ui="dsh"] .dshWorkspaceRail > nav::-webkit-scrollbar {
+   width: 0 !important;
+   height: 0 !important;
+   display: none;
 }
 /* Keep the label geometry measurable for the native child-window tooltip.
    Desktop hides this DOM copy so every rail tip is painted above native views. */
@@ -795,46 +826,63 @@ body[data-dsh-rail-hint-native] [role=tooltip][data-portal]:has([data-workspace-
   color: var(--dsh-rail-row-color);
 }
 .dshWorkspaceRail .dshWorkspaceNavBrand {
-  flex:none; display:grid; place-items:center; width:100%; height:54px; margin-block-end:6px;
-  border-radius:14px; color:var(--dsw-alias-label-secondary);
+  flex:none; display:grid; place-items:center; width:100%; height:46px; margin-block-end:2px;
+  border-radius:12px; color:var(--dsw-alias-label-secondary);
 }
 .dshWorkspaceRail .dshWorkspaceRoute {
-  flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
-  width:100%; height:auto; min-height:54px; padding:7px 2px 6px; border-radius:14px;
-  color:var(--dsw-alias-label-secondary); font-size:11px; line-height:15px; font-weight:500; text-align:center;
+  flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  width:100%; height:auto; min-height:48px; padding:5px 1px 4px; border-radius:12px;
+  color:var(--dsw-alias-label-secondary); font-size:10px; line-height:13px; font-weight:500; text-align:center;
 }
 .dshWorkspaceRail .dshWorkspaceRoute[aria-current] {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-business-primary) 20%, transparent);
 }
 .dshWorkspaceRail .dshWorkspaceRoute:hover { color:var(--dsh-rail-row-color); }
-.dshWorkspaceRail .dshWorkspaceRoute > :is(svg, img) { inline-size: 22px; block-size: 22px; }
+.dshWorkspaceRail .dshWorkspaceRoute > :is(svg, img) { inline-size: 20px; block-size: 20px; }
 /* Panel slots wrap their SVGs, so scale those icons to the rail box. */
 .dshWorkspaceRail .dshWorkspaceRoute > :not(svg) svg {
-  inline-size: 21px;
-  block-size: 21px;
+  inline-size: 19px;
+  block-size: 19px;
 }
 .dshWorkspaceRail .dshWorkspaceRouteLabel,
 .dshWorkspaceDirectory .dshWorkspaceRouteLabel {
   display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
-.dshWorkspaceRail .dshWorkspaceRouteLabel { font-size: 11px; line-height: 15px; }
+.dshWorkspaceRail .dshWorkspaceRouteLabel { max-width: 100%; font-size: 10px; line-height: 13px; }
 /* Hosted outline icons use the shell rail's optical weight in both states. */
 :is(.dshWorkspaceRail,.dshWorkspaceDirectory) .dshWorkspaceRoute svg[data-icon] {
   stroke-width: 1.35;
 }
 .dshWorkspaceRail .dshWorkspaceMultiAgentIcon { scale: 1.15; }
-.dshWorkspaceRail .dshWorkspaceNavBrand img { inline-size: 44px; block-size: 44px; }
+.dshWorkspaceRail .dshWorkspaceNavBrand img { inline-size: 40px; block-size: 40px; }
 .dshWorkspaceRail .dshWorkspaceTheme {
   display: inline-grid;
   place-items: center;
   flex: none;
   inline-size: 40px;
   block-size: 40px;
-  margin-block-end: 8px;
+  margin-block-end: 0;
   border-radius: 12px;
   color: var(--dsw-alias-label-secondary);
 }
-.dshWorkspaceRail .dshWorkspaceTheme svg { inline-size: 20px; block-size: 20px; }
+.dshWorkspaceRail .dshWorkspaceTheme:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dshWorkspaceRail .dshWorkspaceTheme svg { inline-size: 19px; block-size: 19px; }
+.dshWorkspaceRailDock { display:flex; flex-direction:column; align-items:center; gap:2px; width:100%; padding-inline:4px; box-sizing:border-box; }
+.dshWorkspaceRailDockButton { position:relative; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; width:100%; min-height:44px; padding:4px 1px 3px; border:0; border-radius:12px; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:10px; line-height:13px; font-weight:500; cursor:pointer; -webkit-app-region:no-drag; }
+.dshWorkspaceRailDockButton:hover { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
+.dshWorkspaceRailDockButton:focus-visible { outline:2px solid var(--dsw-alias-state-business-primary); outline-offset:-2px; }
+.dshWorkspaceRailDockButton > svg { width:19px; height:19px; flex:none; }
+.dshWorkspaceRailDockBadge { position:absolute; top:1px; right:5px; display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; min-width:15px; height:15px; padding:0 4px; border-radius:8px; background:var(--dsw-alias-state-error-primary); color:#fff; font-size:9px; line-height:1; font-weight:600; }
+.dshWorkspaceRailDock .dshAccountLauncher { flex:none; width:100%; }
+.dshWorkspaceRailDock .dshAccountMenuAnchor { width:100%; }
+.dshWorkspaceRailDock .dshAccountTriggerRail { width:36px !important; height:36px !important; padding:4px !important; margin:2px auto 0 !important; }
+.dshWorkspaceRailDock .dshAccountTriggerRail .dshAccountAvatar { width:26px; height:26px; font-size:10px; }
+@media (max-height:735px) {
+  .dshWorkspaceRail .dshWorkspaceRoute { min-height: 42px; padding-block: 4px 3px; }
+  .dshWorkspaceRail .dshWorkspaceNavBrand { height: 40px; }
+  .dshWorkspaceRail .dshWorkspaceNavBrand img { inline-size: 34px; block-size: 34px; }
+  .dshWorkspaceRailDockButton { min-height: 38px; }
+}
 .dshWorkspaceRail .dshWorkspaceTheme[aria-pressed=true] { color: var(--dsw-alias-label-primary); }
 :is(.dshWorkspaceRail,.dshWorkspaceDirectory)[aria-hidden=true] { transform:translateX(-100%); visibility:hidden; }
 @media (max-width:1023px) {
@@ -843,8 +891,7 @@ body[data-dsh-rail-hint-native] [role=tooltip][data-portal]:has([data-workspace-
   body[data-dsh-workspace-scene=chat] { --dsh-workspace-context-width:260px; }
 }
 @media (max-height:735px) {
-  .dshWorkspaceRail { padding-block-start: 8px; }
-  .dshWorkspaceRail .dshWorkspaceRoute { min-height: 48px; padding-block: 5px 4px; }
+  .dshWorkspaceRail { padding-block-start: 8px; padding-block-end: 134px; }
 }
 @media (prefers-reduced-motion:reduce) {
   body[data-dsh-workspace-scene] { --dsh-workspace-motion:0s linear; }
@@ -881,7 +928,7 @@ body[data-dsh-workspace-native=agents] > .bt-leftcol {
 html body[data-dsh-workspace-native=agents] > .bt-leftcol[data-left] {
   left:anchor(--dsh-workspace-navigation right, var(--dsh-workspace-nav-width)) !important;
 }
-html body[data-dsh-desktop-ui=dsh][data-dsh-workspace-native=agents] .dshModes {
+html body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene][data-dsh-workspace-native=agents] .dshModes {
   margin-inline-start:var(--dsh-plugin-rail-inset, 0px);
   width:calc(100% - var(--dsh-plugin-rail-inset, 0px));
 }
@@ -1145,3 +1192,26 @@ body[data-dsh-workspace-scene=chat] .pI_x6G_frame[data-sidebar-collapsed] {
 body[data-dsh-workspace-scene=chat] .pI_x6G_frame[data-sidebar-collapsed] > .pI_x6G_sidebarCol {
   display: none !important;
 }
+
+/* DTT command palette trigger replaces the inline workspace search field. */
+.dshSidebarPaletteSearch {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.dshSidebarPaletteSearch:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dshSidebarPaletteSearch:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: -2px; }
+.dshSidebarPaletteSearch svg { width: 16px; height: 16px; }
+/* Keep recent cloud chats and local work sessions in distinct sections under Chat. */
+.dshSharedCollection[data-grouped=true] .dshWorkHistory { margin-top: 10px; padding-top: 4px; border-top: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 55%, transparent); }
+.dttOverlayScroll { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--dsw-alias-border-l3) 65%, transparent) transparent; }
+.dttOverlayScroll::-webkit-scrollbar { width: 6px; height: 0; }
+.dttOverlayScroll::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-border-l3) 65%, transparent); }

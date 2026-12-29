@@ -5,7 +5,7 @@ import { chatLocaleScript } from '../packages/dsh-desktop-enterprise/desktop/cha
 import appIcon from '../build/app-icon.svg?raw'
 
 const bridge = vi.hoisted(() => ({ exposeInMainWorld: vi.fn(), executeInMainWorld: vi.fn() }))
-vi.mock('electron', () => ({ contextBridge: bridge, ipcRenderer: {} }))
+vi.mock('electron', () => ({ contextBridge: bridge, ipcRenderer: { on: vi.fn(), send: vi.fn(), removeListener: vi.fn() } }))
 let dom
 
 afterEach(() => {

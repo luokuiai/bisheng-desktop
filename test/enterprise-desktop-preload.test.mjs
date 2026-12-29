@@ -62,6 +62,7 @@ describe('enterprise desktop preload bridge', () => {
     const rows = [
       ['focusSettings', 'focus-settings', []], ['present', 'present', [{ visible: true }]],
       ['capture', 'capture', []], ['state', 'state', []], ['retry', 'retry', []], ['usage', 'usage', []],
+      ['notifications', 'notifications', []], ['notificationAction', 'notification-action', [{ action: 'mark_all_read' }]],
       ['history', 'history', [2]], ['openPage', 'open-page', ['page']], ['open', 'open', ['conversation', 'project']],
       ['remove', 'remove', ['conversation', 3]], ['rename', 'rename', ['conversation', 'Title', 3]],
       ['projectsState', 'projects-state', []], ['projectAction', 'project-action', [{ kind: 'select' }, 3]],

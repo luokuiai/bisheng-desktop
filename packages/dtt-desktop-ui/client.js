@@ -219,14 +219,24 @@ window.__ModuleLoader__.load({
       if (state.workspacePath !== '/chat') return fallback
       const key = state.mode === 'chat' ? 'newChat' : 'newWorkSession'
       const localized = t(key)
-      const fallbackLabel = typeof fallback?.props?.children === 'string' ? fallback.props.children : undefined
+      // The real sidebar passes a Tooltip element around the New-session
+      // button, so the click handler, shortcut and text live on its child
+      // rather than on the wrapper. Keep direct-button fallbacks working too.
+      const fallbackChild = React.isValidElement(fallback?.props?.children) ? fallback.props.children : undefined
+      const fallbackProps = fallbackChild?.props ?? fallback?.props
+      const fallbackLabel = typeof fallbackProps?.children === 'string' ? fallbackProps.children : undefined
       const label = localized === key && fallbackLabel ? fallbackLabel : localized
-      const activate = fallback?.props?.onClick ?? (() => navigation.startSession?.())
+      // Always go through the DTT navigation controller: the host fallback calls
+      // uiWorkspace.startSession directly, which reuses an existing blank session.
+      const activate = () => {
+        if (typeof navigation.startSession === 'function') navigation.startSession()
+        else fallbackProps?.onClick?.()
+      }
       return React.createElement('div', { className: 'dshChatSidebarNew' },
         React.createElement('button', {
           type: 'button', className: 'dshSidebarComposeRow', 'data-dsh-sidebar-new-session': '',
-          'aria-label': localized === key && fallback?.props?.['aria-label'] ? fallback.props['aria-label'] : label,
-          'aria-keyshortcuts': fallback?.props?.['aria-keyshortcuts'],
+          'aria-label': localized === key && fallbackProps?.['aria-label'] ? fallbackProps['aria-label'] : label,
+          'aria-keyshortcuts': fallbackProps?.['aria-keyshortcuts'],
           onClick: activate
         },
           React.createElement(SidebarGlyph, { name: 'edit', size: 16 }),
@@ -238,6 +248,14 @@ window.__ModuleLoader__.load({
         ...props, caption: t('quickSearch'),
         triggerIcon: React.createElement(IconSearchOutlineRegular, { size: 16, 'aria-hidden': true })
       }) : fallback
+    }
+    function PaletteSearchTrigger({ label, shortcut, ...props }) {
+      const caption = typeof label === 'string' && label ? label : props.placeholder
+      return React.createElement('button', {
+        type: 'button', className: 'dshSidebarPaletteSearch', 'aria-label': caption, title: caption,
+        'aria-keyshortcuts': props.shortcut, 'aria-haspopup': 'dialog',
+        onClick: () => window.dispatchEvent(new CustomEvent('dtt:open-command-palette'))
+      }, React.createElement(IconSearchOutlineRegular, { size: 16, 'aria-hidden': true }))
     }
 
     function WorkVoiceButton({ input, t }) {
@@ -598,10 +616,10 @@ window.__ModuleLoader__.load({
       }
     }
     const MODES_COPY = {
-      zh: { ...WORK_CONVERSATION_COPY.zh,  workspaceImagePrompt: '请生成图像：{prompt}', workspaceAgentsUnavailable: '请先在插件管理中启用 Bot。', workspaceLoading: '正在打开工作台…', workspaceFailed: '工作台页面加载失败。', workspaceRetry: '重新加载', welcomeMessage: '你好，我是 LUOKUI Ai', welcome: '欢迎来到', newConversation: '新建对话', newWorkSession: '新工作会话', sidebarBotChat: 'Bot 群聊协同', sidebarRecentChats: '最近会话', sidebarLocalWork: '本地工作会话', workPlaceholder: '描述你想要构建的内容，/ 调用指令，@ 文件或对话', workBranch: '主分支', workPermissionAuto: '自动', workVoiceInput: '语音输入', workVoiceUnavailable: '语音输入暂未开放', navigation: '导航', moreNavigation: '更多', recent: '对话', projects: '工作区', all: '所有会话', results: '搜索结果', cloud: '云端聊天', local: '本地工作', recentEmpty: '暂无最近会话', recentSearchEmpty: '当前列表没有匹配的会话', chat: '聊天', work: '工作', label: '聊天与工作', loading: '正在连接企业聊天…', error: '企业聊天连接失败，请重试', retry: '重新连接', refresh: '刷新聊天记录', historyLoading: '正在加载聊天记录…', historyError: '加载失败，点击重试', empty: '暂无聊天记录', more: '加载更多', newChat: '新聊天', signIn: '登录企业账号', signInTitle: '登录后使用聊天', signInDescription: '聊天由企业平台提供。登录后，即可使用平台中的模型和对话记录。', continueWork: '继续使用工作', close: '关闭', justNow: '刚刚',
+      zh: { ...WORK_CONVERSATION_COPY.zh,  workspaceImagePrompt: '请生成图像：{prompt}', workspaceAgentsUnavailable: '请先在插件管理中启用 Bot。', workspaceLoading: '正在打开工作台…', workspaceFailed: '工作台页面加载失败。', workspaceRetry: '重新加载', welcomeMessage: '你好，我是 LUOKUI Ai', welcome: '欢迎来到', newConversation: '新建对话', newWorkSession: '新工作会话', sidebarBotChat: 'Bot 群聊协同', sidebarRecentChats: '最近会话', sidebarWorkGroup: '\u5de5\u4f5c', blankSessionTitle: '\u65b0\u4f1a\u8bdd', sidebarLocalWork: '本地工作会话', workPlaceholder: '描述你想要构建的内容，/ 调用指令，@ 文件或对话', workBranch: '主分支', workPermissionAuto: '自动', workVoiceInput: '语音输入', workVoiceUnavailable: '语音输入暂未开放', navigation: '导航', moreNavigation: '更多', recent: '对话', projects: '工作区', all: '所有会话', results: '搜索结果', cloud: '云端聊天', local: '本地工作', recentEmpty: '暂无最近会话', recentSearchEmpty: '当前列表没有匹配的会话', chat: '聊天', work: '工作', label: '聊天与工作', loading: '正在连接企业聊天…', error: '企业聊天连接失败，请重试', retry: '重新连接', refresh: '刷新聊天记录', historyLoading: '正在加载聊天记录…', historyError: '加载失败，点击重试', empty: '暂无聊天记录', more: '加载更多', newChat: '新聊天', signIn: '登录企业账号', signInTitle: '登录后使用聊天', signInDescription: '聊天由企业平台提供。登录后，即可使用平台中的模型和对话记录。', continueWork: '继续使用工作', close: '关闭', justNow: '刚刚',
         reorderNavigation: '调整顺序', navigationOrderDescription: '拖动调整顺序，前 5 个显示在侧栏，其余放入“更多”。也可以使用上移、下移按钮。', navigationMoveUp: '上移', navigationMoveDown: '下移', navigationDirect: '侧栏', navigationOverflow: '更多', navigationOrderSave: '保存', navigationOrderCancel: '取消', navigationOrderError: '保存顺序失败，请重试。',
         multiAgentCollaboration: 'Bot', botBack: '返回', botBackToAgent: '返回经典 Agent 界面', hostedAppBack: '返回应用中心', hostedAppBackToSquare: '返回应用广场', hostedFileBack: '返回知识空间', hostedAppLoading: '正在打开应用…', hostedFileLoading: '正在打开文件…', hostedAppError: '应用加载失败。', hostedFileError: '文件加载失败。', hostedAppActionError: '操作失败，请重试。', hostedAppRetry: '重试' },
-      en: { ...WORK_CONVERSATION_COPY.en,  workspaceImagePrompt: 'Generate an image: {prompt}', workspaceAgentsUnavailable: 'Enable Bot in Plugins first.', workspaceLoading: 'Opening workspace…', workspaceFailed: 'Could not load the workspace.', workspaceRetry: 'Reload', welcomeMessage: "Hi, I'm LUOKUI Ai", welcome: 'Welcome', newConversation: 'New conversation', newWorkSession: 'New work session', sidebarBotChat: 'Bot group chat', sidebarRecentChats: 'Recent chats', sidebarLocalWork: 'Local work sessions', workPlaceholder: 'Describe what you want to build, / for commands, @ files or chats', workBranch: 'main', workPermissionAuto: 'Auto', workVoiceInput: 'Voice input', workVoiceUnavailable: 'Voice input is not available yet', navigation: 'Navigation', moreNavigation: 'More', recent: 'Conversations', projects: 'Workspaces', all: 'All conversations', results: 'Search results', cloud: 'Cloud chat', local: 'Local work', recentEmpty: 'No recent conversations', recentSearchEmpty: 'No matches in the current list', chat: 'Chat', work: 'Work', label: 'Chat and Work', loading: 'Connecting to enterprise Chat…', error: 'Could not connect to enterprise Chat. Try again.', retry: 'Reconnect', refresh: 'Refresh Chat history', historyLoading: 'Loading history…', historyError: 'Loading failed. Retry', empty: 'No chats yet', more: 'Load more', newChat: 'New chat', signIn: 'Sign in to your enterprise account', signInTitle: 'Sign in to use Chat', signInDescription: 'Chat is provided by your enterprise platform. Sign in to use its models and conversations.', continueWork: 'Continue in Work', close: 'Close', justNow: 'Now',
+      en: { ...WORK_CONVERSATION_COPY.en,  workspaceImagePrompt: 'Generate an image: {prompt}', workspaceAgentsUnavailable: 'Enable Bot in Plugins first.', workspaceLoading: 'Opening workspace…', workspaceFailed: 'Could not load the workspace.', workspaceRetry: 'Reload', welcomeMessage: "Hi, I'm LUOKUI Ai", welcome: 'Welcome', newConversation: 'New conversation', newWorkSession: 'New work session', sidebarBotChat: 'Bot group chat', sidebarRecentChats: 'Recent chats', sidebarWorkGroup: 'Work', blankSessionTitle: 'New session', sidebarLocalWork: 'Local work sessions', workPlaceholder: 'Describe what you want to build, / for commands, @ files or chats', workBranch: 'main', workPermissionAuto: 'Auto', workVoiceInput: 'Voice input', workVoiceUnavailable: 'Voice input is not available yet', navigation: 'Navigation', moreNavigation: 'More', recent: 'Conversations', projects: 'Workspaces', all: 'All conversations', results: 'Search results', cloud: 'Cloud chat', local: 'Local work', recentEmpty: 'No recent conversations', recentSearchEmpty: 'No matches in the current list', chat: 'Chat', work: 'Work', label: 'Chat and Work', loading: 'Connecting to enterprise Chat…', error: 'Could not connect to enterprise Chat. Try again.', retry: 'Reconnect', refresh: 'Refresh Chat history', historyLoading: 'Loading history…', historyError: 'Loading failed. Retry', empty: 'No chats yet', more: 'Load more', newChat: 'New chat', signIn: 'Sign in to your enterprise account', signInTitle: 'Sign in to use Chat', signInDescription: 'Chat is provided by your enterprise platform. Sign in to use its models and conversations.', continueWork: 'Continue in Work', close: 'Close', justNow: 'Now',
         reorderNavigation: 'Reorder navigation', navigationOrderDescription: 'Drag to reorder. The first 5 appear in the sidebar; the rest appear under More. You can also use the Move up and Move down buttons.', navigationMoveUp: 'Move up', navigationMoveDown: 'Move down', navigationDirect: 'Sidebar', navigationOverflow: 'More', navigationOrderSave: 'Save', navigationOrderCancel: 'Cancel', navigationOrderError: 'Could not save the order. Try again.',
         multiAgentCollaboration: 'Bot', botBack: 'Back', botBackToAgent: 'Back to classic Agent', hostedAppBack: 'Back to App Center', hostedAppBackToSquare: 'Back to Discover', hostedFileBack: 'Back to knowledge space', hostedAppLoading: 'Opening app…', hostedFileLoading: 'Opening file…', hostedAppError: 'Could not load the app.', hostedFileError: 'Could not load the file.', hostedAppActionError: 'The action failed. Try again.', hostedAppRetry: 'Retry' }
     }
@@ -768,7 +786,7 @@ window.__ModuleLoader__.load({
     const remoteModuleAliases = { capabilities: 'skills', skills: 'capabilities' }
     const workspaceDestinations = new Set(['chat', 'plugins', 'knowledge', 'channel', 'apps', 'capabilities', 'skills', 'square', 'lab', 'components', 'charts', 'icons', 'templates', 'admin', 'model', 'harness'])
     function createChatNavigation(ctx) {
-      let value = { mode: 'work', connected: false, phase: 'idle', epoch: undefined, items: [], page: 0, hasMore: false, historyPhase: 'idle', settingsOpen: false, signInPromptOpen: false, approvalsOpen: false, accountDialogOpen: false, settingsSurface: undefined, pageId: undefined, remotePageId: undefined, remoteError: undefined, navigation: undefined, workLanding: false, nativeWork: true, panelOpen: false, activePanelId: null }
+      let value = { mode: 'work', connected: false, phase: 'idle', epoch: undefined, items: [], page: 0, hasMore: false, historyPhase: 'idle', settingsOpen: false, signInPromptOpen: false, approvalsOpen: false, accountDialogOpen: false, settingsSurface: undefined, pageId: undefined, remotePageId: undefined, remoteError: undefined, navigation: undefined, workLanding: false, workSessionTitle: '', nativeWork: true, panelOpen: false, activePanelId: null }
       const enabled = typeof document !== 'undefined' && Boolean(document.querySelector?.('link[href="/desktop-workspace/workspace.css"]'))
       const trail = []
       value.workspacePath = enabled ? '/chat' : undefined
@@ -801,6 +819,24 @@ window.__ModuleLoader__.load({
       const isBlankWorkSession = (current, live) => live
         ? live.blank && live.pendingSubmissions.length === 0 && !live.running && !live.awaitingFirstTurn
         : current?.blank === true
+      /** New Session always creates a fresh Session, even when a blank one is open. */
+      const startFreshWorkSession = (workspaceId) => {
+        if (typeof ctx.sessions?.create !== 'function') return false
+        let target = workspaceId
+        if (target === undefined) {
+          const list = ctx.sessions.list.getSnapshot()
+          const current = currentWorkSession(list)
+          const workspaceList = ctx.get?.('workspaces')?.list?.getSnapshot?.()
+          const items = Array.isArray(workspaceList?.items) ? workspaceList.items : []
+          target = items.find(item => Array.isArray(item?.sessionIds) && item.sessionIds.includes(current?.id))?.workspaceId ?? items[0]?.workspaceId
+        }
+        Promise.resolve(ctx.sessions.create(target === undefined ? undefined : { workspaceId: target }))
+          .then(id => {
+            if (id !== undefined && typeof ctx.uiWorkspace.openSession === 'function') ctx.uiWorkspace.openSession(id, 'explicit-session')
+          })
+          .catch(error => console.warn('[desktop-workspace] Could not create a new Session', error))
+        return true
+      }
       const hasPanel = id => ctx.slots.entries('main').some(entry => entry.options.key === id)
       const currentBot = () => readBotReturn(createBotNavigation(ctx.slots).snapshot())
       let panelSource, iconRenderer, selectWorkspacePanel, botAction
@@ -1059,6 +1095,14 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
         snapshot: () => value,
         subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn) },
         select, open, refreshHistory, deletion, navigate, openDesktop, openRemoteModule, host, registerPageLocale, setWorkspacePanelSource, workspaceEnabled: enabled,
+        startSession(workspaceId, options) {
+          if (options === undefined && workspaceId === undefined && value.mode === 'chat') { void open('new'); return }
+          if (options === undefined && value.mode === 'work' && value.workspacePath === '/chat' && value.nativeWork && !value.panelOpen) {
+            if (startFreshWorkSession(workspaceId)) return
+          }
+          if (options === undefined && workspaceId !== undefined && value.mode === 'chat' && startFreshWorkSession(workspaceId)) return
+          return ctx.uiWorkspace.startSession(workspaceId, options)
+        },
         canGoBack: () => trail.length > 0,
         goBack() { navigate(trail.pop() || '/chat', false) },
         requestDelete(id, title, epoch) {
@@ -1110,12 +1154,10 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
           const startSessionNavigation = workspaceId => {
             if (workspaceId === undefined && value.mode === 'chat') { void open('new'); return true }
             if (workspaceId === undefined && value.mode === 'work' && value.workspacePath === '/chat' && value.nativeWork && !value.panelOpen) {
-              const current = currentWorkSession(ctx.sessions.list.getSnapshot())
-              const live = current && ctx.sessions.binding(current.id)?.session.getSnapshot()
-              if (isBlankWorkSession(current, live)) return true
-              return false
+              return startFreshWorkSession(undefined)
             }
             if (!value.workspacePath || value.mode === 'chat') select('work')
+            if (workspaceId !== undefined) return startFreshWorkSession(workspaceId)
             return false
           }
           let disposeStarter = () => {}
@@ -1131,12 +1173,10 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
               if (intent !== 'new') return undefined
               if (workspaceId === undefined && value.mode === 'chat') { void open('new'); return true }
               if (workspaceId === undefined && value.mode === 'work' && value.workspacePath === '/chat' && value.nativeWork && !value.panelOpen) {
-                const current = currentWorkSession(ctx.sessions.list.getSnapshot())
-                const live = current && ctx.sessions.binding(current.id)?.session.getSnapshot()
-                if (isBlankWorkSession(current, live)) return true
-                return 'reuse-blank'
+                return startFreshWorkSession(undefined) ? true : undefined
               }
               if (!value.workspacePath || value.mode === 'chat') select('work')
+              if (workspaceId !== undefined) return startFreshWorkSession(workspaceId) ? true : undefined
               return undefined
             })
           }
@@ -1156,8 +1196,18 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
           const originalStartSession = ctx.uiWorkspace.startSession
           const startChatSession = typeof originalStartSession === 'function'
             ? function (...args) {
-              if (args[0] === undefined && value.mode === 'chat') {
-                return startSessionNavigation(undefined)
+              // Explicit draft/preset options own Session reuse and preparation.
+              if (args[1] === undefined) {
+                if (args[0] === undefined && value.mode === 'chat') return startSessionNavigation(undefined)
+                if (args[0] === undefined && value.mode === 'work' && value.workspacePath === '/chat' && value.nativeWork && !value.panelOpen) {
+                  if (startFreshWorkSession(undefined)) return
+                }
+                if (args[0] !== undefined) {
+                  if (value.mode === 'work' && value.workspacePath === '/chat' && value.nativeWork && !value.panelOpen) {
+                    if (startFreshWorkSession(args[0])) return
+                  }
+                  if (value.mode === 'chat' && startSessionNavigation(args[0])) return
+                }
               }
               return originalStartSession.apply(this, args)
             }
@@ -1198,7 +1248,10 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
               workSession = session
               unsubscribeWork = session ? session.subscribe(workState) : () => {}
             }
-            publish({ workLanding: current ? isBlankWorkSession(current, session?.getSnapshot()) : list.phase === 'ready' })
+            publish({
+              workLanding: current ? isBlankWorkSession(current, session?.getSnapshot()) : list.phase === 'ready',
+              workSessionTitle: current && !current.blank ? (current.title?.trim() ?? '') : ''
+            })
           }
           const panel = () => {
             const { activePanelId } = ctx.layout.panelInfo.getSnapshot()
@@ -1357,8 +1410,12 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       const local = items.map(item => ({ ...item, key: `work:${item.id}`, kind: 'work' }))
       const cloud = archivedOnly ? [] : state.items.filter(item => (item.title || t('newChat')).toLocaleLowerCase().includes(search))
         .map(item => ({ ...item, key: `chat:${item.id}`, kind: 'chat', updatedAt: Date.parse(item.updatedAt) || 0 }))
-      const rows = (grouped ? cloud : [...local, ...cloud]).sort((a, b) => Number(!!b.blank) - Number(!!a.blank) || Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt || a.key.localeCompare(b.key))
+      const sortRows = list => list.slice().sort((a, b) => Number(!!b.blank) - Number(!!a.blank) || Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt || a.key.localeCompare(b.key))
+      const rows = sortRows([...local, ...cloud])
+      const cloudRows = sortRows(cloud)
+      const localRows = sortRows(local)
       const renderLocal = item => React.createElement('div', { key: item.key, 'data-history-kind': 'work' }, item.render(state.mode === 'work'))
+      const renderCloud = item => React.createElement(CloudHistoryRow, { key: item.key, item, selected: state.mode === 'chat' && !state.pageId && state.conversationId === item.id, navigation, t, deleteText, workspace: state.workspacePath === '/chat' })
       const showSidebarIntro = state.workspacePath === '/chat' && mode === 'projects' && !search && !archivedOnly
       const showBotRow = showSidebarIntro && Boolean(botAction)
       const [headerActions, setHeaderActions] = React.useState(null)
@@ -1379,31 +1436,55 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       const headingLabel = mode === 'projects'
         ? (state.mode === 'chat' ? t('sidebarRecentChats') : t('sidebarLocalWork'))
         : t(mode === 'search' ? 'results' : 'all')
+      const historyAfter = expectedCount => React.createElement(React.Fragment, null,
+        state.historyPhase === 'error' && React.createElement('button', { type: 'button', className: 'dshHistoryNotice', onClick: () => navigation.refreshHistory() }, t('historyError')),
+        initialHistoryLoading && React.createElement('div', { className: 'dshHistoryNotice', role: 'status' }, t('historyLoading')),
+        expectedCount === 0 && !resultsPending && React.createElement('div', { className: 'dshHistoryNotice' }, t(search ? 'recentSearchEmpty' : 'recentEmpty')),
+        state.hasMore && !archivedOnly && React.createElement('button', { type: 'button', className: 'dshHistoryNotice', disabled: state.historyPhase === 'loading', onClick: () => navigation.refreshHistory(true) }, t('more')))
+      const localSection = (className, heading) => React.createElement(ListSection, {
+        className: 'dshRecentHistory ' + className,
+        'aria-label': heading,
+        headingClassName: 'dshHistoryHeading',
+        heading: React.createElement('span', null, heading)
+      }, projects(state.mode === 'work', hiddenWorkspaceId), localRows.map(renderLocal))
+      const cloudSection = React.createElement(ListSection, {
+        className: 'dshRecentHistory dshChatHistory',
+        'aria-label': t('recent'),
+        headingClassName: 'dshHistoryHeading',
+        heading: React.createElement('span', null, t('sidebarRecentChats')),
+        after: historyAfter(cloudRows.length)
+      }, cloudRows.length > 0
+        ? cloudRows.map(renderCloud)
+        : !resultsPending && React.createElement('div', { className: 'dshHistoryNotice' }, t(search ? 'recentSearchEmpty' : 'recentEmpty')))
       const topCompose = headerActions ? require('react-dom').createPortal(
         React.createElement('button', {
           type: 'button', className: 'dshSidebarTopCompose', 'aria-label': t('newWorkSession'), title: t(state.mode === 'chat' ? 'newChat' : 'newWorkSession'),
           onClick: () => (document.querySelector('.dshSidebarComposeRow') || document.querySelector('[data-dsh-sidebar-new-session]'))?.click()
         }, React.createElement(SidebarGlyph, { name: 'edit', size: 16 })), headerActions) : null
+      const botRow = showBotRow && React.createElement('button', { type: 'button', className: 'dshSidebarBotRow', onClick: openBot },
+        React.createElement(SidebarGlyph, { name: 'robot', size: 16 }),
+        React.createElement('span', null, t('sidebarBotChat')))
+      if (grouped) {
+        return React.createElement('div', { className: 'dshSharedCollection', 'data-mode': state.mode, 'data-grouped': 'true' },
+          botRow,
+          state.mode === 'chat'
+            ? React.createElement(React.Fragment, null,
+              cloudSection,
+              localSection('dshWorkHistory', t('sidebarWorkGroup')))
+            : localSection('dshWorkHistory', t('sidebarLocalWork')),
+          topCompose)
+      }
       return React.createElement('div', { className: 'dshSharedCollection', 'data-mode': state.mode },
-        showBotRow && React.createElement('button', { type: 'button', className: 'dshSidebarBotRow', onClick: openBot },
-          React.createElement(SidebarGlyph, { name: 'robot', size: 16 }),
-          React.createElement('span', null, t('sidebarBotChat'))),
+        botRow,
         React.createElement(ListSection, {
           className: 'dshRecentHistory',
           'aria-label': t(mode === 'projects' ? 'recent' : mode === 'search' ? 'results' : 'all'),
           headingClassName: 'dshHistoryHeading',
           heading: React.createElement('span', null, headingLabel),
-          after: React.createElement(React.Fragment, null,
-            state.historyPhase === 'error' && React.createElement('button', { type: 'button', className: 'dshHistoryNotice', onClick: () => navigation.refreshHistory() }, t('historyError')),
-            initialHistoryLoading && React.createElement('div', { className: 'dshHistoryNotice', role: 'status' }, t('historyLoading')),
-            rows.length === 0 && !resultsPending && React.createElement('div', { className: 'dshHistoryNotice' }, t(search ? 'recentSearchEmpty' : 'recentEmpty')),
-            state.hasMore && !archivedOnly && React.createElement('button', { type: 'button', className: 'dshHistoryNotice', disabled: state.historyPhase === 'loading', onClick: () => navigation.refreshHistory(true) }, t('more')))
+          after: historyAfter(rows.length)
         },
           projects(state.mode === 'work', hiddenWorkspaceId),
-          grouped && local.map(renderLocal),
-          rows.map(item => item.kind === 'work'
-            ? renderLocal(item)
-            : React.createElement(CloudHistoryRow, { key: item.key, item, selected: state.mode === 'chat' && !state.pageId && state.conversationId === item.id, navigation, t, deleteText, workspace: state.workspacePath === '/chat' }))),
+          rows.map(item => item.kind === 'work' ? renderLocal(item) : renderCloud(item))),
         topCompose)
     }
     const historyDateFormatter = new Intl.DateTimeFormat(undefined, { month: 'numeric', day: 'numeric' })
@@ -1744,11 +1825,14 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         }, t(key))))
     }
 
-    function WorkspaceModePicker({ mode, select, t }) {
+    function WorkspaceModePicker({ mode, select, t, title }) {
       const controls = useChatControls(true)
-      return controls
+      const tabs = controls
         ? React.createElement(controls.ChatSegment, { label: t('label'), chat: t('chat'), work: t('work'), mode, onChange: select })
         : React.createElement(ModeTabs, { mode, select, t })
+      return React.createElement(React.Fragment, null,
+        title && React.createElement('span', { className: 'dshWorkspacePickerTitle', 'data-dsh-picker-title': '' }, title),
+        tabs)
     }
 
     function canPickMode(state) {
@@ -2105,7 +2189,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             React.createElement('p', null, state.phase === 'error' ? t('error') : state.phase === 'ready' ? '' : t('loading')),
             state.connected && state.phase === 'error' && React.createElement('button', { type: 'button', onClick: () => { void window.dshEnterpriseChat.retry().catch(() => {}) } }, t('retry')))),
         showWorkspaceModePicker && React.createElement('div', { ref: modePicker, className: 'dshWorkspaceModePicker' },
-          React.createElement(WorkspaceModePicker, { mode, select: navigation.choose, t })))
+          React.createElement(WorkspaceModePicker, { mode, select: navigation.choose, t, title: state.workSessionTitle || t('blankSessionTitle') })))
     }
     const NAV_ICON_PATHS = {
       new: 'M12 20H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7M16 16v6m-3-3h6M7 8h10M7 12h5',
@@ -2683,6 +2767,45 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       ctx.slots.inject('sidebar.quickSwitcher', () => ctx.slots.register({
         name: 'sidebar.quickSwitcher', id: 'desktop-chat-search', priority: 10, locale: MODES_NS
       }, ChatSidebarSearch))
+      ctx.slots.inject('sidebar.workspaces.search', () => ctx.slots.register({
+        name: 'sidebar.workspaces.search', id: 'desktop-command-palette-search', priority: 10, locale: MODES_NS
+      }, PaletteSearchTrigger))
+      ctx.effect(() => {
+        const apply = event => {
+          const mode = event.detail?.mode
+          if (mode === 'light' || mode === 'dark') ctx.theme.setTheme(mode)
+        }
+        window.addEventListener('dsh-desktop:set-theme', apply)
+        return () => window.removeEventListener('dsh-desktop:set-theme', apply)
+      }, 'desktop: theme requested by overlays')
+      ctx.effect(() => {
+        const apply = event => {
+          const accent = event.detail?.accent
+          if (typeof accent !== 'string' || !/^(?:[a-z-]+|#[0-9a-f]{6})$/u.test(accent)) return
+          if (typeof ctx.theme?.setAccent !== 'function') return
+          try {
+            ctx.theme.setAccent(accent)
+          } catch (error) {
+            console.warn('[desktop-workspace] Could not apply the selected accent', error)
+          }
+        }
+        window.addEventListener('dsh-desktop:set-accent', apply)
+        return () => window.removeEventListener('dsh-desktop:set-accent', apply)
+      }, 'desktop: accent requested by settings')
+      ctx.effect(() => {
+        // The upstream sidebar fallback expands an inline search field before the
+        // desktop search slot is used. Keep that icon as the command-palette trigger.
+        const openPaletteFromSidebar = event => {
+          const button = event.target?.closest?.('[data-sidebar-workspace-header] button')
+          if (!button) return
+          if (!button.matches('[class*="_searchButton"], [class*="searchButton"]') && !button.closest('[class*="_searchSlot"], [class*="_search"]')) return
+          event.preventDefault()
+          event.stopImmediatePropagation()
+          window.dispatchEvent(new CustomEvent('dtt:open-command-palette'))
+        }
+        document.addEventListener('click', openPaletteFromSidebar, true)
+        return () => document.removeEventListener('click', openPaletteFromSidebar, true)
+      }, 'desktop: command palette search trigger')
       ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({
         name: 'conversation.chat.turnTail', id: 'desktop-work-thinking',
         inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS) })
