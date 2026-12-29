@@ -1,6 +1,6 @@
 {
   "name": "dsh-desktop",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "An AI workspace for everyday tasks, documents, and team workflows.",
   "private": true,
   "type": "module",
