@@ -188,6 +188,8 @@ export interface EnterpriseServiceOptions {
   desktopVersion?: string
   configuredBase?: string
   defaultBase?: string
+  /** Development-only loopback platform proxy; never persisted over the vault base. */
+  devBaseOverride?: string
   activateDesktop?: () => Promise<void> | void
   vault: SecureEnterpriseCredentialVault
   fetchImpl: EnterpriseFetch
@@ -224,6 +226,7 @@ export class EnterpriseService {
   private revision = 0
   private phase: EnterprisePhase
   private session: EnterpriseCredentialSession | null = null
+  private storedSessionBase?: string
   private vaultGeneration?: number
   private models: EnterprisePublicModel[] = []
   private modelsAvailable = false
@@ -444,10 +447,13 @@ export class EnterpriseService {
         this.note('restore_origin_mismatch')
         return
       }
-      this.session = stored.session
+      this.storedSessionBase = this.options.devBaseOverride ? stored.session.base : undefined
+      this.session = this.options.devBaseOverride
+        ? { ...stored.session, base: this.options.devBaseOverride }
+        : stored.session
       this.authEnabled = true
       const { isInsecurePrivateHttpOrigin } = await import('dsh-desktop-enterprise/deep-link')
-      this.allowPrivateHttpForSession = isInsecurePrivateHttpOrigin(stored.session.base ?? '')
+      this.allowPrivateHttpForSession = isInsecurePrivateHttpOrigin(this.session.base ?? '')
       this.phase = 'connected'
       this.clearError()
       if (options?.backgroundAuditRefresh) {
@@ -479,7 +485,7 @@ export class EnterpriseService {
     const { isInsecurePrivateHttpOrigin, normalizeEnterpriseServerUrl } = await import(
       'dsh-desktop-enterprise/deep-link'
     )
-    const base = normalizeEnterpriseServerUrl(this.options.configuredBase ?? baseValue, {
+    const base = this.options.devBaseOverride ?? normalizeEnterpriseServerUrl(this.options.configuredBase ?? baseValue, {
       ...this.platformRequestOptions(),
       allowInsecurePrivateHttp: true
     })
@@ -523,7 +529,7 @@ export class EnterpriseService {
       // A rejected startup unlock leaves the saved generation unknown. Capture it
       // before requesting new tokens so the eventual write has a meaningful CAS.
       if (this.vaultGeneration === undefined) this.vaultGeneration = (await this.options.vault.read()).generation
-      const base = preview
+      const base = this.options.devBaseOverride ?? preview
       // Keep the candidate origin and HTTP confirmation separate from committed credentials.
       const loginOptions = { allowInsecureLoopback: this.options.allowInsecureLoopback, allowInsecurePrivateHttp: insecurePrivateHttp }
       const contract = await loadEnterpriseContract()
@@ -891,10 +897,15 @@ export class EnterpriseService {
     if (this.epoch !== expectedEpoch) return false
     try {
       if (expectedGeneration === undefined) throw new EnterpriseVaultError('Enterprise credential vault generation is unknown.', 'stale')
-      const stored = await this.options.vault.replace(expectedGeneration, session)
+      const persisted = this.options.devBaseOverride && this.storedSessionBase
+        ? { ...session, base: this.storedSessionBase }
+        : session
+      const stored = await this.options.vault.replace(expectedGeneration, persisted)
       if (this.epoch !== expectedEpoch) return false
       this.vaultGeneration = stored.generation
-      this.session = stored.session
+      this.session = this.options.devBaseOverride
+        ? { ...stored.session, base: this.options.devBaseOverride }
+        : stored.session
       // Refresh can be followed by logout before the mobile client's watcher runs.
       this.publishMobileAccessAccount()
       this.clearError()

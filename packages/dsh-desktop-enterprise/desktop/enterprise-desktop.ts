@@ -42,6 +42,7 @@ export async function startEnterpriseDesktop(options: {
   userDataPath: string
   configuredBase?: string
   defaultBase?: string
+  devBaseOverride?: string
   safeStorage: SafeStorageCryptoAdapter
   macKeychain?: MacKeychainCrypto
   beforeKeychainAccess?: () => Promise<void>
@@ -68,7 +69,8 @@ export async function startEnterpriseDesktop(options: {
     },
     cloudRoot: join(options.userDataPath, 'cloud-development'),
     configuredBase: options.configuredBase,
-    defaultBase: options.defaultBase,
+    defaultBase: options.defaultBase ?? options.devBaseOverride,
+    devBaseOverride: options.devBaseOverride,
     confirmCloudEffect: options.confirmCloudEffect,
     desktopVersion: options.desktopVersion,
     productName: options.productName,

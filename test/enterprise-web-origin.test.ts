@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ENTERPRISE_PLATFORM_ORIGIN_ENV,
   ENTERPRISE_WEB_ORIGIN_ENV,
+  enterprisePlatformOriginOverride,
   enterpriseWebOriginOverride,
   parseEnterpriseWebOrigin
 } from '../packages/dtt-desktop-enterprise/desktop/web-origin-override'
@@ -35,5 +37,13 @@ describe('enterprise web origin override', () => {
     expect(enterpriseWebOriginOverride(env, false)).toBe('http://localhost:4001')
     expect(enterpriseWebOriginOverride(env, true)).toBeUndefined()
     expect(enterpriseWebOriginOverride({}, false)).toBeUndefined()
+  })
+
+  it('applies the loopback platform origin only in development', () => {
+    const env = { [ENTERPRISE_PLATFORM_ORIGIN_ENV]: 'http://localhost:3001' }
+    expect(enterprisePlatformOriginOverride(env, false)).toBe('http://localhost:3001')
+    expect(enterprisePlatformOriginOverride(env, true)).toBeUndefined()
+    expect(enterprisePlatformOriginOverride({}, false)).toBeUndefined()
+    expect(enterprisePlatformOriginOverride({ [ENTERPRISE_PLATFORM_ORIGIN_ENV]: 'https://bs.dev.luokuiai.com' }, false)).toBeUndefined()
   })
 })

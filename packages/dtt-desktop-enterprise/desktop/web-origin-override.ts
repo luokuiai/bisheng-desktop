@@ -13,6 +13,7 @@
  */
 
 export const ENTERPRISE_WEB_ORIGIN_ENV = 'DSH_DESKTOP_ENTERPRISE_WEB_ORIGIN'
+export const ENTERPRISE_PLATFORM_ORIGIN_ENV = 'DSH_DESKTOP_ENTERPRISE_PLATFORM_ORIGIN'
 
 const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
 
@@ -41,4 +42,13 @@ export function enterpriseWebOriginOverride(
 ): string | undefined {
   if (packaged) return undefined
   return parseEnterpriseWebOrigin(env[ENTERPRISE_WEB_ORIGIN_ENV])
+}
+
+/** Loopback platform origin for the local web dev server when running unpackaged. */
+export function enterprisePlatformOriginOverride(
+  env: NodeJS.ProcessEnv,
+  packaged: boolean
+): string | undefined {
+  if (packaged) return undefined
+  return parseEnterpriseWebOrigin(env[ENTERPRISE_PLATFORM_ORIGIN_ENV])
 }

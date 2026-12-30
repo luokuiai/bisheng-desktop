@@ -1702,6 +1702,8 @@ it.each(['/workspace/c/new', '/workspace/knowledge'])('presents body dialogs acr
     expect(wc.focus).toHaveBeenCalledTimes(1)
     expect(wc.executeJavaScript.mock.calls.some(([script]: [string]) =>
       script.includes('left: clamp(0px, calc(100vw - 860px), 240px)') && script.includes('top: clamp(0px, calc(100dvh - 744px), 56px)'))).toBe(true)
+    expect(wc.executeJavaScript.mock.calls.some(([script]: [string]) =>
+      script.includes('@media (max-width: 1098px), (max-height: 798px)'))).toBe(true)
     report(wc.mainFrame, false)
     expect(view.setBounds).toHaveBeenLastCalledWith(region)
     expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#141416')
@@ -2444,9 +2446,15 @@ describe('enterprise Chat local web override', () => {
       expect(f.enterprise.webSession).toHaveBeenCalledWith('tenant-a')
       expect(fake.views[0].webContents.loadURL).toHaveBeenCalledWith(expect.stringMatching(/^http:\/\/localhost:4001\/workspace\/\?/u))
       const cookies = fake.sessions[0].cookies.set
-      expect(cookies).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path: '/', httpOnly: true, secure: false }))
-      expect(new URL(cookies.mock.lastCall[0].url).href).toBe('http://localhost:4001/')
+      const cookieCalls = cookies.mock.calls as unknown as [{ url: string; path?: string; httpOnly?: boolean }][]
+      expect(cookies).toHaveBeenCalledTimes(2)
+      expect(cookieCalls.every(([cookie]) => cookie.path === '/' && cookie.httpOnly === true)).toBe(true)
+      expect(cookieCalls.map(([cookie]) => new URL(cookie.url).href).sort()).toEqual([
+        'http://localhost:4001/',
+        'https://enterprise.example/'
+      ])
       expect(cookies.mock.invocationCallOrder[0]).toBeLessThan(fake.views[0].webContents.loadURL.mock.invocationCallOrder[0])
+      expect(cookies.mock.invocationCallOrder[1]).toBeLessThan(fake.views[0].webContents.loadURL.mock.invocationCallOrder[0])
     } finally { f.host.dispose() }
   })
 
