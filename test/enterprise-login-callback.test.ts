@@ -1,4 +1,4 @@
-import { request as httpRequest } from 'node:http'
+import { Agent, request as httpRequest } from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   ENTERPRISE_CALLBACK_PATH,
@@ -13,6 +13,49 @@ afterEach(async () => {
 })
 
 describe('enterprise login callback server', () => {
+  it.each(['identity_ticket=ticket_ok', 'error=access_denied'])(
+    'finishes a consumed callback before browser keep-alive expires (%s)',
+    async result => {
+      const agent = new Agent({ keepAlive: true, timeout: 20_000 })
+      let accepted = 0
+      const server = await startLoginCallbackServer({
+        expectedState: 'state-good',
+        expectedAuthId: () => 'auth-good',
+        onAccepted: () => { accepted += 1 }
+      })
+      servers.push(server)
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try {
+        const reply = await new Promise<{ status?: number, body: string }>((resolve, reject) => {
+          const url = `${server.redirectUri}?auth_id=auth-good&state=state-good&${result}`
+          const req = httpRequest(url, { agent }, response => {
+            let body = ''
+            response.setEncoding('utf8')
+            response.on('data', chunk => { body += chunk })
+            response.on('error', reject)
+            response.once('end', () => resolve({ status: response.statusCode, body }))
+          })
+          req.once('error', reject)
+          req.end()
+        })
+        expect(reply.status).toBe(200)
+        expect(reply.body).toContain('You can close this window')
+        expect(accepted).toBe(1)
+        // The login service awaits close() before starting the token exchange.
+        // Keep the client pool alive until this assertion has completed.
+        await Promise.race([
+          server.close(),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error('Callback still waiting on the browser socket')), 1_000)
+          })
+        ])
+      } finally {
+        if (timer) clearTimeout(timer)
+        agent.destroy()
+      }
+    }
+  )
+
   it('escapes dynamic HTML and rejects a bad state without consuming the flow', async () => {
     expect(escapeCallbackHtml(`<script>alert("x")</script>`)).toBe(
       '&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;'
