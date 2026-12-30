@@ -27,6 +27,42 @@ if [[ ! "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
 fi
 
 node scripts/verify/verify-target.mjs darwin "$arch"
+
+signing_dir=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dtt-signing.XXXXXXXX")
+signing_keychain=''
+keychain_list=''
+cleanup_signing() {
+  local status=$?
+  local -a restore_command=(security list-keychains -d user -s)
+  if [[ -f "$keychain_list" ]]; then
+    while IFS= read -r keychain; do
+      [[ -z "$keychain" ]] || restore_command+=("$keychain")
+    done < "$keychain_list"
+    "${restore_command[@]}" || status=1
+  fi
+  if [[ -n "$signing_keychain" ]]; then
+    security delete-keychain "$signing_keychain" || status=1
+  fi
+  rm -rf -- "$signing_dir" || status=1
+  exit "$status"
+}
+trap cleanup_signing EXIT
+
+RUNNER_TEMP="$signing_dir" GITHUB_OUTPUT="$signing_dir/outputs" \
+  node scripts/release/prepare-macos-signing-keychain.mjs
+unset CSC_LINK CSC_KEY_PASSWORD
+while IFS= read -r entry; do
+  case "$entry" in
+    keychain=*) signing_keychain=${entry#*=} ;;
+    keychain_list=*) keychain_list=${entry#*=} ;;
+  esac
+done < "$signing_dir/outputs"
+if [[ ! -f "$signing_keychain" || ! -f "$keychain_list" ]]; then
+  echo '::error::Incomplete temporary macOS signing keychain' >&2
+  exit 1
+fi
+export CSC_KEYCHAIN="$signing_keychain"
+
 npx --no-install electron-builder --mac "--$arch" --publish never \
   --config "$config" "--config.directories.output=$output_dir" \
   "--config.mac.identity=$APPLE_TEAM_ID" --config.mac.type=distribution --config.mac.notarize=true
