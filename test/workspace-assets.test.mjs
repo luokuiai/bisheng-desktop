@@ -11,6 +11,28 @@ import postcss from 'postcss'
 
 const asar = createRequire(import.meta.url)('@electron/asar')
 
+it('keeps the live workspace out of dependency collection while shipping the pinned snapshot', async () => {
+  const require = createRequire(import.meta.url)
+  const { doMergeConfigs } = require('app-builder-lib/out/util/config/config.js')
+  const { getNodeModuleFileMatcher } = require('app-builder-lib/out/fileMatcher.js')
+  const { build } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+  // Builder combines separate groups of globs in reverse order. Exercise its
+  // effective filter, since the literal list can contain a shadowed exclusion.
+  const config = doMergeConfigs([build])
+  const matcher = getNodeModuleFileMatcher(process.cwd(), 'app', value => value, {}, {
+    config, debugLogger: { isEnabled: false }
+  })
+  const keep = matcher.createFilter()
+  const included = name => keep(path.resolve(name), { moduleFullFilePath: path.normalize(name), isDirectory: () => false })
+  const frontend = 'node_modules/@deepseek-ai/dsh-web-frontend'
+  expect(included(frontend + '/dist/desktop-workspace/chunks/old.js')).toBe(false)
+  expect(included(frontend + '/package.json')).toBe(true)
+  expect(included('node_modules/dtt-desktop-ui/client.js')).toBe(true)
+  expect(config.files).toContainEqual(expect.objectContaining({
+    from: '.build/desktop-workspace', to: frontend + '/dist/desktop-workspace'
+  }))
+})
+
 it('applies the dark contribution palette and themed images inside Harness page slots', async () => {
   const path = new URL('../node_modules/@deepseek-ai/dsh-web-frontend/dist/desktop-workspace/workspace.css', import.meta.url)
   const sheet = postcss.parse(await readFile(path, 'utf8'))
