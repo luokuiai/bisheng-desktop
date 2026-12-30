@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,6 +12,19 @@ const stub = `#!/bin/bash
 command_name=\${0##*/}
 printf '%s\\n' "$command_name" "$@" >> "$CALLS"
 if [[ "$command_name" == "$FAIL_COMMAND" ]]; then exit 17; fi
+if [[ "$command_name" == node && "$1" == scripts/release/prepare-macos-signing-keychain.mjs ]]; then
+  [[ -n "$CSC_LINK" && -n "$CSC_KEY_PASSWORD" ]] || exit 18
+  printf '%s\\n' "$RUNNER_TEMP" > "$SIGNING_DIR"
+  touch "$RUNNER_TEMP/signing.keychain-db" "$RUNNER_TEMP/certificate.p12"
+  printf '%s\\n' '/original/Login Keychain' '/original/other' > "$RUNNER_TEMP/list"
+  printf 'keychain=%s/signing.keychain-db\\ncertificate=%s/certificate.p12\\nkeychain_list=%s/list\\n' \
+    "$RUNNER_TEMP" "$RUNNER_TEMP" "$RUNNER_TEMP" > "$GITHUB_OUTPUT"
+  if [[ "$FAIL_COMMAND" == prepare ]]; then exit 17; fi
+fi
+if [[ "$command_name" == npx ]]; then
+  [[ -z "\${CSC_LINK+x}" && -z "\${CSC_KEY_PASSWORD+x}" ]] || exit 19
+  [[ "$CSC_KEYCHAIN" == "$(cat "$SIGNING_DIR")/signing.keychain-db" && -f "$CSC_KEYCHAIN" ]] || exit 20
+fi
 if [[ "$command_name" == codesign && "$1" == --display ]]; then
   printf '%s\\n' "$SIGNATURE" >&2
 fi
@@ -27,9 +40,10 @@ async function fixture(arch, config, createApp = true) {
   const output = path.join(directory, 'package output')
   const app = path.join(output, `mac-${arch}`, 'Example Desktop.app')
   const calls = path.join(directory, 'calls')
+  const signingDir = path.join(directory, 'signing-dir')
   await writeFile(calls, '')
   if (createApp) await mkdir(app, { recursive: true })
-  await Promise.all(['node', 'npx', 'codesign', 'xcrun'].map(command =>
+  await Promise.all(['node', 'npx', 'codesign', 'xcrun', 'security'].map(command =>
     writeFile(path.join(directory, command), stub, { mode: 0o755 })
   ))
   const run = (overrides = {}) => spawnSync('bash', [script, arch, config, output], {
@@ -38,6 +52,8 @@ async function fixture(arch, config, createApp = true) {
       ...process.env,
       PATH: `${directory}${path.delimiter}${process.env.PATH}`,
       CALLS: calls,
+      RUNNER_TEMP: directory,
+      SIGNING_DIR: signingDir,
       FAIL_COMMAND: '',
       SIGNATURE: `Authority=Developer ID Application: Example (${teamId})\nTeamIdentifier=${teamId}`,
       CSC_LINK: 'certificate-fixture',
@@ -48,23 +64,37 @@ async function fixture(arch, config, createApp = true) {
       ...overrides
     }
   })
-  return { run, output, app, calls: async () => (await readFile(calls, 'utf8')).split('\n').filter(Boolean) }
+  const cleanedSigningDir = async () => {
+    const temporary = (await readFile(signingDir, 'utf8')).trim()
+    await expect(stat(temporary)).rejects.toMatchObject({ code: 'ENOENT' })
+    return temporary
+  }
+  return { run, output, app, cleanedSigningDir, calls: async () => (await readFile(calls, 'utf8')).split('\n').filter(Boolean) }
+}
+
+function cleanupCalls(directory) {
+  return [
+    'security', 'list-keychains', '-d', 'user', '-s', '/original/Login Keychain', '/original/other',
+    'security', 'delete-keychain', path.join(directory, 'signing.keychain-db')
+  ]
 }
 
 it.skipIf(process.platform === 'win32').each([
   ['arm64', 'electron-builder.dev.cjs'],
   ['x64', 'electron-builder.release.cjs']
 ])('packages %s with distribution signing and validates the app ticket before returning', async (arch, config) => {
-  const { run, output, app, calls } = await fixture(arch, config)
+  const { run, output, app, calls, cleanedSigningDir } = await fixture(arch, config)
   expect(run().status).toBe(0)
   expect(await calls()).toEqual([
     'node', 'scripts/verify/verify-target.mjs', 'darwin', arch,
+    'node', 'scripts/release/prepare-macos-signing-keychain.mjs',
     'npx', '--no-install', 'electron-builder', '--mac', `--${arch}`, '--publish', 'never',
     '--config', config, `--config.directories.output=${output}`,
     `--config.mac.identity=${teamId}`, '--config.mac.type=distribution', '--config.mac.notarize=true',
     'codesign', '--verify', '--deep', '--strict', '--verbose=2', app,
     'codesign', '--display', '--verbose=4', app,
-    'xcrun', 'stapler', 'validate', app
+    'xcrun', 'stapler', 'validate', app,
+    ...cleanupCalls(await cleanedSigningDir())
   ])
 })
 
@@ -92,11 +122,19 @@ it.skipIf(process.platform === 'win32').each([
   expect(await calls()).not.toContain('xcrun')
 })
 
-it.skipIf(process.platform === 'win32').each(['node', 'npx', 'codesign', 'xcrun'])(
+it.skipIf(process.platform === 'win32').each(['node', 'prepare', 'npx', 'codesign', 'xcrun'])(
   'propagates failure from %s instead of allowing upload',
   async command => {
-    const { run } = await fixture('arm64', 'electron-builder.dev.cjs')
+    const { run, calls, cleanedSigningDir } = await fixture('arm64', 'electron-builder.dev.cjs')
     expect(run({ FAIL_COMMAND: command }).status).toBe(17)
+    if (command === 'node') return
+    const directory = await cleanedSigningDir()
+    if (command === 'prepare') {
+      expect(await calls()).not.toContain('npx')
+      return
+    }
+    const cleanup = cleanupCalls(directory)
+    expect((await calls()).slice(-cleanup.length)).toEqual(cleanup)
   }
 )
 

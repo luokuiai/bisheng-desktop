@@ -39,6 +39,10 @@ describe('macOS signing keychain certificate integration', () => {
     expect(mocks.certificate).toHaveBeenCalledTimes(1)
     const certificatePath = mocks.certificate.mock.calls[0][0]
     const calls = mocks.security.mock.calls.map(call => call[1])
+    const keychainPassword = calls.find(args => args[0] === 'create-keychain')[2]
+    expect(keychainPassword).not.toBe(process.env.CSC_KEY_PASSWORD)
+    expect(calls.find(args => args[0] === 'import').at(-1)).toBe(process.env.CSC_KEY_PASSWORD)
+    expect(calls.find(args => args[0] === 'set-key-partition-list').at(-2)).toBe(keychainPassword)
     expect(calls.some(args => args[0] === 'import' && args[1] === certificatePath)).toBe(true)
     const metadata = await readFile(output, 'utf8')
     expect(metadata).toContain('keychain=')
