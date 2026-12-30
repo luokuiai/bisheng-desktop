@@ -28,7 +28,7 @@ import { cx, sortCx } from "@/utils/cx";
  */
 
 type ChipVariant = "bold" | "subtle" | "caption";
-export type ChipColor = "orange" | "lime" | "rose" | "yellow" | "cyan" | "blue" | "purple" | "neutral" | "gray" | "soft";
+export type ChipColor = "orange" | "lime" | "rose" | "yellow" | "cyan" | "blue" | "purple" | "accent" | "neutral" | "gray" | "soft";
 
 /** Background and text pair per colour, shared with Tag Group's tags. */
 export const CHIP_COLORS: Record<ChipColor, string> = {
@@ -39,6 +39,7 @@ export const CHIP_COLORS: Record<ChipColor, string> = {
   cyan: "bg-status-cyan-background text-status-cyan-text",
   blue: "bg-status-blue-background text-status-blue-text",
   purple: "bg-status-purple-background text-status-purple-text",
+  accent: "bg-accent-50 text-accent-700 dark:bg-accent-950/60 dark:text-accent-300",
   neutral: "bg-background-tertiary-default text-text-secondary",
   gray: "bg-background-secondary-default text-text-primary",
   soft: "bg-background-secondary-default text-text-secondary",

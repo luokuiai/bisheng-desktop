@@ -8,6 +8,7 @@ import { assertCloudRendererRequest, confirmCloudEffect } from './cloud-confirma
 import { app, ipcMain, net, safeStorage, screen, BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import { startEnterpriseDesktop } from './enterprise-desktop'
 import { enterpriseLoginBuild } from '../../dtt-desktop-enterprise/desktop/login-policy'
+import { enterprisePlatformOriginOverride } from '../../dtt-desktop-enterprise/desktop/web-origin-override'
 import { EnterpriseChatView } from './chat-view'
 import { createElectronEnterpriseUpload } from '../../dtt-desktop-enterprise/desktop/platform-upload'
 import { createWorkDeliverableSurfaceStore, registerWorkDeliverableSurfaceHandlers, type WorkDeliverableSurfaceAccount } from '../../dtt-desktop-enterprise/desktop/work-deliverable-surface'
@@ -54,9 +55,11 @@ export async function createEnterpriseProductRuntime(context: EnterpriseProductC
   const channels = new Set<string>()
   let readWorkAccount: () => WorkDeliverableSurfaceAccount | undefined = () => undefined
   const workSurface = createWorkDeliverableSurfaceStore({ getWindow: () => mainWindow, getAccount: () => readWorkAccount() })
+  const devBaseOverride = enterprisePlatformOriginOverride(process.env, app.isPackaged)
   const enterpriseDesktop = await startEnterpriseDesktop({
     userDataPath: context.userDataPath,
     ...enterpriseLoginBuild(),
+    ...(devBaseOverride ? { devBaseOverride } : {}),
     confirmCloudEffect: effect => confirmCloudEffect(effect, mainWindow, app.getLocale().startsWith('zh')),
     desktopVersion: context.version,
     productName: app.getName(),

@@ -841,6 +841,19 @@
   gap: 8px;
 }
 
+/* Keep the market update action on the same scale and centerline as the adjacent switch.
+   The switch wrapper carries a 4px inline descender, so centering in the 28px row seats the
+   button 2px lower than the visible 24px switch track. */
+.cardEnd .marketUpdateButton {
+  align-self: flex-start;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
 .bundleToggle {
   display: inline-flex;
   align-items: center;

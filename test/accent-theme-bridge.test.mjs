@@ -142,6 +142,31 @@ describe('accent theme bridge', () => {
     }
   })
 
+  it('drives profile activity visuals from the active accent instead of a fixed purple', async () => {
+    const globals = await readFile('packages/dtt-desktop-ui/workspace/styles/globals.css', 'utf8')
+    const themeCss = await readFile('packages/dtt-desktop-ui/workspace/styles/theme.css', 'utf8')
+    const tokens = await readFile('packages/dtt-desktop-ui/workspace/components/application/ai-profile/tokens-chart-card.tsx', 'utf8')
+    const contributions = await readFile('packages/dtt-desktop-ui/workspace/components/application/dashboard/contributions-card.tsx', 'utf8')
+    expect(globals).toContain('.contributions-grid[data-accent="theme"]')
+    expect(globals).toContain('--contribution-tier-2: var(--color-accent-400)')
+    expect(themeCss).toContain('--color-chart-agents-bar:        var(--color-accent-300)')
+    expect(themeCss).toContain('--color-chart-agents-bar-active: var(--color-accent-400)')
+    expect(tokens).not.toContain('var(--color-purple-')
+    expect(tokens).toContain('var(--color-accent-400)')
+    expect(tokens).toContain('color="accent"')
+    expect(contributions).toContain('accent = "theme"')
+  })
+
+  it('keeps the appearance settings palette aligned with the demo presets and custom picker', async () => {
+    const source = await readFile('packages/dtt-desktop-ui/workspace/components/application/desktop-settings/settings-appearance.tsx', 'utf8')
+    for (const label of ['深海青（默认）', '碧海青', '清透青', '科技蓝', '暮靛蓝', '暮紫', '翠玉绿', '暖杏橙']) {
+      expect(source).toContain(label)
+    }
+    expect(source).toContain('AccentColorPickerWell')
+    expect(source).toContain('TAILWIND_RAMPS[hue][500]')
+    expect(source).toContain('恢复默认深海青')
+  })
+
   it('lets workspace token aliases inherit the desktop accent while retaining defaults', async () => {
     const css = await readFile('packages/dtt-desktop-ui/workspace/styles/theme.css', 'utf8')
     for (const shade of ACCENT_SHADES) {

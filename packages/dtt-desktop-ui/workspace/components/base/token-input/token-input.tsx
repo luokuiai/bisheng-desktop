@@ -25,7 +25,7 @@ import {
   useContextProps,
   useFilter,
 } from "react-aria-components";
-import { MENU_POPOVER_COMPACT, MENU_POPOVER_SURFACE } from "@/components/base/dropdown/menu-styles";
+import { MENU_POPOVER_COMPACT, MENU_POPOVER_SURFACE } from "@luokui/ui/components/base/dropdown/menu-styles.ts";
 import { useDirection } from "@/components/foundations/direction/direction";
 import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
 import { cx } from "@/utils/cx";

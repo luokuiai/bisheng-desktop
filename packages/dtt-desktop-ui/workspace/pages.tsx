@@ -17,6 +17,7 @@ const pages = {
   '/templates': lazy(() => import('./app/templates/page')),
   '/model': lazy(() => import('./app/model/page')),
   '/harness': lazy(() => import('./app/harness/page')),
+  '/ai-profile': lazy(() => import('./profile-page').then(m => ({ default: m.ProfilePage }))),
 }
 const Admin = lazy(() => import('./components/workspace/admin/admin-screen').then(m => ({ default: m.AdminScreen })))
 const Template = lazy(() => import('./app/templates/detail'))

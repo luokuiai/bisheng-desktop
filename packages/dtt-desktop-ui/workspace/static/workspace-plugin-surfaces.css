@@ -131,20 +131,15 @@ body[data-dsh-workspace-native=board] [data-luokui-board] [dir] > main {
   background: var(--dsh-workspace-main-surface);
 }
 
-/* Team portals its sidebar to body. Its drawer is a separate, floating surface;
-   only a docked column extends the sidebar colour into the window caption. */
-html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] {
-  --bt-workspace-left-inset: 0px;
-  --bt-workspace-right-inset: 0px;
-}
+/* Team portals its sidebar to body and owns both demo-style cards. Keep the
+   outer workspace canvas clean behind them; only floating panels stay separate. */
 html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-leftcol:is([data-left=open], [data-left=rail]) {
-  bottom: 0;
+  bottom: 8px;
   animation-name: none;
-  padding: 0 !important;
-  border: 0;
-  border-radius: 0;
-  background: var(--dsh-workspace-sidebar-surface) !important;
-  box-shadow: none;
+}
+html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-native=agents] > .bt-leftcol:is([data-left=open], [data-left=rail]) {
+  top: 8px !important;
+  bottom: 8px !important;
 }
 /* Long installed lists must overflow the panel instead of compressing its title.
    Keep the title and install actions above the scrolling cards on an opaque surface. */
@@ -188,11 +183,6 @@ body[data-dsh-workspace-scene] [data-plugin-panel] button.bg-button-ghost-backgr
   color: var(--dsw-alias-label-primary);
 }
 
-/* The portal paints its own title-bar extension in the same layer as its
-   slide. An outer shadow also follows the width while the portal clips its content. */
-html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-leftcol:is([data-left=open], [data-left=rail]):not([aria-hidden=true], [hidden], [inert]) {
-  box-shadow: 0 calc(-1 * var(--dsh-workspace-bar)) var(--dsh-workspace-sidebar-surface);
-}
 /* Team paints its dock at z-index 25 and casts a caption-coloured shadow over
    the toolbar row. Raise the shell overlay that hosts the toolbar above it on
    every platform, otherwise the collapsed-navigation toggle disappears under
@@ -200,56 +190,71 @@ html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-left
 body[data-dsh-workspace-native=agents] [data-shell-overlay]:has(.dshWorkspaceToolbar) {
   z-index: 26;
 }
-html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-leftcol:is([data-left=open], [data-left=rail]) > .bt-side {
-  min-width: 0;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none !important;
-  background: var(--dsh-workspace-sidebar-surface) !important;
-}
-body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-leftcol[data-left=open] > .bt-leftcol-grip {
-  right: -4px;
-}
-html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents][data-dsh-workspace-density=expanded] [data-dsh-team-workspace] [data-dsh-team-chat]:has(.bt-head):not([hidden]) {
-  margin-block: 0;
-  margin-left: max(0px, var(--bt-team-left-room, 0px) - var(--dsh-plugin-rail-inset, 0px)) !important;
-  border-radius: 0 !important;
-  background: var(--dsh-workspace-main-surface) !important;
-}
-body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] [data-dsh-team-chat] [data-slot="main.conversation"] > * {
-  border-radius: 0;
-}
-body[data-dsh-workspace-native=agents] [data-dsh-team-chat] header:has(.bt-head)::before {
-  background-image: linear-gradient(to bottom, var(--dsh-workspace-main-surface), transparent);
-}
-body[data-dsh-workspace-native=agents] [data-dsh-team-chat] [data-composer-card]:has(.bt-plus) > :has(> [data-input-scroll]) {
-  block-size: auto;
-  min-block-size: 52px;
-  border-radius: 24px;
-}
-body[data-dsh-workspace-native=agents] [data-dsh-team-chat] [data-composer-card] [data-input-scroll] {
-  max-block-size: calc(8lh + 12px);
-  overscroll-behavior-y: contain;
-}
-/* The pill grows with the draft, so anchor both keys to its bottom edge the same
-   way the AI chat composer does; centering them left multiline drafts with the
-   controls stranded in the middle of the box. */
-body[data-dsh-workspace-native=agents] [data-dsh-team-chat] [data-composer-card]:has(.bt-plus)
-  :is(.bt-plus, .uV2eYG_primary) {
-  top: calc(anchor(bottom) - 44px);
-}
 body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] .dshModes {
-  background: var(--dsh-workspace-main-surface) !important;
+  /* The plugin renders the inset sidebar and conversation cards like the demo;
+     the routed shell only supplies the clean canvas behind them. */
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--color-background-full, var(--dsh-workspace-main-surface)) !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+/* The Bot conversation header is a floating edge control on the gray content
+   card, not a white sticky toolbar that shortens the card by 50px. */
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] [data-dsh-team-chat] header:has(.bt-head) {
+  box-sizing: border-box !important;
+  height: 0 !important;
+  min-block-size: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  background: transparent !important;
+  pointer-events: none !important;
+}
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] [data-dsh-team-chat] header:has(.bt-head)::before {
+  content: none !important;
+}
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] [data-dsh-team-chat] .bt-head {
+  box-sizing: border-box !important;
+  position: absolute !important;
+  inset: 12px auto auto 12px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  width: max-content !important;
+  max-width: calc(100% - 24px) !important;
+  height: auto !important;
+  min-block-size: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
+  -webkit-app-region: no-drag !important;
+  z-index: 25 !important;
+}
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] [data-dsh-team-chat] .bt-head > .bt-pill {
+  max-width: 100% !important;
+  pointer-events: auto !important;
+}
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] [data-dsh-team-chat] .bt-head > .bt-pill > .bt-pill-name {
+  max-width: 20em;
+}
+/* With the inspector closed the card keeps the same outer gutter as the sidebar. */
+html body[data-dsh-workspace-native=agents]:not(:has(> .bt-panel:not([data-leaving]))) [data-dsh-team-workspace] [data-dsh-team-chat]:has(.bt-head):not([hidden]) {
+  margin-right: 12px !important;
 }
 body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-panel {
   background: var(--dsh-workspace-main-surface);
   max-inline-size: calc(100% - var(--dsh-workspace-nav-width));
 }
-/* Keep the Bot inspector within the workspace card instead of running from the
-   caption down to the window edge. */
+/* Keep the Bot inspector on the same top and bottom edges as the content card. */
 html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-panel {
-  top: calc(var(--dsh-workspace-bar, 48px) + 8px) !important;
-  bottom: 3px;
+  top: 20px !important;
+  bottom: 20px !important;
+}
+/* Center the inspector header row on the same line as the floating conversation pill. */
+html body[data-dsh-workspace-scene][data-dsh-workspace-native=agents] > .bt-panel .bt-quick-head {
+  padding-block: 7.5px 6.5px !important;
 }
 /* Bot's header pill already toggles the quick editor; omit the duplicate button
    in the titlebar. */
@@ -309,7 +314,8 @@ html[data-platform=darwin][data-fullscreen=true] body:is(
   display: none;
 }
 html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-native=agents] > .bt-leftcol:is([data-left=open], [data-left=rail]) {
-  top: 0 !important;
+  top: 8px !important;
+  bottom: 8px !important;
 }
 html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-native] :is(
   .cwl-embedded .cwl-projects, .dig-body > .dig-project-nav, .sk-workspace-layout > [data-luokui-board-nav]

@@ -809,7 +809,7 @@ window.__ModuleLoader__.load({
     const workspacePanelPath = id => workspacePanelRoutes.get(id) ?? '/panel/' + encodeURIComponent(id)
     const workspaceRemoteIds = new Set(['knowledge', 'channel', 'apps', 'capabilities', 'skills', 'square'])
     const remoteModuleAliases = { capabilities: 'skills', skills: 'capabilities' }
-    const workspaceDestinations = new Set(['chat', 'plugins', 'knowledge', 'channel', 'apps', 'capabilities', 'skills', 'square', 'lab', 'components', 'charts', 'icons', 'templates', 'admin', 'model', 'harness'])
+    const workspaceDestinations = new Set(['chat', 'plugins', 'knowledge', 'channel', 'apps', 'capabilities', 'skills', 'square', 'lab', 'components', 'charts', 'icons', 'templates', 'admin', 'model', 'harness', 'ai-profile'])
     function createChatNavigation(ctx) {
       let value = { mode: 'work', connected: false, phase: 'idle', epoch: undefined, items: [], page: 0, hasMore: false, historyPhase: 'idle', settingsOpen: false, signInPromptOpen: false, approvalsOpen: false, accountDialogOpen: false, settingsSurface: undefined, pageId: undefined, remotePageId: undefined, remoteError: undefined, navigation: undefined, workLanding: false, workSessionTitle: '', nativeWork: true, panelOpen: false, activePanelId: null }
       const enabled = typeof document !== 'undefined' && Boolean(document.querySelector?.('link[href="/desktop-workspace/workspace.css"]'))
@@ -960,7 +960,6 @@ window.__ModuleLoader__.load({
         if (url.origin !== 'https://workspace.invalid') return
         const target = url.pathname === '/' ? '/chat' : url.pathname
         if (target === '/settings') return host.openCapability('settings')
-        if (target === '/ai-profile') return host.openCapability('usage')
         if (!workspaceDestinations.has(target.split('/')[1])) return
         if (workspaceRemoteIds.has(target.slice(1))) return openRemoteModule(target.slice(1))
         const request = ++routeRevision
@@ -1353,6 +1352,11 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           }
           const openWorkDraft = (event) => openWorkDraftPrompt(event.detail?.prompt)
           window.addEventListener('dsh-desktop:open-work-draft', openWorkDraft)
+          const openWorkspaceRouteEvent = (event) => {
+            const route = event.detail?.route
+            if (typeof route === 'string' && route.startsWith('/')) navigate(route)
+          }
+          window.addEventListener('dtt:open-workspace-route', openWorkspaceRouteEvent)
           const stopWorkDraftBridge = window.dshEnterpriseChat?.onOpenWorkDraft?.((prompt) => openWorkDraftPrompt(prompt))
           window.addEventListener('focus', sync)
           document.addEventListener('visibilitychange', visibility)
@@ -1368,6 +1372,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             window.removeEventListener('dsh-desktop:account-dialog-visibility', accountDialog)
             window.removeEventListener('dsh-desktop:settings-surface', settingsSurface)
             window.removeEventListener('dsh-desktop:open-work-draft', openWorkDraft)
+            window.removeEventListener('dtt:open-workspace-route', openWorkspaceRouteEvent)
             stopWorkDraftBridge?.()
             window.removeEventListener('focus', sync)
             document.removeEventListener('visibilitychange', visibility)
@@ -4691,7 +4696,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         --bt-line-2: var(--dsw-alias-border-l2);
         --bt-hover: var(--dsw-alias-interactive-bg-hover);
         --bt-active: var(--dsw-alias-interactive-bg-hover-solid);
-        --bt-bubble: var(--dsw-alias-bg-layer-2);
+        --bt-bubble: var(--color-background-tertiary-default, var(--dsw-alias-interactive-bg-hover-solid));
         --bt-user: var(--dsw-specific-bubble);
         --bt-user-ink: var(--dsw-alias-label-primary);
         --bt-accent: var(--dsw-alias-button-primary-fill);
@@ -4805,20 +4810,8 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         backdrop-filter: none;
         box-shadow: none;
       }
-      body[data-dsh-desktop-ui="dsh"] .bt-leftcol :is(.bt-round, .bt-tile),
-      body[data-dsh-desktop-ui="dsh"] .dshModes[data-dsh-plugin-rail-inset] .bt-pill {
-        border-radius: var(--dsw-radius-sm);
-      }
-      body[data-dsh-desktop-ui="dsh"] .dshModes[data-dsh-plugin-rail-inset] .bt-pill {
-        background: var(--dsk-card-surface);
-        border: var(--dsk-card-border);
-        box-shadow: none;
-        backdrop-filter: none;
-      }
-      body[data-dsh-desktop-ui="dsh"] .dshModes[data-dsh-plugin-rail-inset] :is(.bt-bubble, .bt-ububble) {
-        border: 1px solid var(--dsw-alias-border-l1);
-        border-radius: var(--dsw-radius-xl);
-      }
+      /* Bot workspace surfaces are owned by the plugin so they can mirror the
+         LUOKUI demo's card, pill and bubble geometry. */
 
       /* Sidebar navigation: quiet rows, blue pill for the active page. */
       body[data-dsh-desktop-ui="dsh"] [data-dsh-sidebar-root] .hHd-Xa_panelRow {

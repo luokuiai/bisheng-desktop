@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import { Menu, MenuItem, Popover } from "react-aria-components";
 import { RiDeleteBinLine, RiFileCopyLine, RiGroupLine, RiEditLine, RiHashtag, RiPushpinLine } from "@remixicon/react";
 import { AgentAvatar } from "@/components/application/agent-avatar/agent-avatar";
-import { MENU_ITEM, MENU_POPOVER_SURFACE } from "@/components/base/dropdown/menu-styles";
+import { MENU_ITEM, MENU_POPOVER_SURFACE } from "@luokui/ui/components/base/dropdown/menu-styles.ts";
 import { useDismissOnOutsidePress } from "@/utils/use-dismiss-on-outside-press";
 import { cx } from "@/utils/cx";
 import type { Agent } from "./data";

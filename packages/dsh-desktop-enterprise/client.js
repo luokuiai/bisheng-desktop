@@ -2733,6 +2733,7 @@ window.__ModuleLoader__.load({
       const [logoutFailed, setLogoutFailed] = useState(false)
       const alive = useRef(true)
       const trigger = useRef(null)
+      const themeOrigin = useRef(null)
       const closeApprovals = useCallback(() => { setApprovalsOpen(false); trigger.current?.focus() }, [])
       const closeLogout = useCallback(() => { setLogoutOpen(false); setLogoutFailed(false); trigger.current?.focus() }, [])
       useEffect(() => {
@@ -2856,8 +2857,13 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (!menuOpen || busy) return undefined
         const close = () => setMenuOpen(false)
+        const recordPointer = event => { themeOrigin.current = { x: event.clientX, y: event.clientY } }
         window.addEventListener('blur', close)
-        return () => window.removeEventListener('blur', close)
+        window.addEventListener('pointerdown', recordPointer, true)
+        return () => {
+          window.removeEventListener('blur', close)
+          window.removeEventListener('pointerdown', recordPointer, true)
+        }
       }, [menuOpen, busy])
       const openAccountSettings = () => openSection(ENTERPRISE_SECTION_ID)
       const confirmLogout = async () => {
@@ -2881,9 +2887,17 @@ window.__ModuleLoader__.load({
       }
       const toggleTheme = () => {
         setMenuOpen(false)
+        const origin = themeOrigin.current
+        themeOrigin.current = null
         const workspaceToggle = document.querySelector('[data-workspace-theme-toggle]')
-        if (workspaceToggle) workspaceToggle.click()
-        else window.dispatchEvent(new CustomEvent('dsh-desktop:set-theme', { detail: { mode: darkTheme ? 'light' : 'dark' } }))
+        if (workspaceToggle) {
+          // Dispatch with the menu click point so the circular reveal matches
+          // the sidebar toggle's transition and originates where the user clicked.
+          workspaceToggle.dispatchEvent(new MouseEvent('click', {
+            bubbles: true, cancelable: true, view: window,
+            clientX: origin?.x ?? 0, clientY: origin?.y ?? 0
+          }))
+        } else window.dispatchEvent(new CustomEvent('dsh-desktop:set-theme', { detail: { mode: darkTheme ? 'light' : 'dark' } }))
       }
       const versionLabel = desktopVersion ? (desktopVersion.startsWith('v') ? desktopVersion : `v${desktopVersion}`) : ''
       const launcher = h('div', { className: workspace ? 'dshAccountLauncher dshAccountLauncherWorkspace' : 'dshAccountLauncher', 'data-dsh-account-launcher': '' },
@@ -2899,7 +2913,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dshAccountMenuProfileText' },
               h('div', { className: 'dshAccountMenuNameRow' }, h('strong', null, label), versionLabel && h('span', { className: 'dshAccountMenuVersion' }, versionLabel)),
               h('small', null, t(connected ? 'workspaceSubtitle' : 'signInHint')))),
-          connected && h(MenuItemButton, { icon: h(AccountMenuIcon, { kind: 'account' }), disabled: busy, onSelect: () => openSection('profile') }, t('activityProfile')),
+          connected && h(MenuItemButton, { icon: h(AccountMenuIcon, { kind: 'account' }), disabled: busy, onSelect: () => { setMenuOpen(false); window.dispatchEvent(new CustomEvent('dtt:open-workspace-route', { detail: { route: '/ai-profile' } })) } }, t('activityProfile')),
           h(MenuItemButton, { icon: h(AccountMenuIcon, { kind: 'palette' }), disabled: busy, onSelect: () => openSection('appearance') }, t('brandAppearance')),
           h(MenuItemButton, { icon: h(AccountMenuIcon, { kind: 'theme' }), disabled: busy, onSelect: toggleTheme }, t(darkTheme ? 'themeLight' : 'themeDark')),
           connected

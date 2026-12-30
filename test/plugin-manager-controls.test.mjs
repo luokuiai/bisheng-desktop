@@ -112,7 +112,7 @@ function managerFixture(board, options = {}) {
   let view = { kind: 'list' }, tab = options.tab ?? 'installed'
   function render() {
     return act(async () => root.render(element(managerPage, {
-      t: (key, values) => values?.name ? `${key} ${values.name}` : key, ensure() {}, resolveText: text => text,
+      t: (key, values) => values?.name ? `${key} ${values.name}` : values?.version ? `${key}:${values.version}` : key, ensure() {}, resolveText: text => text,
       renderSlot: (name, props, renderOptions) => {
         options.onSlot?.(name, props, renderOptions)
         if (name === 'plugins.controls') return board ? props.render(settingsControls) : renderOptions.fallback
@@ -384,6 +384,112 @@ it('renders desktop market catalog cards in the enterprise tab and opens a right
     expect(labels).toContain('close')
     expect(labels).toContain('Install and enable')
     expect(drawer.textContent).toContain('Market One')
+  } finally {
+    delete globalThis.dshDesktop
+    vi.unstubAllGlobals()
+  }
+})
+
+it.each([
+  { local: '1.0.26', remote: '1.0.27', update: true },
+  { local: '1.0.27', remote: '1.0.27', update: false },
+  { local: '1.0.28', remote: '1.0.27', update: false },
+  { local: '1.0.9', remote: '1.0.10', update: true },
+])('compares local $local with remote $remote before offering an update', async ({ local, remote, update }) => {
+  const managed = `enterprise:${'a'.repeat(64)}:market-one`
+  const fetchMock = vi.fn(async (url) => ({
+    ok: true, status: 200,
+    json: async () => String(url).includes('catalog')
+      ? ({
+          data: [{ id: 'market-one', display_name: 'Bot', desc: 'Enterprise app', current_version_id: 'v-remote', versions: [{ id: 'v-remote', version: remote, compatible: true }] }],
+          installed: [{ plugin_id: 'market-one', version: local, version_id: 'v-local', enabled: true }], total: 1, tenant: 't', user: 'u'
+        })
+      : ({ installed: [], tenant: 't', user: 'u' })
+  }))
+  globalThis.dshDesktop = {}
+  vi.stubGlobal('fetch', fetchMock)
+  try {
+    const page = managerFixture(false, { tab: 'enterprise' })
+    page.state.packages.push({ name: managed, official: false, installed: true, enabled: true, removable: true, availability: 'profile', version: local, rows: [] })
+    await page.render()
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    const card = container.querySelector('[data-plugin-market="market-one"]')
+    expect(card).not.toBeNull()
+    expect(card.textContent).toContain(`versionTag:${local}`)
+    if (update) expect(card.textContent).not.toContain(`versionTag:${remote}`)
+    const updateButton = [...card.querySelectorAll('button')].find(node => node.textContent.trim() === 'update')
+    if (update) {
+      expect(card.getAttribute('data-plugin-update')).toBe('available')
+      expect(card.textContent).toContain('statusUpdateAvailable')
+      expect(updateButton).not.toBeUndefined()
+    } else {
+      expect(card.getAttribute('data-plugin-update')).toBeNull()
+      expect(updateButton).toBeUndefined()
+    }
+  } finally {
+    delete globalThis.dshDesktop
+    vi.unstubAllGlobals()
+  }
+})
+
+it('updates an installed market plugin through the remote version and refreshes its local version', async () => {
+  const managed = `enterprise:${'a'.repeat(64)}:market-one`
+  const fetchMock = vi.fn(async (url) => ({
+    ok: true, status: 200,
+    json: async () => String(url).includes('catalog')
+      ? ({
+          data: [{ id: 'market-one', display_name: 'Bot', desc: 'Enterprise app', current_version_id: 'v-remote', versions: [{ id: 'v-remote', version: '1.0.27', compatible: true }] }],
+          installed: [{ plugin_id: 'market-one', version: '1.0.26', version_id: 'v-local', enabled: true }], total: 1, tenant: 't', user: 'u'
+        })
+      : ({ installed: [{ plugin_id: 'market-one', version: '1.0.27', version_id: 'v-remote', enabled: true }], tenant: 't', user: 'u' })
+  }))
+  globalThis.dshDesktop = {}
+  vi.stubGlobal('fetch', fetchMock)
+  try {
+    const page = managerFixture(false, { tab: 'enterprise' })
+    page.state.packages.push({ name: managed, official: false, installed: true, enabled: true, removable: true, availability: 'profile', version: '1.0.26', rows: [] })
+    await page.render()
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    let card = container.querySelector('[data-plugin-market="market-one"]')
+    await act(async () => { card.querySelector('button[aria-label="updateLabel Bot"]').click(); await Promise.resolve(); await Promise.resolve() })
+    const action = fetchMock.mock.calls.find(([url]) => String(url).includes('enterprise.market.action'))
+    expect(action).toBeTruthy()
+    expect(JSON.parse(action[1].body)).toEqual({ action: 'install', plugin_id: 'market-one', version_id: 'v-remote' })
+    card = container.querySelector('[data-plugin-market="market-one"]')
+    expect(card.textContent).toContain('versionTag:1.0.27')
+    expect(card.getAttribute('data-plugin-update')).toBeNull()
+    expect([...card.querySelectorAll('button')].some(node => node.textContent.trim() === 'update')).toBe(false)
+  } finally {
+    delete globalThis.dshDesktop
+    vi.unstubAllGlobals()
+  }
+})
+
+it('shows local and remote versions plus update action in the market plugin drawer', async () => {
+  const managed = `enterprise:${'a'.repeat(64)}:market-one`
+  const fetchMock = vi.fn(async (url) => ({
+    ok: true, status: 200,
+    json: async () => String(url).includes('catalog')
+      ? ({
+          data: [{ id: 'market-one', display_name: 'Bot', desc: 'Enterprise app', current_version_id: 'v-remote', versions: [{ id: 'v-remote', version: '1.0.27', compatible: true }] }],
+          installed: [{ plugin_id: 'market-one', version: '1.0.26', version_id: 'v-local', enabled: true }], total: 1, tenant: 't', user: 'u'
+        })
+      : ({ installed: [], tenant: 't', user: 'u' })
+  }))
+  globalThis.dshDesktop = {}
+  vi.stubGlobal('fetch', fetchMock)
+  try {
+    const page = managerFixture(false, { tab: 'enterprise' })
+    page.state.packages.push({ name: managed, official: false, installed: true, enabled: true, removable: true, availability: 'profile', version: '1.0.26', rows: [] })
+    await page.render()
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    const card = container.querySelector('[data-plugin-market="market-one"]')
+    await act(async () => { card.querySelector('button[aria-label*="Bot"]').click() })
+    const drawer = document.body.querySelector('[role="dialog"]')
+    expect(drawer).not.toBeNull()
+    expect(drawer.textContent).toContain('Version1.0.26')
+    expect(drawer.textContent).toContain('Latest version1.0.27')
+    expect([...drawer.querySelectorAll('button')].some(node => node.textContent.trim() === 'update')).toBe(true)
   } finally {
     delete globalThis.dshDesktop
     vi.unstubAllGlobals()

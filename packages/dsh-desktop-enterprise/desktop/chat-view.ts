@@ -165,6 +165,7 @@ export class EnterpriseChatView {
   private workspaceArrival?: symbol
   private origin?: string
   private base?: string
+  private apiBase?: string
   private readonly historyReads = new ChatHistoryReads()
   private routes = new Map<string, string>()
   private deletedConversations = new Set<string>()
@@ -521,7 +522,7 @@ export class EnterpriseChatView {
       const send = () => {
         assertCurrent()
         const method = init.method ?? 'GET'
-        return isolated.fetch(resolveEnterpriseUrl(path, this.base ?? origin).href, {
+        return isolated.fetch(resolveEnterpriseUrl(path, this.apiBase ?? this.base ?? origin).href, {
           method, redirect: 'error', signal: AbortSignal.timeout(15_000),
           ...(init.body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(init.body) })
         })
@@ -648,7 +649,7 @@ export class EnterpriseChatView {
     return parseEnterpriseProfile(
       user.status === 'fulfilled' ? user.value : undefined,
       profile.status === 'fulfilled' ? profile.value : undefined,
-      this.base ?? this.origin
+      this.apiBase ?? this.base ?? this.origin
     )
   }
 
@@ -689,7 +690,7 @@ export class EnterpriseChatView {
     if (this.state.phase !== 'ready') await this.connect()
     const isolated = this.isolated, key = this.key
     if (!isolated || !key || !this.origin) throw new Error('Chat identity changed.')
-    return this.historyReads.read(page, epoch, isolated, this.base ?? this.origin, () => {
+    return this.historyReads.read(page, epoch, isolated, this.apiBase ?? this.base ?? this.origin, () => {
       const account = this.enterprise.snapshot()
       return epoch === this.generation && isolated === this.isolated && account.connected && account.connectionKey === key
     }, this.routes, this.deletedConversations)
@@ -704,7 +705,7 @@ export class EnterpriseChatView {
     }
     if (this.state.phase !== 'ready') await this.connect()
     if (epoch !== this.generation || !this.isolated || !this.origin) throw new Error('Chat identity changed.')
-    const response = await this.isolated.fetch(resolveEnterpriseUrl(`/api/v1/chat/${id}`, this.base ?? this.origin).href, {
+    const response = await this.isolated.fetch(resolveEnterpriseUrl(`/api/v1/chat/${id}`, this.apiBase ?? this.base ?? this.origin).href, {
       method: 'DELETE', redirect: 'error', signal: AbortSignal.timeout(15_000)
     })
     if (!response.ok) throw new Error(`Chat deletion failed (${response.status}).`)
@@ -745,7 +746,7 @@ export class EnterpriseChatView {
     }
     if (this.state.phase !== 'ready') await this.connect()
     if (epoch !== this.generation || !this.isolated || !this.origin) throw new Error('Chat identity changed.')
-    const response = await this.isolated.fetch(resolveEnterpriseUrl('/api/v1/chat/conversation/rename', this.base ?? this.origin).href, {
+    const response = await this.isolated.fetch(resolveEnterpriseUrl('/api/v1/chat/conversation/rename', this.apiBase ?? this.base ?? this.origin).href, {
       method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ conversationId: id, name }), signal: AbortSignal.timeout(15_000)
     })
@@ -1175,6 +1176,7 @@ export class EnterpriseChatView {
       const devOrigin = enterpriseWebOriginOverride(process.env, app.isPackaged)
       const credential = devOrigin ? { ...issued, base: devOrigin + '/' } : issued
       this.webCredential = credential
+      this.apiBase = issued.base
       if (!this.view) {
         const origin = new URL(credential.base).origin
         this.origin = origin
@@ -1383,7 +1385,9 @@ export class EnterpriseChatView {
       const view = this.view
       if (!view) throw new Error('Enterprise page unavailable.')
       stage = 'cookie'
-      await view.webContents.session.cookies.set({ url: credential.base, name: credential.cookieName, value: credential.cookie, path: '/', httpOnly: true, secure: new URL(credential.base).protocol === 'https:', sameSite: 'lax', expirationDate: credential.expiresAt / 1000 })
+      for (const cookieBase of new Set([credential.base, issued.base])) {
+        await view.webContents.session.cookies.set({ url: cookieBase, name: credential.cookieName, value: credential.cookie, path: '/', httpOnly: true, secure: new URL(cookieBase).protocol === 'https:', sameSite: 'lax', expirationDate: credential.expiresAt / 1000 })
+      }
       if (generation !== this.generation) return
       if (!this.projects && this.isolated && this.origin) {
         const isolated = this.isolated, origin = this.origin
@@ -1392,7 +1396,7 @@ export class EnterpriseChatView {
           epoch: generation, expectedUserId: account.user?.id, expectedTenantId: account.tenant?.id,
           fetch: (path, init) => {
             if (generation !== this.generation || isolated !== this.isolated || !this.enterprise.snapshot().connected) throw new Error('Project identity changed.')
-            return isolated.fetch(resolveEnterpriseUrl(path, this.base ?? origin).href, init)
+            return isolated.fetch(resolveEnterpriseUrl(path, this.apiBase ?? this.base ?? origin).href, init)
           },
           renew: () => this.connect(), note: this.note,
           changed: state => {
@@ -1622,6 +1626,7 @@ export class EnterpriseChatView {
     this.key = undefined
     this.origin = undefined
     this.base = undefined
+    this.apiBase = undefined
     this.historyReads.clear()
     this.routes.clear()
     this.deletedConversations.clear()

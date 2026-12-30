@@ -55,8 +55,11 @@ export function chatDialogViewportScript(bounds: ContentBounds | undefined): str
     }
     `}
     `}
-    /* A portal must not paint once in the content region before native expansion. */
-    @media (max-width: ${bounds.windowWidth - 0.5}px), (max-height: ${bounds.windowHeight - 0.5}px) {
+    /* A portal must not paint once in the content region before native expansion.
+       Fractional zoom or DPI can round the renderer viewport one CSS pixel below
+       the owner content size in the expanded state, so keep a small tolerance:
+       otherwise the modal overlay stays hidden and #root fills the window. */
+    @media (max-width: ${bounds.windowWidth - 2}px), (max-height: ${bounds.windowHeight - 2}px) {
       /* The content view resizes before the next presentation script arrives.
          The sidebar crop keeps the existing card geometry while the native edge moves. */
       html[data-dsh-chat-viewport] {

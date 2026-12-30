@@ -17,7 +17,7 @@ import {
   DropdownPopover,
   DropdownTrigger,
   type DropdownPopoverProps,
-} from "@/components/base/dropdown/dropdown";
+} from "@luokui/ui/components/base/dropdown/dropdown.tsx";
 import {
   type AccentChangeSource,
   accentSeedHex,

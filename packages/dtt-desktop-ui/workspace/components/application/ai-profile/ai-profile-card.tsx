@@ -23,7 +23,7 @@ export function AiProfileCard({ name, initials, department, avatar, contribution
       <img src="/desktop-workspace/templates/ai-profile-cover.png" alt="" className="size-full object-cover object-[50%_45%]" />
     </div>
     <div className="relative flex w-full flex-col gap-[15px] px-4 pt-[124px] pb-4">
-      <span className="dshUsageAvatar flex size-20 items-center justify-center overflow-hidden rounded-3xl bg-background-tertiary-default text-[30px] font-medium text-text-secondary">
+      <span className="dshUsageAvatar flex size-20 items-center justify-center overflow-hidden rounded-full bg-background-tertiary-default text-[30px] font-medium text-text-secondary">
         {avatar && avatar !== failedAvatar
           ? <img src={avatar} alt="" referrerPolicy="no-referrer" className="size-full object-cover" onError={() => setFailedAvatar(avatar)} />
           : <span aria-hidden="true">{initials}</span>}

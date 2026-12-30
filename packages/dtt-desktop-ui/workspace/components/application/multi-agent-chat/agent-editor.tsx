@@ -11,7 +11,7 @@ import { Input } from "@/components/base/input/input";
 import { Textarea } from "@/components/base/textarea/textarea";
 import { CloseButton } from "@/components/base/buttons/close-button";
 import { IconButton } from "@/components/base/buttons/icon-button";
-import { Dropdown, DropdownPopover, DropdownTrigger } from "@/components/base/dropdown/dropdown";
+import { Dropdown, DropdownPopover, DropdownTrigger } from "@luokui/ui/components/base/dropdown/dropdown.tsx";
 import { GlossSwatch, RainbowGlossArt, type GlossHue } from "@/components/application/theme/accent-gloss";
 import { CustomColorPicker } from "@/components/application/theme/custom-color-picker";
 import { EmotionPicker } from "./emotion-picker";

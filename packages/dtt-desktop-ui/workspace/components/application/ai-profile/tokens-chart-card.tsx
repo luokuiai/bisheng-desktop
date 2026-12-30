@@ -15,9 +15,9 @@ import { cx } from "@/utils/cx";
  *   card    bg background/secondary, radius 20px, py 12 (chart bleeds to the
  *           card edges — no horizontal padding)
  *   header  "Tokens" (Body 1/Medium secondary) over "667.7M tokens"
- *           (Title 2/Medium) + purple/700 "+9.4%" chip; overlaps the plot
+ *           (Title 2/Medium) + accent "+9.4%" chip; overlaps the plot
  *           area (Figma header has mb −32)
- *   plot    200px tall purple line over a purple → transparent gradient
+ *   plot    200px tall accent line over an accent → transparent gradient
  *           area. The design draws smoothed joins, but the implementation
  *           intentionally uses sharp linear segments (per spec).
  *   x axis  "6月14日" … "Today" (11px medium, text/tertiary, +0.2 tracking)
@@ -26,11 +26,11 @@ import { cx } from "@/utils/cx";
  * in tenths of a million so the decimal animates too) and swaps the label to
  * the date — the same behaviour as the dashboard's revenue trend card.
  *
- * Zero-usage days draw as a grey dashed baseline instead of the purple line.
+ * Zero-usage days draw as a grey dashed baseline instead of the accent line.
  * The series is cut into alternating segments, each rendered as its own Line:
  * dashed grey segments are the zero runs themselves (only the flat part along
- * the baseline), and solid purple segments are everything between — including
- * the bounding zero point on each side, so the purple line still draws the
+ * the baseline), and solid accent segments are everything between — including
+ * the bounding zero point on each side, so the accent line still draws the
  * descent into and the climb out of every idle stretch.
  */
 
@@ -48,7 +48,7 @@ function PulsingDot(props: { cx?: number; cy?: number; payload?: { value?: numbe
   const localize = useTemplateCopy();
   const { cx: x, cy: y, payload } = props;
   if (x == null || y == null) return null;
-  const color = payload?.value === 0 ? "var(--color-neutral-400)" : "var(--color-purple-500)";
+  const color = payload?.value === 0 ? "var(--color-neutral-400)" : "var(--color-accent-500)";
   return localize((
     <g>
       <circle className="motion-reduce:hidden" cx={x} cy={y} r={5} fill={color} opacity={0.3}>
@@ -78,7 +78,7 @@ function SolidDot(props: { cx?: number; cy?: number; payload?: { value?: number 
 /**
  * Cut the series into alternating solid/dashed segments. Dashed segments are
  * the zero runs; solid segments span between them and include the bounding
- * zero on each side (so the purple line touches the baseline before the grey
+ * zero on each side (so the accent line touches the baseline before the grey
  * dashes take over).
  */
 type TokenPoint = { value: number | null; label?: string };
@@ -166,7 +166,7 @@ export function TokensChartCard({ title = "词元", className, series = TOKENS_S
             >
               {(formatValue ?? formatDemoValue)(display)}
             </p>}
-            {change && <Chip variant="bold" color="purple">
+            {change && <Chip variant="bold" color="accent">
               {change}
             </Chip>}
           </div>
@@ -193,8 +193,8 @@ export function TokensChartCard({ title = "词元", className, series = TOKENS_S
           >
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--color-purple-400)" stopOpacity={0.32} />
-                <stop offset="100%" stopColor="var(--color-purple-400)" stopOpacity={0} />
+                <stop offset="0%" stopColor="var(--color-accent-400)" stopOpacity={0.32} />
+                <stop offset="100%" stopColor="var(--color-accent-400)" stopOpacity={0} />
               </linearGradient>
             </defs>
             <Tooltip
@@ -220,14 +220,14 @@ export function TokensChartCard({ title = "词元", className, series = TOKENS_S
               fill={`url(#${gradientId})`}
               isAnimationActive={false}
             />}
-            {/* Alternating segments: dashed grey along zero runs, solid purple
+            {/* Alternating segments: dashed grey along zero runs, solid accent
                 (incl. the descent/climb touching the baseline) in between */}
             {variant === "area" && segments.map((seg) => (
               <Line
                 key={seg.key}
                 type="linear"
                 dataKey={seg.key}
-                stroke={seg.dashed ? "var(--color-neutral-400)" : "var(--color-purple-400)"}
+                stroke={seg.dashed ? "var(--color-neutral-400)" : "var(--color-accent-400)"}
                 strokeWidth={2}
                 strokeDasharray={seg.dashed ? "5 5" : undefined}
                 dot={seg.from === seg.to ? { r: 2 } : false}

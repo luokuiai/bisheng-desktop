@@ -4,7 +4,7 @@ import { useTemplateCopy } from "@/components/foundations/template-copy/template
 
 import { useState } from "react";
 import { Button } from "@/components/base/buttons/button";
-import { Select, SelectItem } from "@/components/base/select/select";
+import { Select, SelectItem } from "@luokui/ui/components/base/select/select.tsx";
 import { Switch } from "@/components/base/switch/switch";
 import { PlanArtFlame } from "./plan-art-flame";
 import {

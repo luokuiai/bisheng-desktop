@@ -41,14 +41,15 @@ The overview and workspace routes are rendered by `dsh-desktop-client-ui` inside
 
 ### Local enterprise web
 
-The enterprise workspace Chat view loads the origin issued by the enterprise login. To work on that web app locally, start its dev server and launch the desktop with a loopback origin override:
+The enterprise workspace Chat view loads the origin issued by the enterprise login. To work on the web project locally, start its platform (`http://localhost:3001`) and client (`http://localhost:4001`) dev servers, then launch the desktop with loopback origin overrides:
 
 ```powershell
+$env:DSH_DESKTOP_ENTERPRISE_PLATFORM_ORIGIN = "http://localhost:3001"
 $env:DSH_DESKTOP_ENTERPRISE_WEB_ORIGIN = "http://localhost:4001"
 npm run dev
 ```
 
-The desktop keeps the remote login, identity and cookie exchange; only the page origin changes, and the session cookie is seeded on the local origin so the dev server can proxy the platform API. The variable is ignored in packaged builds, accepts only bare `http`/`https` loopback origins, and logs `[enterprise-chat] local web origin …` when it applies. Omit it to return to the remote workspace.
+`DSH_DESKTOP_ENTERPRISE_WEB_ORIGIN` changes the page origin, seeds the session cookie on the local origin so the dev server can proxy the platform API, and logs `[enterprise-chat] local web origin …` when it applies. `DSH_DESKTOP_ENTERPRISE_PLATFORM_ORIGIN` points the desktop's enterprise API requests (login, models, profile, usage) at the local platform dev server instead of the remote platform origin; the original vault base is preserved. Both variables are ignored in packaged builds and accept only bare `http`/`https` loopback origins. Omit them to return to the remote workspace and platform.
 
 
 The main workspace entries open the corresponding registered plugins. The template directory also provides previews. The AI chat editor, session history, model catalog and task list use the active Profile. Account settings and workspace usage follow enterprise sign-in. For local acceptance, use the isolated development Profile described above.

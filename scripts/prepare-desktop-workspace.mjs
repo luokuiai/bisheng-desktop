@@ -52,8 +52,11 @@ async function buildSharedUiStyles(outdir) {
     const source = sharedAccentVariables[decl.prop]
     if (source && !decl.value.includes(source)) decl.value = `var(${source}, ${decl.value})`
   })
-  // React Aria renders rail tooltips in a body portal outside the rail's scope.
-  const sharedUiRoots = '.dshSharedWorkspaceUi, [data-overlay-container]:has(> [data-workspace-rail-tooltip])'
+  // React Aria renders rail tooltips and shared Select/Dropdown popovers in
+  // body portals outside their trigger's scope. Include workspace and
+  // settings roots so @luokui/ui components styled by this bundle work both
+  // inline and inside those portals.
+  const sharedUiRoots = '.dshSharedWorkspaceUi, .dshWorkspacePages, .dshWorkspacePortal, .dshSettingsControl, [data-overlay-container]:has(> [data-workspace-rail-tooltip])'
   adaptRootSelectors(sheet, sharedUiRoots)
   // Register fonts under their own names so Harness's Inter faces keep their source.
   sheet.walkDecls(/^(?:font-family|--font-inter)$/u, decl => {
@@ -61,14 +64,12 @@ async function buildSharedUiStyles(outdir) {
   })
   // Keep the shared Drawer responsive: slide the whole panel instead of waiting
   // on the sidebar's slower 280ms ease. Applies to the plugin center and task
-  // drawers that portal into `.dshSharedWorkspaceUi`. Keep the overlay below the
-  // native workspace toolbar so drawers never cover the window controls/menu.
+  // drawers that portal into `.dshSharedWorkspaceUi`. The overlay and backdrop
+  // stay full-screen so the mask also covers the window caption row.
   sheet.append(postcss.parse(`
 .group\\/drawer {
   --sidebar-motion-duration: 180ms;
   --sidebar-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  top: var(--dsh-workspace-bar, 0px) !important;
-  height: calc(var(--visual-viewport-height, 100dvh) - var(--dsh-workspace-bar, 0px)) !important;
 }
 .group\\/drawer > [data-rac] {
   transition-property: transform, opacity, filter !important;

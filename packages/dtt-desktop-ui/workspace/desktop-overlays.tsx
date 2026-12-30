@@ -73,6 +73,7 @@ function relativeTime(value: unknown): string {
 function openWorkspaceRoute(route: string): void {
   const button = document.querySelector<HTMLElement>(`.dshWorkspaceRail [data-workspace-route="${route}"]`)
   if (button) button.click()
+  else window.dispatchEvent(new CustomEvent("dtt:open-workspace-route", { detail: { route } }))
 }
 
 function openSettingsPage(page: string): void {
@@ -649,7 +650,7 @@ function collectPaletteItems(close: () => void): PaletteItem[] {
     items.push({ id: "module:/panel/schedules", group: "切换工作台模块", title: "自动化任务", subtitle: MODULE_META["/panel/schedules"]!.subtitle, icon: RiTimerFlashLine, onRun: () => { close(); openWorkspaceRoute("/panel/schedules") } })
   }
   items.push(
-    { id: "action:profile", group: "客户端操作", title: "个人活动档案", subtitle: "个人资料、账号信息与活动贡献", icon: RiUserSmileLine, onRun: () => { close(); openSettingsPage("profile") } },
+    { id: "action:profile", group: "客户端操作", title: "个人活动档案", subtitle: "个人资料、账号信息与活动贡献", icon: RiUserSmileLine, onRun: () => { close(); openWorkspaceRoute("/ai-profile") } },
     { id: "action:appearance", group: "客户端操作", title: "品牌主题与强调色", subtitle: "明暗模式、品牌主题与界面强调色", icon: RiPaletteLine, onRun: () => { close(); openSettingsPage("appearance") } },
     { id: "action:theme", group: "客户端操作", title: document.body.hasAttribute("data-ds-dark-theme") ? "切换为浅色模式" : "切换为深色模式", subtitle: "切换工作台明暗配色", icon: RiContrast2Line, onRun: () => { close(); document.querySelector<HTMLElement>("[data-workspace-theme-toggle]")?.click() } },
     { id: "action:settings", group: "客户端操作", title: "打开客户端偏好设置", subtitle: "常规、个人资料、外观与主题、工具与存储", icon: RiSettings4Line, onRun: () => { close(); openSettingsPage("general") } },

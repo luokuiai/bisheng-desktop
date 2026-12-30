@@ -45,7 +45,7 @@ const GRID_ROWS = 7;
 const MONTHS = Array.from({ length: 12 }, (_, month) => `${month + 1}月`);
 
 export const ACCENTS = ["emerald", "green", "teal", "cyan", "blue", "indigo", "violet", "rose", "amber"] as const;
-export type Accent = (typeof ACCENTS)[number];
+export type Accent = (typeof ACCENTS)[number] | "theme";
 
 /**
  * Deterministic per-cell hash (SSR-safe — no Math.random/Date.now, so server
@@ -114,7 +114,7 @@ const COLUMN_CLASSES: Record<number, string> = {
   38: "grid-cols-[repeat(38,13px)] sm:grid-cols-[repeat(38,minmax(0,1fr))]",
 };
 
-export function ContributionGridSurface({ accent = "violet", className, ...props }: ComponentPropsWithoutRef<"div"> & { accent?: Accent }) {
+export function ContributionGridSurface({ accent = "theme", className, ...props }: ComponentPropsWithoutRef<"div"> & { accent?: Accent }) {
   return <div {...props} data-accent={accent} className={cx("contributions-grid grid gap-1", className)} />;
 }
 
@@ -134,7 +134,7 @@ export function contributionCellPresentation(row: number, column: number, tier: 
  */
 export function ContributionsGrid({
   columns = GRID_COLUMNS,
-  accent = "violet",
+  accent = "theme",
   animateIn = false,
   className,
 }: {
@@ -171,7 +171,7 @@ export function ContributionsGrid({
   ));
 }
 
-export function ContributionsCard({ accent = "violet", className }: { accent?: Accent; className?: string }) {
+export function ContributionsCard({ accent = "theme", className }: { accent?: Accent; className?: string }) {
   const localize = useTemplateCopy();
   const [period, setPeriod] = useState("weekly");
 

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { RiGlobalLine, RiNotification3Line, RiPlayMiniFill, RiVolumeUpLine } from "@remixicon/react";
 import { SettingsCard } from "@/components/application/settings/settings-rows";
 import { Button } from "@/components/base/buttons/button";
-import { Select, SelectItem } from "@/components/base/select/select";
+import { Select, SelectItem } from "@luokui/ui/components/base/select/select.tsx";
 import { Switch } from "@/components/base/switch/switch";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control/segmented-control";
 import { AGENT_LANGUAGES, AGENT_SPEECH_RATES, normalizeAgentPreferences, type Agent, type AgentPreferences } from "./data";

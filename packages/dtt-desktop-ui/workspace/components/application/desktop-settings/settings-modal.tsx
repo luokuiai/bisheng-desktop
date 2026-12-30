@@ -6,14 +6,13 @@ import { createPortal } from "react-dom";
 import {
   RiCheckboxCircleFill,
   RiCloseLine,
-  RiDatabase2Line,
   RiPaletteLine,
   RiSettings6Line,
   RiStore2Line,
   RiToolsFill,
-  RiUser3Line,
 } from "@remixicon/react";
 import { cx } from "@/utils/cx";
+import { SharedPortalProvider } from "@/host/shared-portal";
 import { SettingsAppearance } from "./settings-appearance";
 import { SettingsGeneral } from "./settings-general";
 import { SettingsProfile } from "./settings-profile";
@@ -73,7 +72,6 @@ const NAV_GROUPS: { label: string; items: NavEntry[] }[] = [
     label: "工作台",
     items: [
       { label: "常规", icon: RiSettings6Line, page: "general" },
-      { label: "个人资料", icon: RiUser3Line, page: "profile" },
       { label: "外观与主题", icon: RiPaletteLine, page: "appearance" },
     ],
   },
@@ -81,7 +79,6 @@ const NAV_GROUPS: { label: string; items: NavEntry[] }[] = [
     label: "能力与数据",
     items: [
       { label: "工具与连接", icon: RiToolsFill, page: "tools" },
-      { label: "存储与文件", icon: RiDatabase2Line, page: "storage" },
       { label: "应用市场", icon: RiStore2Line, page: "marketplace" },
     ],
   },
@@ -97,7 +94,7 @@ const PAGE_TITLES: Record<SettingsPage, string> = {
 };
 
 const PAGE_DESCRIPTIONS: Record<SettingsPage, string> = {
-  general: "管理版本配额、默认模型偏好与桌面通知提醒",
+  general: "管理会话偏好、交互快捷键与版本更新",
   profile: "维护个人账号名片、工作邮箱与登录设备安全",
   appearance: "自定义明暗色彩模式与全站深海青强调色阶",
   tools: "按工作区范围配置 MCP 连接器、认证等待与工具能力",
@@ -167,7 +164,20 @@ export function SettingsModal({
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      // Close an open shared select/dropdown before dismissing the settings
+      // dialog itself, matching the pre-UI settings shell behavior.
+      if (document.querySelector(".dshWorkspacePortal [role='listbox'], .dshWorkspacePortal [role='dialog']")) {
+        event.preventDefault();
+        event.stopPropagation();
+        document.body.dispatchEvent(new PointerEvent("pointerdown", {
+          bubbles: true,
+          cancelable: true,
+          pointerType: "mouse",
+        }));
+        return;
+      }
+      onClose();
     };
     document.addEventListener("keydown", onKeyDown);
     panelRef.current?.focus();
@@ -177,6 +187,7 @@ export function SettingsModal({
   if (!mounted || typeof document === "undefined") return null;
 
   return createPortal(
+    <SharedPortalProvider>
     <div className="dshSettingsControl dshDesktopSettingsOverlay">
     <div dir={direction} className="fixed inset-0 z-[1100] flex items-center justify-center p-4" role="presentation" data-dsh-settings-overlay="">
       {/* Backdrop — dark-mode modal reference uses black at 70%. */}
@@ -364,7 +375,8 @@ export function SettingsModal({
       </div>
       </div>
     </div>
-    </div>,
+    </div>
+    </SharedPortalProvider>,
     document.body,
   );
 }

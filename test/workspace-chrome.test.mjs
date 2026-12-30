@@ -63,6 +63,16 @@ it('hides the chat sidebar utility footer inside the workspace shell', async () 
   expect(css).toMatch(/body\[data-dsh-workspace-scene\] \[data-dsh-sidebar-root\] \[data-dsh-sidebar-settings\] \{\s*display:\s*none !important;/u)
 })
 
+it('keeps workspace dialog masks full-screen and above the caption row', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
+  expect(css).toMatch(/body\[data-dsh-workspace-scene\]\s*\{[^}]*--dsh-frame-chrome-top:\s*0px;/u)
+  expect(css).toMatch(/body \[data-dsh-settings-overlay\]\s*\{[^}]*inset:\s*0 !important;[^}]*max-height:\s*none !important;/u)
+  expect(css).toMatch(/body \[data-dsh-settings-overlay\] > \[data-dsh-settings-backdrop\]\s*\{\s*inset:\s*0 !important;/u)
+  expect(css).not.toMatch(/body \[data-dsh-settings-overlay\]\s*\{[^}]*top:\s*var\(--dtt-overlay-content-top/u)
+  const prepare = await readFile('scripts/prepare-desktop-workspace.mjs', 'utf8')
+  expect(prepare).not.toContain('top: var(--dsh-workspace-bar, 0px) !important;')
+})
+
 it('centers the sidebar search icon with the collapse and compose icons', async () => {
   const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
   expect(css).toMatch(/body\[data-dsh-workspace-scene=chat\] \[data-dsh-sidebar-root\] \.bhn1Oq_searchButton > svg \{\s*transform:\s*translateY\(1px\);\s*\}/u)
@@ -90,6 +100,14 @@ it('hides the workspace rail scrollbar so overflowing destinations keep their al
 it('keeps the Bot conversation beside its docked portal sidebar', async () => {
   const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
   expect(css).toMatch(/html body\[data-dsh-desktop-ui=dsh\]\[data-dsh-workspace-scene\]\[data-dsh-workspace-native=agents\] \.dshModes \{\s*margin-inline-start:\s*var\(--dsh-plugin-rail-inset, 0px\);\s*width:\s*calc\(100% - var\(--dsh-plugin-rail-inset, 0px\)\);\s*\}/u)
+  expect(css).toMatch(/html\[data-platform=darwin\] body\[data-dsh-desktop-ui=dsh\]\[data-dsh-workspace-scene\]:not\(\[data-dsh-workspace-scene=chat\]\):not\(\[data-dsh-workspace-native=agents\]\) \.dshModes \{\s*margin-inline-start:\s*4px;\s*\}/u)
+})
+
+it('lets the Bot plugin own its demo-style cards and composer', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
+  expect(css).toMatch(/body\[data-dsh-workspace-scene\]\[data-dsh-workspace-native=agents\] \.dshModes \{[^}]*border: 0 !important;[^}]*border-radius: 0 !important;[^}]*background: var\(--color-background-full, var\(--dsh-workspace-main-surface\)\) !important;/u)
+  expect(css).not.toMatch(/html body\[data-dsh-workspace-scene\]\[data-dsh-workspace-native=agents\] > \.bt-leftcol:is\(\[data-left=open\], \[data-left=rail\]\) > \.bt-side \{\s*min-width: 0;/u)
+  expect(css).not.toMatch(/\[data-dsh-team-chat\] \[data-composer-card\]:has\(\.bt-plus\)/u)
 })
 
 it('separates the image studio navigation from the workspace card edge', async () => {
@@ -99,8 +117,18 @@ it('separates the image studio navigation from the workspace card edge', async (
 
 it('keeps the Bot inspector inside the workspace card and drops its titlebar button', async () => {
   const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
-  expect(css).toMatch(/html body\[data-dsh-workspace-scene\]\[data-dsh-workspace-native=agents\] > \.bt-panel \{\s*top:\s*calc\(var\(--dsh-workspace-bar, 48px\) \+ 8px\) !important;\s*bottom:\s*3px;\s*\}/u)
+  expect(css).toMatch(/html body\[data-dsh-workspace-scene\]\[data-dsh-workspace-native=agents\] > \.bt-panel \{\s*top:\s*20px !important;\s*bottom:\s*20px !important;\s*\}/u)
+  expect(css).toMatch(/html body\[data-dsh-workspace-scene\]\[data-dsh-workspace-native=agents\] > \.bt-panel \.bt-quick-head \{\s*padding-block:\s*7\.5px 6\.5px !important;\s*\}/u)
   expect(css).toMatch(/body\[data-dsh-workspace-native=agents\] \[data-workspace-right-sidebar-slot\] \.bt-editor-toggle \{\s*display:\s*none !important;\s*\}/u)
+})
+
+it('floats the Bot conversation pill on the content card edge without a header band', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
+  expect(css).toMatch(/html body\[data-dsh-workspace-scene\]\[data-dsh-workspace-native=agents\] \[data-dsh-team-chat\] header:has\(\.bt-head\) \{[^}]*height:\s*0 !important;[^}]*background:\s*transparent !important;/u)
+  expect(css).toMatch(/html body\[data-dsh-workspace-scene\]\[data-dsh-workspace-native=agents\] \[data-dsh-team-chat\] \.bt-head \{[^}]*position:\s*absolute !important;[^}]*inset:\s*12px auto auto 12px !important;[^}]*background:\s*transparent !important;/u)
+  expect(css).toMatch(/\[data-dsh-team-chat\] \.bt-head > \.bt-pill \{\s*max-width:\s*100% !important;\s*pointer-events:\s*auto !important;\s*\}/u)
+  expect(css).toMatch(/\[data-dsh-team-chat\] \.bt-head > \.bt-pill > \.bt-pill-name \{\s*max-width:\s*20em;\s*\}/u)
+  expect(css).toMatch(/html body\[data-dsh-workspace-native=agents\]:not\(:has\(> \.bt-panel:not\(\[data-leaving\]\)\)\) \[data-dsh-team-workspace\] \[data-dsh-team-chat\]:has\(\.bt-head\):not\(\[hidden\]\) \{\s*margin-right:\s*12px !important;\s*\}/u)
 })
 
 it('centers the image and code submenu titles with the fullscreen breadcrumb', async () => {
@@ -152,6 +180,10 @@ it('keeps macOS rail wider than traffic lights, outside the content sheet, and a
 }`)
   expect(chromeCss).toContain(`html[data-platform=darwin] body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [data-sidebar-workspace-header] {
   top: 17px;
+}`)
+  expect(chromeCss).toContain(`html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat] .pI_x6G_frame:not([data-sidebar-collapsed]) [data-dsh-sidebar-root] [class*="_topStrip"] {
+  position: absolute !important;
+  inset: 17px auto auto 14px !important;
 }`)
   expect(chromeCss).toContain(`html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
   top: 0 !important;
@@ -680,8 +712,8 @@ it('keeps the Team conversation and window canvas on the current theme when the 
     const sheets = await Promise.all(['workspace-chrome', 'workspace-plugin-surfaces'].map(name =>
       readFile(`packages/dtt-desktop-ui/workspace/static/${name}.css`, 'utf8')))
     style.textContent = `
-      :root { --dsw-alias-bg-layer-1: #ffffff; }
-      body[data-ds-dark-theme] { --dsw-alias-bg-layer-1: #232324; }
+      :root { --dsw-alias-bg-layer-1: #ffffff; --color-background-full: #ffffff; --dsh-workspace-main-surface: #ffffff; }
+      body[data-ds-dark-theme] { --dsw-alias-bg-layer-1: #232324; --color-background-full: #232324; --dsh-workspace-main-surface: #232324; }
       body[data-dsh-workspace-native=agents] { --dsw-alias-bg-base: #f7f7f7; }
       .bt-leftcol, .bt-side { border-radius: 16px; }` + sheets.join('\n')
     team.className = 'bt-leftcol'
@@ -700,7 +732,7 @@ it('keeps the Team conversation and window canvas on the current theme when the 
     for (const docked of ['open', 'rail']) {
       team.dataset.left = docked
       for (const edge of [team, team.firstElementChild]) {
-        expect(parseFloat(getComputedStyle(edge).borderTopLeftRadius)).toBe(0)
+        expect(parseFloat(getComputedStyle(edge).borderRadius)).toBe(16)
       }
     }
     // jsdom cascades custom properties but keeps var() in the background shorthand.
@@ -716,10 +748,12 @@ it('keeps the Team conversation and window canvas on the current theme when the 
     }
     for (const dark of [false, true]) {
       document.body.toggleAttribute('data-ds-dark-theme', dark)
-      for (const surface of [frame, frame.querySelector('.dshModes'), frame.querySelector('[data-dsh-team-chat]')]) {
+      for (const surface of [frame, frame.querySelector('.dshModes')]) {
         expect(getComputedStyle(surface).getPropertyValue('--dsw-alias-bg-base').trim()).toBe('#f7f7f7')
         expect(background(surface)).toBe(surface === frame ? '#f7f7f7' : dark ? '#232324' : '#ffffff')
       }
+      // The plugin owns the conversation card surface; the shell must not repaint it.
+      expect(background(frame.querySelector('[data-dsh-team-chat]'))).toBe('')
     }
   } finally {
     style.remove()
