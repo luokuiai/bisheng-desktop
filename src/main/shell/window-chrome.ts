@@ -44,7 +44,7 @@ export function desktopWindowChrome(platform: string, isDark = false): DesktopWi
   if (platform === 'darwin') {
     return {
       titleBarStyle: 'hiddenInset',
-      trafficLightPosition: { x: 16, y: 18 },
+      trafficLightPosition: { x: 10, y: 18 },
       vibrancy: 'sidebar',
       visualEffectState: 'active',
       backgroundColor: '#00000000'

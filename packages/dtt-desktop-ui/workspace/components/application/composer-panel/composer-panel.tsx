@@ -309,7 +309,7 @@ export interface ComposerStatusTabProps {
  * context meter on the right.
  */
 export function ComposerStatusTab({
-  branch = "主分支",
+  branch,
   project = "海洋项目",
   context = 57,
   className,
@@ -323,15 +323,17 @@ export function ComposerStatusTab({
       )}
     >
       <div className="flex min-w-0 items-center gap-3">
-        <StatusItem
-          icon={
-            <RiGitMergeLine
-              className="size-4 shrink-0 -scale-y-100 text-foreground-icon-secondary"
-              aria-hidden
-            />
-          }
-          label={branch}
-        />
+        {branch && (
+          <StatusItem
+            icon={
+              <RiGitMergeLine
+                className="size-4 shrink-0 -scale-y-100 text-foreground-icon-secondary"
+                aria-hidden
+              />
+            }
+            label={branch}
+          />
+        )}
         <StatusItem
           icon={<RiFolder2Line className="size-4 shrink-0 text-foreground-icon-secondary" aria-hidden />}
           label={project}

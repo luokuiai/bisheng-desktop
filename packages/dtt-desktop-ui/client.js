@@ -306,15 +306,24 @@ window.__ModuleLoader__.load({
         React.createElement('path', { d: 'M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6' })))
     }
 
-    function ComposerStatusTab({ navigation, t, useProjection }) {
+    function ComposerStatusTab({ navigation, t, useProjection, session, useWorkspaces, renderFactorySlot, selectWorkspace }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
       const inWork = state.workspacePath === '/chat' && state.mode === 'work'
       const [projectName, setProjectName] = React.useState('')
+      const [projectOpen, setProjectOpen] = React.useState(false)
       const [branch, setBranch] = React.useState(() => t('workBranch'))
       const [menu, setMenu] = React.useState(null)
       const [drawerOpen, setDrawerOpen] = React.useState(() =>
         typeof document !== 'undefined' && document.body.hasAttribute('data-dsh-work-context-drawer'))
       const rootRef = React.useRef(null)
+      const projectTriggerRef = React.useRef(null)
+      // Standard workspace list hook; keeps the status-bar selector in sync
+      // with the same picker the empty-session hero used to own.
+      const workspaceSnapshot = typeof useWorkspaces === 'function' ? useWorkspaces(snapshot => snapshot) : null
+      const sessionId = session?.sessionId
+      const sessionWorkspace = sessionId && Array.isArray(workspaceSnapshot?.items)
+        ? workspaceSnapshot.items.find(item => Array.isArray(item.sessionIds) && item.sessionIds.includes(sessionId))
+        : undefined
       const pressure = typeof useProjection === 'function' ? useProjection('contextPressure') : undefined
       const usedTokens = pressure?.projectedTokens ?? pressure?.pressureTokens
       const contextWindow = pressure?.contextWindow
@@ -373,50 +382,64 @@ window.__ModuleLoader__.load({
         window.addEventListener('keydown', key)
         return () => { document.removeEventListener('pointerdown', close, true); window.removeEventListener('keydown', key) }
       }, [menu])
+      React.useEffect(() => { setProjectOpen(false) }, [inWork, state.workspacePath, sessionId])
       if (!inWork) return null
-      const project = projectName || t('workLocal')
+      const storedWorkspaceTitle = sessionWorkspace?.title
+      const project = sessionWorkspace
+        ? (!storedWorkspaceTitle || storedWorkspaceTitle === 'default-workspace' ? t('workDefault') : storedWorkspaceTitle)
+        : (projectName || t('workLocal'))
       const branchLabel = branch === t('workBranch') ? t('workBranch') : branch
       const contextLabel = `${contextPercent}%`
-      return React.createElement('div', { ref: rootRef, className: 'dshWorkStatusTab' },
-        React.createElement('div', { className: 'dshWorkStatusGroup' },
-          React.createElement('div', { className: 'dshWorkStatusTriggerWrap' },
-            React.createElement('button', {
-              type: 'button', className: 'dshWorkStatusTrigger', 'aria-haspopup': 'menu', 'aria-expanded': menu === 'branch',
-              onClick: () => setMenu(menu === 'branch' ? null : 'branch')
-            },
-              React.createElement('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
-                React.createElement('circle', { cx: 6, cy: 5, r: 2.2 }), React.createElement('circle', { cx: 6, cy: 19, r: 2.2 }), React.createElement('circle', { cx: 18, cy: 9, r: 2.2 }), React.createElement('path', { d: 'M6 7.2v9.6M8.2 5H14a2 2 0 0 1 2 2v0' })),
-              React.createElement('span', null, branchLabel),
-              React.createElement('svg', { className: 'dshWorkStatusChevron', width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
-                React.createElement('path', { d: 'm6 9 6 6 6-6' }))),
-            menu === 'branch' && React.createElement('div', { className: 'dshWorkStatusPopover', role: 'menu', 'aria-label': t('workBranch') },
-              ...[t('workBranch'), '开发分支'].map(option => React.createElement('button', {
-                key: option, type: 'button', role: 'menuitemradio', 'aria-checked': branchLabel === option,
-                onClick: () => { setBranch(option); setMenu(null) }
-              }, option)))),
-          React.createElement('div', { className: 'dshWorkStatusTriggerWrap' },
-            React.createElement('button', {
-              type: 'button', className: 'dshWorkStatusTrigger', 'aria-haspopup': 'menu', 'aria-expanded': menu === 'project',
-              onClick: () => setMenu(menu === 'project' ? null : 'project')
-            },
-              React.createElement('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
-                React.createElement('path', { d: 'M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5v-11z' })),
-              React.createElement('span', null, project),
-              React.createElement('svg', { className: 'dshWorkStatusChevron', width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
-                React.createElement('path', { d: 'm6 9 6 6 6-6' }))),
-            menu === 'project' && React.createElement('div', { className: 'dshWorkStatusPopover', role: 'menu', 'aria-label': t('projects') },
-              ...[project].map(option => React.createElement('button', {
-                key: option, type: 'button', role: 'menuitemradio', 'aria-checked': true,
-                onClick: () => setMenu(null)
-              }, option))))),
-        React.createElement('button', {
-          type: 'button', className: 'dshWorkContextMeter', 'aria-haspopup': 'dialog',
-          'aria-expanded': drawerOpen, 'aria-label': t('workContextAria', { percent: contextLabel }),
-          title: t('workContextAria', { percent: contextLabel }),
-          onClick: () => publishDrawer(!document.body.hasAttribute('data-dsh-work-context-drawer'))
-        },
-          React.createElement('i', { 'aria-hidden': true, style: { '--dsh-context-percent': `${contextPercent}%` } }),
-          contextLabel))
+      const workspacePicker = typeof renderFactorySlot === 'function'
+        ? renderFactorySlot('workspace.picker', {
+          open: projectOpen,
+          anchorRef: projectTriggerRef,
+          selectedId: sessionWorkspace?.workspaceId,
+          onPick: workspaceId => {
+            setProjectOpen(false)
+            if (typeof selectWorkspace === 'function') selectWorkspace(workspaceId)
+          },
+          onClose: () => setProjectOpen(false)
+        })
+        : null
+      return React.createElement(React.Fragment, null,
+        React.createElement('div', { ref: rootRef, className: 'dshWorkStatusTab' },
+          React.createElement('div', { className: 'dshWorkStatusGroup' },
+            React.createElement('div', { className: 'dshWorkStatusTriggerWrap' },
+              React.createElement('button', {
+                type: 'button', className: 'dshWorkStatusTrigger', 'aria-haspopup': 'menu', 'aria-expanded': menu === 'branch',
+                onClick: () => setMenu(menu === 'branch' ? null : 'branch')
+              },
+                React.createElement('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+                  React.createElement('circle', { cx: 6, cy: 5, r: 2.2 }), React.createElement('circle', { cx: 6, cy: 19, r: 2.2 }), React.createElement('circle', { cx: 18, cy: 9, r: 2.2 }), React.createElement('path', { d: 'M6 7.2v9.6M8.2 5H14a2 2 0 0 1 2 2v0' })),
+                React.createElement('span', null, branchLabel),
+                React.createElement('svg', { className: 'dshWorkStatusChevron', width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+                  React.createElement('path', { d: 'm6 9 6 6 6-6' }))),
+              menu === 'branch' && React.createElement('div', { className: 'dshWorkStatusPopover', role: 'menu', 'aria-label': t('workBranch') },
+                ...[t('workBranch'), '开发分支'].map(option => React.createElement('button', {
+                  key: option, type: 'button', role: 'menuitemradio', 'aria-checked': branchLabel === option,
+                  onClick: () => { setBranch(option); setMenu(null) }
+                }, option)))),
+            React.createElement('div', { className: 'dshWorkStatusTriggerWrap' },
+              React.createElement('button', {
+                ref: projectTriggerRef,
+                type: 'button', className: 'dshWorkStatusTrigger', 'aria-haspopup': 'menu', 'aria-expanded': projectOpen,
+                onClick: () => setProjectOpen(open => !open)
+              },
+                React.createElement('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+                  React.createElement('path', { d: 'M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5v-11z' })),
+                React.createElement('span', null, project),
+                React.createElement('svg', { className: 'dshWorkStatusChevron', width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+                  React.createElement('path', { d: 'm6 9 6 6 6-6' }))))),
+          React.createElement('button', {
+            type: 'button', className: 'dshWorkContextMeter', 'aria-haspopup': 'dialog',
+            'aria-expanded': drawerOpen, 'aria-label': t('workContextAria', { percent: contextLabel }),
+            title: t('workContextAria', { percent: contextLabel }),
+            onClick: () => publishDrawer(!document.body.hasAttribute('data-dsh-work-context-drawer'))
+          },
+            React.createElement('i', { 'aria-hidden': true, style: { '--dsh-context-percent': `${contextPercent}%` } }),
+            contextLabel)),
+        workspacePicker)
     }
 
     const LEGACY_WORK_WELCOME = new Set(['来一起创造', "Let's Create Together"])
@@ -561,6 +584,7 @@ window.__ModuleLoader__.load({
         workCopied: '已复制',
         workActions: '更多对话操作',
         workLocal: '当前工作区',
+        workDefault: '默认工作区',
         workRenameTitle: '对话标题',
         workSave: '保存',
         workFailed: '操作失败，请重试。',
@@ -606,6 +630,7 @@ window.__ModuleLoader__.load({
         workCopied: 'Copied',
         workActions: 'More conversation actions',
         workLocal: 'Current workspace',
+        workDefault: 'Default workspace',
         workRenameTitle: 'Conversation title',
         workSave: 'Save',
         workFailed: 'Action failed. Try again.',
@@ -1968,12 +1993,10 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           // The native enterprise view paints above HTML, so start it below the host's mode switch.
           const pickerBottom = nativeChat && modePicker.current ? modePicker.current.getBoundingClientRect().bottom : rect.y
           const remotePage = mode === 'chat' && Boolean(state.remotePageId)
-          const macWindowed = document.documentElement.dataset.platform === 'darwin' &&
-            document.documentElement.dataset.fullscreen !== 'true'
-          // Remote enterprise pages own their title and back rows. Let those
-          // rows occupy the native caption band on macOS so they align with
-          // the shell collapse control instead of starting below it.
-          const y = remotePage && macWindowed ? 0 : Math.max(rect.y, pickerBottom)
+          // Keep native remote pages inside the same rounded content card on
+          // macOS windowed and fullscreen: the top and bottom outer margins
+          // match instead of letting the view cover the top inset.
+          const y = Math.max(rect.y, pickerBottom)
           const height = Math.max(0, rect.height - (y - rect.y))
           const modalPresent = surfaceOpen || Boolean(document.querySelector('[data-dsh-settings-overlay], .dshApprovalsDialog, .dshAccountDialog'))
           const remote = modalPresent && state.settingsProtocolVersion === 1 && settingsSurface
@@ -2815,7 +2838,10 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       }, WorkComposerDecoration))
       ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
         name: 'conversation.input.dock', id: 'desktop-work-composer-status', order: -20,
-        inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS) })
+        inject: () => ({
+          navigation, t: ctx.locale.bind(MODES_NS),
+          selectWorkspace: workspaceId => ctx.uiWorkspace.startSession(workspaceId)
+        })
       }, ComposerStatusTab))
       ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
         name: 'conversation.input.right', id: 'desktop-work-voice', order: 10,

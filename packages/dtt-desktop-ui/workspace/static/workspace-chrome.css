@@ -51,8 +51,12 @@ body[data-ds-dark-theme][data-dsh-workspace-scene] {
 /* The macOS lights start at y=18 and are 14px tall. */
 html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-scene] {
   --dsh-workspace-bar: calc(50px * var(--dsh-caption-scale, 1));
-  /* Keep a little space beyond the macOS traffic lights in windowed mode. */
-  --dsh-workspace-compact-nav-width: calc(60px * var(--dsh-caption-scale, 1));
+  /* The traffic lights sit at x=10 and span ~63px from the window edge; the
+     rail stays slightly wider so the menu clears and centers under them. */
+  --dsh-workspace-compact-nav-width: calc(72px * var(--dsh-caption-scale, 1));
+}
+html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene] {
+  --dsh-workspace-compact-nav-width: calc(72px * var(--dsh-caption-scale, 1));
 }
 /* Windows/Linux draw the native caption buttons inside an overlay. Every
    workspace surface reserves that same toolbar row instead of starting under it. */
@@ -165,7 +169,7 @@ html body[data-dsh-workspace-scene=chat][data-dsh-workspace-nav-density] .pI_x6G
   box-shadow: none;
   font-family: var(--font-inter), 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
-.dshChatSidebarNew { display: flex; flex: none; margin-block-end: 0; }
+.dshChatSidebarNew { display: flex; flex: none; width: 100%; margin-block-end: 0; }
 .dshChatSidebarNew > * { width: 100%; }
 .dshChatWorkspaceList { display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0; margin-inline-end: -12px; overflow: hidden; }
 .dshChatWorkspaceList .bhn1Oq_root { padding-inline-end: calc(var(--dsh-session-list-edge-inset) + 12px); }
@@ -293,14 +297,24 @@ html[data-windows-titlebar] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-sce
   height: calc(100% - 11px);
   margin: 8px 8px 3px 4px;
 }
-html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshModes:has(> :is(.dshRemoteContent, #dsh-panel-work:not([hidden]))) {
-  margin-block-start: calc(8px - var(--dsh-workspace-bar));
-  height: calc(100% + var(--dsh-workspace-bar) - 11px);
+/* Demo parity with luokuiai-client-demo ClientShell <main>: one full-height
+   right sheet with my-2/me-2 (8px) and rounded-2xl (16px), flush to the
+   adjacent sidebar on the left. */
+html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene] .dshModes {
+  margin: calc(8px - var(--dsh-workspace-bar)) 8px 8px 0;
+  height: calc(100% + var(--dsh-workspace-bar) - 16px);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 70%, transparent);
+  border-radius: 16px;
+  box-shadow: 0 1px color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
 }
-/* macOS fullscreen keeps the quiet inset canvas; the caption strip stays above it. */
-html[data-platform=darwin][data-fullscreen=true] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshModes:has(> :is(.dshRemoteContent, #dsh-panel-work:not([hidden]))) {
-  margin-block-start: calc(8px - var(--dsh-workspace-bar));
-  height: calc(100% + var(--dsh-workspace-bar) - 11px);
+/* Modules without a secondary sidebar keep the demo's 4px start inset. */
+html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene]:not([data-dsh-workspace-scene=chat]) .dshModes {
+  margin-inline-start: 4px;
+}
+/* The wider macOS rail already clears the traffic lights, so the content
+   sheet keeps the normal inset instead of adding a second offset. */
+html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=chat] .pI_x6G_frame[data-sidebar-collapsed] .dshModes {
+  margin-inline-start: 4px;
 }
 html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-scene=chat]::after {
   right: anchor(--dsh-workspace-list right, calc(100% - var(--dsh-workspace-nav-width) - var(--dsh-workspace-context-width)));
@@ -310,10 +324,19 @@ html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=c
   display: none;
 }
 html[data-platform=darwin] body[data-dsh-workspace-scene=chat][data-dsh-workspace-nav-density] .pI_x6G_sidebarCol [data-dsh-sidebar-root] {
-  padding-block-start: 8px;
+  padding-block-start: 12px;
+}
+html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat][data-dsh-workspace-nav-density] .pI_x6G_sidebarCol [data-dsh-sidebar-root] {
+  padding-block-start: 62px;
 }
 html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene] {
   --dsh-workspace-nav-top-inset: 0px;
+}
+/* Fullscreen removes the native caption, so the host rail and directory start
+   at the window edge instead of leaving the caption-sized gap. */
+html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene] :is(.dshWorkspaceRail, .dshWorkspaceDirectory) {
+  inset-block-start: 0;
+  padding-block-start: 20px;
 }
 /* The fullscreen toggle lives in the navigation column, beside the session list. */
 html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat][data-dsh-workspace-nav-density] .pI_x6G_frame > .pI_x6G_sidebarCol {
@@ -321,15 +344,17 @@ html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=c
 }
 html body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=chat] .dshModes[data-workspace-native-dock] {
   grid-column: main / end;
+  /* Rebuild the dock columns inside the inset sheet: inheriting the frame's
+     subgrid tracks kept the pre-margin width and overflowed the sheet edge. */
+  grid-template-columns: [main] minmax(0, 1fr) [extension] var(--dsh-workspace-extension-width, 0px) [end] !important;
 }
 html body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=chat] .dshModes {
   background: var(--dsh-workspace-main-surface);
 }
-html:not([data-windows-titlebar]:not([data-fullscreen])) body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=chat] .dshModes:has(> #dsh-panel-work:not([hidden])) {
-  overflow: visible;
-}
-html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=chat] .dshModes:has(> .dshWorkspaceModePicker) {
-  overflow: visible;
+/* Keep the inner Work/Chat panel clipped to the 24px card corners so its
+   white surface cannot paint over the rounded edge or the outer gap. */
+html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=chat] .dshModes {
+  overflow: clip;
 }
 body[data-dsh-workspace-scene=chat] .dshModes > #dsh-panel-chat {
   margin: 0;
@@ -376,6 +401,7 @@ body[data-dsh-workspace-scene] :is(.dshWorkspaceToolbar,.dshWorkspaceDirectory,.
   height: var(--dsh-workspace-bar);
   padding-inline: var(--dsh-toolbar-start) var(--dsh-toolbar-end);
   background: transparent;
+  box-shadow: none;
   user-select: none;
   -webkit-app-region: drag;
 }
@@ -755,7 +781,7 @@ html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-s
 }
 .dshWorkspaceRail nav {
    flex: 1; min-height: 0; align-self: stretch; align-items: stretch; gap: 2px;
-   padding-inline: 4px;
+   padding-inline: 8px;
    overflow: hidden auto; scrollbar-width: none !important;
 }
 body[data-dsh-desktop-ui="dsh"] .dshWorkspaceRail > nav {
@@ -831,7 +857,7 @@ body[data-dsh-rail-hint-native] [role=tooltip][data-portal]:has([data-workspace-
 }
 .dshWorkspaceRail .dshWorkspaceRoute {
   flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
-  width:100%; height:auto; min-height:48px; padding:5px 1px 4px; border-radius:12px;
+  width:100%; height:auto; min-height:46px; padding:4px 2px 3px; border-radius:12px;
   color:var(--dsw-alias-label-secondary); font-size:10px; line-height:13px; font-weight:500; text-align:center;
 }
 .dshWorkspaceRail .dshWorkspaceRoute[aria-current] {
@@ -867,7 +893,7 @@ body[data-dsh-rail-hint-native] [role=tooltip][data-portal]:has([data-workspace-
 }
 .dshWorkspaceRail .dshWorkspaceTheme:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dshWorkspaceRail .dshWorkspaceTheme svg { inline-size: 19px; block-size: 19px; }
-.dshWorkspaceRailDock { display:flex; flex-direction:column; align-items:center; gap:2px; width:100%; padding-inline:4px; box-sizing:border-box; }
+.dshWorkspaceRailDock { display:flex; flex-direction:column; align-items:center; gap:2px; width:100%; padding-inline:8px; box-sizing:border-box; }
 .dshWorkspaceRailDockButton { position:relative; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; width:100%; min-height:44px; padding:4px 1px 3px; border:0; border-radius:12px; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:10px; line-height:13px; font-weight:500; cursor:pointer; -webkit-app-region:no-drag; }
 .dshWorkspaceRailDockButton:hover { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
 .dshWorkspaceRailDockButton:focus-visible { outline:2px solid var(--dsw-alias-state-business-primary); outline-offset:-2px; }
@@ -933,16 +959,51 @@ html body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene][data-dsh-workspace-
   width:calc(100% - var(--dsh-plugin-rail-inset, 0px));
 }
 
-/* The workspace card starts 8px below the caption row and carries a 1px border;
-   keep the Chat/Work switch centered in the caption band above the card. */
+/* The right panel is one sheet: its 44px header carries the left conversation
+   title, centered mode switch and trailing inspector toggle. The bottom rule
+   only appears once the session has messages, matching ClientShell. */
 html[data-platform=darwin] body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
-  top: -9px;
-  height: var(--dsh-workspace-bar);
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 44px;
   z-index: 30;
 }
 html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
-  top: -9px;
-  height: var(--dsh-workspace-bar);
+  top: 0 !important;
+  height: 44px !important;
+}
+html[data-platform=darwin] body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_header {
+  position: absolute !important;
+  inset: 0 0 auto 0 !important;
+  width: auto !important;
+  block-size: 44px !important;
+  min-height: 44px !important;
+  padding: 0 16px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 60%, transparent);
+  z-index: 20;
+}
+html[data-platform=darwin] body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_headerBlank {
+  border-bottom-color: transparent;
+}
+html[data-platform=darwin] body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_crumbs {
+  margin-inline-start: 0;
+}
+html[data-platform=darwin] body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_root {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  padding-block-start: 44px;
+}
+html[data-platform=darwin] body[data-dsh-workspace-scene=chat] #dsh-panel-work > .pI_x6G_centerCol {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 100%;
+}
+/* The demo's blank-session top band only carries the centered Chat/Work
+   switch and trailing utility buttons; no separate left title. */
+html[data-platform=darwin] body[data-dsh-workspace-scene=chat] .dshWorkspacePickerTitle {
+  display: none !important;
 }
 
 .dshRemoteError {
@@ -992,6 +1053,22 @@ body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [class*="_topStrip"]
   z-index: 36;
   -webkit-app-region: no-drag;
 }
+html[data-platform=darwin] body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [class*="_topStrip"] {
+  position: fixed;
+  inset: 17px auto auto calc(var(--dsh-workspace-nav-width) + 14px) !important;
+}
+html[data-platform=darwin] body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] > .hHd-Xa_toggle {
+  position: fixed;
+  inset: 17px auto auto calc(var(--dsh-workspace-nav-width) + 14px);
+}
+/* A collapsed sidebar hands its opener to the sheet header; keep the hidden
+   sidebar from painting a second overlapping toggle. */
+html[data-platform=darwin] body[data-dsh-workspace-scene=chat] .pI_x6G_frame[data-sidebar-collapsed] [data-dsh-sidebar-root] [class*="_topStrip"],
+html[data-platform=darwin] body[data-dsh-workspace-scene=chat] .pI_x6G_frame[data-sidebar-collapsed] [data-dsh-sidebar-root] > .hHd-Xa_toggle {
+  display: none !important;
+}
+/* The action row owns the caption line; the new-session button gets its own
+   second row below it, matching the demo's roomy sidebar rhythm. */
 body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [class*="_topStrip"] > .hHd-Xa_toggle {
   transform: none;
 }
@@ -1027,6 +1104,11 @@ body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [data-sidebar-worksp
   overflow: visible;
   background: transparent;
   pointer-events: none;
+}
+/* macOS puts the sidebar collapse control in the top caption row. Keep the
+   search and new-session actions on that same row, with the group at the end. */
+html[data-platform=darwin] body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [data-sidebar-workspace-header] {
+  top: 17px;
 }
 body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [data-sidebar-workspace-header] > * {
   pointer-events: auto;
