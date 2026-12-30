@@ -128,4 +128,31 @@ it('reports real context occupancy and opens the Work drawer from the context ch
   await act(async () => container.querySelector('.dshWorkContextMeter').click())
   expect(document.body.hasAttribute('data-dsh-work-context-drawer')).toBe(false)
   expect(container.querySelector('.dshWorkContextMeter').getAttribute('aria-expanded')).toBe('false')
+
+  // The composer status workspace trigger owns the workspace picker flow.
+  const selectWorkspace = vi.fn()
+  const renderFactorySlot = vi.fn()
+  const useWorkspaces = selector => selector({
+    items: [{ workspaceId: 'w1', title: 'Agent Team', sessionIds: ['s1'] }]
+  })
+  await act(async () => root.render(React.createElement(ComposerStatusTab, {
+    navigation,
+    t,
+    useProjection: key => key === 'contextPressure' ? pressure : undefined,
+    session: { sessionId: 's1' },
+    useWorkspaces,
+    renderFactorySlot,
+    selectWorkspace
+  })))
+  const triggers = container.querySelectorAll('.dshWorkStatusTrigger')
+  expect(triggers[1].textContent).toContain('Agent Team')
+  await act(async () => triggers[1].click())
+  expect(renderFactorySlot).toHaveBeenCalledWith('workspace.picker', expect.objectContaining({
+    open: true,
+    selectedId: 'w1'
+  }))
+  const pickerProps = renderFactorySlot.mock.calls.at(-1)[1]
+  await act(async () => pickerProps.onPick('w2'))
+  expect(selectWorkspace).toHaveBeenCalledWith('w2')
+  expect(renderFactorySlot.mock.calls.at(-1)[1].open).toBe(false)
 })

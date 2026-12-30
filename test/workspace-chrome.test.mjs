@@ -82,7 +82,7 @@ it('keeps the conversation title beside the larger mode switch on one row', asyn
 
 it('hides the workspace rail scrollbar so overflowing destinations keep their alignment', async () => {
   const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
-  expect(css).toMatch(/\.dshWorkspaceRail nav\s*\{[^}]*padding-inline:\s*4px;[^}]*overflow:\s*hidden auto;\s*scrollbar-width:\s*none !important;/u)
+  expect(css).toMatch(/\.dshWorkspaceRail nav\s*\{[^}]*padding-inline:\s*8px;[^}]*overflow:\s*hidden auto;\s*scrollbar-width:\s*none !important;/u)
   expect(css).toMatch(/body\[data-dsh-desktop-ui="dsh"\] \.dshWorkspaceRail > nav\s*\{[^}]*overflow-x:\s*hidden;[^}]*overflow-y:\s*auto;[^}]*scrollbar-width:\s*none !important;[^}]*-ms-overflow-style:\s*none;/u)
   expect(css).toMatch(/body\[data-dsh-desktop-ui="dsh"\] \.dshWorkspaceRail > nav::-webkit-scrollbar\s*\{\s*width:\s*0 !important;\s*height:\s*0 !important;\s*display:\s*none;\s*\}/u)
 })
@@ -118,16 +118,53 @@ it('centers the collapsed board rail, pulls its title left, and equalizes projec
   expect(css).toMatch(/\.sk-project-card\s*\{[^}]*height:\s*100%;/u)
 })
 
-it('keeps the macOS fullscreen mode row 5px below its existing inset', async () => {
+it('keeps the macOS workspace sheet inset 8px with a 16px radius and flush left edge', async () => {
   const chromeCss = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
-  expect(chromeCss).toContain(`html[data-platform=darwin][data-fullscreen=true] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=workspace] .dshModes:has(> :is(.dshRemoteContent, #dsh-panel-work:not([hidden]))) {
-  margin-block-start: calc(8px - var(--dsh-workspace-bar));
-  height: calc(100% + var(--dsh-workspace-bar) - 11px);
-}`)
+  expect(chromeCss).toContain(`html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene] .dshModes {
+  margin: calc(8px - var(--dsh-workspace-bar)) 8px 8px 0;
+  height: calc(100% + var(--dsh-workspace-bar) - 16px);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 70%, transparent);
+  border-radius: 16px;`)
   const conversationCss = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
   expect(conversationCss).toContain(`html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
   top: calc(anchor(top) - var(--dsh-workspace-bar) + 15px);
 }`)
+})
+
+it('keeps macOS rail wider than traffic lights, outside the content sheet, and aligns the fullscreen header row', async () => {
+  const chromeCss = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
+  const conversationCss = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
+  const clientSource = await readFile('packages/dtt-desktop-ui/client.js', 'utf8')
+  expect(chromeCss).toMatch(/html\[data-platform=darwin\]:not\(\[data-fullscreen=true\]\) body\[data-dsh-workspace-scene\] \{[\s\S]*?--dsh-workspace-compact-nav-width:\s*calc\(72px \* var\(--dsh-caption-scale, 1\)\);/u)
+  expect(chromeCss).toMatch(/html\[data-platform=darwin\]\[data-fullscreen=true\] body\[data-dsh-workspace-scene\] \{[\s\S]*?--dsh-workspace-compact-nav-width:\s*calc\(72px \* var\(--dsh-caption-scale, 1\)\);/u)
+  expect(chromeCss).not.toContain('margin-inline-start: 28px;')
+  expect(chromeCss).toContain(`html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=chat] .pI_x6G_frame[data-sidebar-collapsed] .dshModes {
+  margin-inline-start: 4px;
+}`)
+  expect(chromeCss).toMatch(/\.dshWorkspaceRail \.dshWorkspaceRoute \{[\s\S]*?min-height:46px;[\s\S]*?font-size:10px;[\s\S]*?line-height:13px;/u)
+  expect(chromeCss).toContain('.dshWorkspaceRail .dshWorkspaceRoute > :is(svg, img) { inline-size: 20px; block-size: 20px; }')
+  expect(chromeCss).toContain('.dshWorkspaceRail .dshWorkspaceRouteLabel { max-width: 100%; font-size: 10px; line-height: 13px; }')
+  expect(clientSource).toContain('const y = Math.max(rect.y, pickerBottom)')
+  expect(clientSource).not.toContain('remotePage && macWindowed ? 0')
+  expect(chromeCss).toContain(`html[data-platform=darwin] body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [class*="_topStrip"] {
+  position: fixed;
+  inset: 17px auto auto calc(var(--dsh-workspace-nav-width) + 14px) !important;
+}`)
+  expect(chromeCss).toContain(`html[data-platform=darwin] body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [data-sidebar-workspace-header] {
+  top: 17px;
+}`)
+  expect(chromeCss).toContain(`html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
+  top: 0 !important;
+  height: 44px !important;
+}`)
+  expect(chromeCss).toMatch(/\.pI_x6G_frame\[data-sidebar-collapsed\] \[data-dsh-sidebar-root\] \[class\*="_topStrip"\],[\s\S]*?display:\s*none !important;/u)
+  expect(conversationCss).toContain(`body[data-dsh-workspace-scene=chat] .wSkVaW_root[data-phase=active] .wSkVaW_composerSeat {
+  --dsh-composer-card-max-width: var(--dsh-chat-content-width);
+  padding-bottom: 8px;
+  background: var(--dsh-work-paper);
+}`)
+  expect(conversationCss).toMatch(/body\[data-dsh-workspace-scene=chat\] \.dshWorkStatusTab \{[\s\S]*?height:\s*34px;[\s\S]*?padding:\s*0 12px;[\s\S]*?border-radius:\s*16px 16px 0 0;[\s\S]*?background:\s*color-mix\(in srgb, var\(--dsw-alias-label-primary\) 8%, var\(--dsh-work-paper\)\);/u)
+  expect(conversationCss).toMatch(/body\[data-dsh-workspace-scene=chat\] \.dshWorkStatusTab::after \{[\s\S]*?inset:\s*100% 0 auto;[\s\S]*?height:\s*32px;[\s\S]*?background:\s*inherit;[\s\S]*?z-index:\s*-1;/u)
 })
 
 it('keeps the schedule page on the shared workspace main surface', async () => {
@@ -313,7 +350,7 @@ it('uses the demo plugin glyph and draws the chat sidebar seam without dividing 
   expect(css).toMatch(/html body\[data-dsh-workspace-scene=chat\]\[data-dsh-workspace-nav-density\] \.pI_x6G_sidebarCol \[data-dsh-sidebar-root\]\s*\{[^}]*border-inline-start:\s*1px solid color-mix\(in srgb, var\(--dsw-alias-border-l2\) 70%, transparent\);/u)
   const conversationCss = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
   expect(conversationCss).toContain('anchor-name: --dsh-workspace-mode-row;')
-  expect(conversationCss).toMatch(/body\[data-dsh-workspace-scene=chat\] \.dshModes #dsh-panel-work \[data-sidebar-right-expand\]\s*\{\s*position:\s*fixed;\s*position-anchor:\s*--dsh-workspace-mode-row;\s*top:\s*calc\(anchor\(center\) - 14px\);\s*right:\s*calc\(anchor\(right\) \+ 28px\);/u)
+  expect(conversationCss).toMatch(/body\[data-dsh-workspace-scene=chat\] \.dshModes #dsh-panel-work \[data-sidebar-right-expand\]\s*\{\s*position:\s*static;\s*z-index:\s*auto;\s*-webkit-app-region:\s*no-drag;\s*\}/u)
 })
 
 it('toggles the rail theme with the circular view-transition reveal', async () => {
@@ -511,7 +548,7 @@ it('keeps the same navigation column and selected width on chat, panels and temp
     const openAccount = vi.fn()
     accountButton.addEventListener('click', openAccount)
     const compactTrack = track()
-    expect(compactTrack.replace(/\s/gu, '')).toBe('calc(60px*var(--dsh-caption-scale,1))')
+    expect(compactTrack.replace(/\s/gu, '')).toBe('calc(72px*var(--dsh-caption-scale,1))')
     expect(container.querySelector('.dshWorkspaceDirectory')).toBeNull()
     expect(container.querySelector('[data-workspace-sidebar-toggle]')).toBeNull()
 
@@ -782,7 +819,7 @@ it('accepts a remapped shortcut and rejects unrelated shortcuts and modifiers', 
   expect(sidebarShortcut({ ...event, code: 'Backslash', altKey: false, ctrlKey: true, metaKey: false }, undefined, false)).toBe(true)
 })
 
-it('keeps the session column at its own width and both conversation surfaces flush with the toolbar', async () => {
+it('keeps the session column at its own width with a separated toolbar and rounded conversation surfaces', async () => {
   const sheet = document.head.appendChild(document.createElement('style'))
   const frame = document.body.appendChild(document.createElement('div'))
   try {

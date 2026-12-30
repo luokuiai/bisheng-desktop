@@ -462,15 +462,17 @@ function StatusItem({
   ));
 }
 
-export function StatusBar() {
+export function StatusBar({ gitAvailable = false }: { gitAvailable?: boolean } = {}) {
   const localize = useTemplateCopy();
   return localize((
     <div className="flex h-[26px] w-full items-center justify-between">
       <div className="flex items-center gap-3">
-        <StatusItem
-          icon={<RiGitMergeLine className="size-4 shrink-0 -scale-y-100 text-foreground-icon-secondary" aria-hidden />}
-          label="主分支"
-        />
+        {gitAvailable && (
+          <StatusItem
+            icon={<RiGitMergeLine className="size-4 shrink-0 -scale-y-100 text-foreground-icon-secondary" aria-hidden />}
+            label="主分支"
+          />
+        )}
         <ProjectFolderMenu />
       </div>
       <div className="flex items-center gap-3">
@@ -494,8 +496,8 @@ export function AiChatComposerPreview({ triggers }: { triggers?: TokenTrigger[] 
   const localize = useTemplateCopy();
   return localize((
     <div className="flex w-full flex-col gap-2.5">
-      <Composer triggers={triggers} />
       <StatusBar />
+      <Composer triggers={triggers} />
     </div>
   ));
 }

@@ -11,7 +11,7 @@ describe('desktop window chrome', () => {
   it('places the macOS traffic lights on the sidebar row', () => {
     expect(desktopWindowChrome('darwin')).toEqual({
       titleBarStyle: 'hiddenInset',
-      trafficLightPosition: { x: 16, y: 18 },
+      trafficLightPosition: { x: 10, y: 18 },
       vibrancy: 'sidebar',
       visualEffectState: 'active',
       backgroundColor: '#00000000'

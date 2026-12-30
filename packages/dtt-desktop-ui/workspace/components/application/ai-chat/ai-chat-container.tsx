@@ -1061,7 +1061,7 @@ function Thread({
       // short conversation sits just above the composer and grows upward,
       // the way a real chat reads (it has no effect once the content
       // overflows and the container starts scrolling).
-      className="flex min-h-0 w-full flex-1 flex-col justify-end gap-3 overflow-y-auto px-4 pt-4 [scrollbar-width:thin]"
+       className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col justify-end gap-3 overflow-y-auto px-4 pt-4 [scrollbar-width:thin]"
     >
       <AnimatePresence initial={animateOnEntry}>
         {messages.slice(0, visibleCount).map((message) => (
@@ -1081,12 +1081,15 @@ export function AiChatContainer({
   onImageGenerated,
   mobileHeader,
   composer,
+  gitAvailable = false,
 }: {
   className?: string;
   scenario?: AiChatScenario;
   /** Replay the first turn when the user switches to a different example thread. */
   animateOnEntry?: boolean;
   mobileHeader?: ReactNode;
+  /** Whether the selected workspace is a Git repository. */
+  gitAvailable?: boolean;
   /** Fires when the image-generation thread finishes rendering its image,
    *  so the shell can add it to the gallery panel. */
   onImageGenerated?: () => void;
@@ -1152,12 +1155,12 @@ export function AiChatContainer({
         {agentWorking && <AgentThinking variant="infinity" className="px-1.5" />}
         {composer ?? (
           <>
+            <div className="px-1.5">
+              <StatusBar gitAvailable={gitAvailable} />
+            </div>
             <ComposerLoader active={agentWorking}>
               <GlassComposer glass={agentWorking} />
             </ComposerLoader>
-            <div className="px-1.5">
-              <StatusBar />
-            </div>
           </>
         )}
       </div>
