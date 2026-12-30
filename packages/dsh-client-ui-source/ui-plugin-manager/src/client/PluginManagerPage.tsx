@@ -37,6 +37,7 @@ import {
   type PluginManagerFace, type PluginManagerState, type RegistryChoice, type VersionCheck,
 } from './manager-store.ts'
 import { localizeHostDiagnostic, managementText, noticeText, packageText, registryText, restartText, rowText, type Translate } from './presentation.ts'
+import { compareMarketVersions, marketUpdateAvailable } from './market-version.ts'
 import { Button, PluginIconButton, PluginControlsContext, Switch } from './plugin-controls.tsx'
 import type { PluginControls } from './slot-contract.ts'
 import type { PluginPackageRef, PluginRowRef, PluginsSubject } from './slot-contract.ts'
@@ -1809,33 +1810,49 @@ function CreatePluginDialog({ open, language, onClose }: {
   )
 }
 
-function MarketPluginCard({ item, installed, version, busy, t, language, onOpen, onInstall, onToggle }: {
+function MarketPluginCard({ item, installed, version, busy, updating, t, language, onOpen, onInstall, onUpdate, onToggle }: {
   readonly item: MarketPluginItem
   readonly installed: MarketInstalledRecord | undefined
   readonly version: MarketPluginVersion | undefined
   readonly busy: boolean
+  readonly updating?: boolean
   readonly t: Translate
   readonly language?: string
   readonly onOpen: () => void
   readonly onInstall: () => void
+  readonly onUpdate: () => void
   readonly onToggle: (enabled: boolean) => void
 }): ReactNode {
   const title = marketItemTitle(item)
   const zh = (language ?? '').toLowerCase().startsWith('zh')
   const category = packageCategory({ name: item.id, rows: [] } as unknown as PackageView, title)
-  const meta = [categoryLabel(category, language), version?.version === undefined ? undefined : t('versionTag', { version: version.version })].filter(Boolean).join(' · ')
+  const localVersion = installed?.version?.trim()
+  const remoteVersion = version?.version?.trim()
+  const updateAvailable = marketUpdateAvailable(installed, version)
+  const shownVersion = localVersion || remoteVersion
+  const meta = [categoryLabel(category, language), shownVersion === undefined ? undefined : t('versionTag', { version: shownVersion })].filter(Boolean).join(' · ')
   const enabled = installed?.enabled === true
   const status = installed === undefined ? 'not-installed' : enabled ? 'running' : 'disabled'
   const statusText = installed === undefined ? t('statusNotInstalled') : enabled ? t('rowPhaseActive') : t('cardInactive')
+  const tags = installed === undefined
+    ? <Tag className={css.statusTag}>{t('statusNotInstalled')}</Tag>
+    : updateAvailable ? <Tag className={css.statusTag} tone="info">{t('statusUpdateAvailable')}</Tag> : null
   return (
-    <li className={`${css.card} ${css.cardLink}`} data-plugin-market={item.id} data-plugin-status={status}>
+    <li className={`${css.card} ${css.cardLink}`} data-plugin-market={item.id} data-plugin-status={status} data-plugin-update={updateAvailable ? 'available' : undefined}>
       <CardHead title={title} t={t} onOpen={onOpen} icon={<PluginArtworkDefault size={CARD_ARTWORK_SIZE} />} meta={meta}
         verified
-        tags={installed === undefined ? <Tag className={css.statusTag}>{t('statusNotInstalled')}</Tag> : null}
+        tags={tags}
         description={item.description}
         end={installed === undefined
           ? <Button variant="outline" size="sm" disabled={busy} onClick={(event) => { event.stopPropagation(); onInstall() }}>{zh ? '安装' : 'Install'}</Button>
-          : <Switch checked={enabled} label={t('enableToggle', { name: title })} disabled={busy} onChange={onToggle} />} />
+          : (
+            <>
+              {updateAvailable
+                ? <Button variant="primary" size="sm" className={css.marketUpdateButton} disabled={busy} aria-label={t('updateLabel', { name: title })} title={remoteVersion === undefined ? t('update') : `${t('update')} ${t('versionTag', { version: remoteVersion })}`} onClick={(event) => { event.stopPropagation(); onUpdate() }}>{updating ? `${t('update')}…` : t('update')}</Button>
+                : null}
+              <Switch checked={enabled} label={t('enableToggle', { name: title })} disabled={busy} onChange={onToggle} />
+            </>
+          )} />
       <div className={css.cardFooter}>
         <span className={css.cardStatus} data-status={status}><span className={css.cardStatusDot} data-status={status} aria-hidden="true" />{statusText}</span>
         <span className={css.cardDetailLink}>{zh ? '详情' : 'Details'}<IconChevronRightOutlineRegular size={14} aria-hidden="true" /></span>
@@ -1857,12 +1874,14 @@ function useSharedUiPortal(): HTMLElement | null {
   return portal
 }
 
-function PluginInfoDrawer({ open, title, subtitle, desc, version, publisher, permissions, changelog, rows, resolveText, t, installed, enabled, busy, canUninstall, canInstall, language, onClose, onUninstall, onSetEnabled, onInstall }: {
+function PluginInfoDrawer({ open, title, subtitle, desc, version, remoteVersion, updateAvailable, publisher, permissions, changelog, rows, resolveText, t, installed, enabled, busy, canUninstall, canInstall, language, onClose, onUninstall, onSetEnabled, onInstall, onUpdate }: {
   readonly open: boolean
   readonly title: string
   readonly subtitle?: string
   readonly desc?: string
   readonly version?: string
+  readonly remoteVersion?: string
+  readonly updateAvailable?: boolean
   readonly publisher?: string
   readonly permissions?: readonly string[]
   readonly changelog?: string
@@ -1879,6 +1898,7 @@ function PluginInfoDrawer({ open, title, subtitle, desc, version, publisher, per
   readonly onUninstall: () => void
   readonly onSetEnabled: (enabled: boolean) => void
   readonly onInstall: () => void
+  readonly onUpdate?: () => void
 }): ReactNode {
   const zh = (language ?? '').toLowerCase().startsWith('zh')
   const rowItems = (rows ?? []).map(row => ({ row, ...rowText(row, resolveText) }))
@@ -1901,12 +1921,14 @@ function PluginInfoDrawer({ open, title, subtitle, desc, version, publisher, per
             <div className={css.drawerChips}>
               <Tag className={css.statusTag} tone="info">{zh ? '企业插件' : 'Enterprise plugin'}</Tag>
               <Tag className={css.statusTag} tone="neutral">{installed ? enabled ? (zh ? '已安装并启用' : 'Installed & enabled') : (zh ? '已安装 · 未启用' : 'Installed · disabled') : (zh ? '未安装' : 'Not installed')}</Tag>
+              {updateAvailable === true ? <Tag className={css.statusTag} tone="info">{t('statusUpdateAvailable')}</Tag> : null}
             </div>
             <p className={css.drawerDesc}>{desc || (zh ? '暂无简介' : 'No description')}</p>
           </div>
         </div>
         <div className={css.drawerStats}>
           <div><span>{zh ? '版本' : 'Version'}</span><strong>{version || '—'}</strong></div>
+          {remoteVersion ? <div><span>{zh ? '最新版本' : 'Latest version'}</span><strong>{remoteVersion}</strong></div> : null}
           <div><span>{zh ? '发布者' : 'Publisher'}</span><strong>{publisher || (zh ? '企业管理员' : 'Enterprise admin')}</strong></div>
           <div><span>{zh ? '状态' : 'Status'}</span><strong>{installed ? enabled ? (zh ? '运行中' : 'Running') : (zh ? '已停用' : 'Disabled') : (zh ? '可安装' : 'Available')}</strong></div>
         </div>
@@ -1946,6 +1968,7 @@ function PluginInfoDrawer({ open, title, subtitle, desc, version, publisher, per
         </div>
         <div className={css.drawerFooterActions}>
           <Button variant="outline" size="sm" onClick={onClose}>{t('close')}</Button>
+          {installed && updateAvailable && onUpdate ? <Button variant="primary" size="sm" disabled={busy} onClick={onUpdate}>{busy ? `${t('update')}…` : t('update')}</Button> : null}
           {installed && enabled ? <Button variant="outline" size="sm" disabled={busy} onClick={() => { onSetEnabled(false) }}>{zh ? '停用' : 'Disable'}</Button> : null}
           {installed && !enabled ? <Button variant="primary" size="sm" disabled={busy} onClick={() => { onSetEnabled(true) }}>{zh ? '启用' : 'Enable'}</Button> : null}
           {!installed && canInstall ? <Button variant="primary" size="sm" disabled={busy} onClick={onInstall}>{zh ? '安装并启用' : 'Install and enable'}</Button> : null}
@@ -2015,7 +2038,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   if (drawer !== null) retainedDrawer.current = drawer
   const shownDrawer = drawer ?? retainedDrawer.current
   const [marketState, setMarketState] = useState<{ readonly loading: boolean; readonly error: string; readonly items: readonly MarketPluginItem[]; readonly installed: readonly MarketInstalledRecord[] }>({ loading: false, error: '', items: [], installed: [] })
-  const [marketBusyId, setMarketBusyId] = useState<string | null>(null)
+  const [marketBusy, setMarketBusy] = useState<{ readonly id: string; readonly action: 'install' | 'update' | 'enable' | 'disable' | 'uninstall' } | null>(null)
   const marketSeq = useRef(0)
   const loadMarket = useCallback(async () => {
     if (!desktop) return
@@ -2047,14 +2070,18 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     }
   }, [desktop])
   useEffect(() => { if (desktop) void loadMarket() }, [desktop, loadMarket])
-  const marketAction = useCallback(async (action: 'install' | 'enable' | 'disable' | 'uninstall', item: MarketPluginItem) => {
-    if (marketBusyId !== null) return
-    setMarketBusyId(item.id)
+  const marketAction = useCallback(async (action: 'install' | 'update' | 'enable' | 'disable' | 'uninstall', item: MarketPluginItem) => {
+    if (marketBusy !== null) return
+    setMarketBusy({ id: item.id, action })
     try {
       const version = marketVersion(item)
       const response = await fetch('/api/enterprise.market.action', {
         method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action, plugin_id: item.id, ...(action === 'install' && version !== undefined ? { version_id: version.id } : {}) }),
+        body: JSON.stringify({
+          action: action === 'update' ? 'install' : action,
+          plugin_id: item.id,
+          ...((action === 'install' || action === 'update') && version !== undefined ? { version_id: version.id } : {}),
+        }),
       })
       const payload = await response.json().catch(() => ({})) as { error?: string; installed?: MarketInstalledRecord[] }
       if (!response.ok || (typeof payload.error === 'string' && payload.error.length > 0)) {
@@ -2071,9 +2098,9 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     } catch (error) {
       setMarketState(current => ({ ...current, error: error instanceof Error ? error.message : 'unavailable' }))
     } finally {
-      setMarketBusyId(null)
+      setMarketBusy(null)
     }
-  }, [marketBusyId, props])
+  }, [marketBusy, props])
   const rawListed = [...new Map(state.packages.filter(pkg => !HIDDEN_BUNDLES.has(pkg.name)
     && (desktop || !DESKTOP_ONLY_BUNDLES.has(pkg.name))
     && (pkg.listedByDefault !== false || pkg.enabled || pkg.installed || rowsRunning(pkg))
@@ -2203,15 +2230,23 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     : [...basicEntries, ...extensionEntries, ...managedMarketEntries, ...mineEntries]
   const enterpriseMarketAttached = tab === ENTERPRISE_TAB && (desktop || enterpriseMarketTab !== undefined)
   const marketInstalledById = new Map<string, MarketInstalledRecord>()
-  // Once the host inventory is ready it is authoritative for installed enterprise bundles;
-  // keeping a stale catalog response here would leave removed plugins looking installed.
-  if (!loaded || state.status !== 'ready') {
-    for (const item of marketState.installed) marketInstalledById.set(item.plugin_id, item)
+  // Once the host inventory is ready it decides which enterprise bundles remain installed;
+  // the fresh market action record can still report the version just installed before a restart.
+  for (const item of marketState.installed) {
+    if (loaded && state.status === 'ready' && !managedMarketById.has(item.plugin_id)) continue
+    marketInstalledById.set(item.plugin_id, item)
   }
   for (const [id, pkg] of managedMarketById) {
+    const known = marketInstalledById.get(id)
+    const marketVersionText = known?.version?.trim()
+    const hostVersionText = pkg.version?.trim()
+    const version = marketVersionText && hostVersionText && compareMarketVersions(marketVersionText, hostVersionText) > 0
+      ? marketVersionText
+      : hostVersionText ?? marketVersionText
     marketInstalledById.set(id, {
+      ...known,
       plugin_id: id,
-      ...(pkg.version === undefined ? {} : { version: pkg.version }),
+      ...(version === undefined ? {} : { version }),
       enabled: pkg.enabled,
       ...(pkg.error === undefined ? {} : { error: pkg.error.diagnostic || pkg.error.code }),
     })
@@ -2476,9 +2511,10 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                       return matchesQuery && (category === 'all' || itemCategory === category)
                     }).map(item => {
                       const installed = marketInstalledById.get(item.id)
-                      return <MarketPluginCard key={item.id} item={item} installed={installed} version={marketVersion(item)} busy={marketBusyId === item.id}
+                      return <MarketPluginCard key={item.id} item={item} installed={installed} version={marketVersion(item)} busy={marketBusy?.id === item.id} updating={marketBusy?.id === item.id && marketBusy.action === 'update'}
                         t={t} language={language} onOpen={() => { setDrawer({ kind: 'market', id: item.id }) }}
                         onInstall={() => { void marketAction('install', item) }}
+                        onUpdate={() => { void marketAction('update', item) }}
                         onToggle={(enabled) => { void marketAction(enabled ? 'enable' : 'disable', item) }} />
                     })}
                   </ul>
@@ -2634,14 +2670,19 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
         if (item === undefined) return null
         const installed = marketInstalledById.get(item.id)
         const version = marketVersion(item)
+        const updateAvailable = marketUpdateAvailable(installed, version)
+        const localVersion = installed?.version?.trim()
+        const remoteVersion = version?.version?.trim()
         const metadata = version?.manifest?.plugin
         const zh = (language ?? '').toLowerCase().startsWith('zh')
         return <PluginInfoDrawer
           open={drawerOpen}
           title={marketItemTitle(item)}
-          subtitle={[version?.version ? `v${version.version}` : undefined, zh ? '企业插件' : 'Enterprise plugin'].filter(Boolean).join(' · ')}
+          subtitle={[(localVersion || remoteVersion) ? `v${localVersion || remoteVersion}` : undefined, zh ? '企业插件' : 'Enterprise plugin'].filter(Boolean).join(' · ')}
           desc={item.description}
-          version={version?.version}
+          version={localVersion || remoteVersion}
+          remoteVersion={updateAvailable ? remoteVersion : undefined}
+          updateAvailable={updateAvailable}
           publisher={metadata?.publisher}
           permissions={metadata?.permissions}
           changelog={metadata?.changelog}
@@ -2649,7 +2690,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
           t={t}
           installed={installed !== undefined}
           enabled={installed?.enabled === true}
-          busy={marketBusyId === item.id}
+          busy={marketBusy?.id === item.id}
           canUninstall={installed !== undefined}
           canInstall={installed === undefined}
           language={language}
@@ -2662,6 +2703,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
           }}
           onSetEnabled={(enabled) => { void marketAction(enabled ? 'enable' : 'disable', item) }}
           onInstall={() => { void marketAction('install', item) }}
+          onUpdate={() => { void marketAction('update', item) }}
         />
       })() : null}
       {desktop ? <CreatePluginDialog open={createOpen} language={language} onClose={() => { setCreateOpen(false) }} /> : null}
