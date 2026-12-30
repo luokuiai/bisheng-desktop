@@ -1,6 +1,7 @@
 import type { PptPackageStage } from './ppt-package-projection.mjs'
 
 export const PPT_PACKAGES: readonly string[]
+export const PPT_BUILD_STEPS: readonly string[]
 export const PPT_BUILD_INPUTS: readonly string[]
 
 export interface PptBuildLocation {

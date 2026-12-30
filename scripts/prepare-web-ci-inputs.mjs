@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { PPT_BUILD_STEPS } from './ppt/ppt-build-cache.mjs'
 
 const project = fileURLToPath(new URL('../', import.meta.url))
 const EXCLUDED = new Set(['node_modules', '.git', '.bin', '.cache', '.npm-cache', '.pnpm-store', '.vite', '.vite-temp', '.vitest', '__pycache__', '.pytest_cache', 'coverage', '.DS_Store', '.npmrc', '.netrc', '.env'])
@@ -168,8 +169,8 @@ export async function prepareWebCiInputs(output, { projectRoot = project } = {})
     await runNodeScript(path.join(staging, 'scripts/release/install-brand-assets.mjs'), [], { cwd: staging, label: 'Production Web brand assets' })
     // Execute maintained generators through the installed build-tool closure, but direct every output into staging.
     const templateRoot = path.join(staging, '.build/ppt-runtime/templates')
-    for (const name of ['generate-zara-ppt-templates.mjs', 'localize-ppt-templates.mjs', 'enrich-ppt-templates.mjs', 'build-ppt-runtime.mjs']) {
-      await runNodeScript(path.join(projectRoot, 'scripts/ppt', name), [], { cwd: staging, env: { DSH_PPT_TEMPLATE_OUTPUT: templateRoot }, label: 'PPT source generation: ' + name })
+    for (const script of PPT_BUILD_STEPS) {
+      await runNodeScript(path.join(projectRoot, script), [], { cwd: staging, env: { DSH_PPT_TEMPLATE_OUTPUT: templateRoot }, label: 'PPT source generation: ' + path.basename(script) })
     }
     const { prepareOfficeWebPackage } = await import('./pack-office-web.mjs')
     const { preparePptWebPackage } = await import('./pack-ppt-web.mjs')
