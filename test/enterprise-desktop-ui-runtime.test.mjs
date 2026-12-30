@@ -103,7 +103,7 @@ async function runElectron(executable, fixture, environment, quitTimeout = 15_00
   }
 }
 
-it.skipIf(!supported)('shows the redesigned workspace rail and opens enterprise sign-in from the account menu', async () => {
+it.skipIf(!supported)('opens enterprise settings from the workspace rail and restores compact account controls after repair', async () => {
   const executable = createRequire(import.meta.url)('electron')
   if (typeof executable !== 'string') throw new Error('Run this suite in ordinary Node with the native Electron dependency installed')
   const fixture = await realpath(await mkdtemp(join(tmpdir(), 'dsh-enterprise-ui-')))
@@ -165,7 +165,7 @@ it.skipIf(!supported)('shows the redesigned workspace rail and opens enterprise 
       accountPhase: 'idle', desktopVersion: version, harnessVersion: expect.any(String), loginForm: true, workModeMounted: true,
       escapeClosed: true, accountRepairEntries: 0, accountPhoneEntries: 0, launcherRepairEntries: 1, launcherPhoneEntries: 0,
       wideLauncherAligned: true,
-      repairDraftOpened: true
+      repairDraftOpened: true, compactPhoneEntries: 1, compactRepairEntries: 0
     })
     expect(proof.harnessVersion.length).toBeGreaterThan(0)
   } finally {
@@ -389,7 +389,7 @@ async function measureWelcomeDock({ welcome, nativeStyles, ppt, welcomeStyles })
 }
 
 function electronFixture() {
-  const { app } = require('electron')
+  const { app, session } = require('electron')
   const { join } = require('node:path')
   const { pathToFileURL } = require('node:url')
   const root = __dirname
@@ -401,6 +401,16 @@ function electronFixture() {
   app.setAppLogsPath()
   // Native OS protocol registration is unrelated to this UI regression and must not change the desktop.
   app.setAsDefaultProtocolClient = () => true
+  // Only the desktop fallback exposes the wide repair row. Exercise its real
+  // recovery button instead of racing the workspace portal during startup.
+  // The repair navigation then reloads the app with normal workspace assets.
+  app.whenReady().then(() => {
+    const requests = session.defaultSession.webRequest
+    requests.onBeforeRequest({ urls: ['dsh-app://app/desktop-workspace/workspace-chrome.js'] }, (_details, reply) => {
+      reply({ cancel: true })
+      requests.onBeforeRequest(null)
+    })
+  }).catch(error => finish(error))
   let finished = false
   let running = false
   const deadline = setTimeout(() => finish(new Error('Enterprise UI fixture deadline exceeded')), 80_000)
@@ -433,6 +443,10 @@ function electronFixture() {
             observer.observe(document.documentElement, { childList: true, attributes: true, subtree: true })
           })
           await waitFor('#dsh-panel-work')
+          const fallback = await waitFor('.dshWorkspaceStartup [role="alert"] + button')
+          if (!fallback.offsetWidth || getComputedStyle(fallback).visibility !== 'visible') throw new Error('Desktop fallback button is hidden')
+          fallback.click()
+          await waitFor('.dshWorkspaceStartup', true)
           await waitFor('[data-dsh-account-launcher]')
           await waitFor('[data-dsh-account-launcher] button[aria-label*="Not signed in"], [data-dsh-account-launcher] button[aria-label*="未登录"]')
           if (typeof window.dshEnterpriseChat?.state !== 'function' || typeof window.dshDesktopEnterprise?.settingsInfo !== 'function') throw new Error('Enterprise preload bridge missing')
@@ -455,7 +469,7 @@ function electronFixture() {
           const railNotificationsSelector = '[data-dsh-rail-notifications]'
           // The launcher moves into a portal after the workspace has mounted.
           // Re-query the attached buttons instead of measuring the old React tree.
-          const visible = selector => Array.from(document.querySelectorAll(selector)).find(b => b.offsetWidth > 0)
+          const visible = selector => Array.from(document.querySelectorAll(selector)).find(b => b.offsetWidth > 0 && getComputedStyle(b).visibility === 'visible')
           const accountSelector = '[data-dsh-account-launcher] button[aria-haspopup="menu"]'
           const deadline = performance.now() + 10_000
           let trigger, repairButton, phoneButton, railSettingsButton, railNotificationsButton
@@ -519,21 +533,24 @@ function electronFixture() {
         window.webContents.focus()
         window.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
         window.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' })
-        await window.webContents.executeJavaScript('(' + async function () {
-          if (!document.querySelector('[data-shortcut-modal="settings"]')) return
-          await new Promise((resolve, reject) => {
-            const observer = new MutationObserver(() => {
-              if (!document.querySelector('[data-shortcut-modal="settings"]')) { observer.disconnect(); clearTimeout(timer); resolve() }
-            })
-            const timer = setTimeout(() => { observer.disconnect(); reject(new Error('Settings did not close on native Escape')) }, 5_000)
-            observer.observe(document.documentElement, { childList: true, subtree: true })
-          })
-        }.toString() + ')()')
         const repairPageLoaded = new Promise(resolve => window.webContents.once('did-finish-load', resolve))
-        await window.webContents.executeJavaScript('(' + function () {
-          const repair = document.querySelector('[data-slot="settings.launcher.action"] [data-dsh-desktop-utilities] button[data-dsh-repair-entry]')
-          if (!repair || repair.disabled) throw new Error('Repair Agent launcher button is unavailable after closing settings')
-          repair.click()
+        await window.webContents.executeJavaScript('(' + async function () {
+          // Settings can unmount before the launcher is visible again. Wait for
+          // both in the same Escape deadline, then click that exact button once.
+          const deadline = performance.now() + 5_000
+          const settings = '[data-shortcut-modal="settings"]'
+          const selector = '[data-slot="settings.launcher.action"] [data-dsh-desktop-utilities][data-wide="true"] button[data-dsh-repair-entry]'
+          while (performance.now() < deadline) {
+            const repair = document.querySelector(selector)
+            if (!document.querySelector(settings) && repair?.offsetWidth && !repair.disabled &&
+                !repair.closest('[inert]') && getComputedStyle(repair).visibility === 'visible') {
+              repair.click()
+              return
+            }
+            await new Promise(resolve => requestAnimationFrame(resolve))
+          }
+          if (document.querySelector(settings)) throw new Error('Settings did not close on native Escape')
+          throw new Error('Repair Agent launcher button is unavailable after closing settings')
         }.toString() + ')()')
         await repairPageLoaded
         await window.webContents.executeJavaScript('(' + async function () {
@@ -548,7 +565,35 @@ function electronFixture() {
             observer.observe(document.documentElement, { childList: true, characterData: true, subtree: true })
           })
         }.toString() + ')()')
-        finish(null, { ...result, securePreferences: true, escapeClosed: true, repairDraftOpened: true })
+        const compact = await window.webContents.executeJavaScript('(' + async function () {
+          const deadline = performance.now() + 10_000
+          const visible = selector => Array.from(document.querySelectorAll(selector)).filter(el => el.offsetWidth > 0 && getComputedStyle(el).visibility === 'visible')
+          const ready = async selector => {
+            while (performance.now() < deadline) {
+              const buttons = visible(selector)
+              if (buttons.length && !buttons[0].disabled) return buttons
+              await new Promise(resolve => requestAnimationFrame(resolve))
+            }
+            throw new Error('Missing compact workspace control after repair: ' + selector)
+          }
+          const account = '[data-dsh-account-launcher] button[aria-haspopup="menu"]'
+          const [trigger] = await ready('[data-workspace-account-slot="compact"] ' + account)
+          if (visible(account).length !== 1 || visible('button[data-dsh-repair-entry], button[data-dsh-mobile-entry]').length) {
+            throw new Error('Compact workspace must replace the desktop launcher and hide its utilities')
+          }
+          trigger.click()
+          const buttons = await ready('.dshAccountMenu[role="menu"] button')
+          const signIn = buttons.find(button => /登录企业账号|^Sign in$/.test(button.innerText.trim()))
+          if (!signIn) throw new Error('Sign in is missing from the compact account menu')
+          const entries = {
+            compactPhoneEntries: buttons.filter(button => /^(连接手机|Connect phone)$/.test(button.innerText.trim())).length,
+            compactRepairEntries: buttons.filter(button => /^(维修 Agent|Repair Agent)$/.test(button.innerText.trim())).length
+          }
+          signIn.click()
+          await ready('[data-shortcut-modal="settings"] .dshEnterprise input[placeholder="https://platform.example.com"]')
+          return entries
+        }.toString() + ')()')
+        finish(null, { ...result, ...compact, securePreferences: true, escapeClosed: true, repairDraftOpened: true })
       } catch (error) { finish(error) }
     })
   })
