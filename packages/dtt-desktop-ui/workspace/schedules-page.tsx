@@ -1,73 +1,39 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Drawer, DrawerBody, DrawerFooter, DrawerHeader } from '@luokui/ui/components/base/drawer/drawer.tsx'
 import {
   RiAddLine, RiCalendarScheduleLine, RiCheckLine, RiClockwiseLine, RiErrorWarningLine,
   RiFileList3Line, RiPlayLine, RiRefreshLine, RiSearchLine, RiSparkling2Line,
 } from '@remixicon/react'
-
-type ScheduleTask = {
-  id: string
-  kind?: string
-  title?: string
-  prompt?: string
-  status?: 'active' | 'paused' | 'ended'
-  scheduledAt?: string
-  updatedAt?: string
-  time?: string
-  timeZone?: string
-  weekdays?: number[]
-  expression?: string
-  everySeconds?: number
-  rrule?: string
-  target?: { kind?: string; sessionId?: string; create?: { cwd?: string; agentPreset?: string } }
-  lastDelivery?: { scheduledAt?: string; deliveredAt?: string; messageId?: string; targetSessionId?: string }
-  deliveryHistory?: { records?: Array<{ scheduledAt?: string; deliveredAt?: string; messageId?: string; targetSessionId?: string; prompt?: string }> }
-  executionActive?: boolean
-}
-
-type ScheduleResult<T> = { ok?: boolean; value?: T; error?: { message?: string; code?: string } } | T
-type HistoryRecord = { scheduledAt?: string; deliveredAt?: string; messageId?: string; targetSessionId?: string; prompt?: string }
-type HistoryPage = { records?: HistoryRecord[] }
-
-type ScheduleApi = {
-  catalog: () => Promise<ScheduleResult<ScheduleTask[]>>
-  history: (request: { id: string; limit: number }) => Promise<ScheduleResult<HistoryPage>>
-  run: (request: { id: string }) => Promise<ScheduleResult<ScheduleTask>>
-  edit: (request: { id: string; action: 'update' | 'delete'; patch?: { active?: boolean }; expectedUpdatedAt?: string | null }) => Promise<ScheduleResult<ScheduleTask>>
-  create: (request: { title: string; prompt: string; timing: unknown }) => Promise<ScheduleResult<ScheduleTask>>
-}
-
-type SchedulesPageProps = {
-  schedule: ScheduleApi
-  subscribeChanged?: (listener: () => void) => (() => void) | void
-  getLocale?: () => string
-}
-
-function resultValue<T>(result: ScheduleResult<T>): T | undefined {
-  if (result && typeof result === 'object' && 'ok' in result) {
-    const typed = result as { ok?: boolean; value?: T; error?: { message?: string; code?: string } }
-    if (typed.ok === true) return typed.value
-    return undefined
-  }
-  return result as T | undefined
-}
-
-function resultError(result: unknown, fallback: string): string {
-  if (result && typeof result === 'object') {
-    const record = result as { error?: { message?: string; code?: string } }
-    return record.error?.message || record.error?.code || fallback
-  }
-  return fallback
-}
+import type { ScheduleCatalogEntry as ScheduleTask, ScheduleTiming } from '@deepseek-ai/dsh-schedule/client'
+import { scheduleValue, useScheduleCatalog, type SchedulesPageProps } from './schedule-catalog'
 
 const WEEKDAY_LABELS = ['一', '二', '三', '四', '五', '六', '日']
+
+// Translate only diagnostics returned by the host parser. Bounds and supported
+// expressions belong to the host, and unrelated errors retain their details.
+function cronErrorMessage(message: string, t: SchedulesPageProps['t']): string {
+  const match = /^cron\.expression (minute|hour|day-of-month|month|day-of-week) field (.+)$/u.exec(message)
+  if (!match) return message
+  const [, name = '', reason = ''] = match
+  const field = t(`cron_${name.replaceAll('-', '_')}`)
+  const range = /^value (\d+) is outside (\d+)-(\d+)\.$/u.exec(reason)
+  if (range) {
+    const [, value = '', min = '', max = ''] = range
+    return t('cronRange', { field, value, min, max })
+  }
+  if (reason === 'step must be a positive integer.') return t('cronStep', { field })
+  if (reason === 'must not contain an empty list element.') return t('cronEmpty', { field })
+  if (/^range \d+-\d+ is inverted\.$/u.test(reason)) return t('cronInverted', { field })
+  if (reason.startsWith('element ')) return t('cronFormat', { field })
+  return message
+}
 
 function formatTime(value: unknown): string {
   if (typeof value !== 'string' || !value) return ''
   return value.slice(0, 5)
 }
 
-function parseRRule(task: ScheduleTask): string {
+function parseRRule(task: Extract<ScheduleTask, { kind: 'rrule' }>): string {
   const rrule = task.rrule || ''
   const dtstart = /DTSTART[^:]*:(\d{8}T\d{6})/.exec(rrule)?.[1]
   const time = dtstart ? `${dtstart.slice(9, 11)}:${dtstart.slice(11, 13)}` : ''
@@ -81,7 +47,7 @@ function parseRRule(task: ScheduleTask): string {
 }
 
 function formatFrequency(task: ScheduleTask, zh: boolean): string {
-  const kind = task.kind || ''
+  const kind = task.kind
   if (kind === 'daily') return `${zh ? '每天' : 'Daily'} ${formatTime(task.time)}`
   if (kind === 'weekly') {
     const days = (task.weekdays || []).map(day => WEEKDAY_LABELS[day - 1] ?? '').join('、')
@@ -94,11 +60,19 @@ function formatFrequency(task: ScheduleTask, zh: boolean): string {
   return zh ? '定时触发' : 'Scheduled'
 }
 
+const dateFormats = new Map<string, Intl.DateTimeFormat>()
+
 function formatDateTime(value: string | undefined, zh: boolean): string {
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat(zh ? 'zh-CN' : 'en-US', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(date)
+  const locale = zh ? 'zh-CN' : 'en-US'
+  let formatter = dateFormats.get(locale)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+    dateFormats.set(locale, formatter)
+  }
+  return formatter.format(date)
 }
 
 function relativeTime(value: string | undefined, zh: boolean): string {
@@ -109,6 +83,10 @@ function relativeTime(value: string | undefined, zh: boolean): string {
   const future = delta < 0
   const abs = Math.abs(delta)
   const minute = 60_000
+  if (abs < minute) {
+    if (future) return zh ? '不到 1 分钟后' : 'in less than a minute'
+    return zh ? '刚刚' : 'just now'
+  }
   const hour = 3_600_000
   const day = 86_400_000
   let amount = 1
@@ -127,16 +105,11 @@ function targetLabel(task: ScheduleTask, zh: boolean): string {
   return zh ? '自动创建会话 · Bot' : 'New chat · Bot'
 }
 
-function historyCount(task: ScheduleTask): number {
-  const count = task.deliveryHistory?.records?.length
-  if (typeof count === 'number') return count
-  return task.lastDelivery ? 1 : 0
-}
-
 function categoryOf(task: ScheduleTask): 'scheduled' | 'event' | 'subscription' {
   const text = `${task.title || ''} ${task.prompt || ''}`
   if (/订阅|频道|简报|资讯|政策/.test(text)) return 'subscription'
-  if ((task.target?.kind === 'session') || /事件|触发|巡检|监控/.test(text)) return 'event'
+  // A first delivery can bind a destination Session independently of the trigger.
+  if (/事件|触发|巡检|监控/.test(text)) return 'event'
   return 'scheduled'
 }
 
@@ -307,7 +280,8 @@ const CSS = `
 .dshSchedulesHistory li { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px; background: var(--sched-card); font-size: 12px; line-height: 18px; color: var(--sched-muted); }
 .dshSchedulesHistory strong { color: var(--sched-ink); font-size: 13px; font-weight: 500; }
 .dshSchedulesDrawerFooter { display: flex; justify-content: flex-end; gap: 8px; }
-.dshSchedulesModal { position: fixed; inset: 0; z-index: 1300; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgb(0 0 0 / 34%); }
+.dshSchedulesModal[open] { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; box-sizing: border-box; border: 0; margin: 0; display: flex; align-items: center; justify-content: center; padding: 24px; background: transparent; }
+.dshSchedulesModal::backdrop { background: rgb(0 0 0 / 34%); }
 .dshSchedulesModalCard { display: flex; flex-direction: column; gap: 14px; width: min(560px, 100%); max-height: 88vh; overflow: hidden; padding: 22px; border-radius: 18px; background: var(--sched-bg); box-shadow: 0 24px 60px -20px rgb(0 0 0 / 45%); color: var(--sched-ink); }
 .dshSchedulesModalCard h2 { margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; }
 .dshSchedulesModalBody { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
@@ -340,16 +314,22 @@ function useSharedUiPortal() {
   return portal
 }
 
-export function SchedulesPage({ schedule, subscribeChanged, getLocale }: SchedulesPageProps) {
-  const [tasks, setTasks] = useState<ScheduleTask[]>([])
-  const [runCounts, setRunCounts] = useState<Record<string, number>>({})
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [error, setError] = useState('')
+export function SchedulesPage(props: SchedulesPageProps) {
+  const { schedule, t, getLocale } = props
+  const { tasks, status, error: catalogError, refresh, historyFor } = useScheduleCatalog(props)
+  const [actionError, setActionError] = useState('')
+  const [createError, setCreateError] = useState('')
+  const error = actionError || catalogError
+  const retry = () => {
+    setActionError('')
+    refresh()
+  }
   const [busy, setBusy] = useState<Record<string, string>>({})
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused' | 'ended'>('all')
   const [category, setCategory] = useState<'all' | 'scheduled' | 'event' | 'subscription'>('all')
   const [query, setQuery] = useState('')
-  const [detail, setDetail] = useState<{ task: ScheduleTask; history?: HistoryPage; loading: boolean; error: string } | null>(null)
+  const [detailId, setDetailId] = useState<string>()
+  const createDialog = useRef<HTMLDialogElement>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [createTitle, setCreateTitle] = useState('')
   const [createPrompt, setCreatePrompt] = useState('')
@@ -358,36 +338,27 @@ export function SchedulesPage({ schedule, subscribeChanged, getLocale }: Schedul
   const [createExpression, setCreateExpression] = useState('0 9 * * 1-5')
   const [saving, setSaving] = useState(false)
   const portal = useSharedUiPortal()
-  const zh = (getLocale?.() || 'zh').startsWith('zh')
+  const zh = getLocale().startsWith('zh')
 
-  const refresh = useCallback(async () => {
-    try {
-      const result = await schedule.catalog()
-      const value = resultValue(result)
-      if (!Array.isArray(value)) throw new Error(resultError(result, zh ? '加载自动化任务失败' : 'Could not load automation tasks.'))
-      setTasks(value)
-      setStatus('ready')
-      setError('')
-      const counted: Record<string, number> = {}
-      await Promise.all(value.map(async task => {
-        try {
-          const history = resultValue<HistoryPage>(await schedule.history({ id: task.id, limit: 100 }))
-          counted[task.id] = Array.isArray(history?.records) ? history.records.length : historyCount(task)
-        } catch { counted[task.id] = historyCount(task) }
-      }))
-      setRunCounts(counted)
-    } catch (cause) {
-      setStatus('error')
-      setError(cause instanceof Error ? cause.message : (zh ? '加载自动化任务失败' : 'Could not load automation tasks.'))
+  useLayoutEffect(() => {
+    const dialog = createDialog.current
+    if (!dialog) return
+    dialog.showModal()
+    return () => dialog.close()
+  }, [createOpen])
+
+  function deliveryCount(rows: ScheduleTask[]) {
+    let count = 0
+    let incomplete = false
+    for (const task of rows) {
+      if (!task.lastDelivery) continue
+      const summary = historyFor(task)
+      if (!summary || summary.error) return '—'
+      count += summary.count
+      incomplete ||= summary.incomplete
     }
-  }, [schedule, zh])
-
-  useEffect(() => { void refresh() }, [refresh])
-  useEffect(() => {
-    if (typeof subscribeChanged !== 'function') return
-    const stop = subscribeChanged(() => { void refresh() })
-    return () => { if (typeof stop === 'function') stop() }
-  }, [subscribeChanged, refresh])
+    return (incomplete ? '≥' : '') + count
+  }
 
   const counts = useMemo(() => ({
     all: tasks.length,
@@ -395,7 +366,7 @@ export function SchedulesPage({ schedule, subscribeChanged, getLocale }: Schedul
     paused: tasks.filter(task => task.status === 'paused').length,
     ended: tasks.filter(task => task.status === 'ended').length,
   }), [tasks])
-  const totalRuns = useMemo(() => tasks.reduce((sum, task) => sum + (runCounts[task.id] ?? historyCount(task)), 0), [tasks, runCounts])
+  const totalDeliveries = deliveryCount(tasks)
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
     return tasks.filter(task => {
@@ -412,70 +383,69 @@ export function SchedulesPage({ schedule, subscribeChanged, getLocale }: Schedul
     return next
   })
 
-  const toggleTask = async (task: ScheduleTask) => {
+  const actOnTask = async (task: ScheduleTask, action: 'run' | 'toggle') => {
     if (busy[task.id]) return
-    setTaskBusy(task.id, 'toggle')
+    setTaskBusy(task.id, action)
+    setActionError('')
     try {
-      const result = await schedule.edit({ id: task.id, action: 'update', patch: { active: task.status !== 'active' }, expectedUpdatedAt: task.updatedAt ?? null })
-      if (resultValue(result) === undefined) throw new Error(resultError(result, zh ? '操作失败' : 'Action failed.'))
-      await refresh()
+      if (action === 'run') {
+        scheduleValue(await schedule.run({ id: task.id }), t)
+      } else {
+        scheduleValue(await schedule.edit({
+          id: task.id, action: 'update', patch: { active: task.status !== 'active' },
+          expectedUpdatedAt: task.updatedAt ?? null
+        }), t)
+      }
+      refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : (zh ? '操作失败' : 'Action failed.'))
-    } finally { setTaskBusy(task.id) }
-  }
-
-  const runTask = async (task: ScheduleTask) => {
-    if (busy[task.id]) return
-    setTaskBusy(task.id, 'run')
-    try {
-      const result = await schedule.run({ id: task.id })
-      if (resultValue(result) === undefined) throw new Error(resultError(result, zh ? '运行失败' : 'Run failed.'))
-      await refresh()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : (zh ? '运行失败' : 'Run failed.'))
-    } finally { setTaskBusy(task.id) }
-  }
-
-  const openDetail = async (task: ScheduleTask, tab: 'detail' | 'logs' = 'detail') => {
-    void tab
-    setDetail({ task, loading: true, error: '' })
-    try {
-      const result = await schedule.history({ id: task.id, limit: 20 })
-      const value = resultValue<HistoryPage>(result)
-      if (!value) throw new Error(resultError(result, zh ? '读取日志失败' : 'Could not load logs.'))
-      setDetail(current => current && current.task.id === task.id ? { ...current, history: value, loading: false } : current)
-    } catch (cause) {
-      setDetail(current => current && current.task.id === task.id ? { ...current, loading: false, error: cause instanceof Error ? cause.message : (zh ? '读取日志失败' : 'Could not load logs.') } : current)
+      setActionError(cause instanceof Error ? cause.message : t('actionFailed'))
+    } finally {
+      setTaskBusy(task.id)
     }
   }
 
+  const openDetail = (task: ScheduleTask) => {
+    setActionError('')
+    setDetailId(task.id)
+  }
+
+  const validTiming = createFrequency === 'cron' ? Boolean(createExpression.trim()) : Boolean(createTime)
   const submitCreate = async () => {
     const title = createTitle.trim()
     const prompt = createPrompt.trim()
-    if (!title || !prompt || saving) return
+    if (!title || !prompt || !validTiming || saving) return
+    if (createFrequency === 'cron' && createExpression.trim().split(/\s+/u).length !== 5) {
+      setCreateError(zh ? 'Cron 需要用空格分隔的五个字段，依次为分、时、日、月、星期。' :
+        'Enter five space-separated Cron fields for minute, hour, day, month and weekday.')
+      return
+    }
+    setCreateError('')
     setSaving(true)
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai'
-    const timing = createFrequency === 'daily'
+    const timing: ScheduleTiming = createFrequency === 'daily'
       ? { kind: 'daily', daily: { time: `${createTime}:00`, time_zone: zone } }
       : createFrequency === 'weekly'
         ? { kind: 'weekly', weekly: { time: `${createTime}:00`, time_zone: zone, weekdays: [1, 2, 3, 4, 5] } }
-        : { kind: 'cron', cron: { expression: createExpression.trim() || '0 9 * * 1-5', time_zone: zone } }
+        : { kind: 'cron', cron: { expression: createExpression.trim(), time_zone: zone } }
     try {
-      const result = await schedule.create({ title, prompt, timing })
-      if (resultValue(result) === undefined) throw new Error(resultError(result, zh ? '创建失败' : 'Create failed.'))
+      scheduleValue(await schedule.create({ title, prompt, timing }), t)
       setCreateOpen(false)
       setCreateTitle('')
       setCreatePrompt('')
-      await refresh()
+      refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : (zh ? '创建失败' : 'Create failed.'))
+      const message = cause instanceof Error ? cause.message : t('actionFailed')
+      setCreateError(zh && createFrequency === 'cron' ? cronErrorMessage(message, t) : message)
     } finally { setSaving(false) }
   }
 
+  const selected = tasks.find(task => task.id === detailId)
+  const detail = selected && { task: selected, history: historyFor(selected) }
   const retainedDetail = useRef(detail)
-  if (detail !== null) retainedDetail.current = detail
+  if (detail) retainedDetail.current = detail
   const filteredDetail = detail ?? retainedDetail.current
-  const historyRecords = filteredDetail?.history?.records ?? filteredDetail?.task?.deliveryHistory?.records ?? []
+  const historyRecords = filteredDetail?.history?.recent ?? []
+  const detailError = error || filteredDetail?.history?.error
 
   return (
     <section className="dshSchedulesPage" aria-label={zh ? '自动化任务' : 'Automation tasks'} data-testid="task-manager-page">
@@ -483,15 +453,15 @@ export function SchedulesPage({ schedule, subscribeChanged, getLocale }: Schedul
       <div className="dshSchedulesScroll">
         <header className="dshSchedulesBanner">
           <div className="dshSchedulesBannerInner">
-            <span className="dshSchedulesEyebrow">LUOKUI AI · {zh ? '自动编排' : 'AUTOMATION'}</span>
+            <span className="dshSchedulesEyebrow">TanTan-AI · {zh ? '自动编排' : 'AUTOMATION'}</span>
             <h1>{zh ? '自动化任务' : 'Automation tasks'}</h1>
             <p>{zh ? '将定时巡检、事件触发与订阅联动交给智能体自动闭环执行。' : 'Let agents run scheduled checks, event triggers and subscription workflows automatically.'}</p>
             <div className="dshSchedulesBannerActions">
-              <button type="button" className="dshSchedulesPrimary" onClick={() => setCreateOpen(true)}>
+              <button type="button" className="dshSchedulesPrimary" onClick={() => { setCreateError(''); setCreateOpen(true) }}>
                 <RiAddLine size={16} aria-hidden />{zh ? '新建自动化任务' : 'New automation task'}
               </button>
               <span className="dshSchedulesStats">
-                {zh ? `已配置 ${counts.all} 条 · 运行中 ${counts.active} 条 · 累计执行 ${totalRuns} 次` : `${counts.all} configured · ${counts.active} running · ${totalRuns} runs`}
+                {zh ? `已配置 ${counts.all} 条 · ${t('active')} ${counts.active} 条 · ${t('deliveries')} ${totalDeliveries} 次` : `${counts.all} configured · ${t('active')} ${counts.active} · ${t('deliveries')} ${totalDeliveries}`}
               </span>
             </div>
           </div>
@@ -501,7 +471,7 @@ export function SchedulesPage({ schedule, subscribeChanged, getLocale }: Schedul
             <div className="dshSchedulesTabs" role="group" aria-label={zh ? '任务状态' : 'Task status'}>
               {([
                 ['all', zh ? '全部任务' : 'All tasks'],
-                ['active', zh ? '运行中' : 'Running'],
+                ['active', t('active')],
                 ['paused', zh ? '已暂停' : 'Paused'],
                 ['ended', zh ? '已结束' : 'Ended'],
               ] as const).map(([key, label]) => (
@@ -525,14 +495,14 @@ export function SchedulesPage({ schedule, subscribeChanged, getLocale }: Schedul
               <button key={key} type="button" className="dshSchedulesChip" data-selected={category === key ? 'true' : undefined} aria-pressed={category === key} onClick={() => setCategory(key)}>{label}</button>
             ))}
           </div>
-          {error ? (
+          {error && !detail ? (
             <div className="dshSchedulesNotice" role="alert">
               <RiErrorWarningLine size={16} aria-hidden />{error}
-              <button type="button" className="dshSchedulesAction" onClick={() => void refresh()}><RiRefreshLine size={13} aria-hidden />{zh ? '重试' : 'Retry'}</button>
+              <button type="button" className="dshSchedulesAction" onClick={retry}><RiRefreshLine size={13} aria-hidden />{t('retry')}</button>
             </div>
           ) : null}
           {status === 'loading' && tasks.length === 0 ? (
-            <div className="dshSchedulesLoading" role="status"><RiClockwiseLine size={16} aria-hidden />{zh ? '正在加载自动化任务…' : 'Loading automation tasks…'}</div>
+            <div className="dshSchedulesLoading" role="status"><RiClockwiseLine size={16} aria-hidden />{t('loading')}</div>
           ) : status === 'error' && tasks.length === 0 ? null : visible.length === 0 ? (
             <div className="dshSchedulesEmpty">
               <RiCalendarScheduleLine size={30} aria-hidden />
@@ -546,13 +516,13 @@ export function SchedulesPage({ schedule, subscribeChanged, getLocale }: Schedul
                 const trigger = formatFrequency(task, zh)
                 const active = task.status === 'active'
                 const last = task.lastDelivery
-                const runs = runCounts[task.id] ?? historyCount(task)
+                const deliveries = deliveryCount([task])
                 const statusLabel = active
-                  ? (last ? `${zh ? '成功' : 'Success'} · ${relativeTime(last.deliveredAt || last.scheduledAt, zh)} · ${zh ? '累计' : 'Total'} ${runs} ${zh ? '次' : 'runs'}` : `${zh ? '待运行' : 'Scheduled'} · ${relativeTime(task.scheduledAt, zh)}`)
-                  : `${task.status === 'paused' ? (zh ? '已暂停' : 'Paused') : (zh ? '已结束' : 'Ended')} · ${relativeTime(last?.deliveredAt || task.updatedAt, zh)} · ${zh ? '累计' : 'Total'} ${runs} ${zh ? '次' : 'runs'}`
+                  ? (last ? `${t('delivered')} · ${relativeTime(last.deliveredAt || last.scheduledAt, zh)} · ${t('deliveries')} ${deliveries}` : `${zh ? '待运行' : 'Scheduled'} · ${relativeTime(task.scheduledAt, zh)}`)
+                  : `${task.status === 'paused' ? (zh ? '已暂停' : 'Paused') : (zh ? '已结束' : 'Ended')} · ${relativeTime(last?.deliveredAt || task.updatedAt, zh)} · ${t('deliveries')} ${deliveries}`
                 const categoryValue = categoryOf(task)
                 return (
-                  <article key={task.id} className="dshSchedulesCard" onClick={() => { void openDetail(task) }}>
+                  <article key={task.id} className="dshSchedulesCard" onClick={() => openDetail(task)}>
                     <div className="dshSchedulesCardHead">
                       <div className="dshSchedulesCardTitleWrap">
                         <span className="dshSchedulesCardIcon" aria-hidden>
@@ -561,14 +531,14 @@ export function SchedulesPage({ schedule, subscribeChanged, getLocale }: Schedul
                         <div>
                           <h2 className="dshSchedulesCardTitle">{title}</h2>
                           <p className="dshSchedulesCardMeta">
-                            {trigger}{task.timeZone ? ` (${task.timeZone})` : ''} · {targetLabel(task, zh)}
+                            {trigger}{'timeZone' in task && task.timeZone ? ` (${task.timeZone})` : ''} · {targetLabel(task, zh)}
                           </p>
                         </div>
                       </div>
                       <button
                         type="button" role="switch" aria-checked={active} aria-label={`${active ? (zh ? '停用' : 'Disable') : (zh ? '启用' : 'Enable')}: ${title}`}
                         className="dshSchedulesSwitch" disabled={Boolean(busy[task.id]) || task.status === 'ended'}
-                        onClick={event => { event.stopPropagation(); void toggleTask(task) }}
+                        onClick={event => { event.stopPropagation(); void actOnTask(task, 'toggle') }}
                       />
                     </div>
                     <p className="dshSchedulesCardPrompt">{task.prompt || (zh ? '暂无任务说明' : 'No instruction')}</p>
@@ -577,10 +547,10 @@ export function SchedulesPage({ schedule, subscribeChanged, getLocale }: Schedul
                         <span className="dshSchedulesDot" data-status={task.status || 'active'} aria-hidden />{statusLabel}
                       </span>
                       <div className="dshSchedulesCardActions">
-                        <button type="button" className="dshSchedulesAction" disabled={Boolean(busy[task.id])} onClick={event => { event.stopPropagation(); void runTask(task) }}>
+                        <button type="button" className="dshSchedulesAction" disabled={Boolean(busy[task.id])} onClick={event => { event.stopPropagation(); void actOnTask(task, 'run') }}>
                           <RiPlayLine size={13} aria-hidden />{busy[task.id] === 'run' ? (zh ? '运行中…' : 'Running…') : (zh ? '立即运行' : 'Run now')}
                         </button>
-                        <button type="button" className="dshSchedulesAction" onClick={event => { event.stopPropagation(); void openDetail(task, 'logs') }}>
+                        <button type="button" className="dshSchedulesAction" onClick={event => { event.stopPropagation(); openDetail(task) }}>
                           <RiFileList3Line size={13} aria-hidden />{zh ? '日志' : 'Logs'}
                         </button>
                       </div>
@@ -597,7 +567,7 @@ export function SchedulesPage({ schedule, subscribeChanged, getLocale }: Schedul
           placement="end"
           size="lg"
           isOpen={Boolean(detail)}
-          onOpenChange={open => { if (!open) setDetail(null) }}
+          onOpenChange={open => { if (!open) setDetailId(undefined) }}
           UNSTABLE_portalContainer={portal}
           aria-label={filteredDetail ? (filteredDetail.task.title || (zh ? '任务详情' : 'Task details')) : (zh ? '任务详情' : 'Task details')}
         >
@@ -612,7 +582,7 @@ export function SchedulesPage({ schedule, subscribeChanged, getLocale }: Schedul
                 <div className="dshSchedulesDrawerHero">
                   <div className="dshSchedulesDrawerTags">
                     <span className="dshSchedulesTag" data-tone="brand">{categoryOf(filteredDetail.task) === 'subscription' ? (zh ? '订阅联动' : 'Subscription') : categoryOf(filteredDetail.task) === 'event' ? (zh ? '事件触发' : 'Event') : (zh ? '定时触发' : 'Scheduled')}</span>
-                    <span className="dshSchedulesTag">{filteredDetail.task.status === 'active' ? (zh ? '运行中' : 'Running') : filteredDetail.task.status === 'paused' ? (zh ? '已暂停' : 'Paused') : (zh ? '已结束' : 'Ended')}</span>
+                    <span className="dshSchedulesTag">{filteredDetail.task.status === 'active' ? t('active') : filteredDetail.task.status === 'paused' ? (zh ? '已暂停' : 'Paused') : (zh ? '已结束' : 'Ended')}</span>
                   </div>
                   <p className="dshSchedulesDrawerPrompt">{filteredDetail.task.prompt || (zh ? '暂无任务说明' : 'No instruction')}</p>
                 </div>
@@ -620,13 +590,16 @@ export function SchedulesPage({ schedule, subscribeChanged, getLocale }: Schedul
                   <div><span>{zh ? '触发器' : 'Trigger'}</span><strong>{formatFrequency(filteredDetail.task, zh)}</strong></div>
                   <div><span>{zh ? '下次计划时间' : 'Next run'}</span><strong>{formatDateTime(filteredDetail.task.scheduledAt, zh)}</strong></div>
                   <div><span>{zh ? '投递目标' : 'Target'}</span><strong>{targetLabel(filteredDetail.task, zh)}</strong></div>
-                  <div><span>{zh ? '累计执行' : 'Total runs'}</span><strong>{historyRecords.length || historyCount(filteredDetail.task)} {zh ? '次' : 'runs'}</strong></div>
+                  <div><span>{t('deliveries')}</span><strong>{deliveryCount([filteredDetail.task])}</strong></div>
                 </div>
                 <section>
-                  <h3 style={{ margin: '0 0 8px', fontSize: 14, fontWeight: 600 }}>{zh ? '执行日志' : 'Run history'}</h3>
-                  {filteredDetail.loading ? <p style={{ margin: 0, fontSize: 13, color: 'var(--dsw-alias-label-tertiary)' }}>{zh ? '正在读取日志…' : 'Loading logs…'}</p>
-                    : filteredDetail.error ? <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--dsw-alias-state-error-primary)' }}>{filteredDetail.error}</p>
-                    : historyRecords.length === 0 ? <p style={{ margin: 0, fontSize: 13, color: 'var(--dsw-alias-label-tertiary)' }}>{zh ? '暂无执行记录' : 'No runs yet'}</p>
+                  <h3 style={{ margin: '0 0 8px', fontSize: 14, fontWeight: 600 }}>{t('history')}</h3>
+                  {detailError ? (
+                    <div className="dshSchedulesNotice" role="alert">
+                      {detailError}<button type="button" className="dshSchedulesAction" onClick={retry}>{t('retry')}</button>
+                    </div>
+                  ) : filteredDetail.task.lastDelivery && !filteredDetail.history ? <p style={{ margin: 0, fontSize: 13, color: 'var(--dsw-alias-label-tertiary)' }}>{zh ? '正在读取日志…' : 'Loading logs…'}</p>
+                    : historyRecords.length === 0 ? <p style={{ margin: 0, fontSize: 13, color: 'var(--dsw-alias-label-tertiary)' }}>{t('noDeliveries')}</p>
                     : (
                       <ul className="dshSchedulesHistory">
                         {historyRecords.map((record, index) => (
@@ -640,8 +613,8 @@ export function SchedulesPage({ schedule, subscribeChanged, getLocale }: Schedul
                 </section>
               </DrawerBody>
               <DrawerFooter className="dshSchedulesDrawerFooter">
-                <button type="button" className="dshSchedulesAction" onClick={() => setDetail(null)}>{zh ? '关闭' : 'Close'}</button>
-                <button type="button" className="dshSchedulesPrimary" disabled={Boolean(busy[filteredDetail.task.id])} onClick={() => { void runTask(filteredDetail.task) }}>
+                <button type="button" className="dshSchedulesAction" onClick={() => setDetailId(undefined)}>{zh ? '关闭' : 'Close'}</button>
+                <button type="button" className="dshSchedulesPrimary" disabled={Boolean(busy[filteredDetail.task.id])} onClick={() => { void actOnTask(filteredDetail.task, 'run') }}>
                   <RiPlayLine size={14} aria-hidden />{zh ? '立即运行' : 'Run now'}
                 </button>
               </DrawerFooter>
@@ -650,22 +623,25 @@ export function SchedulesPage({ schedule, subscribeChanged, getLocale }: Schedul
         </Drawer>
       ) : null}
       {createOpen ? (
-        <div className="dshSchedulesModal" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setCreateOpen(false) }}>
-          <div className="dshSchedulesModalCard" role="dialog" aria-modal="true" aria-label={zh ? '新建自动化任务' : 'New automation task'}>
+        <dialog ref={createDialog} className="dshSchedulesModal" role="dialog" aria-modal="true" aria-busy={saving}
+          aria-label={zh ? '新建自动化任务' : 'New automation task'}
+          onCancel={event => { event.preventDefault(); if (!saving) setCreateOpen(false) }}
+          onClick={event => { if (event.target === event.currentTarget && !saving) setCreateOpen(false) }}>
+          <div className="dshSchedulesModalCard">
             <h2>{zh ? '新建自动化任务' : 'New automation task'}</h2>
             <div className="dshSchedulesModalBody">
               <label className="dshSchedulesField">
                 <span>{zh ? '任务名称' : 'Task name'}</span>
-                <input value={createTitle} onChange={event => setCreateTitle(event.target.value)} placeholder={zh ? '例如：每日经营简报' : 'e.g. Daily business brief'} />
+                <input disabled={saving} value={createTitle} onChange={event => setCreateTitle(event.target.value)} placeholder={zh ? '例如：每日经营简报' : 'e.g. Daily business brief'} />
               </label>
               <label className="dshSchedulesField">
                 <span>{zh ? '任务指令' : 'Task instruction'}</span>
-                <textarea value={createPrompt} onChange={event => setCreatePrompt(event.target.value)} placeholder={zh ? '描述每次自动执行时需要完成的工作…' : 'Describe what should run each time…'} />
+                <textarea disabled={saving} value={createPrompt} onChange={event => setCreatePrompt(event.target.value)} placeholder={zh ? '描述每次自动执行时需要完成的工作…' : 'Describe what should run each time…'} />
               </label>
               <div className="dshSchedulesFieldRow">
                 <label className="dshSchedulesField">
                   <span>{zh ? '触发频率' : 'Frequency'}</span>
-                  <select value={createFrequency} onChange={event => setCreateFrequency(event.target.value as 'daily' | 'weekly' | 'cron')}>
+                  <select disabled={saving} value={createFrequency} onChange={event => setCreateFrequency(event.target.value as 'daily' | 'weekly' | 'cron')}>
                     <option value="daily">{zh ? '每天' : 'Daily'}</option>
                     <option value="weekly">{zh ? '工作日（周一至周五）' : 'Weekdays (Mon–Fri)'}</option>
                     <option value="cron">{zh ? '自定义 Cron' : 'Custom Cron'}</option>
@@ -674,24 +650,25 @@ export function SchedulesPage({ schedule, subscribeChanged, getLocale }: Schedul
                 {createFrequency === 'cron' ? (
                   <label className="dshSchedulesField">
                     <span>Cron</span>
-                    <input value={createExpression} onChange={event => setCreateExpression(event.target.value)} placeholder="0 9 * * 1-5" />
+                    <input disabled={saving} value={createExpression} onChange={event => setCreateExpression(event.target.value)} placeholder="0 9 * * 1-5" />
                   </label>
                 ) : (
                   <label className="dshSchedulesField">
                     <span>{zh ? '执行时间' : 'Time'}</span>
-                    <input type="time" value={createTime} onChange={event => setCreateTime(event.target.value)} />
+                    <input disabled={saving} type="time" value={createTime} onChange={event => setCreateTime(event.target.value)} />
                   </label>
                 )}
               </div>
             </div>
+            {createError ? <div className="dshSchedulesNotice" role="alert">{createError}</div> : null}
             <div className="dshSchedulesModalActions">
               <button type="button" className="dshSchedulesAction" disabled={saving} onClick={() => setCreateOpen(false)}>{zh ? '取消' : 'Cancel'}</button>
-              <button type="button" className="dshSchedulesPrimary" disabled={saving || !createTitle.trim() || !createPrompt.trim()} onClick={() => { void submitCreate() }}>
+              <button type="button" className="dshSchedulesPrimary" disabled={saving || !validTiming || !createTitle.trim() || !createPrompt.trim()} onClick={() => { void submitCreate() }}>
                 <RiCheckLine size={14} aria-hidden />{saving ? (zh ? '创建中…' : 'Creating…') : (zh ? '创建任务' : 'Create task')}
               </button>
             </div>
           </div>
-        </div>
+        </dialog>
       ) : null}
     </section>
   )

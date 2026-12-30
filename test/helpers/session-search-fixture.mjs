@@ -106,7 +106,7 @@ export function createSessionSearchFixture(workspaceSource, desktopSource, { gro
       : browser)
   }
   return {
-    host, catalog, workspaces, get cloud() { return cloud }, opened,
+    host, catalog, workspaces, get cloud() { return cloud }, opened, navigation,
     updateCloud(patch) { cloud = { ...cloud, ...patch }; cloudListeners.forEach(fn => fn()) },
     mount: render,
     leave() { root.render(null) },
