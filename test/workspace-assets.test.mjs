@@ -16,6 +16,8 @@ it('applies the dark contribution palette and themed images inside Harness page 
   const sheet = postcss.parse(await readFile(path, 'utf8'))
   const selectors = []
   sheet.walkRules(rule => selectors.push(...rule.selectors))
+  expect(selectors).toContain('.contributions-grid[data-accent="theme"]')
+  expect(selectors).toContain(':scope:where(.dark, .dark *) .contributions-grid[data-accent="theme"]')
   expect(selectors).toContain(':scope:where(.dark, .dark *) .contributions-grid[data-accent="violet"]')
   expect(selectors).toContain(':scope:where(.dark, .dark *) .theme-asset-dark')
 })

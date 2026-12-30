@@ -1412,18 +1412,31 @@ it('lands in AI chat in Work mode on enterprise startup and releases the Bot for
   expect(navigation.snapshot()).toMatchObject({ mode: 'chat', workspacePath: '/chat', workspaceNative: false })
 })
 
-it.each([['/settings', 'general'], ['/ai-profile', 'enterprise-account']])('opens %s in settings without pushing a page', async (path, id) => {
+it('opens /settings in settings without pushing a page', async () => {
   const { navigation } = await mountWorkspaceRoutes()
   const open = vi.fn()
   window.addEventListener('dsh-desktop:open-settings-section', open)
   disposers.push(() => window.removeEventListener('dsh-desktop:open-settings-section', open))
   navigation.navigate('/model')
-  navigation.navigate(path)
+  navigation.navigate('/settings')
   expect(open).toHaveBeenCalledOnce()
-  expect(open.mock.calls[0][0].detail).toEqual({ id })
+  expect(open.mock.calls[0][0].detail).toEqual({ id: 'general' })
   expect(navigation.snapshot().workspacePath).toBe('/model')
   navigation.goBack()
   expect(navigation.snapshot().workspacePath).toBe('/chat')
+})
+
+it('opens the activity profile page on /ai-profile without opening settings', async () => {
+  const { navigation } = await mountWorkspaceRoutes()
+  const open = vi.fn()
+  window.addEventListener('dsh-desktop:open-settings-section', open)
+  disposers.push(() => window.removeEventListener('dsh-desktop:open-settings-section', open))
+  navigation.navigate('/model')
+  navigation.navigate('/ai-profile')
+  expect(open).not.toHaveBeenCalled()
+  expect(navigation.snapshot().workspacePath).toBe('/ai-profile')
+  navigation.goBack()
+  expect(navigation.snapshot().workspacePath).toBe('/model')
 })
 
 it('opens General from a settings request without replacing the current conversation', async () => {

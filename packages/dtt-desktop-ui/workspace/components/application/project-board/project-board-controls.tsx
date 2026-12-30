@@ -6,7 +6,7 @@ import { useTemplateCopy } from "@/components/foundations/template-copy/template
 import { useState } from "react";
 import { RiCheckLine, RiEqualizerLine, RiSideBarLine, RiSortDesc } from "@remixicon/react";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
-import { Dropdown, DropdownItem, DropdownPopover, DropdownTrigger } from "@/components/base/dropdown/dropdown";
+import { Dropdown, DropdownItem, DropdownPopover, DropdownTrigger } from "@luokui/ui/components/base/dropdown/dropdown.tsx";
 import { Tooltip, TooltipTrigger } from "@/components/base/tooltip/tooltip";
 import type { TicketPriority } from "./project-board-data";
 

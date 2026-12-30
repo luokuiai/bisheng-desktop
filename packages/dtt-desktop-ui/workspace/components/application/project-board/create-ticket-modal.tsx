@@ -11,7 +11,7 @@ import { Avatar } from "@/components/base/avatar/avatar";
 import { Chip } from "@/components/base/badges/chip";
 import { Button } from "@/components/base/buttons/button";
 import { CloseButton } from "@/components/base/buttons/close-button";
-import { Select, SelectItem } from "@/components/base/select/select";
+import { Select, SelectItem } from "@luokui/ui/components/base/select/select.tsx";
 import { Switch } from "@/components/base/switch/switch";
 import { cx } from "@/utils/cx";
 import { TicketAssigneeIcon, TicketStatusIcon, TicketUrgencyIcon } from "./project-board-icons";

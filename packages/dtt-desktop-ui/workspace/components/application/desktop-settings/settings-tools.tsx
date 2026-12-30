@@ -13,7 +13,7 @@ import {
   DropdownItem,
   DropdownPopover,
   DropdownTrigger,
-} from "@/components/base/dropdown/dropdown";
+} from "@luokui/ui/components/base/dropdown/dropdown.tsx";
 import { Switch } from "@/components/base/switch/switch";
 import { ChevronUpDownSmall } from "@/components/foundations/icons/chevrons";
 import { cx } from "@/utils/cx";

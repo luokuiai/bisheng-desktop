@@ -1,12 +1,12 @@
-import { forwardRef, useCallback, useState, type ButtonHTMLAttributes, type ComponentPropsWithoutRef, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { forwardRef, type ButtonHTMLAttributes, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { Button as SharedButton, Input as SharedInput, NativeSelect, Switch as SharedSwitch } from '@luokui/ui'
 import { Button } from '@/components/base/buttons/button'
 import { CloseButton } from '@/components/base/buttons/close-button'
 import { Input } from '@/components/base/input/input'
 import { SegmentedControl, SegmentedControlItem } from '@/components/base/segmented-control/segmented-control'
-import { Select, SelectItem } from '@/components/base/select/select'
+import { Select, SelectItem } from '@luokui/ui/components/base/select/select.tsx'
 import { Tab, TabList, TabPanel, Tabs } from '@/components/base/tabs/tabs'
+import { SharedPortalProvider } from '@/host/shared-portal'
 
 type SettingsSwitchProps = {
   label: string
@@ -50,18 +50,16 @@ const ShortcutButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBu
 })
 
 function SettingsSelect({ label, value, placeholder, options, disabled, onChange }: SettingsSelectProps) {
-  const [dialog, setDialog] = useState<Element | null>(null)
-  const [portal, setPortal] = useState<HTMLDivElement | null>(null)
-  const mount = useCallback((node: HTMLDivElement | null) => setDialog(node?.closest('[role="dialog"]') ?? null), [])
-  return <div ref={mount} className="dshSettingsControl">
-    {dialog && createPortal(<div ref={setPortal} className="dshSettingsControl" />, dialog)}
-    <Select aria-label={label} selectedKey={value || null}
-      placeholder={placeholder} isDisabled={disabled || !portal} portalContainer={portal ?? undefined}
-      onSelectionChange={key => {
-        if (typeof key === 'string' && key !== value && options.some(option => option.id === key)) onChange(key)
-      }}>
-      {options.map(option => <SelectItem key={option.id} id={option.id}>{option.label}</SelectItem>)}
-    </Select>
+  return <div className="dshSettingsControl">
+    <SharedPortalProvider className="dshSharedWorkspaceUi">
+      <Select aria-label={label} selectedKey={value || null}
+        placeholder={placeholder} isDisabled={disabled}
+        onSelectionChange={key => {
+          if (typeof key === 'string' && key !== value && options.some(option => option.id === key)) onChange(key)
+        }}>
+        {options.map(option => <SelectItem key={option.id} id={option.id}>{option.label}</SelectItem>)}
+      </Select>
+    </SharedPortalProvider>
   </div>
 }
 

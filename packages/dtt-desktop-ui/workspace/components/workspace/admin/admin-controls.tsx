@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Chip } from "@/components/base/badges/chip";
-import { Select, SelectItem } from "@/components/base/select/select";
+import { Select, SelectItem } from "@luokui/ui/components/base/select/select.tsx";
 import { Table, TableHeader, TableColumn, TableBody, TableRow, TableCell } from "@/components/base/table/table";
 import { formatInteger, runStatuses, type Run } from "./admin-data";
 

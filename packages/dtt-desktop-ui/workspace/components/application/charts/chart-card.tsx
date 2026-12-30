@@ -10,7 +10,7 @@ import {
   DropdownItem,
   DropdownPopover,
   DropdownTrigger,
-} from "@/components/base/dropdown/dropdown";
+} from "@luokui/ui/components/base/dropdown/dropdown.tsx";
 import { useCountUp } from "@/hooks/use-count-up";
 import { cx } from "@/utils/cx";
 

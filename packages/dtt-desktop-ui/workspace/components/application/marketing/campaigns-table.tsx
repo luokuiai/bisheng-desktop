@@ -31,10 +31,10 @@ import {
   DropdownItem,
   DropdownPopover,
   DropdownTrigger,
-} from "@/components/base/dropdown/dropdown";
+} from "@luokui/ui/components/base/dropdown/dropdown.tsx";
 import { InputBase } from "@/components/base/input/input";
 import { Pagination } from "@/components/base/pagination/pagination";
-import { Select, SelectItem } from "@/components/base/select/select";
+import { Select, SelectItem } from "@luokui/ui/components/base/select/select.tsx";
 import { Tooltip, TooltipTrigger } from "@/components/base/tooltip/tooltip";
 import { ChevronSortDown } from "@/components/foundations/icons/chevrons";
 import { cx } from "@/utils/cx";

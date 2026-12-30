@@ -25,25 +25,33 @@ body[data-dsh-workspace-scene] {
 body[data-dsh-workspace-scene=chat] {
   --dsh-workspace-context-width: 276px;
 }
-/* Overlay bounds are relative to the workspace content area, below the caption row. */
+/* Overlay panels stay clear of the workspace caption row, while their masks
+   and click-blocking layers cover the full window, including the caption. */
 body[data-dsh-workspace-scene] {
   --dtt-overlay-content-top: var(--dsh-workspace-bar, var(--dsh-windows-titlebar-height, 0px));
   --dsh-frame-overlay-top: calc(var(--dtt-overlay-content-top) + 12px);
+  /* Upstream masks subtract the Windows caption; in the workspace the mask
+     must cover the whole viewport instead. */
+  --dsh-frame-chrome-top: 0px;
 }
 body [data-dsh-settings-overlay] {
   box-sizing: border-box !important;
-  top: var(--dtt-overlay-content-top, 0px) !important;
-  bottom: 0 !important;
+  inset: 0 !important;
+  width: auto !important;
   height: auto !important;
-  max-height: calc(100dvh - var(--dtt-overlay-content-top, 0px)) !important;
+  max-width: none !important;
+  max-height: none !important;
   min-height: 0 !important;
 }
+body [data-dsh-settings-overlay] > [data-dsh-settings-backdrop] {
+  inset: 0 !important;
+}
 body [data-dsh-settings-overlay] [role="dialog"] {
-  max-height: calc(100dvh - var(--dtt-overlay-content-top, 0px) - 32px) !important;
+  max-height: calc(100dvh - 32px) !important;
 }
 body [data-dsh-settings-overlay] > section {
-  height: min(584px, calc(100dvh - var(--dtt-overlay-content-top, 0px) - 32px)) !important;
-  max-height: calc(100dvh - var(--dtt-overlay-content-top, 0px) - 32px) !important;
+  height: min(584px, calc(100dvh - 32px)) !important;
+  max-height: calc(100dvh - 32px) !important;
 }
 body[data-ds-dark-theme][data-dsh-workspace-scene] {
   --dsh-workspace-shell-surface: var(--dsw-alias-bg-base);
@@ -307,8 +315,10 @@ html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scen
   border-radius: 16px;
   box-shadow: 0 1px color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
 }
-/* Modules without a secondary sidebar keep the demo's 4px start inset. */
-html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene]:not([data-dsh-workspace-scene=chat]) .dshModes {
+/* Modules without a secondary sidebar keep the demo's 4px start inset.
+   DS Bot owns its start edge through --dsh-plugin-rail-inset; overriding it
+   here collapses the card while the plugin's inset feedback keeps growing. */
+html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene]:not([data-dsh-workspace-scene=chat]):not([data-dsh-workspace-native=agents]) .dshModes {
   margin-inline-start: 4px;
 }
 /* The wider macOS rail already clears the traffic lights, so the content
@@ -1056,6 +1066,13 @@ body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [class*="_topStrip"]
 html[data-platform=darwin] body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [class*="_topStrip"] {
   position: fixed;
   inset: 17px auto auto calc(var(--dsh-workspace-nav-width) + 14px) !important;
+}
+/* Fullscreen removes the native caption. The session column then starts at
+   the rail edge and owns the header row, so keep the collapse toggle at the
+   panel's leading edge instead of offsetting it by the rail width again. */
+html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat] .pI_x6G_frame:not([data-sidebar-collapsed]) [data-dsh-sidebar-root] [class*="_topStrip"] {
+  position: absolute !important;
+  inset: 17px auto auto 14px !important;
 }
 html[data-platform=darwin] body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] > .hHd-Xa_toggle {
   position: fixed;

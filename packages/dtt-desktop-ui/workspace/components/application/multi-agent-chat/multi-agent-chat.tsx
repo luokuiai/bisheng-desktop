@@ -21,7 +21,7 @@ import navMotion from "@/styles/dsh-workspace-sidebar-motion.module.css";
 import { Button } from "@/components/base/buttons/button";
 import { CloseButton } from "@/components/base/buttons/close-button";
 import { IconButton } from "@/components/base/buttons/icon-button";
-import { Dropdown, DropdownGroup, DropdownItem, DropdownPopover, DropdownTrigger } from "@/components/base/dropdown/dropdown";
+import { Dropdown, DropdownGroup, DropdownItem, DropdownPopover, DropdownTrigger } from "@luokui/ui/components/base/dropdown/dropdown.tsx";
 import { Input } from "@/components/base/input/input";
 import { cx } from "@/utils/cx";
 import { RightSidebarButton, RightSidebarControl } from "@/components/workspace/right-sidebar-control";

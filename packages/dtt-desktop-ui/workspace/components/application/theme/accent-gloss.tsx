@@ -11,7 +11,7 @@ import {
   GlossLayers,
 } from "@/components/application/theme/custom-color-picker";
 import { useAccentSelection } from "@/components/application/theme/use-accent-selection";
-import type { DropdownPopoverProps } from "@/components/base/dropdown/dropdown";
+import type { DropdownPopoverProps } from "@luokui/ui/components/base/dropdown/dropdown.tsx";
 import { cx } from "@/utils/cx";
 
 /**
