@@ -1,4 +1,5 @@
 import { resolveEnterpriseUrl } from 'dsh-desktop-enterprise/deep-link'
+import { moduleRoot, switchingModule, tryModuleNavigation } from '../../dtt-desktop-enterprise/desktop/module-navigation'
 import { enterpriseChatPathname } from './shared/enterprise-chat-path'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -784,8 +785,7 @@ export class EnterpriseChatView {
     if (this.state.phase !== 'ready' || !this.view || !this.origin) await this.connect()
     if (epoch !== this.generation || !this.view || !this.origin) throw new Error('Enterprise page unavailable.')
     this.closeHostedApp(false)
-    // Module pages must replace the remote document. Their SPA/event navigation can
-    // race an earlier module transition and leave the old screen under the new URL.
+    // A module change requires a committed screen or a full document load.
     await this.navigate(`/workspace${path}`, false, false)
   }
 
@@ -838,12 +838,17 @@ export class EnterpriseChatView {
     current.searchParams.delete('dshLocale')
     // A new-conversation action must reset the web draft even at the same URL.
     // Existing conversations and module pages retain their idempotent navigation.
-    if (!resetDraft && current.pathname + current.search === route) return
     const request = ++this.navigationRequest
+    if (!resetDraft && !switchingModule(view.webContents) && current.pathname + current.search === route) return
+    const currentPath = () => request === this.navigationRequest && epoch === this.generation && this.view === view && !view.webContents.isDestroyed()
+      ? this.pageURL(view.webContents.getURL()).pathname : undefined
     this.dismissRailHint()
     await this.closeTransientOverlays(view)
     if (request !== this.navigationRequest || epoch !== this.generation || this.view !== view) return
-    if (allowInPage) {
+    const committed = !allowInPage && await tryModuleNavigation(view.webContents, route, currentPath)
+    if (request !== this.navigationRequest || epoch !== this.generation || this.view !== view) return
+    if (committed && moduleRoot(this.pageURL(view.webContents.getURL()).pathname) === route) return
+    if (allowInPage && !switchingModule(view.webContents)) {
       const accepted = await view.webContents.executeJavaScript(`(() => {
         const event = new CustomEvent('dsh:navigate', { detail: { path: ${JSON.stringify(route.slice('/workspace'.length))}, resetDraft: ${resetDraft} }, cancelable: true });
         window.dispatchEvent(event);
@@ -1310,8 +1315,11 @@ export class EnterpriseChatView {
           this.landingPath = url.pathname
           this.notify()
         })
+        // Older pages write the same theme back via history.replaceState.
+        let themedPath: string | undefined
         view.webContents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
           if (isMainFrame && !isInPlace && generation === this.generation && this.view === view) {
+            themedPath = undefined
             this.dismissRailHint()
             this.navigatingMainFrame = true
             this.deliveredThemeScript = undefined
@@ -1343,7 +1351,8 @@ export class EnterpriseChatView {
             // A report already delivered for the current path also survives the
             // navigation event; other routes must establish their own state.
             const pathname = this.pageURL(view.webContents.getURL()).pathname
-            this.deliveredThemeScript = undefined
+            if (themedPath !== pathname) this.deliveredThemeScript = undefined
+            themedPath = pathname
             this.deliveredLocale = undefined
             if (this.landingPath !== pathname) {
               this.landing = undefined

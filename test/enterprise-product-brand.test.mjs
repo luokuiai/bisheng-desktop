@@ -53,6 +53,41 @@ it('keeps host injection and only opts recovery out of workspace layout', async 
   }
 })
 
+it('preloads only the workspace chrome module on a ready desktop document', async () => {
+  const frontendRoot = await mkdtemp(join(tmpdir(), 'product-preload-'))
+  const target = { frontendRoot, hostUrl: 'http://127.0.0.1:4010/', cookie: 'session=fixture' }
+  const policy = "script-src 'self'"
+  const html = `<head><meta http-equiv="Content-Security-Policy" content="${policy}"><link rel="stylesheet" href="/desktop-workspace/workspace.css"></head>`
+  const load = async (path, options = target) => {
+    const url = 'dsh-app://app' + path
+    const response = await dispatchAppDocument(new Request(url), options)
+    expect(response.status).toBe(200)
+    return new JSDOM(await response.text(), { url }).window.document
+  }
+  try {
+    await writeFile(join(frontendRoot, 'index.html'), html)
+    for (const path of ['/', '/index.html?reload=1']) {
+      const document = await load(path)
+      const hints = document.head.querySelectorAll('link[rel="modulepreload"]')
+      expect([...hints].map(link => link.href)).toEqual(['dsh-app://app/desktop-workspace/workspace-chrome.js'])
+      expect(document.head.querySelector('meta[http-equiv]').content).toBe(policy)
+      expect(document.querySelector('script[src]')).toBeNull()
+      expect(document.head.firstElementChild.textContent).toContain('__DSH_BOOT_READY__')
+    }
+    for (const offline of [{ frontendRoot }, { ...target, cookie: '' }]) {
+      expect((await load('/', offline)).querySelector('link[rel="modulepreload"]')).toBeNull()
+    }
+    const prepared = (await load('/')).documentElement.outerHTML
+    await writeFile(join(frontendRoot, 'index.html'), prepared)
+    expect((await load('/')).querySelectorAll('link[rel="modulepreload"]')).toHaveLength(1)
+    expect(productDocument(prepared, true)).not.toContain('/desktop-workspace/')
+    await writeFile(join(frontendRoot, 'index.html'), html.replace('workspace.css', 'shared-ui/workspace.css'))
+    expect((await load('/')).querySelector('link[rel="modulepreload"]')).toBeNull()
+  } finally {
+    await rm(frontendRoot, { recursive: true, force: true })
+  }
+})
+
 it('follows navigation titles without changing the session name or document body', async () => {
   const { window } = new JSDOM('<title>DeepSeek Harness</title><main>DeepSeek Harness</main>')
   const { document } = window
@@ -87,6 +122,13 @@ it('routes only shell imports through product adapters and preserves the native 
   expect(plugin.resolveId('../../../src/main/shell/product-identity', identity)).toBeNull()
   // Windows-normalized importer ids must take the same product alias path.
   const windowsShell = shell.replaceAll('/', '\\')
+  const pairing = posix(resolve('packages/dtt-desktop-enterprise/desktop/mobile-pairing.ts'))
+  const mobileWindow = posix(resolve('src/main/shell/mobile-window.ts'))
+  for (const importer of [mobileWindow, mobileWindow.replaceAll('/', '\\')]) {
+    expect(plugin.resolveId('./mobile-pairing', importer)).toBe(pairing)
+  }
+  expect(plugin.resolveId('./mobile-pairing', shell)).toBeNull()
+  expect(plugin.resolveId('../../../src/main/shell/mobile-pairing', pairing)).toBeNull()
   expect(posix(plugin.resolveId('./product-identity', windowsShell))).toBe(identity)
   expect(posix(plugin.resolveId('./product-patch', windowsShell))).toBe(posix(adapter))
   const about = posix(resolve('src/preload/desktop-update-ui.ts'))
@@ -98,6 +140,17 @@ it('routes only shell imports through product adapters and preserves the native 
   expect(plugin.transform(aboutSource, about.replaceAll('/', '\\')).code).toContain('version.textContent = `v${info.desktopVersion}`')
   expect(plugin.transform(aboutSource.replaceAll('\n', '\r\n'), about.replaceAll('/', '\\')).code).toContain('version.textContent = `v${info.desktopVersion}`')
   const shellSource = await readFile(shell, 'utf8')
+  for (const [source, file] of [[shellSource, shell], [shellSource.replaceAll('\n', '\r\n'), windowsShell]]) {
+    const { code: main } = plugin.transform(source, file)
+    expect(main).toContain("import { installContextMenu } from '../context-menu'")
+    expect(main.match(/installContextMenu\(window, \(\) => legacyLocale\(menuLocale\)\)/gu)).toHaveLength(1)
+  }
+  const fail = { error(message) { throw new Error(message) } }
+  expect(() => plugin.transform.call(fail, shellSource + '\ninstallContextMenu(window, locale)', shell)).toThrow('context menu')
+  const manager = posix(resolve('packages/dtt-desktop-enterprise/desktop/safe-mode-manager.ts'))
+  expect(posix(plugin.resolveId('./safe-mode-manager', windowsShell))).toBe(manager)
+  expect(plugin.resolveId('./safe-mode-manager', manager)).toBeNull()
+  expect(plugin.transform(shellSource, shell).code).toContain('runSafeModeManager(window.webContents, {')
   expect(plugin.transform(shellSource, shell).code).toContain('恢复报告已保存')
   expect(plugin.transform(shellSource, windowsShell).code).toContain('恢复报告已保存')
   expect(plugin.transform(shellSource.replaceAll('\n', '\r\n'), windowsShell).code).toContain('恢复报告已保存')
@@ -107,6 +160,8 @@ it('routes only shell imports through product adapters and preserves the native 
   const preloadSource = "import { contextBridge } from 'electron'\ncontextBridge.exposeInMainWorld('dshDesktop', desktopBridge)"
   const transformedPreload = plugin.transform(preloadSource, preloadApp.replaceAll('/', '\\')).code
   expect(transformedPreload).toContain('createFileActionsBridge')
+  expect(transformedPreload).toContain('if (appDocument && process.isMainFrame && !isSafeModeRenderer(process.argv)) installRendererStartup()')
+  expect(() => plugin.transform.call(fail, preloadSource + preloadSource, preloadApp)).toThrow('preload bridge')
   expect(transformedPreload).toContain("if (appDocument) Object.assign(desktopBridge, { fileActions: createFileActionsBridge() })")
   expect(plugin.transform(preloadSource.replaceAll('\n', '\r\n'), preloadApp).code).toContain("if (appDocument) Object.assign(desktopBridge, { fileActions: createFileActionsBridge() })")
 })
@@ -132,4 +187,23 @@ it('reveals the current workspace through the session API and refuses a removed 
   await entry.run()
   expect(openWorkspacePath).toHaveBeenCalledTimes(1)
   expect(alert).toHaveBeenCalledWith('folderFailed')
+})
+
+it('only passes the manager download token to the product updater and detects changed lock lifetimes', async () => {
+  const { config } = await loadConfigFromFile({ command: 'build', mode: 'production' })
+  const plugin = config.main.plugins.find(entry => entry.name === 'tantan-product')
+  const manager = resolve('src/main/update/update-manager.ts').replaceAll('\\', '/')
+  const adapter = resolve('packages/dtt-desktop-enterprise/desktop/update-consent.ts')
+  const source = (await readFile(manager, 'utf8')).replaceAll('\r\n', '\n')
+  for (const [file, text] of [[manager, source], [manager.replaceAll('/', '\\'), source.replaceAll('\n', '\r\n')]]) {
+    expect(resolve(plugin.resolveId('./update-state', file))).toBe(adapter)
+    const { code } = plugin.transform(text, file)
+    expect(code).toContain('reduceUpdateStatus(status, event, activeDownload)')
+    expect(code).toContain('finishDownload()')
+    expect(code).toContain('recheckAfterDownload(')
+  }
+  expect(plugin.resolveId('./update-state', adapter)).toBeNull()
+  const fail = { error(message) { throw new Error(message) } }
+  expect(() => plugin.transform.call(fail, source.replace('    downloading = false', '    release()'), manager)).toThrow('update lifecycle')
+  expect(() => plugin.transform.call(fail, source + '\n    downloading = false\n', manager)).toThrow('update lifecycle')
 })
