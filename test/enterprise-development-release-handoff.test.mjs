@@ -194,6 +194,12 @@ it('skips Intel macOS by default and builds it only when explicitly enabled', as
   const { jobs } = YAML.parse(await readFile(path.resolve(import.meta.dirname, '../.github/workflows/desktop-build.yml'), 'utf8'))
   const build = jobs.build
   const intel = jobs['build-mac-x64']
+  expect(build.strategy.matrix.include).toContainEqual({
+    target: 'mac-arm64',
+    runner: 'nomac',
+    arch: 'arm64',
+    installer: 'mac-arm64.dmg'
+  })
   expect(intel.steps).toEqual(build.steps)
   expect(intel.strategy.matrix.include).toEqual([{
     target: 'mac-x64',

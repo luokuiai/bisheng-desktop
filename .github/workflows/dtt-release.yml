@@ -190,7 +190,7 @@ jobs:
       github.event_name == 'pull_request' ||
       (github.event_name == 'workflow_dispatch' &&
         (inputs.target == 'all' || inputs.target == 'macos' || inputs.target == 'windows'))
-    runs-on: macos-15
+    runs-on: nomac
     steps:
       - uses: actions/checkout@v4
         with:
@@ -230,7 +230,7 @@ jobs:
         include:
           - arch: arm64
             label: Apple Silicon
-            runner: macos-15
+            runner: nomac
     runs-on: ${{ matrix.runner }}
     env:
       npm_config_arch: ${{ matrix.arch }}

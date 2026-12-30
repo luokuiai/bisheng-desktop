@@ -100,6 +100,8 @@ DTT release, branch CI, development, and delivery-test packages default to the e
 
 ## DTT macOS Developer ID signing
 
+Connect the repository through the NoMac Runner GitHub App. DTT development and release workflows use `nomac` for macOS ARM64 packaging and `macos-15-intel` for Intel packaging. The release workflow also uses `nomac` to prepare shared runtime assets.
+
 Local macOS packaging uses the checked-in ad-hoc signing default. The DTT GitHub workflows (`desktop-build.yml` and `dtt-release.yml`) use `scripts/package-signed-macos.sh` for every macOS package. The wrapper requires Developer ID signing, notarization and a valid stapled ticket. Windows uses the DTT Authenticode policy below and retains metadata and icon resource editing. The separate `release.yml` workflow retains its own signing and publication policy.
 
 Apple Silicon and Windows x64 are the default DTT targets. Set `build_mac_x64` on an eligible manual run or set the repository variable `DESKTOP_BUILD_MAC_X64=true` for releases that also require Intel. The merged macOS feed and published asset set reflect the architectures that built successfully. A failed or cancelled Intel build blocks publication when requested. The ARM64-only verifier still requires matching ZIP and DMG metadata and verifies the Windows installer for an all-platform release.

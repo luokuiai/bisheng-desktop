@@ -29,10 +29,10 @@ it('keeps portable checks on Linux and macOS preparation and builds on hosted na
   for (const name of ['validate-dispatch', 'windows-preflight', 'publish', 'publish-prerelease', 'publish-signed']) {
     expect(jobs[name]['runs-on']).toBe('ubuntu-24.04')
   }
-  expect(jobs['prepare-shared-runtime-assets']['runs-on']).toBe('macos-15')
+  expect(jobs['prepare-shared-runtime-assets']['runs-on']).toBe('nomac')
   expect(jobs.macos['runs-on']).toBe('${{ matrix.runner }}')
   expect(jobs.macos.strategy.matrix.include.map(({ arch, runner }) => ({ arch, runner }))).toEqual([
-    { arch: 'arm64', runner: 'macos-15' }
+    { arch: 'arm64', runner: 'nomac' }
   ])
   expect(jobs['macos-x64'].strategy.matrix.include.map(({ arch, runner }) => ({ arch, runner }))).toEqual([
     { arch: 'x64', runner: 'macos-15-intel' }

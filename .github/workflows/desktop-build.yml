@@ -34,7 +34,7 @@ jobs:
       matrix:
         include:
           - target: mac-arm64
-            runner: macos-15
+            runner: nomac
             arch: arm64
             installer: mac-arm64.dmg
           - target: windows-x64
