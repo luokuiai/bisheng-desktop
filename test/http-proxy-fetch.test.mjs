@@ -19,14 +19,14 @@ const target = http.createServer(async (req,res) => {
   res.end(JSON.stringify({body:Buffer.concat(chunks).toString(), type:req.headers['content-type']}))
 })
 const proxy = http.createServer()
-let tunnels=0
+const destinations=[]
 proxy.on('request',(req,res)=>{
-  tunnels++
+  destinations.push(new URL(req.url).hostname)
   const forward=http.request({hostname:'127.0.0.1',port:target.address().port,path:new URL(req.url).pathname,method:req.method,headers:req.headers},response=>{res.writeHead(response.statusCode,response.headers);response.pipe(res)})
   forward.on('error',()=>res.destroy()); req.pipe(forward)
 })
 proxy.on('connect',(req,socket,head)=>{
-  tunnels++
+  destinations.push(new URL('http://'+req.url).hostname)
   const upstream=net.connect(target.address().port,'127.0.0.1',()=>{socket.write('HTTP/1.1 200 Connection Established\r\n\r\n'); if(head.length) upstream.write(head); socket.pipe(upstream); upstream.pipe(socket)})
   sockets.add(socket); sockets.add(upstream)
   socket.on('error',()=>upstream.destroy()); upstream.on('error',()=>socket.destroy())
@@ -46,16 +46,16 @@ try {
   assert.ok(response instanceof Response)
   const data=await response.json(); assert.match(data.body,/roundtrip/); assert.match(data.type,/multipart\/form-data/)
   await assert.rejects(fetch('http://fixture.invalid/wait',{signal:AbortSignal.timeout(40)}),error=>error.name==='TimeoutError')
-  const count=tunnels
   const local=await fetch('http://127.0.0.1:'+target.address().port+'/local'); assert.equal(local.status,200); await local.text()
-  assert.equal(tunnels,count,'loopback bypass must remain direct')
+  // A timed-out /wait may still reach the proxy while /local is in flight.
+  assert.ok(destinations.length > 0 && destinations.every(host=>host==='fixture.invalid'),'loopback bypass must remain direct')
   await dispose(); dispose=undefined
   for(const key of Object.keys(original)) assert.equal(globalThis[key],original[key],key+' restored')
   const direct=await installProxyFromEnvironment(environment({}),()=>{})
   assert.equal(fetch,undici.fetch,'direct mode also uses the same fetch implementation')
   await direct(); await direct()
   assert.equal(fetch,original.fetch)
-  console.log(JSON.stringify({ok:true,embedded:process.versions.undici,tunnels}))
+  console.log(JSON.stringify({ok:true,embedded:process.versions.undici,tunnels:destinations.length}))
 } finally {
   for(const socket of sockets) socket.destroy()
   target.closeAllConnections(); proxy.closeAllConnections()
