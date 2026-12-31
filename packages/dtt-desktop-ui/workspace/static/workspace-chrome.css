@@ -453,7 +453,7 @@ html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=w
 }
 html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-scene=workspace][data-dsh-workspace-nav-density=compact] .dshWorkContent :is(
   [data-plugin-panel] > header[data-window-drag], .dshWbMarketHeader,
-  .cwl-conversation-header, .dig-studio-crumb, .bt-head, .sk-workspace-layout main header > div:has(h1)
+  .cwl-conversation-header, .bt-head, .sk-workspace-layout main header > div:has(h1)
 ) {
   padding-inline-start: max(var(--dsh-module-gutter, 18px), calc(132px * var(--dsh-caption-scale, 1) - var(--dsh-workspace-nav-width)));
 }

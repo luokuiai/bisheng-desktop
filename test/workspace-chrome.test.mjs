@@ -132,11 +132,18 @@ it('floats the Bot conversation pill on the content card edge without a header b
   expect(css).toMatch(/html body\[data-dsh-workspace-native=agents\]:not\(:has\(> \.bt-panel:not\(\[data-leaving\]\)\)\) \[data-dsh-team-workspace\] \[data-dsh-team-chat\]:has\(\.bt-head\):not\(\[hidden\]\) \{\s*margin-right:\s*12px !important;\s*\}/u)
 })
 
-it('centers the image and code submenu titles with the fullscreen breadcrumb', async () => {
+it('centers the image and code submenu titles with the breadcrumb in windowed and fullscreen layouts', async () => {
   const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
-  expect(css).toMatch(/\[data-platform=darwin\]\[data-fullscreen=true\] body\[data-dsh-workspace-native=image\][\s\S]*?\.dig-project-nav \.dig-project-surface\s*\{[^}]*padding-block-start:\s*0;/u)
-  expect(css).toMatch(/\[data-platform=darwin\]\[data-fullscreen=true\] body\[data-dsh-workspace-native=image\][\s\S]*?\.dig-project-nav \.dig-project-surface > header\s*\{[^}]*height:\s*var\(--dsh-workspace-bar\);[^}]*padding-block:\s*0;[^}]*align-items:\s*center;/u)
+  expect(css).toMatch(/\[data-platform=darwin\] body\[data-dsh-workspace-native=image\][\s\S]*?\.dig-project-nav \.dig-project-surface\s*\{[^}]*padding-block-start:\s*0;/u)
+  expect(css).toMatch(/\[data-platform=darwin\] body\[data-dsh-workspace-native=image\][\s\S]*?\.dig-project-nav \.dig-project-surface > header\s*\{[^}]*height:\s*var\(--dsh-workspace-bar\);[^}]*min-block-size:\s*var\(--dsh-workspace-bar\);[^}]*padding-block:\s*0;[^}]*align-items:\s*center;/u)
   expect(css).toMatch(/\[data-platform=darwin\]\[data-fullscreen=true\] body\[data-dsh-workspace-native=code\][\s\S]*?\.cwl-embedded \.cwl-projects > \.cwl-projects-top\s*\{[^}]*height:\s*var\(--dsh-workspace-bar\);[^}]*min-height:\s*var\(--dsh-workspace-bar\);[^}]*margin-block-start:\s*0;/u)
+})
+
+it('does not add extra start padding to the image studio breadcrumb outside fullscreen', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
+  const rule = css.match(/html\[data-platform=darwin\]:not\(\[data-fullscreen=true\]\) body\[data-dsh-workspace-scene=workspace\]\[data-dsh-workspace-nav-density=compact\] \.dshWorkContent :is\([\s\S]*?\)\s*\{\s*padding-inline-start:[^}]*\}/u)?.[0] ?? ''
+  expect(rule).not.toBe('')
+  expect(rule).not.toContain('.dig-studio-crumb')
 })
 
 it('centers the collapsed board rail, pulls its title left, and equalizes project cards', async () => {

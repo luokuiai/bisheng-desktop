@@ -73,13 +73,13 @@ body[data-dsh-workspace-native=image] .dig-studio > .dig-center {
 body[data-dsh-workspace-native=image] .dig-studio > .dig-gallery-toggle-seat {
   z-index: 21;
 }
-/* Fullscreen places the image submenu title in the same caption band as the
-   studio breadcrumb; keep both lines centered on the 32px bar. */
-html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-native=image]
+/* Windowed and fullscreen both place the image submenu title in the same
+   caption band as the studio breadcrumb; keep both lines centered on the bar. */
+html[data-platform=darwin] body[data-dsh-workspace-native=image]
   .dig-project-nav .dig-project-surface {
   padding-block-start: 0;
 }
-html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-native=image]
+html[data-platform=darwin] body[data-dsh-workspace-native=image]
   .dig-project-nav .dig-project-surface > header {
   box-sizing: border-box;
   height: var(--dsh-workspace-bar);
