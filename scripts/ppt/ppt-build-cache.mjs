@@ -11,15 +11,21 @@ import path from 'node:path'
 
 export const PPT_PACKAGES = ['dsh-ppt', 'dsh-ppt-composer']
 
+/** Desktop and Web assemble the same catalog before projecting their own packages. */
+export const PPT_BUILD_STEPS = [
+  'scripts/ppt/generate-zara-ppt-templates.mjs',
+  'scripts/ppt/localize-ppt-templates.mjs',
+  'scripts/ppt/enrich-ppt-templates.mjs',
+  'scripts/ppt/prepare-imported-ppt-templates.mjs',
+  'scripts/ppt/build-ppt-runtime.mjs'
+]
+
 /** Every source the pipeline reads, relative to the project root. */
 export const PPT_BUILD_INPUTS = [
   'packages/ppt-runtime',
   'scripts/ppt',
   'scripts/ppt/prepare-ppt-runtime.mjs',
-  'scripts/ppt/generate-zara-ppt-templates.mjs',
-  'scripts/ppt/localize-ppt-templates.mjs',
-  'scripts/ppt/enrich-ppt-templates.mjs',
-  'scripts/ppt/build-ppt-runtime.mjs',
+  ...PPT_BUILD_STEPS,
   'scripts/ppt/ppt-package-projection.mjs',
   'scripts/ppt/ppt-build-cache.mjs',
   // Pins js-yaml, sharp and the runtime's own dependencies.

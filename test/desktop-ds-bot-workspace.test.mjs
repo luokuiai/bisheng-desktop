@@ -27,6 +27,7 @@ async function workspaceRoute(resolveByPath) {
     on: vi.fn(),
     inject(services, callback) {
       if (services.length === 1 && ['webServer', 'systemPrompt'].includes(services[0])) return
+      if (services.includes('agentPresets')) return
       expect(services).toEqual(['connection', 'workspaceRegistry'])
       callback({ workspaceRegistry: { resolveByPath }, logger: { warn },
         connection: { fetch: { register(value) { route = value } } } })

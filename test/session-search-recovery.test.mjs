@@ -165,6 +165,24 @@ it('waits for the initial cloud history before deciding the shared result is emp
   expect(f.host.textContent.match(/recentSearchEmpty|search.noMatches/g)).toHaveLength(1)
 })
 
+it('shows one retry for the failed history request without suggesting the history is empty', async () => {
+  const f = await mount()
+  const refresh = vi.fn()
+  f.navigation.refreshHistory = refresh
+  await act(async () => f.updateCloud({ mode: 'chat', historyPhase: 'error', historyRetryMore: true, hasMore: true }))
+  const actions = () => [...f.host.querySelectorAll('button.dshHistoryNotice')]
+  expect(actions()).toHaveLength(1)
+  await act(async () => actions()[0].click())
+  expect(refresh).toHaveBeenCalledWith(true)
+  await act(async () => f.updateCloud({ items: [], historyRetryMore: false, hasMore: false }))
+  await act(async () => f.openSearch())
+  await act(async () => f.type('云端'))
+  await settle()
+  expect(f.host.textContent).not.toContain('recentSearchEmpty')
+  await act(async () => actions()[0].click())
+  expect(refresh).toHaveBeenLastCalledWith(false)
+})
+
 it('keeps archived-only search empty when only cloud titles match', async () => {
   const f = await mount({ archivedOnly: true })
   await act(async () => f.openSearch())

@@ -457,6 +457,61 @@ describe('TanTan-AI (dtt-desktop-ui) client slot occupants', () => {
     expect(activeUnread[0]?.component({})).toBeNull()
   })
 
+  it('binds automation to the Host and releases both change and reconnect listeners', async () => {
+    const source = await readFile(path.join(projectRoot, 'packages', 'dtt-desktop-ui', 'client.js'), 'utf8')
+    const { plugin } = loadDttClient(source, new EventTarget())
+    const schedule = { catalog: vi.fn() }
+    const stopChanged = vi.fn()
+    const stopReset = vi.fn()
+    const remote = { schedule, $on: vi.fn(() => stopChanged) }
+    const on = vi.fn(() => stopReset)
+    const effect = (setup: () => unknown) => setup()
+    const dictionaries = new Map<string, Record<string, Record<string, string>>>()
+    let active = 'zh'
+    let registration: Registration['config'] | undefined
+    plugin.apply({
+      theme: { getTheme: () => ({ active: { colorScheme: 'light' } }) },
+      on: vi.fn(), effect, remote,
+      slots: { inject: () => undefined },
+      sessions: { list: { getSnapshot: () => ({ byId: {} }), subscribe: () => () => undefined } },
+      get: () => undefined,
+      locale: {
+        register: (ns: string, copy: Record<string, Record<string, string>>) => {
+          dictionaries.set(ns, copy)
+          return () => dictionaries.delete(ns)
+        },
+        bind: (ns: string) => (key: string) => dictionaries.get(ns)?.[active]?.[key],
+        getSnapshot: () => ({ active })
+      },
+      inject: (deps: string[], install: (scope: unknown) => void) => {
+        if (deps[0] !== 'remote.schedule') return
+        install({
+          effect, on,
+          slots: {
+            inject: (_slot: string, setup: () => void) => setup(),
+            register: (config: Registration['config']) => { registration = config }
+          }
+        })
+      }
+    })
+    expect(registration).toMatchObject({ name: 'main', key: 'schedules', priority: -100 })
+    const props = registration?.inject?.()
+    expect(props?.schedule).toBe(schedule)
+    if (typeof props?.t !== 'function' || typeof props.subscribeChanged !== 'function') {
+      throw new Error('Missing schedule slot bindings')
+    }
+    expect(props.t('schedule_conflict')).toContain('任务已被修改')
+    active = 'en'
+    expect(props.t('deliveries')).toBe('Total deliveries')
+    const listener = vi.fn()
+    const release = props.subscribeChanged(listener)
+    expect(remote.$on).toHaveBeenCalledWith('schedule/changed', listener)
+    expect(on).toHaveBeenCalledWith('connection/reset', listener)
+    release()
+    expect(stopChanged).toHaveBeenCalledOnce()
+    expect(stopReset).toHaveBeenCalledOnce()
+  })
+
   it('accepts stable tool identities and renders them in history', async () => {
     const source = await readFile(path.join(projectRoot, 'packages', 'dtt-desktop-ui', 'client.js'), 'utf8')
     const fetch = vi.fn(async (_url: unknown, _init?: RequestInit) => Response.json({ ok: true }))

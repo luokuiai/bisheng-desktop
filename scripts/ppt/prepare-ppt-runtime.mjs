@@ -2,7 +2,7 @@
 import { rm, mkdir } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import path from 'node:path'
-import { fingerprintInputs, planPptBuild, recordPptBuild, stagedPptPackages } from './ppt-build-cache.mjs'
+import { fingerprintInputs, planPptBuild, PPT_BUILD_STEPS, recordPptBuild, stagedPptPackages } from './ppt-build-cache.mjs'
 import { replaceInstalledPackages } from './ppt-package-projection.mjs'
 
 const outputRoot = path.resolve('.build/ppt-runtime')
@@ -43,14 +43,6 @@ if (plan === 'fresh') {
 } else {
   await rm(outputRoot, { recursive: true, force: true })
   await mkdir(templateRoot, { recursive: true })
-  for (const script of [
-    'scripts/ppt/generate-zara-ppt-templates.mjs',
-    'scripts/ppt/localize-ppt-templates.mjs',
-    'scripts/ppt/enrich-ppt-templates.mjs',
-    'scripts/ppt/prepare-imported-ppt-templates.mjs',
-    'scripts/ppt/build-ppt-runtime.mjs'
-  ]) {
-    await run(script)
-  }
+  for (const script of PPT_BUILD_STEPS) await run(script)
   await recordPptBuild({ outputRoot, nodeModulesRoot, fingerprint })
 }

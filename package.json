@@ -471,7 +471,6 @@
     },
     "files": [
       "out/**/*",
-      "node_modules/**/*",
       "!node_modules/dsh-ppt-composer{,/**}",
       "!node_modules/dsh-ppt{,/**}",
       "!node_modules/dsh-desktop-office/sources{,/**}",

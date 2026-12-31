@@ -128,10 +128,10 @@ export function checkDttBoundary(options = {}) {
   const zeroDriftViolations = []
 
   for (const file of changes.files) {
-    const actual = worktreeEntry(changes.cwd, file)
     const isZeroDrift = ZERO_DRIFT_PATTERNS.some(pattern => pattern.test(file))
     if (!isZeroDrift && DTT_ALLOWED_PATTERNS.some(pattern => pattern.test(file))) continue
 
+    const actual = worktreeEntry(changes.cwd, file)
     const matchesBaseline = !untracked.has(file) && sameEntry(actual, baseline.get(file)) && (!staged.has(file) || sameEntry(index.get(file), baseline.get(file)))
     if (matchesBaseline) {
       upstreamMatches.add(file)

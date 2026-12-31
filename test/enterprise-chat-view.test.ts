@@ -1255,6 +1255,128 @@ it.each(['bisheng', 'dtt'] as const)('loads %s module pages as a new document in
   } finally { f.host.dispose() }
 })
 
+it.each(['bisheng', 'dtt'] as const)('%s does not re-send theme events when the embedded document writes the same URL', async mode => {
+  const f = fixture(mode)
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const contents = fake.views[0].webContents
+    const path = 'https://enterprise.example/workspace/knowledge?embed=dsh&dshTheme=dark'
+    const themes = () => contents.executeJavaScript.mock.calls.filter(([source]: [string]) => source.includes('dsh:appearance'))
+    contents.executeJavaScript.mockClear()
+    contents.navigateInPage(path)
+    await flush()
+    expect(themes()).toHaveLength(1)
+    contents.navigateInPage(path)
+    contents.navigateInPage(path)
+    await flush()
+    expect(themes()).toHaveLength(1)
+    contents.navigateInPage('https://enterprise.example/workspace/channel')
+    await flush()
+    expect(themes()).toHaveLength(2)
+  } finally { f.host.dispose() }
+})
+
+it.each(['bisheng', 'dtt'] as const)('%s reuses a module only when the new screen commits and the document moves to that route', async mode => {
+  const f = fixture(mode)
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const contents = fake.views[0].webContents
+    const base = 'https://enterprise.example/workspace/'
+    let location = base + 'knowledge?embed=dsh&dshTheme=dark'
+    contents.getURL = () => location
+    contents.loadURL.mockClear()
+    contents.executeJavaScript.mockImplementation(async (source: string) => {
+      if (!source.includes('dsh:open-module')) return
+      location = base + 'channel'
+      return 'committed'
+    })
+    await f.host.openPage('channel')
+    expect(contents.loadURL).not.toHaveBeenCalled()
+    // A stale or mismatched acknowledgement must take the full navigation path.
+    await f.host.openPage('apps')
+    expect(contents.loadURL).toHaveBeenLastCalledWith(base + 'apps?embed=dsh&dshTheme=dark')
+    contents.executeJavaScript.mockImplementation(async () => true)
+    await f.host.openPage('knowledge')
+    expect(contents.loadURL).toHaveBeenLastCalledWith(base + 'knowledge?embed=dsh&dshTheme=dark')
+  } finally { f.host.dispose() }
+})
+
+it.each(['bisheng', 'dtt'] as const)('%s waits for a slow screen and applies only the most recent module click', async mode => {
+  const f = fixture(mode)
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const contents = fake.views[0].webContents
+    const base = 'https://enterprise.example/workspace/'
+    let location = base + 'knowledge'
+    contents.getURL = () => location
+    contents.loadURL.mockClear()
+    const destinations: string[] = []
+    let release: (() => void) | undefined
+    contents.executeJavaScript.mockImplementation(async (source: string) => {
+      if (!source.includes('dsh:open-module')) return
+      const target = ['channel', 'apps', 'knowledge'].find(name => source.includes(`"/${name}"`))
+      if (!target) throw new Error('Unexpected module')
+      destinations.push(target)
+      if (target === 'channel') await new Promise<void>(resolve => { release = resolve })
+      location = base + target
+      return 'committed'
+    })
+    const first = f.host.openPage('channel')
+    await flush()
+    const middle = f.host.openPage('apps')
+    await flush()
+    const last = f.host.openPage('knowledge')
+    await flush()
+    release?.()
+    await Promise.all([first, middle, last])
+    expect(destinations).toEqual(['channel', 'knowledge'])
+    expect(location).toBe(base + 'knowledge')
+    expect(contents.loadURL).not.toHaveBeenCalled()
+  } finally { f.host.dispose() }
+})
+
+it('a click on the current page cancels a pending switch before the overlay closes', async () => {
+  const f = fixture('bisheng')
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const contents = fake.views[0].webContents
+    contents.getURL = () => 'https://enterprise.example/workspace/knowledge'
+    contents.loadURL.mockClear()
+    const first = f.host.openPage('apps')
+    await f.host.openPage('knowledge')
+    await first
+    expect(contents.loadURL).not.toHaveBeenCalled()
+  } finally { f.host.dispose() }
+})
+
+it.each(['bisheng', 'dtt'] as const)('%s drops a late module fallback when the user immediately reselects the previous page', async mode => {
+  const f = fixture(mode)
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const contents = fake.views[0].webContents
+    const current = 'https://enterprise.example/workspace/knowledge?embed=dsh&dshTheme=dark'
+    contents.getURL = () => current
+    contents.loadURL.mockClear()
+    let release: (() => void) | undefined
+    contents.executeJavaScript.mockImplementation(async (source: string) => {
+      if (source.includes('dsh:open-module')) await new Promise<void>(resolve => { release = resolve })
+    })
+    const earlier = f.host.openPage('channel')
+    await flush()
+    expect(release).toBeTypeOf('function')
+    await f.host.openPage('knowledge')
+    release?.()
+    await earlier
+    expect(contents.loadURL).toHaveBeenCalledTimes(1)
+    expect(contents.loadURL).toHaveBeenCalledWith(current)
+  } finally { f.host.dispose() }
+})
+
 it.each(['bisheng', 'dtt'] as const)('connects before opening a module page when the %s view is not ready yet', async mode => {
   const f = fixture(mode)
   try {

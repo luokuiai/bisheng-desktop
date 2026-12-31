@@ -22,6 +22,7 @@ it.skipIf(!['darwin', 'win32'].includes(process.platform)).each(['fallback', 'en
     const css = /style\.dataset\.plugin = 'bisheng-work-ui'\s+style\.textContent = `([^`]*)`/.exec(source)?.[1]
     expect(css, 'production Work UI stylesheet missing').toBeTruthy()
     await writeFile(join(directory, 'page.html'), `<html data-platform="${process.platform}"><div id="root"></div><style>html,body,#root{margin:0;width:100%;height:100%;overflow:hidden}:root{--dsw-alias-border-l3:currentColor}${appFrameStylesheet(layout)}${css}</style></html>`)
+    await writeFile(join(directory, 'work.css'), await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css'))
     const environment = { ...process.env, RESIZE_CONTRIBUTION: contribution, RESIZE_REACT: resolve.resolve('react'), RESIZE_JSX: resolve.resolve('react/jsx-runtime'), RESIZE_DOM: resolve.resolve('react-dom/client') }
     delete environment.ELECTRON_RUN_AS_NODE
     const child = spawn(resolve('electron'), [join(directory, 'main.cjs')], { env: environment, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -188,6 +189,30 @@ function renderer() {
     stage = 'native bounds follow resized center'
     const after = await present()
     check(after.x === before.x && after.width === before.width - delta && after.height === before.height, 'Native bounds did not follow rightbar resize')
+    if (process.env.RESIZE_CONTRIBUTION === 'enterprise') {
+      // Use the actual nested AppFrame columns, including their inline grid placement.
+      stage = 'fullscreen and narrow Work dock'
+      const style = document.head.appendChild(document.createElement('style'))
+      style.textContent = readFileSync(require('node:path').join(__dirname, 'work.css'), 'utf8')
+      document.body.dataset.dshWorkspaceScene = 'chat'
+      const work = rightbar.parentElement
+      work.id = 'dsh-panel-work'
+      work.style.gridTemplateColumns = '[main] minmax(0, 1fr) [extension] 0px [end]'
+      const modes = work.closest('.dshModes')
+      modes.dataset.workspaceNativeDock = ''
+      const session = rightbar.appendChild(document.createElement('div'))
+      session.dataset.sidebarRightSession = 'current'
+      const panel = session.appendChild(document.createElement('div'))
+      panel.dataset.sidebarRightPanel = 'fullscreen'
+      panel.dataset.sidebarRightOpen = ''
+      check(rect(work).width > 400, 'Expected space for an expanded panel')
+      check(rect(rightbar).width === rect(work).width, 'Fullscreen must span the conversation and the zero-width extension')
+      panel.dataset.sidebarRightPanel = 'push'
+      modes.dataset.workspaceNarrowDock = ''
+      check(rect(rightbar).width === 320, 'Narrow overlay must not be clipped to the zero-width track')
+      session.hidden = true
+      check(rect(rightbar).width === 0, 'A hidden session must not cover the conversation')
+    }
     root.unmount()
     ipcRenderer.send('resize:result')
   })().catch(error => ipcRenderer.send('resize:result', stage + ': ' + error.stack + '; geometry=' + JSON.stringify(snapshot)))

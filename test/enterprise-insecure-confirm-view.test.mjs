@@ -222,17 +222,30 @@ it.each([
   expect(requests.some(item => item.path === '/api/enterprise.login.start')).toBe(false)
 })
 
-it('preserves the desktop new-session action and other registered sidebar layers', async () => {
-  const legacyAction = () => 'newSession'
+it('preserves the desktop new-session action and other sidebar layers', async () => {
+  const desktopAction = ({ children }) => React.createElement('div', null, children)
   const otherAction = ({ children }) => children
-  const { core } = await mountEnterprise(idleAccount(), { sessionActions: [
-    ['desktop-chat-session-action', legacyAction],
+  const { core, document } = await mountEnterprise(idleAccount(), { sessionActions: [
+    ['desktop-chat-session-action', desktopAction],
     ['test-action', otherAction]
   ] })
   const layers = core.entriesOfSlot('sidebar.session.action')
   expect(layers).toHaveLength(2)
-  expect(layers.find(layer => layer.options.id === 'desktop-chat-session-action').component).toBe(legacyAction)
+  const layer = layers.find(entry => entry.options.id === 'desktop-chat-session-action')
+  expect(layer.component).toBe(desktopAction)
   expect(layers.find(layer => layer.options.id === 'test-action').component).toBe(otherAction)
+  const onClick = vi.fn()
+  const nativeAction = React.createElement('button', { onClick, 'aria-label': '新建对话' })
+  const sidebar = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(sidebar)
+  try {
+    const wrapped = layers.reduceRight((children, entry) => React.createElement(entry.component, null, children), nativeAction)
+    await act(async () => root.render(wrapped))
+    sidebar.querySelector('button[aria-label="新建对话"]').click()
+    expect(onClick).toHaveBeenCalledTimes(1)
+  } finally {
+    await act(async () => root.unmount())
+  }
 })
 
 it('hides the overlapping left toggle while macOS workspace navigation owns the toolbar', async () => {
