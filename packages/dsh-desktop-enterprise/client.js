@@ -133,6 +133,7 @@ window.__ModuleLoader__.load({
       modelAvailable: '可用',
       noModels: '暂无可用模型，请联系管理员授权。',
       secureUnavailable: '系统安全存储不可用，企业登录已停用。',
+      secureRetry: '系统安全存储暂时不可用，请解锁后重试。',
       confirmTitle: '确认企业平台',
       confirmLead: '确认后将切换到以下企业平台，并在浏览器中登录。',
       insecureTitle: '确保服务地址可信',
@@ -211,6 +212,7 @@ window.__ModuleLoader__.load({
       modelAvailable: 'Available',
       noModels: 'No models are available. Ask your administrator to authorize one.',
       secureUnavailable: 'Operating-system secure storage is unavailable. Enterprise sign-in is disabled.',
+      secureRetry: 'Unlock your system’s secure storage and try again.',
       confirmTitle: 'Confirm enterprise platform',
       confirmLead: 'Continue to switch to this enterprise platform and sign in through your browser.',
       insecureTitle: 'Make sure the service URL is trusted',
@@ -1208,6 +1210,7 @@ window.__ModuleLoader__.load({
       'invalid grant': 'invalid_grant',
       'pkce verification failed': 'pkce_verification_failed',
       'authorization expired': 'authorization_expired',
+      'operating-system secure storage is unavailable': 'secureRetry',
       'authorization conflict': 'authorization_conflict',
       'user disabled': 'user_disabled',
       'tenant unavailable': 'tenant_unavailable',
@@ -1600,7 +1603,7 @@ window.__ModuleLoader__.load({
             })),
           h('p', { id: 'dsh-enterprise-platform-help', className: 'dshEnterpriseLoginHelp' }, t('platformHelp')),
           state?.secureStorageAvailable === false && state?.storageMode !== 'session'
-            ? h('p', { className: 'dshEnterpriseError' }, t('secureUnavailable'))
+            ? h('p', { className: 'dshEnterpriseError', role: 'alert' }, t('secureUnavailable'))
             : h(React.Fragment, null,
               state?.phase === 'authorizing'
                 ? h('div', { className: 'dshEnterprisePending', role: 'status', 'aria-live': 'polite' },
@@ -1653,7 +1656,7 @@ window.__ModuleLoader__.load({
         ? !catalogOffline && errorCode === 'retryModelsFailed' ? '' : formatEnterpriseSettingsError(error, errorCode, t)
         : cachedModels || (catalogOffline && (!state.errorCode || networkFailure))
           ? '' : formatEnterpriseSettingsError(state?.error, state?.errorCode, t)
-      const errorPanel = failure
+      const errorPanel = failure && !(state?.secureStorageAvailable === false && state?.storageMode !== 'session' && failure === t('secureRetry'))
         ? h('p', { className: 'dshEnterpriseError', role: 'alert' }, failure)
         : null
 

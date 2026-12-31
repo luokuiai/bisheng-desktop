@@ -1,3 +1,5 @@
+import { retainSettingsFocus } from './settings-focus.js'
+
 // The titlebar is loaded independently of the heavier page catalogue. The two
 // surfaces share Harness's React instance and navigation controller.
 const localEntries = [
@@ -7,10 +9,10 @@ const localEntries = [
 // They stay visible while the enterprise document is not authorized; opening
 // one asks for sign-in instead of hiding the navigation entry.
 const remoteEntries = [
-  { moduleIds: ['knowledge'], icon: 'knowledge', labelKey: 'menuKnowledge' },
-  { moduleIds: ['channel'], icon: 'channel', labelKey: 'menuSubscriptions' },
-  { moduleIds: ['apps'], icon: 'apps', labelKey: 'menuApps' },
-  { moduleIds: ['capabilities', 'skills'], icon: 'skills', labelKey: 'menuSkills' }
+  { moduleIds: ['knowledge'], icon: 'knowledge', labelKey: 'menuKnowledge', webDefaults: ['知识', 'Knowledge'] },
+  { moduleIds: ['channel'], icon: 'channel', labelKey: 'menuSubscriptions', webDefaults: ['订阅', 'Channel', 'Subscriptions'] },
+  { moduleIds: ['apps'], icon: 'apps', labelKey: 'menuApps', webDefaults: ['应用', 'Apps'] },
+  { moduleIds: ['capabilities', 'skills'], icon: 'skills', labelKey: 'menuSkills', webDefaults: ['技能', 'Skills'] }
 ]
 const pageSidebars = new Set(['/components'])
 const nativeSurfaces = new Map([
@@ -153,12 +155,15 @@ export function buildDestinations({ entries = [], workspaceEntries = [] } = {}) 
   const remote = moduleIds => moduleIds
     .map(moduleId => entries.find(item => item?.id === moduleId))
     .find(Boolean)
-  const remoteDestination = ({ moduleIds, icon, labelKey }) => {
+  const remoteDestination = ({ moduleIds, icon, labelKey, webDefaults }) => {
     const entry = remote(moduleIds)
     const moduleId = entry?.id ?? moduleIds[0]
+    // The web report can lag a language switch and carries no locale or custom-name flag.
+    // Translate only known defaults through the desktop dictionary, keeping tenant names.
+    const label = webDefaults.includes(entry?.label) ? undefined : entry?.label
     return {
       id: 'remote:' + moduleId, kind: 'remote', moduleId, icon, labelKey,
-      route: '/' + moduleId, label: entry?.label
+      route: '/' + moduleId, label
     }
   }
   const panelDestination = (entry, fallback, labelKey) => {
@@ -307,6 +312,7 @@ export function createWorkspaceChrome(React, { Tooltip } = {}) {
   }
 
   return function WorkspaceChrome({ path, native = false, navigation, shortcuts, theme, t }) {
+    React.useLayoutEffect(() => retainSettingsFocus(document), [])
     const themeStore = theme && typeof theme.snapshot === 'function' ? theme : FALLBACK_THEME
     const state = React.useSyncExternalStore(navigation.subscribe ?? EMPTY_SUBSCRIBE, navigation.snapshot ?? EMPTY_SNAPSHOT)
     const destinations = buildDestinations({

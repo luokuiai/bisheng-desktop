@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { realpath } from 'node:fs/promises'
+import { registerPresetTransfer } from './preset-transfer.js'
 import { registerAssistantIdentity } from './assistant-identity.js'
 import { registerTodoReconciliation } from './todo-reconciliation.js'
 
@@ -8,6 +9,7 @@ export const inject = ['sessionProjections']
 export async function apply(ctx) {
   registerTodoReconciliation(ctx)
   ctx.inject(['systemPrompt'], registerAssistantIdentity)
+  ctx.inject(['connection', 'agentPresets'], registerPresetTransfer)
   ctx.inject(['connection', 'workspaceRegistry'], (scope) => {
     scope.connection.fetch.register({
       path: '/api/desktop-ds-bot-workspace', methods: ['GET'], requestBody: 'buffered',

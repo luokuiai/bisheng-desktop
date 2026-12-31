@@ -3,7 +3,8 @@ import * as fs from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 import { test, onTestFinished } from 'vitest'
-import { copyInputs, materializeLinks, prepareProductionModules, readInstallFlags, resolveNpmCli, validateOutput } from '../scripts/prepare-web-ci-inputs.mjs'
+import { copyInputs, materializeLinks, prepareProductionModules, readInstallFlags, resolveNpmCli, runNodeScript, validateOutput } from '../scripts/prepare-web-ci-inputs.mjs'
+import { PPT_BUILD_STEPS } from '../scripts/ppt/ppt-build-cache.mjs'
 
 async function fixture() {
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'web-ci-inputs-')))
@@ -15,6 +16,26 @@ async function file(root, name, text = 'fixture') {
   await fs.writeFile(path.join(root, name), text)
 }
 const link = (target, name) => fs.symlink(target, name, process.platform === 'win32' ? 'junction' : 'dir')
+
+test('Web staging includes all 17 templates and both imported decks before runtime packaging', async () => {
+  const cwd = await fixture()
+  const templates = path.join(cwd, '.build/ppt-runtime/templates')
+  for (const name of ['scripts/ppt', 'packages/ppt-runtime/upstream/zara/templates']) {
+    await copyInputs(path.resolve(name), path.join(cwd, name))
+  }
+  // Stop at the same boundary where runtime packaging validates the catalog.
+  assert.equal(PPT_BUILD_STEPS.at(-1), 'scripts/ppt/build-ppt-runtime.mjs')
+  for (const script of PPT_BUILD_STEPS.slice(0, -1)) {
+    await runNodeScript(path.resolve(script), [], { cwd, env: { DSH_PPT_TEMPLATE_OUTPUT: templates }, label: script })
+  }
+  const files = await fs.readdir(templates, { recursive: true })
+  assert.equal(files.filter(file => path.basename(file) === 'metadata.json').length, 17)
+  const imported = path.join(templates, 'business/dsh-group-ppt-template')
+  for (const name of ['source', 'source-zh']) {
+    const deck = await fs.readFile(path.join(imported, name, 'deck.pptd'), 'utf8')
+    assert.match(deck, /id: dsh-group-ppt-template\b/)
+  }
+}, 30_000)
 
 test('rejects relative, existing, overlapping and symlink-aliased outputs before writes', async () => {
   const root = await fixture()

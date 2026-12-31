@@ -77,19 +77,48 @@ window.__ModuleLoader__.load({
       return React.createElement(WorkConversationPart, { ...props, component: 'WorkSpeech' })
     }
 
-    function SchedulePanel({ schedule, subscribeChanged, getLocale }) {
+    const SCHEDULE_NS = 'desktop.schedules'
+    const SCHEDULE_COPY = {
+      zh: {
+        loading: '正在加载自动化任务…', catalogFailed: '加载自动化任务失败', actionFailed: '操作失败', historyFailed: '读取投递记录失败',
+        cron_minute: '分钟', cron_hour: '小时', cron_day_of_month: '日期', cron_month: '月份', cron_day_of_week: '星期',
+        cronRange: 'Cron {field}值 {value} 超出范围，请输入 {min} 到 {max} 之间的整数。',
+        cronStep: 'Cron {field}的步长必须是正整数。', cronInverted: 'Cron {field}范围的起始值不能大于结束值。',
+        cronEmpty: 'Cron {field}列表中不能有空项。', cronFormat: 'Cron {field}格式无效，请使用数字、*、范围或步长，多个值用英文逗号分隔。',
+        schedule_conflict: '任务已被修改，请刷新后重试。', schedule_execution_pending: '任务正在排队、执行或尚未到下一次允许投递的时间，请稍后重试。',
+        schedule_not_found: '任务已不存在，请刷新任务列表。', delivery_cursor_not_found: '投递记录已更新，请刷新后重试。',
+        active: '已启用', delivered: '已投递', deliveries: '累计投递', history: '投递记录', noDeliveries: '暂无投递记录', retry: '刷新'
+      },
+      en: {
+        loading: 'Loading automation tasks…', catalogFailed: 'Could not load automation tasks.', actionFailed: 'Action failed.', historyFailed: 'Could not read deliveries.',
+        cron_minute: 'minute', cron_hour: 'hour', cron_day_of_month: 'day of month', cron_month: 'month', cron_day_of_week: 'day of week',
+        cronRange: 'Cron {field} value {value} is out of range. Enter an integer from {min} to {max}.',
+        cronStep: 'The Cron {field} step must be a positive integer.', cronInverted: 'The start of the Cron {field} range cannot exceed the end.',
+        cronEmpty: 'The Cron {field} list cannot contain empty items.', cronFormat: 'Invalid Cron {field} format. Use numbers, *, ranges or steps, separated by commas.',
+        schedule_conflict: 'The task has changed. Refresh and try again.', schedule_execution_pending: 'The task is queued, running or waiting for the next allowed delivery. Try again later.',
+        schedule_not_found: 'The task no longer exists. Refresh the list.', delivery_cursor_not_found: 'The delivery history has changed. Refresh and try again.',
+        active: 'Active', delivered: 'Delivered', deliveries: 'Total deliveries', history: 'Delivery history', noDeliveries: 'No deliveries yet', retry: 'Refresh'
+      }
+    }
+    function SchedulePanel({ schedule, subscribeChanged, getLocale, t }) {
       const [Page, setPage] = React.useState(null)
       const [failed, setFailed] = React.useState(false)
+      const [attempt, setAttempt] = React.useState(0)
       React.useEffect(() => {
         let active = true
-        import('/desktop-workspace/schedules-page.js')
+        bindWorkspaceHost().then(() => import('/desktop-workspace/schedules-page.js'))
           .then(module => { if (active) setPage(() => module.SchedulesPage || module.default) })
-          .catch(() => { if (active) setFailed(true) })
+          .catch(error => {
+            if (!active) return
+            console.warn('[desktop-workspace] Could not load schedules', error)
+            setFailed(true)
+          })
         return () => { active = false }
-      }, [])
-      if (failed) return React.createElement('div', { role: 'alert', className: 'dshSchedulesLoadState' }, '加载失败')
-      if (!Page) return React.createElement('div', { role: 'status', className: 'dshSchedulesLoadState' }, '正在加载…')
-      return React.createElement(Page, { schedule, subscribeChanged, getLocale })
+      }, [attempt])
+      if (failed) return React.createElement('div', { role: 'alert', className: 'dshSchedulesLoadState' }, t('catalogFailed'),
+        React.createElement('button', { type: 'button', onClick: () => { setFailed(false); setAttempt(value => value + 1) } }, t('retry')))
+      if (!Page) return React.createElement('div', { role: 'status', className: 'dshSchedulesLoadState' }, t('loading'))
+      return React.createElement(Page, { schedule, subscribeChanged, getLocale, t })
     }
 
     async function bindWorkspaceHost() {
@@ -127,6 +156,40 @@ window.__ModuleLoader__.load({
       if (!inWork || !controls) return fallback ?? null
       if (turn && !turn.running) return null
       return React.createElement(controls.ChatThinking, { label: t('workThinking'), elapsedLabel: elapsedLabel ?? turn?.elapsedLabel })
+    }
+
+    function installEnterpriseLoginError({ slots, locale }) {
+      const name = 'conversation.chat.node'
+      const key = 'turn-error'
+      if (!slots.entries || !slots.subscribe) return
+      slots.inject(name, () => {
+        const t = locale.bind(MODES_NS)
+        let native, release
+        function WorkTurnError(props) {
+          if (!native) return null
+          const { node } = props
+          const data = node.data
+          if (data.code !== 'UNKNOWN' || data.message !== 'Enterprise login required.') {
+            return React.createElement(native, props)
+          }
+          const failure = { ...data, message: t('workSignInRequired'), code: undefined }
+          return React.createElement(native, { ...props, node: { ...node, data: failure } })
+        }
+        // The keyed seat has no automatic fallback. Wrap only the stock renderer
+        // while it is present, including when Chat registers after this plugin.
+        const sync = () => {
+          const entry = slots.entries(name).find(row => row.options.key === key && row.component !== WorkTurnError)
+          const next = entry?.module === '@deepseek-ai/dsh-client-ui-chat' && entry.locale === 'chat' &&
+            (entry.options.priority ?? 0) === 0 && !entry.inject && !entry.store && !entry.children ? entry.component : undefined
+          if (native === next) return
+          release?.()
+          native = next
+          release = native && slots.register({ name, key, locale: 'chat', priority: -10 }, WorkTurnError)
+        }
+        sync()
+        const unsubscribe = slots.subscribe(name, sync)
+        return () => { unsubscribe(); release?.() }
+      })
     }
 
     function WorkComposerDecoration({ navigation, useSession }) {
@@ -197,7 +260,7 @@ window.__ModuleLoader__.load({
         catalogWarning: state.status === 'error' ? state.error ?? '' : '',
         formatError: error => error?.message ? String(error.message) : t('workModelSelectFailed'),
         searchLabel: t('workModelSearch'), closeSearchLabel: t('workModelSearchClose'),
-        enterpriseModelsLabel: t('workModelEnterpriseModels'),
+        enterpriseModelsLabel: t('workEnterpriseModels'),
         title: t('workModelPickerTitle'), searchActionLabel: t('workModelSearch')
       })
     }
@@ -214,29 +277,27 @@ window.__ModuleLoader__.load({
         React.createElement('path', { d: paths[name] || paths.edit }))
     }
 
-    function ChatSessionAction({ navigation, wide, fallback, t, shortcutKeys }) {
+    function ChatSessionAction({ navigation, children, fallback, startSession, t }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
-      if (state.workspacePath !== '/chat') return fallback
+      const control = children ?? fallback
+      if (state.workspacePath !== '/chat') return control
+      // SidebarRoot passes a tooltip around the native button. Keep its label and current shortcut.
+      const button = control?.type === 'button' ? control : control?.props?.children
+      const props = React.isValidElement(button) ? button.props : control?.props
       const key = state.mode === 'chat' ? 'newChat' : 'newWorkSession'
       const localized = t(key)
-      // The real sidebar passes a Tooltip element around the New-session
-      // button, so the click handler, shortcut and text live on its child
-      // rather than on the wrapper. Keep direct-button fallbacks working too.
-      const fallbackChild = React.isValidElement(fallback?.props?.children) ? fallback.props.children : undefined
-      const fallbackProps = fallbackChild?.props ?? fallback?.props
-      const fallbackLabel = typeof fallbackProps?.children === 'string' ? fallbackProps.children : undefined
+      const fallbackLabel = typeof props?.children === 'string' ? props.children : undefined
       const label = localized === key && fallbackLabel ? fallbackLabel : localized
-      // Always go through the DTT navigation controller: the host fallback calls
-      // uiWorkspace.startSession directly, which reuses an existing blank session.
+      // Route through the controller so repeated actions can open distinct blank work sessions.
       const activate = () => {
         if (typeof navigation.startSession === 'function') navigation.startSession()
-        else fallbackProps?.onClick?.()
+        else (props?.onClick ?? startSession)?.()
       }
       return React.createElement('div', { className: 'dshChatSidebarNew' },
         React.createElement('button', {
           type: 'button', className: 'dshSidebarComposeRow', 'data-dsh-sidebar-new-session': '',
-          'aria-label': localized === key && fallbackProps?.['aria-label'] ? fallbackProps['aria-label'] : label,
-          'aria-keyshortcuts': fallbackProps?.['aria-keyshortcuts'],
+          'aria-label': localized === key && props?.['aria-label'] ? props['aria-label'] : label,
+          'aria-keyshortcuts': props?.['aria-keyshortcuts'],
           onClick: activate
         },
           React.createElement(SidebarGlyph, { name: 'edit', size: 16 }),
@@ -258,46 +319,76 @@ window.__ModuleLoader__.load({
       }, React.createElement(IconSearchOutlineRegular, { size: 16, 'aria-hidden': true }))
     }
 
-    function WorkVoiceButton({ input, t }) {
+    function WorkVoiceButton({ input, sessionId, t }) {
       const [dictating, setDictating] = React.useState(false)
       const recognitionRef = React.useRef(null)
+      const abort = recording => {
+        try { recording?.recognition.abort?.() }
+        catch (error) { console.warn('[desktop voice] Could not abort recognition', error?.name) }
+      }
       const toggle = () => {
-        if (dictating) {
-          recognitionRef.current?.stop?.()
+        const unavailable = () => window.dispatchEvent(new CustomEvent('dsh-desktop:toast', { detail: { message: t('workVoiceUnavailable') } }))
+        const current = recognitionRef.current
+        if (current) {
+          // A successful stop can still deliver a final transcript before end.
+          if (current.stopping) return
+          current.stopping = true
+          try { current.recognition.stop() }
+          catch {
+            if (recognitionRef.current !== current) return
+            recognitionRef.current = null
+            setDictating(false)
+            abort(current)
+            unavailable()
+          }
           return
         }
         const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
-        if (!Recognition) {
-          window.dispatchEvent(new CustomEvent('dsh-desktop:toast', { detail: { message: t('workVoiceUnavailable') } }))
+        const actions = input?.()?.actions
+        if (!Recognition || !actions?.insertText || !actions.captureInsertion || !actions.persistDraft) {
+          unavailable()
           return
         }
         try {
           const recognition = new Recognition()
+          const recording = { recognition, stopping: false }
+          const insertion = actions.captureInsertion()
+          const finish = () => {
+            if (recognitionRef.current !== recording) return
+            recognitionRef.current = null
+            setDictating(false)
+          }
           recognition.lang = document.documentElement.lang || 'zh-CN'
           recognition.continuous = false
           recognition.interimResults = false
           recognition.onresult = event => {
+            // A final result can follow an error, a retry or a session switch.
+            if (recognitionRef.current !== recording || input()?.actions !== actions) return
             let spoken = ''
             for (let index = event.resultIndex; index < event.results.length; index += 1) {
               spoken += event.results[index]?.[0]?.transcript || ''
             }
-            if (!spoken) return
-            const facade = input?.()
-            if (!facade) return
-            const actions = facade.actions
-            if (actions?.insertText && actions.captureInsertion && actions.persistDraft &&
-                actions.insertText(spoken, actions.captureInsertion())) actions.persistDraft()
+            if (spoken && actions.insertText(spoken, insertion)) actions.persistDraft()
           }
-          recognition.onerror = () => setDictating(false)
-          recognition.onend = () => { setDictating(false); recognitionRef.current = null }
-          recognitionRef.current = recognition
+          recognition.onerror = finish
+          recognition.onend = finish
+          recognitionRef.current = recording
           setDictating(true)
           recognition.start()
         } catch {
+          recognitionRef.current = null
           setDictating(false)
+          unavailable()
         }
       }
-      React.useEffect(() => () => { recognitionRef.current?.abort?.(); recognitionRef.current = null }, [])
+      React.useLayoutEffect(() => {
+        setDictating(false)
+        return () => {
+          const recording = recognitionRef.current
+          recognitionRef.current = null
+          abort(recording)
+        }
+      }, [sessionId])
       return React.createElement('button', {
         type: 'button', className: 'dshWorkVoiceButton', 'data-active': dictating || undefined,
         'aria-label': t('workVoiceInput'), 'aria-pressed': dictating, title: t('workVoiceInput'), onClick: toggle
@@ -548,7 +639,10 @@ window.__ModuleLoader__.load({
     }
     const WORK_CONVERSATION_COPY = {
       zh: {
-        workWelcome: '你好，我是 LUOKUI Ai',
+        moduleSignInTitle: '登录企业账号',
+        moduleSignInDescription: '登录后将继续打开所选的企业页面。',
+        workSignInRequired: '请在“设置”中的“账号与用量”登录企业账号，然后重试。',
+        workWelcome: '你好，我是 TanTan-AI',
         quickSearch: '快速搜索',
         workThinking: '思考中',
         workEnterpriseModels: '企业模型',
@@ -594,7 +688,10 @@ window.__ModuleLoader__.load({
         workContextAria: '上下文已用 {percent}'
       },
       en: {
-        workWelcome: "Hi, I'm LUOKUI Ai",
+        moduleSignInTitle: 'Sign in to your enterprise account',
+        moduleSignInDescription: 'After signing in, you will return to the selected enterprise page.',
+        workSignInRequired: 'In Settings, open Account and usage and sign in to your enterprise account. Then try again.',
+        workWelcome: "Hi, I'm TanTan-AI",
         quickSearch: 'Quick search',
         workThinking: 'Thinking',
         workEnterpriseModels: 'Enterprise models',
@@ -641,10 +738,10 @@ window.__ModuleLoader__.load({
       }
     }
     const MODES_COPY = {
-      zh: { ...WORK_CONVERSATION_COPY.zh,  workspaceImagePrompt: '请生成图像：{prompt}', workspaceAgentsUnavailable: '请先在插件管理中启用 Bot。', workspaceLoading: '正在打开工作台…', workspaceFailed: '工作台页面加载失败。', workspaceRetry: '重新加载', welcomeMessage: '你好，我是 LUOKUI Ai', welcome: '欢迎来到', newConversation: '新建对话', newWorkSession: '新工作会话', sidebarBotChat: 'Bot 群聊协同', sidebarRecentChats: '最近会话', sidebarWorkGroup: '\u5de5\u4f5c', blankSessionTitle: '\u65b0\u4f1a\u8bdd', sidebarLocalWork: '本地工作会话', workPlaceholder: '描述你想要构建的内容，/ 调用指令，@ 文件或对话', workBranch: '主分支', workPermissionAuto: '自动', workVoiceInput: '语音输入', workVoiceUnavailable: '语音输入暂未开放', navigation: '导航', moreNavigation: '更多', recent: '对话', projects: '工作区', all: '所有会话', results: '搜索结果', cloud: '云端聊天', local: '本地工作', recentEmpty: '暂无最近会话', recentSearchEmpty: '当前列表没有匹配的会话', chat: '聊天', work: '工作', label: '聊天与工作', loading: '正在连接企业聊天…', error: '企业聊天连接失败，请重试', retry: '重新连接', refresh: '刷新聊天记录', historyLoading: '正在加载聊天记录…', historyError: '加载失败，点击重试', empty: '暂无聊天记录', more: '加载更多', newChat: '新聊天', signIn: '登录企业账号', signInTitle: '登录后使用聊天', signInDescription: '聊天由企业平台提供。登录后，即可使用平台中的模型和对话记录。', continueWork: '继续使用工作', close: '关闭', justNow: '刚刚',
+      zh: { ...WORK_CONVERSATION_COPY.zh,  workspaceImagePrompt: '请生成图像：{prompt}', workspaceAgentsUnavailable: '请先在插件管理中启用 Bot。', workspaceLoading: '正在打开工作台…', workspaceFailed: '工作台页面加载失败。', workspaceRetry: '重新加载', welcomeMessage: '你好，我是 TanTan-AI', welcome: '欢迎来到', newConversation: '新建对话', newWorkSession: '新工作会话', sidebarBotChat: 'Bot 群聊协同', sidebarRecentChats: '最近会话', sidebarWorkGroup: '\u5de5\u4f5c', blankSessionTitle: '\u65b0\u4f1a\u8bdd', sidebarLocalWork: '本地工作会话', workPlaceholder: '描述你想要构建的内容，/ 调用指令，@ 文件或对话', workBranch: '主分支', workPermissionAuto: '自动', workVoiceInput: '语音输入', workVoiceUnavailable: '语音输入暂未开放', navigation: '导航', moreNavigation: '更多', recent: '对话', projects: '工作区', all: '所有会话', results: '搜索结果', cloud: '云端聊天', local: '本地工作', recentEmpty: '暂无最近会话', recentSearchEmpty: '当前列表没有匹配的会话', chat: '聊天', work: '工作', label: '聊天与工作', loading: '正在连接企业聊天…', error: '企业聊天连接失败，请重试', retry: '重新连接', refresh: '刷新聊天记录', historyLoading: '正在加载聊天记录…', historyError: '加载失败，点击重试', empty: '暂无聊天记录', more: '加载更多', newChat: '新聊天', signIn: '登录企业账号', signInTitle: '登录后使用聊天', signInDescription: '聊天由企业平台提供。登录后，即可使用平台中的模型和对话记录。', continueWork: '继续使用工作', close: '关闭', justNow: '刚刚',
         reorderNavigation: '调整顺序', navigationOrderDescription: '拖动调整顺序，前 5 个显示在侧栏，其余放入“更多”。也可以使用上移、下移按钮。', navigationMoveUp: '上移', navigationMoveDown: '下移', navigationDirect: '侧栏', navigationOverflow: '更多', navigationOrderSave: '保存', navigationOrderCancel: '取消', navigationOrderError: '保存顺序失败，请重试。',
         multiAgentCollaboration: 'Bot', botBack: '返回', botBackToAgent: '返回经典 Agent 界面', hostedAppBack: '返回应用中心', hostedAppBackToSquare: '返回应用广场', hostedFileBack: '返回知识空间', hostedAppLoading: '正在打开应用…', hostedFileLoading: '正在打开文件…', hostedAppError: '应用加载失败。', hostedFileError: '文件加载失败。', hostedAppActionError: '操作失败，请重试。', hostedAppRetry: '重试' },
-      en: { ...WORK_CONVERSATION_COPY.en,  workspaceImagePrompt: 'Generate an image: {prompt}', workspaceAgentsUnavailable: 'Enable Bot in Plugins first.', workspaceLoading: 'Opening workspace…', workspaceFailed: 'Could not load the workspace.', workspaceRetry: 'Reload', welcomeMessage: "Hi, I'm LUOKUI Ai", welcome: 'Welcome', newConversation: 'New conversation', newWorkSession: 'New work session', sidebarBotChat: 'Bot group chat', sidebarRecentChats: 'Recent chats', sidebarWorkGroup: 'Work', blankSessionTitle: 'New session', sidebarLocalWork: 'Local work sessions', workPlaceholder: 'Describe what you want to build, / for commands, @ files or chats', workBranch: 'main', workPermissionAuto: 'Auto', workVoiceInput: 'Voice input', workVoiceUnavailable: 'Voice input is not available yet', navigation: 'Navigation', moreNavigation: 'More', recent: 'Conversations', projects: 'Workspaces', all: 'All conversations', results: 'Search results', cloud: 'Cloud chat', local: 'Local work', recentEmpty: 'No recent conversations', recentSearchEmpty: 'No matches in the current list', chat: 'Chat', work: 'Work', label: 'Chat and Work', loading: 'Connecting to enterprise Chat…', error: 'Could not connect to enterprise Chat. Try again.', retry: 'Reconnect', refresh: 'Refresh Chat history', historyLoading: 'Loading history…', historyError: 'Loading failed. Retry', empty: 'No chats yet', more: 'Load more', newChat: 'New chat', signIn: 'Sign in to your enterprise account', signInTitle: 'Sign in to use Chat', signInDescription: 'Chat is provided by your enterprise platform. Sign in to use its models and conversations.', continueWork: 'Continue in Work', close: 'Close', justNow: 'Now',
+      en: { ...WORK_CONVERSATION_COPY.en,  workspaceImagePrompt: 'Generate an image: {prompt}', workspaceAgentsUnavailable: 'Enable Bot in Plugins first.', workspaceLoading: 'Opening workspace…', workspaceFailed: 'Could not load the workspace.', workspaceRetry: 'Reload', welcomeMessage: "Hi, I'm TanTan-AI", welcome: 'Welcome', newConversation: 'New conversation', newWorkSession: 'New work session', sidebarBotChat: 'Bot group chat', sidebarRecentChats: 'Recent chats', sidebarWorkGroup: 'Work', blankSessionTitle: 'New session', sidebarLocalWork: 'Local work sessions', workPlaceholder: 'Describe what you want to build, / for commands, @ files or chats', workBranch: 'main', workPermissionAuto: 'Auto', workVoiceInput: 'Voice input', workVoiceUnavailable: 'Voice input is not available yet', navigation: 'Navigation', moreNavigation: 'More', recent: 'Conversations', projects: 'Workspaces', all: 'All conversations', results: 'Search results', cloud: 'Cloud chat', local: 'Local work', recentEmpty: 'No recent conversations', recentSearchEmpty: 'No matches in the current list', chat: 'Chat', work: 'Work', label: 'Chat and Work', loading: 'Connecting to enterprise Chat…', error: 'Could not connect to enterprise Chat. Try again.', retry: 'Reconnect', refresh: 'Refresh Chat history', historyLoading: 'Loading history…', historyError: 'Loading failed. Retry', empty: 'No chats yet', more: 'Load more', newChat: 'New chat', signIn: 'Sign in to your enterprise account', signInTitle: 'Sign in to use Chat', signInDescription: 'Chat is provided by your enterprise platform. Sign in to use its models and conversations.', continueWork: 'Continue in Work', close: 'Close', justNow: 'Now',
         reorderNavigation: 'Reorder navigation', navigationOrderDescription: 'Drag to reorder. The first 5 appear in the sidebar; the rest appear under More. You can also use the Move up and Move down buttons.', navigationMoveUp: 'Move up', navigationMoveDown: 'Move down', navigationDirect: 'Sidebar', navigationOverflow: 'More', navigationOrderSave: 'Save', navigationOrderCancel: 'Cancel', navigationOrderError: 'Could not save the order. Try again.',
         multiAgentCollaboration: 'Bot', botBack: 'Back', botBackToAgent: 'Back to classic Agent', hostedAppBack: 'Back to App Center', hostedAppBackToSquare: 'Back to Discover', hostedFileBack: 'Back to knowledge space', hostedAppLoading: 'Opening app…', hostedFileLoading: 'Opening file…', hostedAppError: 'Could not load the app.', hostedFileError: 'Could not load the file.', hostedAppActionError: 'The action failed. Try again.', hostedAppRetry: 'Retry' }
     }
@@ -818,7 +915,7 @@ window.__ModuleLoader__.load({
       value.workspaceEntries = []
       const listeners = new Set()
       let active = false, revision = 0, historyRequest = 0, historyDirty = false
-      let resumeChatAfterSignIn = false
+      let resumeAfterSignIn
       const publish = (patch) => {
         const keys = Object.keys(patch)
         if (keys.length === 0 || keys.every(key => Object.is(value[key], patch[key]))) return
@@ -871,7 +968,7 @@ window.__ModuleLoader__.load({
       const openWorkspacePanel = id => {
         if (!panelSource?.some(panel => panel.id === id) || !hasPanel(id)) return
         routeRevision++
-        resumeChatAfterSignIn = false
+        resumeAfterSignIn = undefined
         leaveBot()
         publish({ workspacePath: workspacePanelPath(id), workspaceNative: true, mode: 'work', pageId: undefined, remotePageId: undefined, signInPromptOpen: false })
         selectWorkspacePanel(id)
@@ -913,7 +1010,7 @@ window.__ModuleLoader__.load({
       }
       const openDesktop = () => {
         routeRevision++
-        resumeChatAfterSignIn = false
+        resumeAfterSignIn = undefined
         leaveBot()
         closePanel()
         publish({ workspacePath: undefined, workspaceNative: false, mode: 'work', pageId: undefined, remotePageId: undefined })
@@ -933,8 +1030,12 @@ window.__ModuleLoader__.load({
        */
       const openRemoteModule = async (id) => {
         if (!workspaceRemoteIds.has(id)) return
-        resumeChatAfterSignIn = false
-        if (!value.connected) { publish({ signInPromptOpen: true }); return }
+        if (!value.connected) {
+          resumeAfterSignIn = id
+          publish({ signInPromptOpen: true, moduleSignIn: true })
+          return
+        }
+        resumeAfterSignIn = undefined
         const authorized = value.navigation?.entries.find(entry => entry.id === id || entry.id === remoteModuleAliases[id])
         // Known web pages stay reachable before the account report arrives or
         // when the report omits an entry; the host falls back to its known route.
@@ -964,7 +1065,7 @@ window.__ModuleLoader__.load({
         if (workspaceRemoteIds.has(target.slice(1))) return openRemoteModule(target.slice(1))
         const request = ++routeRevision
         const preview = url.searchParams.get('preview') === '1'
-        resumeChatAfterSignIn = false
+        resumeAfterSignIn = undefined
         const panel = !preview && workspacePanels[target]
         const nativePanel = Boolean(panel && hasPanel(panel))
         const workspacePath = nativePanel || target === '/chat' ? target : path
@@ -1011,8 +1112,8 @@ window.__ModuleLoader__.load({
       }
       const select = (mode) => {
         if (mode === 'chat' && !value.connected) {
-          resumeChatAfterSignIn = value.workspacePath === '/chat'
-          publish({ signInPromptOpen: true })
+          resumeAfterSignIn = value.workspacePath === '/chat' ? 'chat' : undefined
+          publish({ signInPromptOpen: true, moduleSignIn: false })
           return false
         }
         const workspacePath = value.workspacePath ? '/chat' : undefined
@@ -1020,7 +1121,7 @@ window.__ModuleLoader__.load({
         routeRevision++
         leaveBot()
         if (value.workspaceNative && mode === 'chat') closePanel()
-        resumeChatAfterSignIn = false
+        resumeAfterSignIn = undefined
         publish({ mode, workspacePath, workspaceNative: false, pageId: undefined, remotePageId: undefined, signInPromptOpen: false })
         if (dismissApp) void window.dshEnterpriseChat.closeHostedApp(false).catch(() => { if (active) void readHostState() })
         return true
@@ -1042,9 +1143,9 @@ window.__ModuleLoader__.load({
             items.push(...response.items)
             if (!response.hasMore) break
           }
-publish({ items: [...new Map(items.map(item => [item.id, item])).values()], page: fetchedPage, hasMore: response.hasMore, historyPhase: 'ready' })
+          publish({ items: [...new Map(items.map(item => [item.id, item])).values()], page: fetchedPage, hasMore: response.hasMore, historyPhase: 'ready' })
         } catch {
-          if (active && request === historyRequest && epoch === value.epoch) publish({ historyPhase: 'error' })
+          if (active && request === historyRequest && epoch === value.epoch) publish({ historyPhase: 'error', historyRetryMore: more })
         } finally {
           if (active && request === historyRequest && historyDirty) { historyDirty = false; void refreshHistory() }
         }
@@ -1071,8 +1172,9 @@ publish({ items: [...new Map(items.map(item => [item.id, item])).values()], page
       const applyState = (next, refresh = false) => {
         const identityChanged = next.epoch !== value.epoch
         const signedIn = next.connected && !value.connected
-        const resumeChat = signedIn && value.workspacePath === '/chat' && resumeChatAfterSignIn
-        if (resumeChat) resumeChatAfterSignIn = false
+        const destination = signedIn ? resumeAfterSignIn : undefined
+        const resumeChat = destination === 'chat' && value.workspacePath === '/chat'
+        if (signedIn) resumeAfterSignIn = undefined
         const conversationChanged = next.conversationId !== value.conversationId
         const becameReady = next.phase === 'ready' && value.phase !== 'ready'
         const clearHistory = identityChanged || !next.connected
@@ -1088,6 +1190,7 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
         publish({
           ...next,
           remotePageId,
+          ...(clearHistory || next.settingsProtocolVersion !== 1 ? { settingsSurface: undefined } : {}),
           ...(remoteLost ? { workspacePath: '/chat', workspaceNative: false } : {}),
           hostedApp: next.connected ? next.hostedApp : undefined,
           ...(clearHistory ? { items: [], page: 0, hasMore: false, historyPhase: 'idle' } : {}),
@@ -1096,6 +1199,7 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
           mode: next.connected && !remoteLost ? resumeChat || signedIn && !value.workspacePath ? 'chat' : value.mode : 'work'
         })
         if (signedIn) window.dispatchEvent(new CustomEvent('dsh-desktop:close-settings'))
+        if (workspaceRemoteIds.has(destination)) void openRemoteModule(destination)
         if (next.connected && next.phase === 'ready' && (refresh || identityChanged || signedIn || conversationChanged || becameReady)) void refreshHistory()
       }
       const sync = async () => {
@@ -1142,7 +1246,7 @@ if (clearHistory) { historyRequest++; historyDirty = false; deletion.reset() }
           sync()
           return () => { unsubscribe(); workbenches = undefined; publish({ nativeWork: true }) }
         },
-        dismissSignIn() { resumeChatAfterSignIn = false; publish({ signInPromptOpen: false }) },
+        dismissSignIn() { resumeAfterSignIn = undefined; publish({ signInPromptOpen: false }) },
         signIn() {
           publish({ signInPromptOpen: false })
           window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: 'enterprise-account' } }))
@@ -1254,13 +1358,49 @@ const revealWorkSession = typeof originalOpenSession !== 'function'
   }
 if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           const settings = (event) => publish({ settingsOpen: event.detail?.open === true, ...(event.detail?.open ? {} : { settingsSurface: undefined }) })
-          const approvals = (event) => publish({ approvalsOpen: event.detail?.open === true })
+          const isMessage = section => ['my-tasks', 'my-requests', 'notifications'].includes(section)
+          let handoffTimer
+          const hiddenMessage = (section, token, timeout) => {
+            const hidden = { token, section, bounds: { x: 0, y: 0, width: 0, height: 0 } }
+            clearTimeout(handoffTimer)
+            handoffTimer = setTimeout(() => {
+              if (value.settingsSurface === hidden) publish({ settingsSurface: undefined })
+            }, timeout)
+            return hidden
+          }
+          const approvals = (event) => {
+            const open = event.detail?.open === true
+            // ApprovalsPanel starts on my-tasks. Load only after the dialog opens,
+            // while the entrance animation is still withholding its real bounds.
+            if (open && !value.approvalsOpen && !value.settingsSurface && value.connected &&
+                value.phase === 'ready' && value.settingsProtocolVersion === 1) {
+              publish({ approvalsOpen: true, settingsSurface: hiddenMessage('my-tasks', 'opening', 1500) })
+              return
+            }
+            if (!open) clearTimeout(handoffTimer)
+            publish({ approvalsOpen: open, ...(!open && isMessage(value.settingsSurface?.section) ? { settingsSurface: undefined } : {}) })
+          }
           // A sidebar account dialog is drawn by the renderer, so the native view yields the region.
           const accountDialog = (event) => publish({ accountDialogOpen: event.detail?.open === true })
           const settingsSurface = (event) => {
             const detail = event.detail
-            if (detail?.close) { if (value.settingsSurface?.token === detail.token) publish({ settingsSurface: undefined }); return }
-            if (detail?.bounds && typeof detail.section === 'string') publish({ settingsSurface: detail })
+            if (detail?.close) {
+              const old = value.settingsSurface
+              if (!old || old.token !== detail.token) return
+              clearTimeout(handoffTimer)
+              if (!value.approvalsOpen || !value.connected || !isMessage(old.section)) {
+                publish({ settingsSurface: undefined })
+                return
+              }
+              // The next tab registers after the bridge state arrives. Hide the
+              // detached surface during that gap without disposing its document.
+              publish({ settingsSurface: hiddenMessage(old.section, old.token, 500) })
+              return
+            }
+            if (detail?.bounds && typeof detail.section === 'string') {
+              clearTimeout(handoffTimer)
+              publish({ settingsSurface: detail })
+            }
           }
           let workSession, unsubscribeWork = () => {}
           const workState = () => {
@@ -1371,6 +1511,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             window.removeEventListener('dsh-desktop:approvals-visibility', approvals)
             window.removeEventListener('dsh-desktop:account-dialog-visibility', accountDialog)
             window.removeEventListener('dsh-desktop:settings-surface', settingsSurface)
+            clearTimeout(handoffTimer)
             window.removeEventListener('dsh-desktop:open-work-draft', openWorkDraft)
             window.removeEventListener('dtt:open-workspace-route', openWorkspaceRouteEvent)
             stopWorkDraftBridge?.()
@@ -1435,12 +1576,16 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       const grouped = state.workspacePath === '/chat' && mode === 'projects'
       const hiddenWorkspaceId = useHiddenBotWorkspace(botNavigation, mode === 'projects' && !grouped && typeof window.dshDesktop?.restartHarness === 'function')
       const initialHistoryLoading = state.historyPhase === 'loading' && state.page === 0
+      const historyFailed = state.historyPhase === 'error' && !archivedOnly
       const resultsPending = initialHistoryLoading || (mode === 'search' && searchPending)
       const search = query.trim().toLocaleLowerCase()
       const local = items.map(item => ({ ...item, key: `work:${item.id}`, kind: 'work' }))
       const cloud = archivedOnly ? [] : state.items.filter(item => (item.title || t('newChat')).toLocaleLowerCase().includes(search))
         .map(item => ({ ...item, key: `chat:${item.id}`, kind: 'chat', updatedAt: Date.parse(item.updatedAt) || 0 }))
-      const sortRows = list => list.slice().sort((a, b) => Number(!!b.blank) - Number(!!a.blank) || Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt || a.key.localeCompare(b.key))
+      // Keep the server's page order for chats sharing a timestamp so loading more never prepends older ties.
+      const sortRows = list => list.slice().sort((a, b) =>
+        Number(!!b.blank) - Number(!!a.blank) || Number(!!b.pinned) - Number(!!a.pinned) ||
+        b.updatedAt - a.updatedAt || (a.kind === 'chat' && b.kind === 'chat' ? 0 : a.key.localeCompare(b.key)))
       const rows = sortRows([...local, ...cloud])
       const cloudRows = sortRows(cloud)
       const localRows = sortRows(local)
@@ -1449,6 +1594,23 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       const showSidebarIntro = state.workspacePath === '/chat' && mode === 'projects' && !search && !archivedOnly
       const showBotRow = showSidebarIntro && Boolean(botAction)
       const [headerActions, setHeaderActions] = React.useState(null)
+      React.useEffect(() => {
+        if (typeof document === 'undefined') return
+        const restoreSearchFocus = event => {
+          if (event.key !== 'Escape' || event.isComposing) return
+          const input = event.target
+          if (!input?.matches?.('[data-dsh-sidebar-root] [data-sidebar-workspace-header] input[type="text"]')) return
+          // Harness collapses the input in place. Wait for its commit and respect any new focus.
+          queueMicrotask(() => {
+            const button = input.previousElementSibling
+            if (document.activeElement === input && input.tabIndex === -1 && button?.matches('button[aria-expanded="false"]')) {
+              button.focus({ preventScroll: true })
+            }
+          })
+        }
+        document.addEventListener('keydown', restoreSearchFocus)
+        return () => document.removeEventListener('keydown', restoreSearchFocus)
+      }, [])
       React.useLayoutEffect(() => {
         if (!showSidebarIntro || typeof document === 'undefined') { setHeaderActions(null); return }
         const find = () => document.querySelector('[data-dsh-sidebar-root] [data-dsh-sidebar-header-actions]') ||
@@ -1467,10 +1629,10 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         ? (state.mode === 'chat' ? t('sidebarRecentChats') : t('sidebarLocalWork'))
         : t(mode === 'search' ? 'results' : 'all')
       const historyAfter = expectedCount => React.createElement(React.Fragment, null,
-        state.historyPhase === 'error' && React.createElement('button', { type: 'button', className: 'dshHistoryNotice', onClick: () => navigation.refreshHistory() }, t('historyError')),
+        historyFailed && React.createElement('button', { type: 'button', className: 'dshHistoryNotice', onClick: () => navigation.refreshHistory(state.historyRetryMore) }, t('historyError')),
         initialHistoryLoading && React.createElement('div', { className: 'dshHistoryNotice', role: 'status' }, t('historyLoading')),
-        expectedCount === 0 && !resultsPending && React.createElement('div', { className: 'dshHistoryNotice' }, t(search ? 'recentSearchEmpty' : 'recentEmpty')),
-        state.hasMore && !archivedOnly && React.createElement('button', { type: 'button', className: 'dshHistoryNotice', disabled: state.historyPhase === 'loading', onClick: () => navigation.refreshHistory(true) }, t('more')))
+        expectedCount === 0 && !resultsPending && !historyFailed && React.createElement('div', { className: 'dshHistoryNotice' }, t(search ? 'recentSearchEmpty' : 'recentEmpty')),
+        state.hasMore && !archivedOnly && !historyFailed && React.createElement('button', { type: 'button', className: 'dshHistoryNotice', disabled: state.historyPhase === 'loading', onClick: () => navigation.refreshHistory(true) }, t('more')))
       const localSection = (className, heading) => React.createElement(ListSection, {
         className: 'dshRecentHistory ' + className,
         'aria-label': heading,
@@ -1483,12 +1645,11 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         headingClassName: 'dshHistoryHeading',
         heading: React.createElement('span', null, t('sidebarRecentChats')),
         after: historyAfter(cloudRows.length)
-      }, cloudRows.length > 0
-        ? cloudRows.map(renderCloud)
-        : !resultsPending && React.createElement('div', { className: 'dshHistoryNotice' }, t(search ? 'recentSearchEmpty' : 'recentEmpty')))
+      }, cloudRows.map(renderCloud))
+      const composeLabel = t(state.mode === 'chat' ? 'newChat' : 'newWorkSession')
       const topCompose = headerActions ? require('react-dom').createPortal(
         React.createElement('button', {
-          type: 'button', className: 'dshSidebarTopCompose', 'aria-label': t('newWorkSession'), title: t(state.mode === 'chat' ? 'newChat' : 'newWorkSession'),
+          type: 'button', className: 'dshSidebarTopCompose', 'aria-label': composeLabel, title: composeLabel,
           onClick: () => (document.querySelector('.dshSidebarComposeRow') || document.querySelector('[data-dsh-sidebar-new-session]'))?.click()
         }, React.createElement(SidebarGlyph, { name: 'edit', size: 16 })), headerActions) : null
       const botRow = showBotRow && React.createElement('button', { type: 'button', className: 'dshSidebarBotRow', onClick: openBot },
@@ -2075,8 +2236,8 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         interaction.observe(document.documentElement, { attributes: true, attributeFilter: ['data-dsh-about-open', 'data-dsh-safe-mode-page', 'data-fullscreen'] })
         const resize = new ResizeObserver(entries => {
           const workArea = nativeWorkDock && entries.find(entry => entry.target === modes)
-          // Inline-size containment would disable this element's column subgrid.
-          if (workArea) modes.toggleAttribute('data-workspace-narrow-dock', workArea.contentRect.width < 640)
+          // The subgrid reserves 600px for Work. Overlay the 320px dock if the two cannot fit.
+          if (workArea) modes.toggleAttribute('data-workspace-narrow-dock', workArea.contentRect.width < 600 + 320)
           present()
         })
         const followRailMotion = () => {
@@ -2193,11 +2354,11 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         !state.workspacePath && document.documentElement.dataset.platform === 'darwin' && slots.entriesOfSlot &&
           React.createElement(BotSidebarToggle, { slots, shortcuts, t: botSidebarText }),
         state.signInPromptOpen && React.createElement(Modal, {
-          open: true, title: t('signInTitle'), closeLabel: t('close'), onClose: navigation.dismissSignIn,
+          open: true, title: t(state.moduleSignIn ? 'moduleSignInTitle' : 'signInTitle'), closeLabel: t('close'), onClose: navigation.dismissSignIn,
           footer: React.createElement('div', { className: 'dshChatSignInActions' },
             React.createElement(Button, { type: 'button', variant: 'outline', onClick: navigation.dismissSignIn }, t('continueWork')),
             React.createElement(Button, { type: 'button', variant: 'primary', onClick: navigation.signIn }, t('signIn')))
-        }, React.createElement('p', { className: 'dshChatSignInDescription' }, t('signInDescription'))),
+        }, React.createElement('p', { className: 'dshChatSignInDescription' }, t(state.moduleSignIn ? 'moduleSignInDescription' : 'signInDescription'))),
         showLegacyModePicker && React.createElement('header', { className: 'dshModesHeader' },
           React.createElement(ModeTabs, { mode, select: navigation.choose, t, onAnimate: setAnimateWork })),
         React.createElement('section', { ref: workSeat, id: 'dsh-panel-work', role: 'tabpanel', 'aria-label': t('work'), hidden: !workVisible, className: 'dshModeBody dshWorkContent', 'data-reveal-controls': animateWork, onTransitionEnd: event => { if (event.propertyName === 'clip-path') setAnimateWork(false) }, style: { '--dsh-work-rightbar-width': `${dockPreference}px`, ...(columns ? { '--dsh-work-columns': columns } : {}) } },
@@ -2666,6 +2827,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       }
       ctx.effect(() => () => navigation.deletion.dispose())
       ctx.effect(() => ctx.locale.register(MODES_NS, MODES_COPY), 'desktop: Chat and Work locale')
+      installEnterpriseLoginError(ctx)
       ctx.effect(() => ctx.locale.register(BOT_SIDEBAR_NS, BOT_SIDEBAR_COPY))
       ctx.effect(() => ctx.locale.register(CLOUD_DELETE_NS, CLOUD_DELETE_COPY))
       ctx.slots.inject('shell.overlay', () => ctx.slots.register({
@@ -2791,7 +2953,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         return () => style.remove()
       })
       ctx.slots.inject('sidebar.primaryNavigation', () => ctx.slots.register({ name: 'sidebar.primaryNavigation', id: 'desktop-primary-navigation', inject: () => ({ navigation, botNavigation, t: ctx.locale.bind(MODES_NS) }) }, PrimaryNavigation))
-      ctx.slots.inject('sidebar.session.action', () => ctx.slots.register({ name: 'sidebar.session.action', id: 'desktop-chat-session-action', inject: () => ({ navigation, t: ctx.locale.bind(MODES_NS) }) }, ChatSessionAction))
+      ctx.slots.inject('sidebar.session.action', () => ctx.slots.register({ name: 'sidebar.session.action', id: 'desktop-chat-session-action', inject: () => ({ navigation, startSession: () => ctx.uiWorkspace.startSession(), t: ctx.locale.bind(MODES_NS) }) }, ChatSessionAction))
       ctx.slots.inject('sidebar.quickSwitcher', () => ctx.slots.register({
         name: 'sidebar.quickSwitcher', id: 'desktop-chat-search', priority: 10, locale: MODES_NS
       }, ChatSidebarSearch))
@@ -2850,14 +3012,13 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       }, ComposerStatusTab))
       ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
         name: 'conversation.input.right', id: 'desktop-work-voice', order: 10,
-        inject: () => ({
-          t: ctx.locale.bind(MODES_NS),
+        inject: sessionId => ({
+          sessionId, t: ctx.locale.bind(MODES_NS),
           input: () => {
             const panel = document.querySelector('#dsh-panel-work [data-conversation-session]')
-            const sessionId = panel?.getAttribute('data-conversation-session')
-            if (!sessionId || typeof ctx.sessions?.scope !== 'function' || typeof ctx.conversation?.input?.for !== 'function') return null
+            if (!sessionId || panel?.getAttribute('data-conversation-session') !== sessionId) return null
             const scope = ctx.sessions.scope(sessionId)
-            return scope ? ctx.conversation.input.for(scope) : null
+            return scope ? services.getInput(scope) : null
           }
         })
       }, WorkVoiceButton))
@@ -5101,13 +5262,19 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           const remote = scoped.get?.('remote') ?? ctx.remote
           const schedule = scoped.get?.('remote.schedule') ?? remote?.schedule
           if (!schedule) return
+          scoped.effect(() => ctx.locale.register(SCHEDULE_NS, SCHEDULE_COPY), 'desktop: automation locale')
+          const t = ctx.locale.bind(SCHEDULE_NS)
+          const subscribeChanged = listener => {
+            const stopChanged = remote.$on('schedule/changed', listener)
+            const stopReset = scoped.on('connection/reset', listener)
+            return () => {
+              stopChanged()
+              stopReset()
+            }
+          }
           scoped.slots.inject('main', () => scoped.slots.register({
-            name: 'main', key: 'schedules', priority: -100,
-            inject: () => ({
-              schedule,
-              subscribeChanged: listener => remote?.$on?.('schedule/changed', listener),
-              getLocale: () => ctx.locale?.getSnapshot?.().active ?? 'zh'
-            })
+            name: 'main', key: 'schedules', priority: -100, locale: SCHEDULE_NS,
+            inject: () => ({ schedule, t, subscribeChanged, getLocale: () => ctx.locale.getSnapshot().active })
           }, SchedulePanel))
         })
       }

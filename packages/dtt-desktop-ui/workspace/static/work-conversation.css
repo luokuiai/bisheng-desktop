@@ -216,8 +216,10 @@ body[data-dsh-workspace-scene=chat] .dshModes[data-workspace-native-dock] #dsh-p
 .dshModes[data-workspace-native-dock] #dsh-panel-work [data-sidebar-right-panel][data-sidebar-right-open] {
   max-width: 100%;
 }
+/* AppFrame sets grid-column: 2 inline. The second track has zero width
+   when the active panel overlays the conversation. */
 .dshModes[data-workspace-native-dock] #dsh-panel-work > [data-rightbar-col]:has([data-sidebar-right-session]:not([hidden]) [data-sidebar-right-panel=fullscreen][data-sidebar-right-open]) {
-  grid-column: main / end;
+  grid-column: main / end !important;
 }
 .dshModes[data-workspace-native-dock] #dsh-panel-work > .pI_x6G_handle[data-side=rightbar] {
   grid-area: 1 / extension / 2 / end;
@@ -231,7 +233,7 @@ body[data-dsh-workspace-scene=chat] .dshModes[data-workspace-native-dock] #dsh-p
   > [data-rightbar-col] [data-sidebar-right-session]:not([hidden], [data-sidebar-right-panel])
   [data-sidebar-right-panel=push][data-sidebar-right-open]
 ) {
-  & > .pI_x6G_centerCol, & > [data-rightbar-col] { grid-column: main / end; }
+  & > .pI_x6G_centerCol, & > [data-rightbar-col] { grid-column: main / end !important; }
   & > [data-rightbar-col] {
     justify-self: end;
     width: min(320px, 100%);
@@ -255,6 +257,10 @@ html:not([data-windows-titlebar]:not([data-fullscreen])) body[data-dsh-workspace
 }
 body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-conversation-header-corner] {
   margin-inline-end: 0;
+}
+/* Keep room for the opener beside the session menu when the header narrows. */
+body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-conversation-header-corner]:has([data-sidebar-right-expand]) {
+  min-inline-size: 28px;
 }
 body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_root {
   background: var(--dsh-work-paper);

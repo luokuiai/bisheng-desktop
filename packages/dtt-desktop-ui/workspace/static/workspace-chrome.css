@@ -1246,7 +1246,14 @@ body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] .dshSharedCollection
   line-height: 18px;
 }
 body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] .dshSharedCollection .dshHistoryNotice {
-  display: none;
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 8px;
+}
+body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] .dshSharedCollection button.dshHistoryNotice:enabled:hover {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
 }
 body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [role="treeitem"][data-row-key^="session:"] {
   box-sizing: border-box;

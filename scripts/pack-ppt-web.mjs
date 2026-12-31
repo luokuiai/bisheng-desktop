@@ -4,6 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
+import { parse } from 'yaml'
 import { replaceInstalledPackages } from './ppt/ppt-package-projection.mjs'
 
 const PACKAGE_NAME = 'dsh-ppt-composer'
@@ -33,6 +34,22 @@ async function generatedExport(file, name) {
   return JSON.parse(line.slice(('export const ' + name + ' = ').length).replace(/;$/, ''))
 }
 
+async function validateDeck(source, count) {
+  const deck = path.join(source, 'deck.pptd')
+  await requireFile(deck)
+  const pages = parse(await fs.readFile(deck, 'utf8'))?.pages
+  if (!Array.isArray(pages) || pages.length !== count) throw new Error('Invalid seed page count in ' + deck)
+  const seen = new Set()
+  for (const page of pages) {
+    if (typeof page !== 'string' || !/^pages\/[^./\\:][^/\\:]*\.page$/u.test(page)) {
+      throw new Error('Invalid seed page path in ' + deck)
+    }
+    if (seen.has(page)) throw new Error('Duplicate seed page in ' + deck + ': ' + page)
+    seen.add(page)
+    await requireFile(inside(source, page))
+  }
+}
+
 async function validateSeeds(core) {
   const definitions = await generatedExport(path.join(core, 'lib/catalog.js'), 'definitions')
   const semantics = await generatedExport(path.join(core, 'lib/catalog.js'), 'semantics')
@@ -50,11 +67,9 @@ async function validateSeeds(core) {
     const count = definition.referencePageCount
     if (!Number.isInteger(count) || count < 1) throw new Error('Invalid seed page count: ' + definition.id)
     await requireFile(path.join(reference, 'design.md'))
+    // Imported decks name their own page files. Only previews use consecutive numbers.
     for (const variant of ['source', 'source-zh']) {
-      await requireFile(path.join(reference, variant, 'deck.pptd'))
-      for (let number = 1; number <= count; number++) {
-        await requireFile(path.join(reference, variant, 'pages', String(number).padStart(2, '0') + '.page'))
-      }
+      await validateDeck(path.join(reference, variant), count)
     }
     for (let number = 1; number <= count; number++) {
       const relative = definition.referenceDirectory + '/pages/' + String(number).padStart(2, '0') + '.jpg'

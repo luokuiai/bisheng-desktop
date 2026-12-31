@@ -98,7 +98,7 @@ describe('enterprise module page theme', () => {
       remove: (name: string) => { vm.className.delete(name); vm.observers.forEach(fn => fn()) },
       reset: () => { vm.className.clear(); vm.className.add('light'); vm.observers.forEach(fn => fn()) }
     }
-    const root = { dataset: vm.dataset, classList, style: document.createElement('div').style }
+    const root = { dataset: vm.dataset, classList, style: document.createElement('html').style }
     const window = { dispatchEvent: (event: { type: string }) => vm.events.push(event.type) } as Record<string, unknown>
     const head = fakeHead()
     const sandbox = { document: { documentElement: root, head, querySelectorAll: () => [], getElementById: head.getElementById, createElement: head.createElement }, location: vm.location, window, CustomEvent: class { type: string; constructor(type: string) { this.type = type } }, RegExp, WeakSet, MutationObserver: class { constructor(private fn: () => void) {} observe(_target: unknown, options: { attributes?: boolean }) { if (options.attributes) vm.observers.push(this.fn) } } }
@@ -178,7 +178,8 @@ describe('enterprise module page theme', () => {
     const head = fakeHead()
     const className = new Set<string>()
     const classList = { contains: (name: string) => className.has(name), toggle: (name: string, force: boolean) => { force ? className.add(name) : className.delete(name) }, add: (name: string) => className.add(name), remove: (name: string) => className.delete(name) }
-    const sandbox = { document: { documentElement: { dataset: {} as Record<string, string>, classList, style: document.createElement('div').style }, head, getElementById: head.getElementById, createElement: head.createElement, querySelectorAll: () => [] }, location: { pathname: '/workspace/settings/desktop-usage' }, window: { dispatchEvent: () => true }, CustomEvent: class {}, RegExp, WeakSet, MutationObserver: class { observe() {} } }
+    const root = { dataset: {} as Record<string, string>, classList, style: document.createElement('html').style }
+    const sandbox = { document: { documentElement: root, head, getElementById: head.getElementById, createElement: head.createElement, querySelectorAll: () => [] }, location: { pathname: '/workspace/settings/desktop-usage' }, window: { dispatchEvent: () => true }, CustomEvent: class {}, RegExp, WeakSet, MutationObserver: class { observe() {} } }
     const run = (theme: 'dark' | 'light', value?: EnterprisePalette) => new Function(...Object.keys(sandbox), `return ${moduleThemeScript(theme, value)}`)(...Object.values(sandbox))
     run('dark', palette)
     expect(head.children.map(child => child.id)).toEqual(['dsh-host-palette'])
@@ -189,8 +190,10 @@ describe('enterprise module page theme', () => {
     run('dark', { ...palette, surface: [20, 20, 22] })
     expect(head.children).toHaveLength(1)
     expect(head.children[0]?.textContent).toContain('--bg-page:20 20 22')
+    root.style.setProperty('--brand-main', '1 2 3')
     run('dark')
     expect(head.children).toHaveLength(0)
+    expect(root.style.getPropertyValue('--brand-main')).toBe('')
   })
 
   it('matches the dark subscription main surface to its host across theme and route changes', () => {
@@ -245,7 +248,8 @@ describe('enterprise module page theme', () => {
     const classList = { contains: (name: string) => className.has(name), toggle: (name: string, force: boolean) => { force ? className.add(name) : className.delete(name) }, add: (name: string) => className.add(name), remove: (name: string) => className.delete(name) }
     const hostHead = fakeHead()
     let selector = ''
-    const sandbox = { document: { documentElement: { dataset: {} as Record<string, string>, classList, style: document.createElement('div').style }, head: hostHead, getElementById: hostHead.getElementById, createElement: hostHead.createElement, querySelectorAll: (value: string) => { selector = value; return [article, sandboxed] } }, location: { pathname: '/workspace/channel/abc' }, window: { dispatchEvent: () => true }, CustomEvent: class {}, RegExp, WeakSet, MutationObserver: class { observe() {} } }
+    const root = { dataset: {} as Record<string, string>, classList, style: document.createElement('html').style }
+    const sandbox = { document: { documentElement: root, head: hostHead, getElementById: hostHead.getElementById, createElement: hostHead.createElement, querySelectorAll: (value: string) => { selector = value; return [article, sandboxed] } }, location: { pathname: '/workspace/channel/abc' }, window: { dispatchEvent: () => true }, CustomEvent: class {}, RegExp, WeakSet, MutationObserver: class { observe() {} } }
     const run = (theme: 'dark' | 'light') => new Function(...Object.keys(sandbox), `return ${moduleThemeScript(theme)}`)(...Object.values(sandbox))
     run('dark')
     expect(selector).toBe('iframe')

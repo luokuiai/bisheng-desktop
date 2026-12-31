@@ -3,7 +3,7 @@ import { transform } from 'lightningcss'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
-import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { copyFile, cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { documentPreviewAssets } from './owned-document-preview-assets.mjs'
 import { lockWorkspacePublication } from './publish-workspace-assets.mjs'
 import path from 'node:path'
@@ -13,9 +13,6 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const require = createRequire(import.meta.url)
 const sourceRoot = path.join(root, 'packages/dsh-client-ui-source')
 const cache = path.join(root, '.build')
-await mkdir(cache, { recursive: true })
-const staging = await mkdtemp(path.join(cache, 'owned-ui-'))
-const output = path.join(staging, 'next')
 const published = path.join(cache, 'owned-settings-ui')
 const { clients: names } = JSON.parse(await readFile(path.join(sourceRoot, 'desktop-modules.json'), 'utf8'))
 const desktopManifest = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
@@ -52,7 +49,7 @@ async function inlineCssUrls(css, file) {
   return result
 }
 
-async function buildModule(name) {
+async function buildModule(name, output) {
   const source = path.join(sourceRoot, name)
   const manifest = JSON.parse(await readFile(path.join(source, 'package.json'), 'utf8'))
   const installed = path.dirname(require.resolve(manifest.name + '/package.json'))
@@ -199,7 +196,69 @@ async function buildModule(name) {
       ...Object.fromEntries(Object.entries(files).filter(([file]) => file !== 'lib/client.js')) },
     buildEnvironment }, null, 2) + '\n')
 }
-async function publishClients() {
+
+async function statIfPresent(file) {
+  try { return await lstat(file) } catch (error) { if (error.code !== 'ENOENT') throw error }
+}
+
+// client-hmr watches the entry's stat, not its bytes. Replacing an identical
+// layout entry tears down the running renderer's only root registration.
+export async function projectClient(target, installed, compatibility) {
+  const entry = 'lib/client.js'
+  const chunks = new Set(Object.keys(compatibility.chunks ?? {}).map(file => `lib/${file}`))
+  const files = ['package.json']
+  if (compatibility.hostEntry) files.push('lib/index.js')
+  if (compatibility.notices?.length || path.basename(target) === 'ui-sidebar-documentpreview') files.push('THIRD-PARTY.desktop-ui.txt')
+  const directories = ['lib/types', ...(compatibility.assets ?? []).map(directory => `lib/${directory}`)]
+  if ((await readdir(target)).includes('locale')) directories.push('locale')
+  for (const directory of directories) {
+    for (const file of await readdir(path.join(target, directory), { recursive: true, withFileTypes: true })) {
+      if (file.isFile()) files.push(path.relative(target, path.join(file.parentPath, file.name)))
+    }
+  }
+
+  // A changed lazy chunk needs a new entry revision even if its loader is
+  // byte-identical. Stage every change before publishing the entry last.
+  // The publication lock serializes writers. Keep the staged entry across an
+  // interruption: renaming it into place also clears the pending refresh.
+  const scratch = path.join(installed, '.desktop-next-owned-ui')
+  const pending = path.join(scratch, 'entry')
+  const previous = await statIfPresent(scratch)
+  if (previous && !previous.isDirectory()) throw new Error(`Expected a UI staging directory: ${scratch}`)
+  const staged = previous ? await readdir(scratch, { withFileTypes: true }) : []
+  if (staged.some(file => !file.isFile() || !/^(entry|\d+)$/.test(file.name))) throw new Error(`Unexpected UI staging files: ${scratch}`)
+  const changes = []
+  let chunkChanged = staged.some(file => file.name === 'entry')
+  for (const file of [...files, ...chunks, entry]) {
+    const source = path.join(target, file)
+    const destination = path.join(installed, file)
+    const bytes = await readFile(source)
+    const current = await statIfPresent(destination)
+    if (current && !current.isFile()) throw new Error(`Expected a regular UI file: ${destination}`)
+    if (!(file === entry && chunkChanged) && current?.size === bytes.length && bytes.equals(await readFile(destination))) continue
+    if (chunks.has(file)) chunkChanged = true
+    changes.push({ source, destination, next: path.join(scratch, String(changes.length)) })
+  }
+  if (!changes.length && !previous) return
+  if (!previous) await mkdir(scratch)
+  try {
+    for (const file of staged) if (file.name !== 'entry') await rm(path.join(scratch, file.name))
+    for (const { source, destination, next } of changes) {
+      await mkdir(path.dirname(destination), { recursive: true })
+      await copyFile(source, next)
+    }
+    if (chunkChanged) {
+      const last = changes.at(-1)
+      await rename(last.next, pending)
+      last.next = pending
+    }
+    for (const { next, destination } of changes) await rename(next, destination)
+  } finally {
+    if (!await statIfPresent(pending)) await rm(scratch, { recursive: true, force: true })
+  }
+}
+
+async function publishClients(staging, output) {
   const release = await lockWorkspacePublication(cache)
   try {
     let moved = false
@@ -215,29 +274,19 @@ async function publishClients() {
       const installed = path.dirname(require.resolve(manifest.name + '/package.json'))
       // Generated installation projection, rebuilt by the same path after npm ci.
       const compatibility = JSON.parse(await readFile(path.join(sourceRoot, name, 'desktop-build.json'), 'utf8'))
-      const chunks = Object.keys(compatibility.chunks ?? {}).map(file => `lib/${file}`)
-      const files = [...chunks, 'lib/client.js', 'package.json']
-      if (compatibility.hostEntry) files.push('lib/index.js')
-      if (compatibility.notices?.length || name === 'ui-sidebar-documentpreview') files.push('THIRD-PARTY.desktop-ui.txt')
-      for (const file of files) {
-        const sourceFile = path.join(target, file)
-        try { await readFile(sourceFile) } catch { continue }
-        const pending = path.join(installed, file + '.desktop-next')
-        await cp(sourceFile, pending)
-        await rename(pending, path.join(installed, file))
-      }
-      await cp(path.join(target, 'lib/types'), path.join(installed, 'lib/types'), { recursive: true })
-      if (await readdir(target).then(files => files.includes('locale'))) {
-        await cp(path.join(target, 'locale'), path.join(installed, 'locale'), { recursive: true })
-      }
-      for (const directory of compatibility.assets ?? []) await cp(path.join(target, 'lib', directory), path.join(installed, 'lib', directory), { recursive: true })
+      await projectClient(target, installed, compatibility)
     }
   } finally { await release() }
 }
 
-try {
-  execFileSync(process.execPath, [path.join(root, 'scripts/check-owned-settings-ui.mjs'), '--emit', `--output=${path.join(output, 'types')}`], { stdio: 'inherit' })
-  for (const name of names) await buildModule(name)
-  await publishClients()
-  console.log(`Built ${names.length} Desktop-owned UI clients from source`)
-} finally { await rm(staging, { recursive: true, force: true }) }
+if (import.meta.main) {
+  await mkdir(cache, { recursive: true })
+  const staging = await mkdtemp(path.join(cache, 'owned-ui-'))
+  const output = path.join(staging, 'next')
+  try {
+    execFileSync(process.execPath, [path.join(root, 'scripts/check-owned-settings-ui.mjs'), '--emit', `--output=${path.join(output, 'types')}`], { stdio: 'inherit' })
+    for (const name of names) await buildModule(name, output)
+    await publishClients(staging, output)
+    console.log(`Built ${names.length} Desktop-owned UI clients from source`)
+  } finally { await rm(staging, { recursive: true, force: true }) }
+}

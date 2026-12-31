@@ -334,54 +334,55 @@ export function WorkHistory({ React, createPortal, Menu, services, t }) {
         panelContent)))
 }
 
-// One utterance owns playback. A late end event from another message must
-// never cancel the response that just replaced it.
-let speakingUtterance
+// cancel() need not emit an end event. Retire the previous button before
+// asking the engine to switch, and accept callbacks only from the owner.
+let finishPlayback
 export function WorkSpeech({ React, sessionId, messageId, services, t }) {
-  const [active, setActive] = React.useState(false)
-  const [failed, setFailed] = React.useState(false)
+  const [status, setStatus] = React.useState('idle')
+  const active = status === 'speaking'
   const own = React.useRef(null)
-  React.useEffect(() => () => {
-    if (own.current) {
-      own.current.onend = own.current.onerror = null
-      if (speakingUtterance === own.current) {
-        window.speechSynthesis.cancel()
-        speakingUtterance = undefined
-      }
-      own.current = null
+  React.useLayoutEffect(() => {
+    setStatus('idle')
+    return () => {
+      if (!own.current || finishPlayback !== own.current) return
+      finishPlayback = own.current = null
+      window.speechSynthesis.cancel()
     }
   }, [sessionId, messageId])
   const toggle = () => {
     const synth = window.speechSynthesis
-    if (active && speakingUtterance === own.current) {
+    if (own.current) {
+      own.current()
       synth.cancel()
-      setActive(false)
       return
     }
     const source = services.sessions.binding(sessionId)?.eventSource
     const record = source?.getSnapshot().entries.find(({ event }) => event.type === 'assistant/message' && event.data.message.id === messageId)
     const text = record?.event.data.message.content.filter(block => block.type === 'text').map(block => block.text).join('')
     if (!text) return
-    synth.cancel()
-    const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = document.documentElement.lang || navigator.language
-    utterance.onend = () => {
-      if (speakingUtterance === utterance) speakingUtterance = undefined
-      if (own.current === utterance) setActive(false)
+    finishPlayback?.()
+    const finish = (failed = false) => {
+      if (finishPlayback !== finish) return
+      finishPlayback = own.current = null
+      setStatus(failed ? 'failed' : 'idle')
     }
-    utterance.onerror = event => {
-      utterance.onend()
-      if (!['canceled', 'interrupted'].includes(event.error)) setFailed(true)
+    finishPlayback = own.current = finish
+    try {
+      synth.cancel()
+      const utterance = new SpeechSynthesisUtterance(text)
+      utterance.lang = document.documentElement.lang || navigator.language
+      utterance.onend = () => finish()
+      utterance.onerror = event => finish(!['canceled', 'interrupted'].includes(event.error))
+      setStatus('speaking')
+      synth.speak(utterance)
+    } catch {
+      finish(true)
     }
-    own.current = speakingUtterance = utterance
-    setFailed(false)
-    setActive(true)
-    synth.speak(utterance)
   }
   const h = React.createElement
   return h(React.Fragment, null,
     h('button', { type: 'button', className: 'dshWorkSpeak', 'aria-pressed': active,
       'aria-label': t(active ? 'workStopSpeech' : 'workSpeak'), title: t(active ? 'workStopSpeech' : 'workSpeak'),
       onClick: toggle }, icon(h, active ? 'mute' : 'speak', 16)),
-    failed && h('span', { role: 'alert', className: 'dshWorkHistoryNotice' }, t('workFailed')))
+    status === 'failed' && h('span', { role: 'alert', className: 'dshWorkHistoryNotice' }, t('workFailed')))
 }

@@ -278,6 +278,35 @@ describe('enterprise client desktop bridge behavior', () => {
     expect(subscription.focus.size).toBe(0)
   })
 
+  it.each(['plugins', 'general', 'models', 'desktop-about', 'enterprise-account'])(
+    'routes %s through the mounted account launcher with either settings API',
+    async id => {
+      for (const hasDialog of [false, true]) {
+        const client = loadClient()
+        const openSettings = vi.fn()
+        const openSettingsSection = vi.fn()
+        render(client, client.component('desktop-account-menu'), {
+          wide: true, settingsOpen: false, openSettingsSection,
+          openSettings: hasDialog ? openSettings : undefined
+        })
+        try {
+          client.window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id } }))
+          // The signed-out login form still lives in the original enterprise section.
+          if (!hasDialog || id === 'enterprise-account') {
+            expect(openSettingsSection).toHaveBeenCalledExactlyOnceWith(id)
+            expect(openSettings).not.toHaveBeenCalled()
+          } else {
+            expect(openSettings).toHaveBeenCalledOnce()
+            expect(openSettingsSection).not.toHaveBeenCalled()
+          }
+        } finally {
+          client.hooks.dispose()
+        }
+      }
+      await tick()
+    }
+  )
+
   it('opens the requested settings page from the launcher and releases its event listener', async () => {
     const client = loadClient()
     const Launcher = client.component('desktop-account-menu')

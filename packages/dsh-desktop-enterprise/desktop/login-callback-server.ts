@@ -155,6 +155,9 @@ export async function startLoginCallbackServer(options: {
       return
     }
     consumed = true
+    // Token exchange awaits server.close(). This single-use response must
+    // finish the connection instead of waiting for browser keep-alive.
+    response.setHeader('connection', 'close')
     sendHtml(
       response,
       200,

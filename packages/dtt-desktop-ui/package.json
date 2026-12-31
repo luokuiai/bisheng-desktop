@@ -31,6 +31,8 @@
   },
   "license": "MIT",
   "peerDependencies": {
+    "@deepseek-ai/cordis-plugin-include": "1.2.0-alpha.2",
+    "dsh-desktop-preset-transfer": "0.1.0",
     "@deepseek-ai/dsh-llm": "0.2.3-alpha.3",
     "@deepseek-ai/dsh-session-projection": "0.2.3-alpha.3",
     "@deepseek-ai/dsh-client-ui-layout": "0.2.3-alpha.3",

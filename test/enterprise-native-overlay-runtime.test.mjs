@@ -69,6 +69,9 @@ function main() {
     })
     ipcMain.on('overlay:result', (_event, error) => { console.log(error ? 'NATIVE_OVERLAY_FAILURE ' + error : 'NATIVE_OVERLAY_SUCCESS'); host.destroy(); app.exit(error ? 1 : 0) })
     await host.loadFile(join(__dirname, 'page.html'))
+    // Only CDP should move the fixture pointer. Keep this window out of
+    // macOS hit testing while the real user or another suite moves the mouse.
+    if (process.platform === 'darwin') host.setIgnoreMouseEvents(true)
     host.showInactive()
     await host.webContents.executeJavaScript(require('node:fs').readFileSync(join(__dirname, 'client.cjs'), 'utf8'))
   }).catch(error => { console.error(error); app.exit(1) })
@@ -103,7 +106,11 @@ function renderer() {
   const workspace = createRoot(document.getElementById('workspace-sidebar'))
   let trustedPointer = false
   workspace.render(React.createElement(HoverCardGroup, null, React.createElement(HoverCard, {
-    anchor: React.createElement('button', { id: 'workspace-row', onPointerEnter: event => { trustedPointer = event.isTrusted } }, 'Workspace session'),
+    anchor: React.createElement('button', {
+      id: 'workspace-row',
+      onPointerEnter: event => { trustedPointer = event.isTrusted },
+      onPointerLeave: () => { trustedPointer = false }
+    }, 'Workspace session'),
     content: React.createElement('div', { id: 'workspace-preview-content' }, 'Workspace session preview'),
     openDelayMs: 800, grouped: true
   })))
@@ -126,10 +133,15 @@ function renderer() {
     if (!document.querySelector('[data-dsh-native-frame]')) throw new Error('Native screenshot backing missing')
     menu.remove(); await waitFor('menu closes', visible(true))
     await waitFor('workspace row mounts', () => document.getElementById('workspace-row'))
-    await ipcRenderer.invoke('overlay:move-pointer', { x: 100, y: 116 })
-    await waitFor('trusted workspace hover', () => trustedPointer)
+    // A pointer leave cancels HoverCard's 800 ms dwell. Recover only that
+    // interrupted gesture; a continuous hover must still open the real card.
+    const hoverRow = async () => {
+      if (!trustedPointer) await ipcRenderer.invoke('overlay:move-pointer', { x: 100, y: 116 })
+      return trustedPointer
+    }
+    await waitFor('trusted workspace hover', hoverRow)
     const preview = () => document.getElementById('workspace-preview-content')?.parentElement
-    await waitFor('workspace preview opens', preview)
+    await waitFor('workspace preview opens', async () => await hoverRow() && preview())
     const card = preview()
     const chatBounds = await ipcRenderer.invoke('overlay:bounds')
     const cardBounds = card.getBoundingClientRect()

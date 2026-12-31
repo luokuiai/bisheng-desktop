@@ -1,11 +1,12 @@
 import { resolveEnterpriseUrl } from 'dsh-desktop-enterprise/deep-link'
+import { moduleRoot, switchingModule, tryModuleNavigation } from '../../dtt-desktop-enterprise/desktop/module-navigation'
 import { enterpriseChatPathname } from './shared/enterprise-chat-path'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
-import { app, session, shell, WebContentsView, type BrowserWindow, type Session } from 'electron'
+import { app, session, shell, WebContentsView, type BrowserWindow, type Session, type WebContents } from 'electron'
 import { enterpriseModulePath, parseEnterpriseNavigation, parseEnterpriseSettingsSection, parseChatPage, parseChatId, parseChatName, parseChatPresentation, parseRunningConversations, type EnterpriseSettingsSection, type EnterpriseChatFrame, type EnterpriseChatHistory, type EnterpriseChatLandingGeometry, type EnterpriseChatPresentation, type EnterpriseChatViewState } from './shared/enterprise-chat-view'
 import type { EnterpriseDesktopRuntime } from './enterprise-desktop'
 import { MODULE_ROUTE_PATTERN, MODULE_THEME_CSS, moduleThemeScript } from './chat-module-theme'
@@ -682,8 +683,7 @@ export class DttEnterpriseChatView {
     const epoch = this.generation
     if (this.state.phase !== 'ready' || !this.view || !this.origin) await this.connect()
     if (epoch !== this.generation || !this.view || !this.origin) throw new Error('Enterprise page unavailable.')
-    // Module pages must replace the remote document; in-page event routing can
-    // race an earlier module transition and leave the old screen under the new URL.
+    // Ordinary in-page navigation does not confirm which screen was mounted.
     await this.navigate(`/workspace${path}`, false, false)
   }
 
@@ -756,9 +756,15 @@ export class DttEnterpriseChatView {
     current.searchParams.delete('dshLocale')
     // A new-conversation action must reset the web draft even at the same URL.
     // Existing conversations and module pages retain their idempotent navigation.
-    if (!resetDraft && current.pathname + current.search === route) return
     const request = ++this.navigationRequest
-    if (allowInPage) {
+    if (!resetDraft && !switchingModule(view.webContents) && current.pathname + current.search === route) return
+    const currentPath = () => request === this.navigationRequest && epoch === this.generation && this.view === view && !view.webContents.isDestroyed()
+      ? this.pageURL(view.webContents.getURL()).pathname : undefined
+    if (!allowInPage) {
+      const committed = await tryModuleNavigation(view.webContents, route, currentPath)
+      if (request !== this.navigationRequest || epoch !== this.generation || this.view !== view) return
+      if (committed && moduleRoot(this.pageURL(view.webContents.getURL()).pathname) === route) return
+    } else if (!switchingModule(view.webContents)) {
       const accepted = await view.webContents.executeJavaScript(`(() => {
         const event = new CustomEvent('dsh:navigate', { detail: { path: ${JSON.stringify(route.slice('/workspace'.length))}, resetDraft: ${resetDraft} }, cancelable: true });
         window.dispatchEvent(event);
@@ -867,16 +873,28 @@ export class DttEnterpriseChatView {
   }
 
   /** Theme reaches the document on every presentation, load and in-page route change. */
+  private deliveredTheme?: { contents: WebContents; path: string; script: string }
+
   private applyTheme(): void {
     const theme = this.presentation?.theme
     if (!this.view || !theme) return
     const palette = this.presentation?.palette
-    void this.view.webContents.executeJavaScript(moduleThemeScript(theme, palette, palette?.surface, process.platform, this.base ? new URL(this.base).pathname : '/', this.presentation?.accent)).then((result: unknown) => {
+    const contents = this.view.webContents
+    const path = this.pageURL(contents.getURL() || 'about:blank').pathname
+    const script = moduleThemeScript(theme, palette, palette?.surface, process.platform, this.base ? new URL(this.base).pathname : '/', this.presentation?.accent)
+    if (this.deliveredTheme?.contents === contents && this.deliveredTheme.path === path && this.deliveredTheme.script === script) return
+    const delivery = { contents, path, script }
+    this.deliveredTheme = delivery
+    void contents.executeJavaScript(script).then((result: unknown) => {
+      if (this.deliveredTheme !== delivery) return
       const summary = `theme=${theme} palette=${palette ? palette.surface.join(' ') : 'absent'} ${typeof result === 'string' ? result : 'unreported'}`
       if (summary === this.appearance) return
       this.appearance = summary
       this.note(`[enterprise-chat] appearance ${summary}`)
-    }).catch(() => this.note('[enterprise-chat] appearance_delivery_failed'))
+    }).catch(() => {
+      if (this.deliveredTheme === delivery) this.deliveredTheme = undefined
+      this.note('[enterprise-chat] appearance_delivery_failed')
+    })
   }
 
   /** Business routing uses a base-relative pathname; physical URLs stay at the browser boundary. */
@@ -1063,8 +1081,10 @@ export class DttEnterpriseChatView {
           this.landingPath = url.pathname
           this.notify()
         })
+        // Older pages write the same theme back via history.replaceState.
         view.webContents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
           if (isMainFrame && !isInPlace && generation === this.generation && this.view === view) {
+            this.deliveredTheme = undefined
             this.resetModalPresentation()
             this.dialogViewport = undefined
             this.landing = undefined
@@ -1113,6 +1133,7 @@ export class DttEnterpriseChatView {
           this.clear(); this.state = { phase: 'error' }; this.note('[enterprise-chat] renderer_gone'); this.notify()
         })
         view.webContents.on('did-finish-load', () => {
+          if (this.view === view) this.deliveredTheme = undefined
           if (generation !== this.generation) return
           if (this.pageURL(view.webContents.getURL()).pathname.match(/^\/workspace(?:\/|$)/u) !== null) {
             // Host-owned module styles live in this document until the next full load replaces it.
@@ -1325,6 +1346,7 @@ export class DttEnterpriseChatView {
   }
 
   private clear(): void {
+    this.deliveredTheme = undefined
     this.connectionError = undefined
     // A new account must not inherit the previous session's focus floor.
     this.profileFocusAt = -Infinity

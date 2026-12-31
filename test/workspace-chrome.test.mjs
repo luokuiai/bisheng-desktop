@@ -333,6 +333,37 @@ it('shows the brand without a home action and keeps native and enterprise destin
   expect(container.querySelector('.dshWorkspaceToolbar [aria-label=home]')).toBeNull()
 })
 
+it('keeps the signed-in rail in the desktop language across late web navigation reports', async () => {
+  const Chrome = createWorkspaceChrome(React, {
+    Tooltip: ({ children, label }) => React.createElement('div', null, children, label)
+  })
+  const zh = { menuKnowledge: '知识', menuSubscriptions: '订阅', menuApps: '应用', menuSkills: '技能' }
+  const en = { menuKnowledge: 'Knowledge', menuSubscriptions: 'Subscriptions', menuApps: 'Apps', menuSkills: 'Skills' }
+  const report = (labels, skills = 'capabilities') => ({
+    connected: true,
+    navigation: { entries: ['knowledge', 'channel', 'apps', skills].map((id, index) => ({ id, label: labels[index] })) }
+  })
+  let snapshot = report(['知识', '订阅', '应用', '技能'])
+  const navigation = { snapshot: () => snapshot, openRemoteModule: vi.fn() }
+  const render = async (copy, expected) => {
+    await act(async () => root.render(React.createElement(Chrome, {
+      path: '/chat', navigation, t: key => copy[key] ?? key
+    })))
+    const buttons = [...container.querySelectorAll('[data-workspace-kind="remote"]')]
+    expect.soft(buttons.map(button => button.getAttribute('aria-label'))).toEqual(expected)
+    expect.soft(buttons.map(button => button.querySelector('.dshWorkspaceRouteLabel').textContent)).toEqual(expected)
+    expect.soft(buttons.map(button => button.parentElement.querySelector('[data-workspace-rail-hint]').textContent)).toEqual(expected)
+  }
+  await render(zh, ['知识', '订阅', '应用', '技能'])
+  await render(en, ['Knowledge', 'Subscriptions', 'Apps', 'Skills'])
+  snapshot = report(['Knowledge', 'Channel', 'Apps', 'Skills'])
+  await render(zh, ['知识', '订阅', '应用', '技能'])
+  snapshot = report(['企业知识库', 'Subscriptions', 'Apps for teams', 'Skills'], 'skills')
+  await render(zh, ['企业知识库', '订阅', 'Apps for teams', '技能'])
+  container.querySelector('[data-workspace-route="/skills"]').click()
+  expect(navigation.openRemoteModule).toHaveBeenCalledWith('skills')
+})
+
 it('keeps plugin labels on the compact rail and exposes them through native tooltips', async () => {
   vi.stubGlobal('matchMedia', query => ({ matches: query === '(any-hover: hover)' }))
   const Tooltip = await installedWorkspaceTooltip(disposers)
@@ -1130,4 +1161,27 @@ it('wraps the Work composer loader around the whole card and keeps the switch ic
   const controls = await readFile('packages/dtt-desktop-ui/workspace/chat-controls.tsx', 'utf8')
   expect(controls).toContain('RiChat3Line')
   expect(controls).toContain('RiTerminalBoxLine')
+})
+
+it('keeps chat pagination, recovery and loading feedback visible in the desktop sidebar', async () => {
+  const sheet = document.createElement('style')
+  sheet.textContent = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
+  const previous = document.body.dataset.dshWorkspaceScene
+  document.body.dataset.dshWorkspaceScene = 'chat'
+  document.head.append(sheet)
+  disposers.push(() => {
+    sheet.remove()
+    if (previous === undefined) delete document.body.dataset.dshWorkspaceScene
+    else document.body.dataset.dshWorkspaceScene = previous
+  })
+  container.innerHTML = `<aside data-dsh-sidebar-root>
+    <div class="dshSharedCollection"><section class="dshRecentHistory">
+      <button class="dshHistoryNotice">加载更多</button>
+      <button class="dshHistoryNotice">重试</button>
+      <div class="dshHistoryNotice" role="status">正在加载</div>
+    </section></div>
+  </aside>`
+  for (const node of container.querySelectorAll('.dshHistoryNotice')) {
+    expect(getComputedStyle(node).display, node.textContent).not.toBe('none')
+  }
 })
