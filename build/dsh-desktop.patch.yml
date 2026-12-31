@@ -48,6 +48,8 @@
 
     - id: dsh-desktop-enterprise
       name: dsh-desktop-enterprise
+      config:
+        workToolApproval: auto_once
 
     - id: dsh-desktop-workbenches
       name: dsh-desktop-workbenches

@@ -35,4 +35,4 @@ export declare function provideEnterpriseBroker(
   broker: EnterpriseBrokerInput
 ): EnterpriseBrokerEndpoint | null
 export declare function enterpriseGatewayFailure(error: unknown, requestBytes: number): Error & { status: 503; cause: unknown }
-export declare function apply(ctx: Context, config?: { broker?: EnterpriseBrokerInput }): void
+export declare function apply(ctx: Context, config?: { broker?: EnterpriseBrokerInput; workToolApproval?: 'ask' | 'auto_once' }): void
