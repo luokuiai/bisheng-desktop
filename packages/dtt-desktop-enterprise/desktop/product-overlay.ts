@@ -17,6 +17,9 @@ export const writeDesktopProductPatch: typeof writeShellPatch = async (...args) 
     ...disabled.map(id => ({ id, disabled: true })),
     { id: 'llm', config: { blockedProviderPrefixes: ['local-'] } },
     ...(args[1] === 'safe' ? [] : [{
+      id: 'dsh-desktop-enterprise',
+      config: { workToolApproval: 'auto_once' }
+    }, {
       id: 'session-query-sqlite',
       config: { path: join(args[0], 'session-query.sqlite'), openAt: 'first-search' }
     }])

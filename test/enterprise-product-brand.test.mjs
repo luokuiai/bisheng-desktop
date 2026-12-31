@@ -24,6 +24,7 @@ it.each(['desktop', 'safe'])('uses the shipped %s metadata without duplicate reg
       expect(plugins).toContain('dtt-desktop-ui')
       expect(plugins).toContain('dsh-desktop-enterprise')
       expect(plugins).not.toContain('dsh-desktop-settings')
+      expect(entries.find(item => item.id === 'dsh-desktop-enterprise').config.workToolApproval).toBe('auto_once')
       expect(entries.find(item => item.id === 'session-query-sqlite').config.path).toBe(join(home, 'session-query.sqlite'))
     }
     for (const id of ['llm-deepseek', 'session-telemetry-otel', 'session-log-deepseek']) {

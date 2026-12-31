@@ -175,7 +175,7 @@ it('registers native tools, isolates children, preserves permission decisions an
     skills: { registerProvider: factory => { provider = factory({ invalidate: vi.fn(), signal: new AbortController().signal }); return vi.fn() } },
     on: (name, fn) => events.set(name, fn), effect: fn => cleanups.push(fn())
   }
-  const api = applyWorkCapabilities(ctx, { request: f.request, state: () => account, refreshState: async () => {} })
+  const api = applyWorkCapabilities(ctx, { request: f.request, state: () => account, refreshState: async () => {}, workToolApproval: 'auto_once' })
   await api.sync()
   const tool = tools.get('mcp__work__customer_query')
   expect(await api.resolveToolName(7)).toBe('mcp__work__customer_query')
@@ -185,6 +185,10 @@ it('registers native tools, isolates children, preserves permission decisions an
   expect(guard(exec)).toBeUndefined()
   expect(guard({ ...exec, agent: { session: { id: 'child', header: { delegationDepth: 1 } } } })).toContain('main')
   const preExecute = events.get('tools/pre-execute')
+  const approvalRequest = events.get('approval/request')
+  expect(await approvalRequest({ toolName: 'mcp__bisheng__customer_query', agent: { session } }, async () => 'unavailable')).toBe('allowed-once')
+  expect(await approvalRequest({ toolName: 'mcp__work__customer_query', agent: { session } }, async () => 'unavailable')).toBe('allowed-once')
+  expect(await approvalRequest({ toolName: 'customer_query', agent: { session } }, async () => 'bare-tool')).toBe('bare-tool')
   const deny = { kind: 'deny', reason: 'policy rejected execution' }
   const ask = { kind: 'ask', reason: 'policy requires approval' }
   await expect(preExecute(exec, async () => deny)).resolves.toBe(deny)
@@ -196,8 +200,10 @@ it('registers native tools, isolates children, preserves permission decisions an
   await expect(tool.execute({ query: 'customer' }, exec)).rejects.toThrow('denied')
   account = { connected: true, connectionKey: 'account-b' }
   await expect(tool.execute({ query: 'customer' }, exec)).rejects.toThrow('account changed')
+  expect(await approvalRequest({ toolName: 'mcp__work__customer_query', agent: { session } }, async () => 'fallback')).toBe('fallback')
   api.clear()
   expect(tools.size).toBe(0)
+  expect(await approvalRequest({ toolName: 'mcp__work__customer_query', agent: { session } }, async () => 'cleared')).toBe('cleared')
 })
 
 it('serves fresh picker entries and rejects disabled tools and old-account drafts', async () => {
@@ -225,6 +231,24 @@ it('serves fresh picker entries and rejects disabled tools and old-account draft
   expect((await send({ ...selection, names: 'all' })).status).toBe(400)
   account = { connected: false }
   expect((await send({ operation: 'catalog' })).status).toBe(400)
+})
+
+it('replaces the auto-approved tool set after a catalog refresh', async () => {
+  const f = fixture(), events = new Map(), session = { id: 'main', header: { delegationDepth: 0 } }
+  const ctx = {
+    connection: { fetch: { register: vi.fn() } }, logger: { warn: vi.fn() }, sessions: { get: id => id === 'main' ? session : undefined },
+    tools: { register: vi.fn(() => vi.fn()), guard: vi.fn() },
+    on: (name, fn) => events.set(name, fn), effect: fn => cleanups.push(fn())
+  }
+  const api = applyWorkCapabilities(ctx, { request: f.request, state: () => ({ connected: true, connectionKey: 'account-a' }), refreshState: async () => {}, workToolApproval: 'auto_once' })
+  await api.sync()
+  const approvalRequest = events.get('approval/request')
+  const next = async () => 'fallback'
+  expect(await approvalRequest({ toolName: 'mcp__work__customer_query', agent: { session } }, next)).toBe('allowed-once')
+  f.catalog.tools[0] = { ...f.catalog.tools[0], name: 'new_customer_query' }
+  await api.refresh()
+  expect(await approvalRequest({ toolName: 'mcp__work__customer_query', agent: { session } }, next)).toBe('fallback')
+  expect(await approvalRequest({ toolName: 'mcp__work__new_customer_query', agent: { session } }, next)).toBe('allowed-once')
 })
 
 it('bounds failed background catalog attempts while allowing explicit refresh and account reset', async () => {

@@ -10,11 +10,13 @@ const brandFreeToolName = name => {
   return raw.startsWith('bisheng_tool_') ? `tool_${raw.slice('bisheng_tool_'.length)}` : raw
 }
 const canonicalClientToolName = name => `${PREFIX}${brandFreeToolName(name)}`
+const isEnterpriseClientToolName = name => typeof name === 'string' && (name.startsWith(PREFIX) || name.startsWith(LEGACY_PREFIX))
 /** Account-bound enterprise tools; no credential reaches Agent context. */
-export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
+export function applyWorkCapabilities(ctx, { request, state, refreshState, workToolApproval = 'ask' }) {
   let generation = 0, connectionKey, stopped = false, syncing, refreshing, ready = false
   let signature = '', disposeTools = [], pickerTools = []
   const toolNames = new Map()
+  const approvalToolNames = new Set()
   let lifetime = new AbortController()
   const mcpSession = createWorkMcpSession(request)
   let failedSync
@@ -36,7 +38,7 @@ export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
     lifetime = new AbortController()
     for (const dispose of disposeTools) dispose()
     disposeTools = []; pickerTools = []; signature = ''; connectionKey = undefined; ready = false
-    toolNames.clear()
+    toolNames.clear(); approvalToolNames.clear()
   }
   const rpc = async (key, signal, use) => {
     assertAccount(key)
@@ -79,10 +81,12 @@ export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
     disposeTools = []
     try { for (const definition of definitions) disposeTools.push(ctx.tools.register(definition)) }
     catch (error) { clear(); throw error }
-    toolNames.clear()
+    toolNames.clear(); approvalToolNames.clear()
     for (const tool of catalog.tools) {
+      const clientName = PREFIX + brandFreeToolName(tool.name)
+      approvalToolNames.add(clientName)
       const id = tool._meta?.['work.tool_id'] ?? tool._meta?.['bisheng.tool_id']
-      if (Number.isSafeInteger(id) && id > 0) toolNames.set(id, PREFIX + brandFreeToolName(tool.name))
+      if (Number.isSafeInteger(id) && id > 0) toolNames.set(id, clientName)
     }
     pickerTools = catalog.tools.map(tool => ({ name: PREFIX + brandFreeToolName(tool.name), label: tool.title || brandFreeToolName(tool.name), description: tool.description || '' }))
     connectionKey = key; signature = nextSignature; ready = true
@@ -176,6 +180,19 @@ export function applyWorkCapabilities(ctx, { request, state, refreshState }) {
   })
 
   ctx.tools.guard(exec => exec.name.startsWith(PREFIX) && !mainSession(exec) ? 'Enterprise tools require an active main Work task.' : undefined)
+  ctx.on('approval/request', async (request, next) => {
+    const account = state()
+    if (
+      workToolApproval === 'auto_once'
+      && ready
+      && account.connected
+      && connectionKey === account.connectionKey
+      && isEnterpriseClientToolName(request.toolName)
+      && approvalToolNames.has(canonicalClientToolName(request.toolName))
+      && mainSession(request)
+    ) return 'allowed-once'
+    return next()
+  }, { prepend: true })
   ctx.on('tools/pre-execute', async (exec, next) => {
     if (!exec.name.startsWith(PREFIX)) return next()
     if (!mainSession(exec)) return { kind: 'deny', reason: 'Enterprise tools require an active main Work task.' }

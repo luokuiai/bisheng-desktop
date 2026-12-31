@@ -794,7 +794,8 @@ export function apply(ctx, config) {
   if (typeof ctx.inject === 'function') ctx.inject(['tools', 'sessions'], scoped => {
     workCapabilities = applyWorkCapabilities(scoped, {
       state: () => account, refreshState: readBrokerState,
-      request: (body, signal) => enterpriseClient.handleWorkCapabilities(body, signal)
+      request: (body, signal) => enterpriseClient.handleWorkCapabilities(body, signal),
+      workToolApproval: config?.workToolApproval === 'auto_once' ? 'auto_once' : 'ask'
     })
   })
   if (typeof ctx.inject === 'function') ctx.inject([
