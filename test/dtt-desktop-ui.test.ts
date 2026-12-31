@@ -207,6 +207,7 @@ describe('TanTan-AI (dtt-desktop-ui) client slot occupants', () => {
       'sidebar.primaryNavigation',
       'sidebar.session.action',
       'sidebar.quickSwitcher',
+      'sidebar.workspaces.search',
       'conversation.chat.turnTail',
       'conversation.input.activity',
       'conversation.input.dock',
@@ -248,6 +249,7 @@ describe('TanTan-AI (dtt-desktop-ui) client slot occupants', () => {
     expect(registrations.find(({ config }) => config.id === 'desktop-unread-session')!.component({})).toBeNull()
     expect(registrations.find(({ config }) => config.name === 'conversation.session.header.corner')).toBeUndefined()
     expect(priorityOf('sidebar.quickSwitcher')).toBe(10)
+    expect(priorityOf('sidebar.workspaces.search', 'desktop-command-palette-search')).toBe(10)
     expect(priorityOf('conversation.input.model')).toBe(-10)
     expect(priorityOf('conversation.input.activity')).toBe(-10)
 

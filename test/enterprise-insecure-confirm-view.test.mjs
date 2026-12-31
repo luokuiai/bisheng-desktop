@@ -222,7 +222,7 @@ it.each([
   expect(requests.some(item => item.path === '/api/enterprise.login.start')).toBe(false)
 })
 
-it('forwards the native new-session control and preserves other sidebar layers', async () => {
+it('preserves the desktop new-session action and other registered sidebar layers', async () => {
   const legacyAction = () => 'newSession'
   const otherAction = ({ children }) => children
   const { core } = await mountEnterprise(idleAccount(), { sessionActions: [
@@ -231,9 +231,7 @@ it('forwards the native new-session control and preserves other sidebar layers',
   ] })
   const layers = core.entriesOfSlot('sidebar.session.action')
   expect(layers).toHaveLength(2)
-  const replacement = layers.find(layer => layer.options.id === 'desktop-chat-session-action')
-  const nativeAction = React.createElement('button', { onClick: vi.fn(), 'aria-label': '新建对话' })
-  expect(replacement.component({ children: nativeAction })).toBe(nativeAction)
+  expect(layers.find(layer => layer.options.id === 'desktop-chat-session-action').component).toBe(legacyAction)
   expect(layers.find(layer => layer.options.id === 'test-action').component).toBe(otherAction)
 })
 

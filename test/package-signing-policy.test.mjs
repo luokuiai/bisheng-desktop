@@ -26,6 +26,7 @@ it.each([
     options: config.nsis,
     packager: { appInfo, platformSpecificBuildOptions: config.win }
   })
+  expect(appInfo.companyName).toBe('LuoKuiAI')
   expect(properties).toContain('/LANG=1033 FileDescription "An AI workspace for everyday tasks, documents, and team workflows."')
   expect(properties).toContain('/LANG=1033 LegalCopyright "Copyright © 2026 TanTan-AI"')
 })
