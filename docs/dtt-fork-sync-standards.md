@@ -31,6 +31,8 @@
 
 ---
 
+桌面端自行维护的 `packages/dsh-client-ui-source/` 和 `packages/dsh-web-frontend-source/` 属于第 2 区。`build/` 下的动画仅放行 `dsh-loader.gif`、`dsh-loader-dark.gif` 和 `startup-whale.gif`。`packages/vendor/` 仅放行 `README.md` 和当前锁定的 `luokui-ui-1.2.0-9f3637f2646b.tgz`。升级依赖时同步核对锁文件完整性值、归档文件名和门禁测试。
+
 ## 3. 日常定制扩展机制优先级（P1 → P5）
 
 新增定制或修复缺陷时，必须严格按从高到低的优先级选择实现位置：

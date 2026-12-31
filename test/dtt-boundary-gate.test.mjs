@@ -71,6 +71,34 @@ test('allows DTT-owned packages, overlay patches, release workflow, and tests', 
   assert.deepEqual(result.zeroDriftViolations, [])
 })
 
+test('allows desktop source trees, brand animations and the pinned UI dependency only at their owned paths', () => {
+  const f = fixture()
+  for (const file of [
+    'packages/dsh-client-ui-source/ui-action-cards/locale/en.json',
+    'packages/dsh-web-frontend-source/src/main.ts',
+    'packages/vendor/README.md',
+    'packages/vendor/luokui-ui-1.2.0-9f3637f2646b.tgz',
+    'build/dsh-loader.gif',
+    'build/dsh-loader-dark.gif',
+    'build/startup-whale.gif'
+  ]) f.put(file)
+  f.git('add', '.')
+  f.git('commit', '-m', 'Import desktop UI and brand assets')
+  assert.deepEqual(f.check().illegalFiles, [])
+
+  const rejected = [
+    'build/dsh-loader-extra.gif',
+    'build/startup-whale.gif.js',
+    'packages/dsh-client-ui-source-other/client.js',
+    'packages/dsh-desktop-client-ui/client.js',
+    'packages/dsh-web-frontend-source.bak/src/main.ts',
+    'packages/vendor/luokui-ui-1.2.0-000000000000.tgz',
+    'packages/vendor/other.tgz'
+  ]
+  for (const file of rejected) f.put(file)
+  assert.deepEqual(f.check().illegalFiles, rejected)
+})
+
 test('rejects committed, staged, working, and untracked edits in zero-drift zones', () => {
   const f = fixture()
   for (const [file, stagedText, restoredText] of [

@@ -13,6 +13,9 @@ export const ZERO_DRIFT_PATTERNS = [
 
 // Paths owned by the DTT secondary fork (isolation packages, overlay patches, release/CI workflows, tests, docs).
 export const DTT_ALLOWED_PATTERNS = [
+  /^packages\/(?:dsh-client-ui-source|dsh-web-frontend-source)\//,
+  /^packages\/vendor\/(?:README\.md|luokui-ui-1\.2\.0-9f3637f2646b\.tgz)$/,
+  /^build\/(?:dsh-loader(?:-dark)?|startup-whale)\.gif$/,
   /^packages\/dtt-desktop-ui\//,
   /^packages\/dtt-desktop-enterprise\//,
   /^packages\/dsh-desktop-enterprise\//,
