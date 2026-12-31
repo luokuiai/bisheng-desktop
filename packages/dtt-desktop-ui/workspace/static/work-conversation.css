@@ -258,7 +258,7 @@ html:not([data-windows-titlebar]:not([data-fullscreen])) body[data-dsh-workspace
 body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-conversation-header-corner] {
   margin-inline-end: 0;
 }
-/* The anchored button is out of flow. Keep its seat beside the session menu. */
+/* Keep room for the opener beside the session menu when the header narrows. */
 body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-conversation-header-corner]:has([data-sidebar-right-expand]) {
   min-inline-size: 28px;
 }

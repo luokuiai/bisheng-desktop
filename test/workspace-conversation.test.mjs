@@ -163,7 +163,8 @@ it('anchors the left-aligned mode switch to the active conversation card indepen
     corner.dataset.conversationHeaderCorner = ''
     const expand = corner.appendChild(document.createElement('button'))
     expand.dataset.sidebarRightExpand = ''
-    expect(getComputedStyle(expand).position).toBe('fixed')
+    expect(getComputedStyle(expand).position).toBe('static')
+    expect(getComputedStyle(expand).zIndex).toBe('auto')
     expect(getComputedStyle(corner).minInlineSize).toBe('28px')
     expand.remove()
     expect(getComputedStyle(corner).minInlineSize).not.toBe('28px')
