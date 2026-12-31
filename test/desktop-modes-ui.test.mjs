@@ -3068,9 +3068,7 @@ it.each(['chat', 'knowledge', 'capabilities'])('presents a compact navigation to
     await act(async () => ui.controller.openRemoteModule(surface))
   }
   const present = window.dshEnterpriseChat.present
-   const original = surface === 'chat'
-     ? { visible: true, bounds: { x: 60, y: 64, width: 900, height: 650 } }
-     : { visible: true, bounds: { x: 60, y: 0, width: 900, height: 714 } }
+  const original = { visible: true, bounds: { x: 60, y: 64, width: 900, height: 650 } }
   expect(present.mock.lastCall[0]).toMatchObject(original)
   present.mockClear()
    const button = container.querySelector(`.dshWorkspaceRail [data-workspace-route="/${surface === 'chat' ? 'chat' : surface}"]`)
@@ -3115,9 +3113,7 @@ it.each(['chat', 'knowledge', 'capabilities'])('presents a compact navigation to
   await ui.resize(container.querySelector(surface === 'chat' ? '#dsh-panel-chat' : '#dsh-panel-remote'))
   await act(async () => button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })))
   expect(document.body.querySelector('[role=tooltip] [data-workspace-rail-hint]').textContent).toBe(button.getAttribute('aria-label'))
-   expect(present.mock.lastCall[0]).toMatchObject(surface === 'chat'
-     ? { visible: true, bounds: { x: 288, y: 64, width: 672, height: 650 } }
-     : { visible: true, bounds: { x: 288, y: 0, width: 672, height: 714 } })
+  expect(present.mock.lastCall[0]).toMatchObject({ visible: true, bounds: { x: 288, y: 64, width: 672, height: 650 } })
    expect(present.mock.lastCall?.[0]?.railHint).toMatchObject({ text: button.getAttribute('aria-label') })
 })
 

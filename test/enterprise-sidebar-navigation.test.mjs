@@ -99,13 +99,48 @@ it('keeps More accessible without an account or panels and expands the narrow si
   expect(host.querySelector('[data-id="settings:plugins"]')).not.toBeNull()
   expect(host.querySelector('[data-id="web:knowledge"]')).toBeNull()
 })
-it.each(['plugins', 'general', 'models', 'desktop-about', 'enterprise-account'])('opens %s through the account settings bridge', async section => {
+it.each([
+  ['plugins', 'tools'],
+  ['general', 'general'],
+  ['models', 'tools'],
+  ['desktop-about', 'general'],
+  ['enterprise-account', 'profile']
+])('routes %s to %s through the account settings bridge', async (section, page) => {
   const client = await readFile('packages/dsh-desktop-enterprise/client.js', 'utf8')
-  const start = client.indexOf('const openSection = useCallback(id => {')
-  const body = client.slice(start + 'const openSection = useCallback(id => {'.length, client.indexOf('}, [openSettingsSection', start))
+  let definition
+  const loader = { load: value => { definition = value } }
+  const previous = window.__ModuleLoader__
+  window.__ModuleLoader__ = loader
+  try {
+    vm.runInNewContext(client.replace('exports.apply = apply', 'exports.launcherTest = { AccountLauncher, page: () => requestedSettingsPage }'), {
+      window, document, CustomEvent, AbortController,
+      fetch: async () => Response.json({ connected: false })
+    })
+  } finally {
+    if (previous === undefined) delete window.__ModuleLoader__
+    else window.__ModuleLoader__ = previous
+  }
+  const launcher = definition.factory(name => {
+    if (name === 'react') return React
+    if (name === 'react-dom') return { createPortal }
+    if (name === '@deepseek-ai/dsh-client-ui-primitives') return {}
+    throw Error('Unexpected enterprise client import: ' + name)
+  }).launcherTest
+  const openSettings = vi.fn()
   const openSettingsSection = vi.fn()
-  vm.runInNewContext(`(id => {${body}})(section)`, { section, ENTERPRISE_SECTION_ID: 'enterprise-account', openSettingsSection, openSettings: vi.fn(), setMenuOpen: vi.fn(), setApprovalsOpen: vi.fn() })
-  expect(openSettingsSection).toHaveBeenCalledWith(section)
+  root = createRoot(document.createElement('div'))
+  await act(async () => root.render(React.createElement(launcher.AccountLauncher, {
+    wide: true, settingsOpen: false, openSettings, openSettingsSection, t: key => key
+  })))
+  await act(async () => window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id: section } })))
+  expect(launcher.page()).toBe(page)
+  if (section === 'enterprise-account') {
+    expect(openSettingsSection).toHaveBeenCalledExactlyOnceWith(section)
+    expect(openSettings).not.toHaveBeenCalled()
+  } else {
+    expect(openSettings).toHaveBeenCalledOnce()
+    expect(openSettingsSection).not.toHaveBeenCalled()
+  }
 })
 
 it.each([false, true])('renders native and third-party panel icons in More (legacy Plugins panel: %s)', async hasPluginPanel => {

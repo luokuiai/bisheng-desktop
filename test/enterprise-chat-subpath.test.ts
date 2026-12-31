@@ -23,7 +23,7 @@ const browser = vi.hoisted(() => ({ current: '', session: {
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events')
   return { app: Object.assign(new EventEmitter(), { getAppPath: () => process.cwd() }), shell: { openExternal: vi.fn() },
-    contextBridge: { exposeInMainWorld: preload.expose }, ipcRenderer: { send: preload.send },
+    contextBridge: { exposeInMainWorld: preload.expose }, ipcRenderer: Object.assign(new EventEmitter(), { send: preload.send }),
     session: { fromPartition: () => browser.session }, WebContentsView: class {
       webContents = Object.assign(browser.contents, { session: browser.session, getURL: () => browser.current,
         loadURL: vi.fn(async (url: string) => { browser.current = url; browser.contents.emit('did-finish-load') }) })
@@ -63,7 +63,7 @@ describe('enterprise deployment prefixes', () => {
 
   it.each(['', '/tenant/bisheng'])('recognizes module themes within deployment %s', prefix => {
     const classes = new Set<string>()
-    const root = { dataset: {} as Record<string, string>, classList: { contains: (name: string) => classes.has(name), toggle: (name: string, on: boolean) => { if (on) classes.add(name); else classes.delete(name) }, add: (name: string) => classes.add(name), remove: (name: string) => classes.delete(name) } }
+    const root = { dataset: {} as Record<string, string>, style: { setProperty: vi.fn(), removeProperty: vi.fn() }, classList: { contains: (name: string) => classes.has(name), toggle: (name: string, on: boolean) => { if (on) classes.add(name); else classes.delete(name) }, add: (name: string) => classes.add(name), remove: (name: string) => classes.delete(name) } }
     const location = { pathname: prefix + '/workspace/knowledge' }
     const context = { document: { documentElement: root, getElementById: () => null, querySelectorAll: () => [], querySelector: () => null }, location,
       window: { dispatchEvent: vi.fn() }, MutationObserver: class { observe() {} }, CustomEvent: class {} }
