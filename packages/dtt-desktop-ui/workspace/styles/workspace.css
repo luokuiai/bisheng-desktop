@@ -61,6 +61,15 @@ body {
   left: calc(50% - 2.5px);
 }
 
+/* The shared @luokui/ui sheet loads after this file and carries a broad
+   .justify-center utility. Keep the settings navigation rows starting at the
+   rail's left edge once the labelled rail is visible. */
+@media (min-width: 40rem) {
+  [aria-label="设置分类"] button {
+    justify-content: flex-start;
+  }
+}
+
 .workspace-template {
   --template-preview-height: 100%;
 }

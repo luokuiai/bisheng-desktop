@@ -9,7 +9,7 @@ import { AgentThinking } from '@/components/application/agent-thinking/agent-thi
 import { ComposerLoader } from '@/components/application/composer-loader/composer-loader'
 import { observeWorkComposerMenu } from './work-composer-menu'
 
-export { HeroAgents, MultiAgentNavIcon } from '@/components/workspace/hero-agents'
+export { MultiAgentNavIcon } from '@/components/workspace/hero-agents'
 
 type ChatMode = 'chat' | 'work'
 

@@ -47,12 +47,10 @@ export function submitSuggestion(services, prompt) {
   input.submit(undefined, 'click')
 }
 
-export function WorkWelcome({ React, services, t, title, HeroAgents }) {
+export function WorkWelcome({ React, services, t, title }) {
   const [notice, setNotice] = React.useState(null)
   const h = React.createElement
   return h('span', { className: 'dshWorkWelcome' },
-    HeroAgents && h('span', { className: 'dshWorkWelcomeArt', 'aria-hidden': true },
-      h(HeroAgents)),
     h('strong', { 'data-dsh-welcome-title': true }, title || t('workWelcome')),
     h('span', { className: 'dshWorkIntro' }, t('workIntro')),
     h('span', { className: 'dshWorkPrompts' }, ...['workAsk1', 'workAsk2', 'workAsk3'].map(key =>
@@ -332,57 +330,4 @@ export function WorkHistory({ React, createPortal, Menu, services, t }) {
       h('aside', { className: 'dshWorkHistoryCard' },
         h('header', null, h('strong', null, t('workHistory'))),
         panelContent)))
-}
-
-// cancel() need not emit an end event. Retire the previous button before
-// asking the engine to switch, and accept callbacks only from the owner.
-let finishPlayback
-export function WorkSpeech({ React, sessionId, messageId, services, t }) {
-  const [status, setStatus] = React.useState('idle')
-  const active = status === 'speaking'
-  const own = React.useRef(null)
-  React.useLayoutEffect(() => {
-    setStatus('idle')
-    return () => {
-      if (!own.current || finishPlayback !== own.current) return
-      finishPlayback = own.current = null
-      window.speechSynthesis.cancel()
-    }
-  }, [sessionId, messageId])
-  const toggle = () => {
-    const synth = window.speechSynthesis
-    if (own.current) {
-      own.current()
-      synth.cancel()
-      return
-    }
-    const source = services.sessions.binding(sessionId)?.eventSource
-    const record = source?.getSnapshot().entries.find(({ event }) => event.type === 'assistant/message' && event.data.message.id === messageId)
-    const text = record?.event.data.message.content.filter(block => block.type === 'text').map(block => block.text).join('')
-    if (!text) return
-    finishPlayback?.()
-    const finish = (failed = false) => {
-      if (finishPlayback !== finish) return
-      finishPlayback = own.current = null
-      setStatus(failed ? 'failed' : 'idle')
-    }
-    finishPlayback = own.current = finish
-    try {
-      synth.cancel()
-      const utterance = new SpeechSynthesisUtterance(text)
-      utterance.lang = document.documentElement.lang || navigator.language
-      utterance.onend = () => finish()
-      utterance.onerror = event => finish(!['canceled', 'interrupted'].includes(event.error))
-      setStatus('speaking')
-      synth.speak(utterance)
-    } catch {
-      finish(true)
-    }
-  }
-  const h = React.createElement
-  return h(React.Fragment, null,
-    h('button', { type: 'button', className: 'dshWorkSpeak', 'aria-pressed': active,
-      'aria-label': t(active ? 'workStopSpeech' : 'workSpeak'), title: t(active ? 'workStopSpeech' : 'workSpeak'),
-      onClick: toggle }, icon(h, active ? 'mute' : 'speak', 16)),
-    status === 'failed' && h('span', { role: 'alert', className: 'dshWorkHistoryNotice' }, t('workFailed')))
 }

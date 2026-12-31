@@ -71,12 +71,6 @@ window.__ModuleLoader__.load({
       return source && React.createElement(source[component], { ...props, t, React, Menu, createPortal: require('react-dom').createPortal })
     }
 
-    function WorkSpeechAction(props) {
-      const onChatPage = React.useSyncExternalStore(props.navigation.subscribe, () => props.navigation.snapshot().workspacePath === '/chat')
-      if (!onChatPage || !window.speechSynthesis) return null
-      return React.createElement(WorkConversationPart, { ...props, component: 'WorkSpeech' })
-    }
-
     const SCHEDULE_NS = 'desktop.schedules'
     const SCHEDULE_COPY = {
       zh: {
@@ -319,84 +313,6 @@ window.__ModuleLoader__.load({
       }, React.createElement(IconSearchOutlineRegular, { size: 16, 'aria-hidden': true }))
     }
 
-    function WorkVoiceButton({ input, sessionId, t }) {
-      const [dictating, setDictating] = React.useState(false)
-      const recognitionRef = React.useRef(null)
-      const abort = recording => {
-        try { recording?.recognition.abort?.() }
-        catch (error) { console.warn('[desktop voice] Could not abort recognition', error?.name) }
-      }
-      const toggle = () => {
-        const unavailable = () => window.dispatchEvent(new CustomEvent('dsh-desktop:toast', { detail: { message: t('workVoiceUnavailable') } }))
-        const current = recognitionRef.current
-        if (current) {
-          // A successful stop can still deliver a final transcript before end.
-          if (current.stopping) return
-          current.stopping = true
-          try { current.recognition.stop() }
-          catch {
-            if (recognitionRef.current !== current) return
-            recognitionRef.current = null
-            setDictating(false)
-            abort(current)
-            unavailable()
-          }
-          return
-        }
-        const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
-        const actions = input?.()?.actions
-        if (!Recognition || !actions?.insertText || !actions.captureInsertion || !actions.persistDraft) {
-          unavailable()
-          return
-        }
-        try {
-          const recognition = new Recognition()
-          const recording = { recognition, stopping: false }
-          const insertion = actions.captureInsertion()
-          const finish = () => {
-            if (recognitionRef.current !== recording) return
-            recognitionRef.current = null
-            setDictating(false)
-          }
-          recognition.lang = document.documentElement.lang || 'zh-CN'
-          recognition.continuous = false
-          recognition.interimResults = false
-          recognition.onresult = event => {
-            // A final result can follow an error, a retry or a session switch.
-            if (recognitionRef.current !== recording || input()?.actions !== actions) return
-            let spoken = ''
-            for (let index = event.resultIndex; index < event.results.length; index += 1) {
-              spoken += event.results[index]?.[0]?.transcript || ''
-            }
-            if (spoken && actions.insertText(spoken, insertion)) actions.persistDraft()
-          }
-          recognition.onerror = finish
-          recognition.onend = finish
-          recognitionRef.current = recording
-          setDictating(true)
-          recognition.start()
-        } catch {
-          recognitionRef.current = null
-          setDictating(false)
-          unavailable()
-        }
-      }
-      React.useLayoutEffect(() => {
-        setDictating(false)
-        return () => {
-          const recording = recognitionRef.current
-          recognitionRef.current = null
-          abort(recording)
-        }
-      }, [sessionId])
-      return React.createElement('button', {
-        type: 'button', className: 'dshWorkVoiceButton', 'data-active': dictating || undefined,
-        'aria-label': t('workVoiceInput'), 'aria-pressed': dictating, title: t('workVoiceInput'), onClick: toggle
-      }, React.createElement('svg', { width: 17, height: 17, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
-        React.createElement('rect', { x: 9, y: 3, width: 6, height: 11, rx: 3 }),
-        React.createElement('path', { d: 'M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6' })))
-    }
-
     function ComposerStatusTab({ navigation, t, useProjection, session, useWorkspaces, renderFactorySlot, selectWorkspace }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
       const inWork = state.workspacePath === '/chat' && state.mode === 'work'
@@ -541,12 +457,9 @@ window.__ModuleLoader__.load({
 
     function ConversationBrandTitle({ navigation, services, t }) {
       const state = React.useSyncExternalStore(navigation.subscribe, navigation.snapshot)
-      const showArt = state.workspacePath === '/chat' && state.mode === 'work' && !state.panelOpen && Boolean(services)
-      const controls = useChatControls(showArt)
       if (state.workspacePath === '/chat' && services) return React.createElement(WorkConversationPart, {
         component: 'WorkWelcome', services, t,
-        title: workWelcomeTitle(state.navigation?.branding?.welcomeMessage, t, 'workWelcome'),
-        HeroAgents: showArt ? controls?.HeroAgents : undefined
+        title: workWelcomeTitle(state.navigation?.branding?.welcomeMessage, t, 'workWelcome')
       })
       return React.createElement('span', { 'data-dsh-welcome-title': true },
         workWelcomeTitle(state.navigation?.branding?.welcomeMessage, t, 'welcomeMessage'))
@@ -1757,7 +1670,10 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
                     textWidth += /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/u.test(glyph) ? 13 : 7
                   }
                 }
-                const width = Math.min(360, Math.max(44, Math.ceil(textWidth) + 29))
+                // Native tooltip text renders with system-ui while this DOM
+                // measurement uses Inter/PingFang. Keep slack so short labels
+                // such as "Bot" do not collapse into an ellipsis.
+                const width = Math.min(360, Math.max(44, Math.ceil(textWidth) + 41))
                 const height = 33
                 railHint = {
                   text,
@@ -2986,7 +2902,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
         // The upstream sidebar fallback expands an inline search field before the
         // desktop search slot is used. Keep that icon as the command-palette trigger.
         const openPaletteFromSidebar = event => {
-          const button = event.target?.closest?.('[data-sidebar-workspace-header] button')
+          const button = event.target?.closest?.('[data-dsh-sidebar-root] button, [data-sidebar-workspace-header] button')
           if (!button) return
           if (!button.matches('[class*="_searchButton"], [class*="searchButton"]') && !button.closest('[class*="_searchSlot"], [class*="_search"]')) return
           event.preventDefault()
@@ -3010,18 +2926,6 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           selectWorkspace: workspaceId => ctx.uiWorkspace.startSession(workspaceId)
         })
       }, ComposerStatusTab))
-      ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
-        name: 'conversation.input.right', id: 'desktop-work-voice', order: 10,
-        inject: sessionId => ({
-          sessionId, t: ctx.locale.bind(MODES_NS),
-          input: () => {
-            const panel = document.querySelector('#dsh-panel-work [data-conversation-session]')
-            if (!sessionId || panel?.getAttribute('data-conversation-session') !== sessionId) return null
-            const scope = ctx.sessions.scope(sessionId)
-            return scope ? services.getInput(scope) : null
-          }
-        })
-      }, WorkVoiceButton))
       ctx.slots.inject('conversation.input.model', () => ctx.slots.register({
         name: 'conversation.input.model', id: 'desktop-work-model-picker', priority: -10,
         inject: sessionId => {
@@ -5278,10 +5182,6 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           }, SchedulePanel))
         })
       }
-      ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({
-        name: 'conversation.chat.assistant-actions', id: 'desktop-read-response',
-        inject: sessionId => ({ sessionId, navigation, services, t: ctx.locale.bind(MODES_NS) })
-      }, WorkSpeechAction))
       ctx.slots.inject('conversation.hero.brand.title', () => ctx.slots.register({
         name: 'conversation.hero.brand.title', priority: -100,
         inject: () => ({ navigation, services, t: ctx.locale.bind(MODES_NS) })

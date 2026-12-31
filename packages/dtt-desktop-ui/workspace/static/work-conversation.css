@@ -748,12 +748,6 @@ body[data-dsh-workspace-scene=chat] .wSkVaW_root .Sixlwa_bubble { border: none; 
   .dshWorkHistoryDock[data-motion],.dshWorkPrompts button { transition: none; }
   .dshWorkHistoryDrawer .dshWorkHistoryCard { animation: none; }
 }
-.dshWorkSpeak {
-  display: inline-grid; place-items: center; border: none; border-radius: 6px;
-  background: transparent; color: var(--dsw-alias-label-tertiary);
-  cursor: pointer; height: 28px; width: 28px;
-}
-.dshWorkSpeak:hover,.dshWorkSpeak[aria-pressed=true] { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 /* The Work header owns the full conversation width: its title sits on the
    left beside the mode switch and the collapse / expand controls stay right. */
 body[data-dsh-workspace-scene=chat] #dsh-panel-work .wSkVaW_header {
@@ -1205,29 +1199,6 @@ body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG
 body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_standardControls button[aria-haspopup]:hover {
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
-}
-body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .dshWorkVoiceButton {
-  order: 2;
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 50%;
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-primary);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
-  cursor: pointer;
-}
-body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .dshWorkVoiceButton:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .dshWorkVoiceButton[data-active] {
-  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary) 50%, transparent);
-  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, var(--dsw-alias-bg-layer-1));
-  color: var(--dsw-alias-state-business-primary);
 }
 body[data-dsh-workspace-scene=chat] #dsh-panel-work [data-composer-card] .uV2eYG_standardControls [data-slot="conversation.input.model"] button {
   order: 1;

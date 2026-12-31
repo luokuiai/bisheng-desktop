@@ -8,7 +8,6 @@ import {
   RiArrowUpLine,
   RiFolder2Line,
   RiGitMergeLine,
-  RiMic2Line,
   RiRouteLine,
   RiShieldCheckLine,
   RiSpeedUpFill,
@@ -45,7 +44,7 @@ import { useDismissOnOutsidePress, useTriggerToggle } from "@/utils/use-dismiss-
  * The two-row composer. A radius-24 white card carries the prompt on its
  * first row and the controls on its second: the add menu, the permission
  * picker, the model picker (model-picker.tsx, with its provider rail and
- * effort popover), mic and send. The status tab (branch, project
+ * effort popover) and send. The status tab (branch, project
  * folder, context meter) is a grey tab hanging off the card's top edge rather
  * than a row underneath. Attachments ride a strip of 56px tiles above the
  * prompt, each drawing the upload ring while its file lands.
@@ -579,73 +578,6 @@ export function ComposerAttachmentStrip({
   ));
 }
 
-/* ---------------------------------------------------------------- controls */
-
-/** The listening equalizer: staggered clocks and heights so the bars read
- *  as live audio rather than a synchronized loop. */
-const MIC_BARS = [
-  { height: 8, duration: "0.9s", delay: "-0.4s" },
-  { height: 15, duration: "0.7s", delay: "-0.15s" },
-  { height: 11, duration: "1.05s", delay: "-0.6s" },
-  { height: 14, duration: "0.8s", delay: "-0.3s" },
-];
-
-/* The mic and the bars trade places through a soft crossfade: whichever
- * leaves blurs out while shrinking to 0.8, whichever arrives blurs in while
- * growing from 0.8, both centred on the same spot. */
-const MIC_SWAP = {
-  initial: { opacity: 0, scale: 0.8, filter: "blur(3px)" },
-  animate: { opacity: 1, scale: 1, filter: "blur(0px)" },
-  exit: { opacity: 0, scale: 0.8, filter: "blur(3px)" },
-  transition: { duration: 0.28, ease: "easeOut" as const },
-};
-
-/** Voice input: the mic swaps to dancing equalizer bars until clicked again. */
-function MicButton() {
-  const localize = useTemplateCopy();
-  const [listening, setListening] = useState(false);
-  return localize((
-    <button
-      type="button"
-      aria-label="语音输入"
-      aria-pressed={listening}
-      onClick={() => setListening((on) => !on)}
-      className="relative flex size-9 cursor-pointer items-center justify-center rounded-full border border-border-button-default bg-background-primary-default p-2 shadow-xs transition-colors duration-150 ease outline-none hover:bg-background-primary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-    >
-      <AnimatePresence initial={false}>
-        {listening ? (
-          <motion.span
-            key="bars"
-            aria-hidden
-            {...MIC_SWAP}
-            className="absolute inset-0 flex items-center justify-center gap-[2.5px]"
-          >
-            {MIC_BARS.map((bar, i) => (
-              <span
-                key={i}
-                className="bui-composer-mic-bar w-[2.5px] rounded-full bg-accent-500"
-                style={{
-                  height: bar.height,
-                  animationDuration: bar.duration,
-                  animationDelay: bar.delay,
-                }}
-              />
-            ))}
-          </motion.span>
-        ) : (
-          <motion.span
-            key="mic"
-            {...MIC_SWAP}
-            className="absolute inset-0 flex items-center justify-center"
-          >
-            <RiMic2Line className="size-5 text-foreground-icon-primary" aria-hidden />
-          </motion.span>
-        )}
-      </AnimatePresence>
-    </button>
-  ));
-}
-
 /* ------------------------------------------------------------------- panel */
 
 export interface ComposerPanelProps {
@@ -850,7 +782,6 @@ export function ComposerPanel({
                 providers={providers}
               />
               <div className="flex items-center gap-2">
-                <MicButton />
                 <button
                   type="button"
                   aria-label="发送消息"

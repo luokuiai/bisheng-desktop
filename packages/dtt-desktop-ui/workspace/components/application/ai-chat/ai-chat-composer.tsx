@@ -16,7 +16,6 @@ import {
   RiArrowUpLine,
   RiGitMergeLine,
   RiInfinityLine,
-  RiMic2Line,
 } from "@remixicon/react";
 import { AddMenu, ModelMenu, ProjectFolderMenu } from "@/components/application/ai-chat/ai-chat-menus";
 import { useThemeMode } from "@/components/application/theme/theme-toggle";
@@ -37,9 +36,9 @@ import { cx } from "@/utils/cx";
 
 /**
  * The AI chat composer, extracted from the chat container as its own PRO
- * block: the pill input (attachment menu, model picker, voice and send
- * controls), the status bar underneath (branch, project, agent mode,
- * context meter), and the liquid-glass loading treatment for the controls.
+ * block: the pill input (attachment menu, model picker and send controls),
+ * the status bar underneath (branch, project, agent mode, context meter),
+ * and the liquid-glass loading treatment for the controls.
  *
  * `AiChatComposerPreview` is the assembled composer + status bar; pair
  * `GlassComposer` with `ComposerLoader` and `AgentThinking` for the full
@@ -56,15 +55,6 @@ import { cx } from "@/utils/cx";
  */
 
 /* ---------------------------------------------------------------- composer */
-
-/** The listening equalizer: staggered clocks and heights so the bars read
- *  as live audio rather than a synchronized loop. */
-const MIC_BARS = [
-  { height: 8, duration: "0.9s", delay: "-0.4s" },
-  { height: 15, duration: "0.7s", delay: "-0.15s" },
-  { height: 11, duration: "1.05s", delay: "-0.6s" },
-  { height: 14, duration: "0.8s", delay: "-0.3s" },
-];
 
 const COMPACT_QUERY = "(max-width: 639px)";
 
@@ -148,10 +138,6 @@ export function Composer({
     () => window.matchMedia(COMPACT_QUERY).matches,
     () => false,
   );
-  // Voice input active state: the mic swaps to dancing equalizer bars until
-  // it's clicked again.
-  const [listening, setListening] = useState(false);
-
   // With triggers, the field's tokens. `text` stays their codec text, so a
   // controlled string, or the clear after sending, reads back into tokens.
   const [draft, setDraft] = useState("");
@@ -245,32 +231,6 @@ export function Composer({
       <div className="flex shrink-0 items-center gap-2 ps-1.5">
         <button
           type="button"
-          aria-label="语音输入"
-          data-composer-voice
-          aria-pressed={listening}
-          onClick={() => setListening((on) => !on)}
-          className="flex size-9 cursor-pointer items-center justify-center rounded-full border border-border-button-default bg-background-primary-default p-2 shadow-xs transition-colors duration-150 ease hover:bg-background-primary-hover"
-        >
-          {listening ? (
-            <span aria-hidden className="flex h-5 items-center justify-center gap-[2.5px]">
-              {MIC_BARS.map((bar, i) => (
-                <span
-                  key={i}
-                  className="bui-composer-mic-bar w-[2.5px] rounded-full bg-accent-500"
-                  style={{
-                    height: bar.height,
-                    animationDuration: bar.duration,
-                    animationDelay: bar.delay,
-                  }}
-                />
-              ))}
-            </span>
-          ) : (
-            <RiMic2Line className="size-5 text-foreground-icon-primary" aria-hidden />
-          )}
-        </button>
-        <button
-          type="button"
           aria-label="发送消息"
           disabled={disabled}
           onClick={() => (triggers ? sendTokens() : onSubmit?.(value ?? ""))}
@@ -289,15 +249,13 @@ export function Composer({
 /* ---------------------------------------------------------- glass composer */
 
 const GLASS_COMPOSER_CSS = `
-.bui-glass-pill > button,
-.bui-glass-pill button[data-composer-voice] {
+.bui-glass-pill > button {
   transition:
     background-color 480ms ease,
     border-color 480ms ease,
     box-shadow 480ms ease !important;
 }
-.bui-glass-on .bui-glass-pill > button,
-.bui-glass-on .bui-glass-pill button[data-composer-voice] {
+.bui-glass-on .bui-glass-pill > button {
   background-color: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
@@ -305,7 +263,7 @@ const GLASS_COMPOSER_CSS = `
 `;
 
 /**
- * The composer with liquid-glass chips measured under its add / model / mic
+ * The composer with liquid-glass chips measured under its add / model
  * controls. While `glass` is on the controls drop their own paint so the
  * glass — and any ComposerLoader light passing behind it — shows through;
  * everything transitions back when it turns off. Pair with `ComposerLoader`:
@@ -352,10 +310,9 @@ export function GlassComposer({ glass, triggers }: { glass: boolean; triggers?: 
       setScaleRatio(pill.getBoundingClientRect().width / Math.max(1, pill.offsetWidth));
       const buttons = [...pill.querySelectorAll<HTMLButtonElement>("button")];
       const add = buttons.find((b) => b.getAttribute("aria-label") === "添加附件");
-      const mic = buttons.find((b) => b.getAttribute("aria-label") === "语音输入");
       const model = buttons.find((b) => !b.getAttribute("aria-label"));
       setRects(
-        [add, model, mic]
+        [add, model]
           .filter((b): b is HTMLButtonElement => !!b)
           .map((b) => ({
             ...offsetWithin(b),

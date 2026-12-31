@@ -1,6 +1,7 @@
 /* The installed plugins own the controls, breakpoints and widths inside these
    surfaces. Match their outer navigation and content edges to the routed shell. */
 body[data-dsh-workspace-native=code] .cwl-embedded .cwl-page {
+  --cwl-nav-width: 276px;
   --cwl-nav-track: var(--cwl-nav-width);
   background: var(--dsh-workspace-sidebar-surface);
 }
@@ -9,6 +10,7 @@ body[data-dsh-workspace-native=code] .cwl-embedded .cwl-columns {
 }
 body[data-dsh-workspace-native=code] .cwl-embedded .cwl-projects {
   anchor-name: --dsh-workspace-list;
+  width: var(--cwl-nav-width);
   margin: 0;
   border: 0;
   border-radius: 0;
@@ -298,11 +300,12 @@ html[data-platform=darwin] body[data-dsh-workspace-native=board] .sk-workspace-l
   align-items: center;
   min-block-size: var(--dsh-workspace-bar);
 }
-/* The project lists still begin below the macOS window controls. */
+/* The shared right content area already clears the window controls and owns
+   the outer margin; plugin sidebars start at that inset edge. */
 html[data-platform=darwin] body[data-dsh-workspace-native] :is(
   .cwl-embedded .cwl-projects, .dig-body > .dig-project-nav, .sk-workspace-layout > [data-luokui-board-nav]
 ) {
-  margin-block-start: var(--dsh-workspace-bar);
+  margin-block-start: 0;
 }
 
 /* In fullscreen the docked lists paint up to the top edge. Keep the shell's
@@ -321,6 +324,9 @@ html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-native]
   .cwl-embedded .cwl-projects, .dig-body > .dig-project-nav, .sk-workspace-layout > [data-luokui-board-nav]
 ) {
   margin-block-start: 0;
+}
+body[data-dsh-workspace-native=code] .cwl-embedded .cwl-conversation-header {
+  min-block-size: 44px;
 }
 /* Installed plugins without their own artwork fall back to the shell glyph.
    Show the product mark instead, and swap to the brand's inverse artwork on
