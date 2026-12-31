@@ -3,7 +3,7 @@
 import { formatChatAge } from "@/components/application/agent-chat/chat-time";
 import { useTemplateCopy } from "@/components/foundations/template-copy/template-copy";
 
-import { RiCheckLine, RiFileCopyLine, RiVolumeMuteLine, RiVolumeUpLine } from "@remixicon/react";
+import { RiCheckLine, RiFileCopyLine } from "@remixicon/react";
 import { motion, useReducedMotion } from "motion/react";
 import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 
@@ -115,21 +115,12 @@ const Line = memo(function Line({ text, animate }: { text: string; animate: bool
 function MessageActions({ text, at, hidden }: { text: string; at?: number; hidden: boolean }) {
   const localize = useTemplateCopy();
   const [copied, setCopied] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
 
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 1600);
     return () => clearTimeout(timer);
   }, [copied]);
-
-  // Speech keeps running if the component goes away mid-sentence, so it is
-  // cancelled on unmount rather than left talking over the next screen.
-  useEffect(() => {
-    return () => {
-      if (typeof window !== "undefined") window.speechSynthesis?.cancel();
-    };
-  }, []);
 
   const copy = async () => {
     try {
@@ -139,23 +130,6 @@ function MessageActions({ text, at, hidden }: { text: string; at?: number; hidde
       // Clipboard access can be refused (insecure origin, denied permission).
       // Silently leaving the icon unchanged is better than a thrown error.
     }
-  };
-
-  const toggleSpeech = () => {
-    const synth = typeof window === "undefined" ? undefined : window.speechSynthesis;
-    if (!synth) return;
-    if (speaking) {
-      synth.cancel();
-      setSpeaking(false);
-      return;
-    }
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "zh-CN";
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
-    synth.cancel();
-    synth.speak(utterance);
-    setSpeaking(true);
   };
 
   return localize((
@@ -170,14 +144,6 @@ function MessageActions({ text, at, hidden }: { text: string; at?: number; hidde
     >
       <ActionButton label={copied ? "已复制" : "复制消息"} onClick={copy}>
         {copied ? <RiCheckLine className="size-4" aria-hidden /> : <RiFileCopyLine className="size-4" aria-hidden />}
-      </ActionButton>
-
-      <ActionButton label={speaking ? "停止朗读" : "朗读"} onClick={toggleSpeech}>
-        {speaking ? (
-          <RiVolumeMuteLine className="size-4" aria-hidden />
-        ) : (
-          <RiVolumeUpLine className="size-4" aria-hidden />
-        )}
       </ActionButton>
 
       {at ? (

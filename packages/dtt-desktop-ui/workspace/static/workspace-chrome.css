@@ -87,40 +87,48 @@ body[data-dsh-workspace-nav-density=compact] {
   }
 }
 
-/* Match the caption to a docked list or the animated navigation track.
-   The last body pseudo-element can resolve anchors mounted after the toolbar. */
+/* The frame background already paints the host menu surface; a separate
+   caption pseudo-element would sit above plugin content and mask its header. */
 body[data-dsh-workspace-scene]::after {
-  content: '';
-  position: fixed;
-  inset: 0 auto auto 0;
-  right: anchor(--dsh-workspace-list right, 100%);
-  height: var(--dsh-workspace-bar);
-  z-index: 1;
-  background: var(--dsh-workspace-sidebar-surface);
-  pointer-events: none;
+  content: none;
+  display: none;
 }
 
 /* Feature content includes its session/project list. Only a visible, docked
    extension claims the trailing track; embedded apps lay out their own tools. */
+/* Shared desktop layout: host menu rail on the left, one right content area
+   with a uniform 8px outer margin. macOS spans the full window height; Windows
+   and Linux reserve the toolbar row above it. */
 html body[data-dsh-workspace-scene][data-dsh-workspace-nav-density] .pI_x6G_frame:has(> [data-shell-overlay]) {
   box-sizing: border-box;
-  padding: var(--dsh-workspace-bar) 0 0 !important;
+  width: 100%;
+  height: 100%;
+  padding: 8px 8px 8px calc(var(--dsh-workspace-nav-width) + 8px) !important;
   column-gap: 0 !important;
   grid-template-columns:
-    [navigation] var(--dsh-workspace-nav-width)
     [content-start] var(--dsh-workspace-context-width)
     [main] minmax(0, 1fr)
     [extension] var(--dsh-workspace-extension-width, 0px) [end] !important;
   transition: grid-template-columns var(--dsh-workspace-motion) !important;
   background: var(--dsh-workspace-shell-surface);
 }
-/* The rail and directory slide independently. The animated grid track owns
-   the sidebar background from the caption through the bottom of the content row. */
+html:not([data-platform=darwin]) body[data-dsh-workspace-scene][data-dsh-workspace-nav-density] .pI_x6G_frame:has(> [data-shell-overlay]) {
+  padding-top: calc(var(--dsh-workspace-bar) + 8px) !important;
+}
+html body[data-dsh-workspace-scene][data-dsh-workspace-nav-density] :has(> [data-shell-overlay]) > .pI_x6G_sidebarCol,
+html body[data-dsh-workspace-scene][data-dsh-workspace-nav-density] .pI_x6G_frame:has(> [data-shell-overlay]) > .pI_x6G_sidebarCol {
+  grid-area: 1 / content-start / 2 / main;
+}
+html body[data-dsh-workspace-scene][data-dsh-workspace-nav-density] .pI_x6G_frame:has(> [data-shell-overlay]) > .dshModes {
+  grid-area: 1 / main / 2 / end;
+}
+/* The rail and directory slide independently. The rail backdrop keeps the
+   host menu surface behind the caption and the left navigation column. */
 body[data-dsh-workspace-scene][data-dsh-workspace-nav-density] .pI_x6G_frame:has(> [data-shell-overlay])::after {
   content: '';
   position: absolute;
-  grid-area: 1 / navigation / 2 / content-start;
-  inset: calc(-1 * var(--dsh-workspace-bar)) 0 0;
+  inset: 0 auto 0 0;
+  width: var(--dsh-workspace-nav-width);
   anchor-name: --dsh-workspace-navigation;
   background: var(--dsh-workspace-sidebar-surface);
   pointer-events: none;
@@ -169,7 +177,7 @@ html body[data-dsh-workspace-scene=chat][data-dsh-workspace-nav-density] .pI_x6G
   width: 100% !important;
   height: 100%;
   margin: 0;
-  padding: 38px 12px 12px;
+  padding: 46px 12px 12px;
   border: 0;
   border-inline-start: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 70%, transparent);
   border-radius: 0;
@@ -287,57 +295,28 @@ body[data-dsh-workspace-scene] [data-desktop-workspace-path]:not([data-desktop-w
 @media (prefers-reduced-motion: reduce) {
   .dshChatSegment :is(button,span) { transition: none; }
 }
+/* The right-hand content packet fills its grid cell inside the frame's 8px
+   inset; the host menu background shows through the unified outer margin. */
 html body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene] .dshModes {
   grid-column: main / extension;
   box-sizing: border-box;
-  width: auto;
-  height: calc(100% + var(--dsh-workspace-bar) - 11px);
-  margin: calc(8px - var(--dsh-workspace-bar)) 8px 3px 4px;
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 60%, transparent);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  border: 0;
   border-radius: 16px;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
+  box-shadow: none;
   overflow: hidden;
   background: var(--dsh-workspace-main-surface);
 }
-/* Windows/Linux keep the toolbar row clear: the card starts 8px below it
-   rather than cancelling the frame's top padding with a negative margin. */
-html[data-windows-titlebar] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene] .dshModes {
-  height: calc(100% - 11px);
-  margin: 8px 8px 3px 4px;
-}
-/* Demo parity with luokuiai-client-demo ClientShell <main>: one full-height
-   right sheet with my-2/me-2 (8px) and rounded-2xl (16px), flush to the
-   adjacent sidebar on the left. */
-html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene] .dshModes {
-  margin: calc(8px - var(--dsh-workspace-bar)) 8px 8px 0;
-  height: calc(100% + var(--dsh-workspace-bar) - 16px);
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 70%, transparent);
-  border-radius: 16px;
-  box-shadow: 0 1px color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
-}
-/* Modules without a secondary sidebar keep the demo's 4px start inset.
-   DS Bot owns its start edge through --dsh-plugin-rail-inset; overriding it
-   here collapses the card while the plugin's inset feedback keeps growing. */
-html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene]:not([data-dsh-workspace-scene=chat]):not([data-dsh-workspace-native=agents]) .dshModes {
-  margin-inline-start: 4px;
-}
-/* The wider macOS rail already clears the traffic lights, so the content
-   sheet keeps the normal inset instead of adding a second offset. */
-html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=chat] .pI_x6G_frame[data-sidebar-collapsed] .dshModes {
-  margin-inline-start: 4px;
-}
-html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-scene=chat]::after {
-  right: anchor(--dsh-workspace-list right, calc(100% - var(--dsh-workspace-nav-width) - var(--dsh-workspace-context-width)));
-}
-/* In fullscreen the session list paints this strip itself, including its button. */
-html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat]::after {
-  display: none;
-}
+
 html[data-platform=darwin] body[data-dsh-workspace-scene=chat][data-dsh-workspace-nav-density] .pI_x6G_sidebarCol [data-dsh-sidebar-root] {
-  padding-block-start: 12px;
+  padding-block-start: 54px;
 }
 html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat][data-dsh-workspace-nav-density] .pI_x6G_sidebarCol [data-dsh-sidebar-root] {
-  padding-block-start: 62px;
+  padding-block-start: 54px;
 }
 html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene] {
   --dsh-workspace-nav-top-inset: 0px;
@@ -346,11 +325,11 @@ html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene] 
    at the window edge instead of leaving the caption-sized gap. */
 html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene] :is(.dshWorkspaceRail, .dshWorkspaceDirectory) {
   inset-block-start: 0;
-  padding-block-start: 20px;
+  padding-block-start: 8px;
 }
 /* The fullscreen toggle lives in the navigation column, beside the session list. */
 html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat][data-dsh-workspace-nav-density] .pI_x6G_frame > .pI_x6G_sidebarCol {
-  margin-block-start: calc(-1 * var(--dsh-workspace-bar));
+  margin-block-start: 0;
 }
 html body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=chat] .dshModes[data-workspace-native-dock] {
   grid-column: main / end;
@@ -360,11 +339,6 @@ html body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=chat] .dshModes[data
 }
 html body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=chat] .dshModes {
   background: var(--dsh-workspace-main-surface);
-}
-/* Keep the inner Work/Chat panel clipped to the 24px card corners so its
-   white surface cannot paint over the rounded edge or the outer gap. */
-html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=chat] .dshModes {
-  overflow: clip;
 }
 body[data-dsh-workspace-scene=chat] .dshModes > #dsh-panel-chat {
   margin: 0;
@@ -440,17 +414,9 @@ html[data-platform=darwin] body[data-dsh-workspace-scene=workspace]:has(#dsh-pan
 html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-scene=workspace][data-dsh-workspace-nav-density=compact]:has([data-dsh-guest-navigation-toggle]) [data-workspace-sidebar-toggle] {
   visibility: hidden;
 }
-/* The drag strip precedes the lifted page's controls in the native hit-test order. */
-.dshWorkspacePageDrag { display: none; }
-html[data-platform=darwin]:not([data-fullscreen=true], [data-dsh-modal-open])
-body[data-dsh-workspace-scene=workspace] .dshWorkContent:not([hidden]) > .dshWorkspacePageDrag {
-  display: block;
-  position: absolute;
-  inset: 0 0 auto;
-  height: var(--dsh-workspace-bar);
-  pointer-events: none;
-  -webkit-app-region: drag;
-}
+/* The fixed toolbar already owns window dragging; a page-level drag strip over
+   the right content masked the plugin sidebar row on macOS. */
+.dshWorkspacePageDrag { display: none !important; }
 html[data-platform=darwin]:not([data-fullscreen=true], [data-dsh-modal-open]) body[data-dsh-workspace-scene=workspace] .dshWorkContent:not([hidden])
 :is(button, a[href], input, textarea, select, [role=button], [role=link], [role=tab], [role=menuitem], [contenteditable]:not([contenteditable=false]), [tabindex]:not([tabindex='-1'])) {
   -webkit-app-region: no-drag;
@@ -1072,7 +1038,7 @@ html[data-platform=darwin] body[data-dsh-workspace-scene=chat] [data-dsh-sidebar
    panel's leading edge instead of offsetting it by the rail width again. */
 html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat] .pI_x6G_frame:not([data-sidebar-collapsed]) [data-dsh-sidebar-root] [class*="_topStrip"] {
   position: absolute !important;
-  inset: 17px auto auto 14px !important;
+  inset: 9px auto auto 14px !important;
 }
 html[data-platform=darwin] body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] > .hHd-Xa_toggle {
   position: fixed;
@@ -1107,8 +1073,8 @@ body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] > .hHd-Xa_toggle:hov
 }
 body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [data-sidebar-workspace-header] {
   position: fixed;
-  top: calc(var(--dsh-workspace-bar) + 8px);
-  left: calc(var(--dsh-workspace-nav-width) + 12px);
+  top: calc(8px + var(--dsh-workspace-bar) + 8px);
+  left: calc(var(--dsh-workspace-nav-width) + 20px);
   z-index: 35;
   display: flex;
   align-items: center;
@@ -1127,7 +1093,26 @@ body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [data-sidebar-worksp
 html[data-platform=darwin] body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [data-sidebar-workspace-header] {
   top: 17px;
 }
+html:not([data-platform=darwin]) body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [data-sidebar-workspace-header] {
+  top: calc(var(--dsh-workspace-bar) + 9px);
+  left: calc(var(--dsh-workspace-nav-width) + 20px);
+}
 body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [data-sidebar-workspace-header] > * {
+  pointer-events: auto;
+}
+/* The fixed caption toolbar carries a native drag region across the top edge.
+   Keep the sidebar header above it and mark its controls no-drag so search,
+   compose and collapse clicks reach the sidebar in the packaged app. */
+html[data-platform=darwin] body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] {
+  position: relative;
+  z-index: 4;
+  -webkit-app-region: no-drag;
+}
+html[data-platform=darwin] body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] :is(
+  button, a[href], input, select, textarea, [role=button], [role=menuitem],
+  [contenteditable]:not([contenteditable=false])
+) {
+  -webkit-app-region: no-drag;
   pointer-events: auto;
 }
 body[data-dsh-workspace-scene=chat] [data-dsh-sidebar-root] [data-sidebar-workspace-header] > span:first-child {

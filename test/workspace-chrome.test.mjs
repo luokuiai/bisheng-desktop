@@ -49,7 +49,8 @@ it('places the Windows workspace toggle before the caption menu and keeps the sc
   expect(chromeCss).toContain('--dsh-workspace-bar: var(--dsh-windows-titlebar-height, 40px);')
   expect(chromeCss).toMatch(/html\[data-windows-titlebar\] body\[data-dsh-workspace-scene\] \[data-dsh-windows-menu\]\s*\{[^}]*--dsh-windows-menu-start:\s*0px;/u)
   expect(chromeCss).not.toMatch(/html\[data-windows-titlebar\] body\[data-dsh-workspace-scene=chat\]:has\(\.pI_x6G_frame\[data-sidebar-collapsed\]\) \[data-dsh-windows-menu\]\s*\{\s*--dsh-windows-menu-start:\s*40px;/u)
-  expect(chromeCss).toMatch(/html\[data-windows-titlebar\] body\[data-dsh-desktop-ui=dsh\]\[data-dsh-workspace-scene\] \.dshModes\s*\{\s*height:\s*calc\(100% - 11px\);\s*margin:\s*8px 8px 3px 4px;/u)
+  expect(chromeCss).toMatch(/html:not\(\[data-platform=darwin\]\) body\[data-dsh-workspace-scene\]\[data-dsh-workspace-nav-density\] \.pI_x6G_frame:has\(> \[data-shell-overlay\]\)\s*\{\s*padding-top:\s*calc\(var\(--dsh-workspace-bar\) \+ 8px\) !important;/u)
+  expect(chromeCss).not.toContain('margin: 8px 8px 3px 4px;')
   expect(chromeCss).toMatch(/html\[data-windows-titlebar\] body\[data-dsh-workspace-scene\]:not\(\[data-dsh-workspace-scene=chat\]\) \.hHd-Xa_toggle\s*\{\s*display:\s*none !important;/u)
   expect(chromeCss).toMatch(/body\[data-dsh-workspace-scene=chat\] \[data-dsh-sidebar-root\] > \.hHd-Xa_toggle\s*\{[^}]*display:\s*inline-flex !important;[^}]*position:\s*absolute;[^}]*inset:\s*8px auto auto 12px;/u)
   expect(chromeCss).not.toContain('.dshWorkspaceChatSidebarToggle')
@@ -100,7 +101,7 @@ it('hides the workspace rail scrollbar so overflowing destinations keep their al
 it('keeps the Bot conversation beside its docked portal sidebar', async () => {
   const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
   expect(css).toMatch(/html body\[data-dsh-desktop-ui=dsh\]\[data-dsh-workspace-scene\]\[data-dsh-workspace-native=agents\] \.dshModes \{\s*margin-inline-start:\s*var\(--dsh-plugin-rail-inset, 0px\);\s*width:\s*calc\(100% - var\(--dsh-plugin-rail-inset, 0px\)\);\s*\}/u)
-  expect(css).toMatch(/html\[data-platform=darwin\] body\[data-dsh-desktop-ui=dsh\]\[data-dsh-workspace-scene\]:not\(\[data-dsh-workspace-scene=chat\]\):not\(\[data-dsh-workspace-native=agents\]\) \.dshModes \{\s*margin-inline-start:\s*4px;\s*\}/u)
+  expect(css).not.toMatch(/html\[data-platform=darwin\] body\[data-dsh-desktop-ui=dsh\]\[data-dsh-workspace-scene\]:not\(\[data-dsh-workspace-scene=chat\]\):not\(\[data-dsh-workspace-native=agents\]\) \.dshModes \{\s*margin-inline-start:\s*4px;\s*\}/u)
 })
 
 it('lets the Bot plugin own its demo-style cards and composer', async () => {
@@ -146,13 +147,24 @@ it('centers the collapsed board rail, pulls its title left, and equalizes projec
   expect(css).toMatch(/\.sk-project-card\s*\{[^}]*height:\s*100%;/u)
 })
 
-it('keeps the macOS workspace sheet inset 8px with a 16px radius and flush left edge', async () => {
+it('keeps each workspace sheet inset 8px through the shared frame with a 16px radius', async () => {
   const chromeCss = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-chrome.css', 'utf8')
-  expect(chromeCss).toContain(`html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene] .dshModes {
-  margin: calc(8px - var(--dsh-workspace-bar)) 8px 8px 0;
-  height: calc(100% + var(--dsh-workspace-bar) - 16px);
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 70%, transparent);
+  expect(chromeCss).toContain(`html body[data-dsh-workspace-scene][data-dsh-workspace-nav-density] .pI_x6G_frame:has(> [data-shell-overlay]) {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 8px 8px 8px calc(var(--dsh-workspace-nav-width) + 8px) !important;`)
+  expect(chromeCss).toContain(`html body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene] .dshModes {
+  grid-column: main / extension;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  border: 0;
   border-radius: 16px;`)
+  expect(chromeCss).not.toContain('margin: calc(8px - var(--dsh-workspace-bar)) 8px 8px 0;')
   const conversationCss = await readFile('packages/dtt-desktop-ui/workspace/static/work-conversation.css', 'utf8')
   expect(conversationCss).toContain(`html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
   top: calc(anchor(top) - var(--dsh-workspace-bar) + 15px);
@@ -166,9 +178,7 @@ it('keeps macOS rail wider than traffic lights, outside the content sheet, and a
   expect(chromeCss).toMatch(/html\[data-platform=darwin\]:not\(\[data-fullscreen=true\]\) body\[data-dsh-workspace-scene\] \{[\s\S]*?--dsh-workspace-compact-nav-width:\s*calc\(72px \* var\(--dsh-caption-scale, 1\)\);/u)
   expect(chromeCss).toMatch(/html\[data-platform=darwin\]\[data-fullscreen=true\] body\[data-dsh-workspace-scene\] \{[\s\S]*?--dsh-workspace-compact-nav-width:\s*calc\(72px \* var\(--dsh-caption-scale, 1\)\);/u)
   expect(chromeCss).not.toContain('margin-inline-start: 28px;')
-  expect(chromeCss).toContain(`html[data-platform=darwin] body[data-dsh-desktop-ui=dsh][data-dsh-workspace-scene=chat] .pI_x6G_frame[data-sidebar-collapsed] .dshModes {
-  margin-inline-start: 4px;
-}`)
+  expect(chromeCss).not.toContain('margin-inline-start: 4px;')
   expect(chromeCss).toMatch(/\.dshWorkspaceRail \.dshWorkspaceRoute \{[\s\S]*?min-height:46px;[\s\S]*?font-size:10px;[\s\S]*?line-height:13px;/u)
   expect(chromeCss).toContain('.dshWorkspaceRail .dshWorkspaceRoute > :is(svg, img) { inline-size: 20px; block-size: 20px; }')
   expect(chromeCss).toContain('.dshWorkspaceRail .dshWorkspaceRouteLabel { max-width: 100%; font-size: 10px; line-height: 13px; }')
@@ -183,7 +193,7 @@ it('keeps macOS rail wider than traffic lights, outside the content sheet, and a
 }`)
   expect(chromeCss).toContain(`html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat] .pI_x6G_frame:not([data-sidebar-collapsed]) [data-dsh-sidebar-root] [class*="_topStrip"] {
   position: absolute !important;
-  inset: 17px auto auto 14px !important;
+  inset: 9px auto auto 14px !important;
 }`)
   expect(chromeCss).toContain(`html[data-platform=darwin][data-fullscreen=true] body[data-dsh-workspace-scene=chat] .dshModes > .dshWorkspaceModePicker {
   top: 0 !important;
@@ -235,7 +245,8 @@ it('bounds fixed navigation, account and sidebar fill above the shared bottom sl
   expect(navigation).toContain('inset-block-end: anchor(--dsh-workspace-bottom top, 0px)')
   const account = css.match(/\.dshWorkspaceAccount\[data-workspace-account-slot\]\s*\{([^}]+)\}/)?.[1]
   expect(account).toContain('inset-block-end: calc(anchor(--dsh-workspace-bottom top, 0px) + var(--dsh-workspace-account-bottom-inset))')
-  expect(css).toContain('grid-area: 1 / navigation / 2 / content-start')
+  expect(css).toContain('grid-area: 1 / content-start / 2 / main')
+  expect(css).toContain('grid-area: 1 / main / 2 / end')
   expect(css).not.toContain('grid-area: 1 / navigation / -1 / content-start')
 })
 
@@ -631,7 +642,7 @@ it('keeps the same navigation column and selected width on chat, panels and temp
       expect(Boolean(container.querySelector('.dshModeDragHole'))).toBe(path === '/chat')
       expect(Boolean(container.querySelector('.dshHeaderDragHole'))).toBe(path === '/chat')
       expect(getComputedStyle(frame).gridTemplateColumns.match(/\[[\w-]+\]/gu))
-        .toEqual(['[navigation]', '[content-start]', '[main]', '[extension]', '[end]'])
+        .toEqual(['[content-start]', '[main]', '[extension]', '[end]'])
       expect(rail.hasAttribute('aria-hidden')).toBe(false)
       expect(getComputedStyle(rail).visibility).toBe('visible')
       expect(getComputedStyle(rail).display).toBe('flex')
@@ -693,7 +704,8 @@ it.each(plugins.filter(plugin => plugin.surface !== 'agents'))('changes only the
     expect(document.body.dataset.dshWorkspaceDensity).toBe(plugin.legacyDensity)
     expect(document.activeElement).toBe(button)
     const style = getComputedStyle(sidebar)
-    expect(style.width).toBe('240px')
+    const width = style.width.replace(/var\((--[\w-]+)\)/u, (_, property) => style.getPropertyValue(property).trim())
+    expect(width).toBe(plugin.surface === 'code' ? '276px' : '240px')
     expect(style.getPropertyValue('anchor-name')).toBe('--dsh-workspace-list')
     const surfaceStyle = getComputedStyle(surface)
     expect(parseFloat(surfaceStyle.borderTopLeftRadius || surfaceStyle.borderRadius)).toBe(0)

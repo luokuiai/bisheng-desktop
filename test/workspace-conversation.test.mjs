@@ -9,7 +9,7 @@ import { runInNewContext } from 'node:vm'
 import { afterEach, expect, it, vi } from 'vitest'
 import { shippedFixture } from './enterprise-harness-fixture.mjs'
 import { WorkModelPicker } from '../packages/dtt-desktop-ui/workspace/work-model-picker'
-import { readTranscript, recentRows, submitSuggestion, WorkHistory, WorkSpeech } from '../packages/dtt-desktop-ui/workspace/static/work-conversation.js'
+import { readTranscript, recentRows, submitSuggestion, WorkHistory } from '../packages/dtt-desktop-ui/workspace/static/work-conversation.js'
 
 function store(value) {
   return { getSnapshot: () => value, subscribe: () => () => {} }
@@ -733,79 +733,6 @@ it('docks history by available width, restores the chosen dock state, and naviga
   width = 1100
   await act(async () => resize())
   expect(toggle.getAttribute('aria-expanded')).toBe('false')
-})
-
-async function speechFixture() {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  const synth = { cancel: vi.fn(), speak: vi.fn() }
-  vi.stubGlobal('speechSynthesis', synth)
-  vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(text) { this.text = text } })
-  const entries = ['earlier', 'current'].map(id => ({ event: { type: 'assistant/message', data: { message: {
-    id, content: [{ type: 'reasoning', text: 'Hidden analysis' }, { type: 'text', text: id }]
-  } } } }))
-  const host = document.createElement('div')
-  document.body.append(host)
-  root = createRoot(host)
-  const services = { sessions: { binding: () => ({ eventSource: store({ entries }) }) } }
-  const render = sessionId => act(async () => root.render(entries.map(({ event }) => {
-    const messageId = event.data.message.id
-    return React.createElement(WorkSpeech, { key: messageId, React, sessionId, messageId, services, t: key => key })
-  })))
-  await render(row.id)
-  const [earlier, current] = host.querySelectorAll('button')
-  const click = button => act(async () => button.click())
-  const playing = () => [...host.querySelectorAll('button[aria-pressed=true]')]
-  const failed = () => Boolean(host.querySelector('[role=alert]'))
-  return { synth, render, click, earlier, current, playing, failed }
-}
-
-it('reads only the chosen finalized response and cancels the owned utterance on navigation', async () => {
-  const { synth, click, current, playing } = await speechFixture()
-  await click(current)
-  expect(synth.speak).toHaveBeenCalledWith(expect.objectContaining({ text: 'current' }))
-  expect(playing()).toEqual([current])
-  await act(async () => root.unmount())
-  root = null
-  expect(synth.cancel).toHaveBeenCalledTimes(2)
-})
-
-it('retires the previous response immediately even if cancel never emits an event', async () => {
-  const { synth, click, earlier, current, playing, failed } = await speechFixture()
-  await click(earlier)
-  const { onend, onerror } = synth.speak.mock.calls[0][0]
-  await click(current)
-  expect(playing()).toEqual([current])
-  await act(async () => { onend(); onerror({ error: 'synthesis-failed' }) })
-  expect(playing()).toEqual([current])
-  expect(failed()).toBe(false)
-})
-
-it('ignores stale playback errors on replay and clears active and failed states across sessions', async () => {
-  const { synth, render, click, earlier, current, playing, failed } = await speechFixture()
-  await click(current)
-  const { onerror } = synth.speak.mock.calls[0][0]
-  await click(current)
-  await click(current)
-  await act(async () => onerror({ error: 'synthesis-failed' }))
-  expect(failed()).toBe(false)
-  expect(playing()).toEqual([current])
-  await act(async () => synth.speak.mock.calls[1][0].onerror({ error: 'synthesis-failed' }))
-  expect(failed()).toBe(true)
-  await click(earlier)
-  await render('another-session')
-  expect(failed()).toBe(false)
-  expect(playing()).toEqual([])
-})
-
-it('releases failed speech after a synchronous engine exception so it can be retried', async () => {
-  const { synth, click, current, playing, failed } = await speechFixture()
-  synth.speak.mockImplementationOnce(() => { throw new Error('Voice unavailable') })
-  await click(current)
-  expect(playing()).toEqual([])
-  expect(failed()).toBe(true)
-  await click(current)
-  expect(failed()).toBe(false)
-  expect(playing()).toEqual([current])
 })
 
 it('renames and marks the same host row and hands deletion to the existing confirmation flow', async () => {

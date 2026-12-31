@@ -64,6 +64,22 @@ it('keeps the shared settings modal close button circular under the Harness corn
   expect(closeButton?.nodes).toEqual(expect.arrayContaining([expect.objectContaining({ prop: 'corner-shape', value: 'round' })]))
 })
 
+it('keeps settings navigation rows left-aligned above the compact breakpoint', async () => {
+  const root = new URL('../node_modules/@deepseek-ai/dsh-web-frontend/dist/desktop-workspace/', import.meta.url)
+  const sheet = postcss.parse(await readFile(new URL('workspace.css', root), 'utf8'))
+  let matched = false
+  sheet.walkAtRules('media', media => {
+    if (!media.params.includes('40rem')) return
+    media.walkRules(rule => {
+      if (rule.selector !== '[aria-label="设置分类"] button') return
+      rule.walkDecls('justify-content', declaration => {
+        if (declaration.value === 'flex-start') matched = true
+      })
+    })
+  })
+  expect(matched).toBe(true)
+})
+
 it('isolates CSS Modules and their animations from plugin dialogs sharing the document', async () => {
   const root = new URL('../node_modules/@deepseek-ai/dsh-web-frontend/dist/desktop-workspace/', import.meta.url)
   const sheet = postcss.parse(await readFile(new URL('pages.css', root), 'utf8'))
@@ -90,10 +106,10 @@ it('publishes the Work welcome and navigation agents through chat controls with 
   expect(selectors).toContain('.dshWorkspaceMultiAgentIcon')
   // Resolve the artwork from its shipped entry point, including lazy chunks.
   const result = await build({
-    stdin: { contents: "export { HeroAgents, MultiAgentNavIcon } from './chat-controls.js'", resolveDir: workspace },
+    stdin: { contents: "export { MultiAgentNavIcon } from './chat-controls.js'", resolveDir: workspace },
     bundle: true, write: false, metafile: true, format: 'esm', external: ['/desktop-workspace/host-runtime.js']
   })
-  expect(Object.values(result.metafile.outputs)[0].exports).toEqual(['HeroAgents', 'MultiAgentNavIcon'])
+  expect(Object.values(result.metafile.outputs)[0].exports).toEqual(['MultiAgentNavIcon'])
 })
 
 it('keeps an open renderer’s lazy modules reachable and packages only the new workspace', async () => {

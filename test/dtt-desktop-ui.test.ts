@@ -211,7 +211,6 @@ describe('TanTan-AI (dtt-desktop-ui) client slot occupants', () => {
       'conversation.chat.turnTail',
       'conversation.input.activity',
       'conversation.input.dock',
-      'conversation.input.right',
       'conversation.input.model',
       'sidebar.workspaces.title',
       'desktop.mode.content',
@@ -222,7 +221,6 @@ describe('TanTan-AI (dtt-desktop-ui) client slot occupants', () => {
       'sidebar.brand.mark',
       'sidebar.brand.name',
       'conversation.hero.brand.mark',
-      'conversation.chat.assistant-actions',
       'conversation.hero.brand.title',
       'sidebar.workspaces.session.menu.item',
       'sidebar.workspaces.session.menu.item'
@@ -236,6 +234,8 @@ describe('TanTan-AI (dtt-desktop-ui) client slot occupants', () => {
     expect(registeredIds).not.toContain('desktop-utilities')
     expect(registeredIds).not.toContain('desktop-enterprise-entry')
     expect(registeredIds).not.toContain('desktop-repair-draft')
+    expect(registeredIds).not.toContain('desktop-work-voice')
+    expect(registeredIds).not.toContain('desktop-read-response')
 
     // Single slots & shadowed list slots override dsh-desktop-client-ui (priority 0) cleanly.
     const priorityOf = (slotName: string, id?: string) =>

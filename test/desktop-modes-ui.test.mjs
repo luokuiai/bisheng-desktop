@@ -469,20 +469,11 @@ it('closes transient overlays before the workspace destination changes', async (
   expect(close).toHaveBeenCalledOnce()
 })
 
-it('renders the shared agents above the Work welcome only on a blank Harness conversation', async () => {
-  const { HeroAgents } = await vi.importActual('../packages/dtt-desktop-ui/workspace/components/workspace/hero-agents')
+it('keeps the Work welcome title and prompts without custom artwork', async () => {
   const { navigation, brandTitle } = await mount(false, {}, false, undefined, false, {
-    workspaceRoutes: true, localized: true, chatControls: { HeroAgents }
+    workspaceRoutes: true, localized: true
   })
   navigation.navigate('/chat')
-  const motion = new EventTarget()
-  motion.matches = true
-  vi.stubGlobal('matchMedia', () => motion)
-  const animate = vi.fn()
-  vi.stubGlobal('requestAnimationFrame', animate)
-  vi.stubGlobal('cancelAnimationFrame', vi.fn())
-  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
-  const draw = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   const harness = await readFile('node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js', 'utf8')
   const noop = () => null
   const primitives = new Proxy({
@@ -519,41 +510,16 @@ it('renders the shared agents above the Work welcome only on a blank Harness con
   container = document.body.appendChild(document.createElement('main'))
   root = createRoot(container)
   await render(true)
-  const art = container.querySelector('.dshWorkWelcomeArt')
-  expect(art).not.toBeNull()
-  expect(art.getAttribute('aria-hidden')).toBe('true')
-  expect(art.querySelector('[data-variant="standalone"]')).not.toBeNull()
-  expect(art.querySelectorAll('canvas')).toHaveLength(3)
-  expect(art.querySelector('button, a, [tabindex]')).toBeNull()
+  expect(container.querySelector('.dshWorkWelcomeArt')).toBeNull()
+  expect(container.querySelectorAll('.dshWorkWelcomeArt canvas')).toHaveLength(0)
   const title = container.querySelector('[data-dsh-welcome-title]')
   expect(title.textContent).toBe("Hi, I'm TanTan-AI")
   expect(title.closest('[aria-hidden=true], [inert], [hidden]')).toBeNull()
-  expect(art.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   const prompts = container.querySelectorAll('.dshWorkPrompts button')
   expect(prompts).toHaveLength(3)
   expect(prompts[0].textContent).toBe('What can this workspace do?')
   prompts[0].focus()
   expect(document.activeElement).toBe(prompts[0])
-  expect(draw).toHaveBeenCalled()
-  expect(animate).not.toHaveBeenCalled()
-
-  motion.matches = false
-  motion.dispatchEvent(new Event('change'))
-  const frames = animate.mock.calls.map(([callback]) => callback)
-  expect(frames).toHaveLength(3)
-  frames.forEach(callback => callback(100))
-  const pendingFrames = animate.mock.calls.slice(3)
-  expect(pendingFrames).toHaveLength(3)
-  // A renderer can deliver already queued frames before the change listener runs.
-  motion.matches = true
-  animate.mockClear()
-  draw.mockClear()
-  pendingFrames.forEach(([callback]) => callback(150))
-  expect(animate).not.toHaveBeenCalled()
-  expect(draw).not.toHaveBeenCalled()
-  motion.dispatchEvent(new Event('change'))
-  expect(draw).toHaveBeenCalledTimes(3)
-  expect(animate).not.toHaveBeenCalled()
 
   const composer = container.querySelector('textarea')
   composer.value = 'Keep this draft'
@@ -563,7 +529,7 @@ it('renders the shared agents above the Work welcome only on a blank Harness con
   expect(container.querySelector('textarea')).toBe(composer)
   expect(composer.value).toBe('Keep this draft')
   await render(true)
-  expect(container.querySelectorAll('.dshWorkWelcomeArt canvas')).toHaveLength(3)
+  expect(container.querySelector('.dshWorkWelcomeArt')).toBeNull()
   await act(async () => navigation.navigate('/model'))
   expect(container.querySelector('.dshWorkWelcomeArt')).toBeNull()
 })
@@ -3276,7 +3242,7 @@ it.each(['chat', 'knowledge', 'capabilities'])('presents a compact navigation to
      const wide = /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/u
      const textWidth = [...hint.text].reduce((sum, glyph) => sum + (wide.test(glyph) ? 13 : 7), 0)
      expect(hint.bounds).toMatchObject({ x: 48, y: 206, height: 33 })
-     expect(hint.bounds.width).toBe(Math.min(360, Math.max(44, Math.ceil(textWidth) + 29)))
+     expect(hint.bounds.width).toBe(Math.min(360, Math.max(44, Math.ceil(textWidth) + 41)))
      expect(hint.bounds.width).toBeLessThan(360)
   }
   const expectDismissed = () => {
