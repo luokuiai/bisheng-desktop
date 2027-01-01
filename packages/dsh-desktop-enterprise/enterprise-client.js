@@ -114,8 +114,9 @@ export class EnterpriseClient {
         throw new EnterpriseHttpError('Enterprise request origin is invalid.', { status: 400, cause })
       }
 
-      // Get web session cookie (double guarantee)
-      const webCookie = await this.getWebSessionCookie(isRetry, sessionAuth)
+      // Cloud apps authenticate the desktop principal. Work and knowledge APIs use the web session.
+      const desktopApp = /^\/api\/v1\/dsh\/apps(?:$|[/?])/.test(path)
+      const webCookie = desktopApp ? null : await this.getWebSessionCookie(isRetry, sessionAuth)
       const current = await this._getSessionAuth()
       if (!this._sameSession(sessionAuth, current) || current?.tokens?.access_token !== sessionAuth.tokens.access_token) {
         throw new EnterpriseHttpError('Enterprise session changed.', { status: 409, code: 'SESSION_CHANGED' })
@@ -126,14 +127,15 @@ export class EnterpriseClient {
       }
 
       const reqHeaders = { ...headers }
-      // Merge cookies
-      const existingCookie = reqHeaders.cookie || reqHeaders.Cookie || ''
-      const parts = existingCookie
-        .split(';')
-        .map(p => p.trim())
-        .filter(p => p && !p.startsWith('access_token_cookie='))
-      parts.push(`access_token_cookie=${activeToken}`)
-      reqHeaders.cookie = parts.join('; ')
+      if (!desktopApp) {
+        const existingCookie = reqHeaders.cookie || reqHeaders.Cookie || ''
+        const parts = existingCookie
+          .split(';')
+          .map(p => p.trim())
+          .filter(p => p && !p.startsWith('access_token_cookie='))
+        parts.push(`access_token_cookie=${activeToken}`)
+        reqHeaders.cookie = parts.join('; ')
+      }
 
       // Replace caller credentials on replay so the failed token is never reused.
       if (isRetry) {
@@ -293,7 +295,16 @@ export class EnterpriseClient {
       return res.json()
     }
 
-    // Direct Web mode execution
-    return this.requestJson('/api/v1/dsh/work/capabilities', { method: 'POST', body, signal })
+    // The platform accepts JSON-RPC directly. The connection key stays on the host.
+    const response = await this.request('/api/v1/dsh/work/mcp', {
+      method: 'POST', body: body.message, signal, timeoutMs: 65_000,
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        ...(body.protocolVersion ? { 'mcp-protocol-version': body.protocolVersion } : {})
+      }
+    })
+    if (response.status === 202 || response.status === 204) return null
+    return response.json()
   }
 }
