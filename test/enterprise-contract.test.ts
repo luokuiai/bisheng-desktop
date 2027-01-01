@@ -399,6 +399,25 @@ describe('BiSheng compatible client API mock', () => {
     })
   })
 
+  it('normalizes unlimited 64-bit DSH quotas without accepting unrelated unsafe counters', () => {
+    const usage = {
+      month: '2026-09',
+      billing_timezone: 'Asia/Shanghai',
+      period_start: '2026-08-31T16:00:00Z',
+      reset_at: '2026-09-30T16:00:00Z',
+      used: 4096,
+      limit: Number('9223372036854775807'),
+      remaining: Number('9223372036854771711'),
+      source: 'live',
+      as_of: '2026-09-01T00:00:00Z',
+      quota_state: 'available'
+    }
+    expect(parseUsage(usage)).toEqual({ ...usage, limit: null, remaining: null })
+    expect(parseUsageLenient(usage)).toEqual(parseUsage(usage))
+    expect(() => parseUsage({ ...usage, used: usage.limit })).toThrow('invalid used')
+    expect(() => parseUsage({ ...usage, limit: Number.MAX_SAFE_INTEGER + 1 })).toThrow('invalid limit')
+  })
+
   it('reads partial usage payloads without failing the catalog', () => {
     expect(parseUsageLenient({ used: 128, limit: 1000 })).toMatchObject({
       used: 128,
