@@ -32,6 +32,11 @@ const FEATURED_PRESETS: { hue: AccentHue; label: string }[] = [
   { hue: "emerald", label: "翠玉绿" },
   { hue: "orange", label: "暖杏橙" },
 ];
+export type AppearanceTheme = {
+  preference: ThemePreference;
+  fontSizes: Readonly<Record<"text" | "code" | "terminal", number>>;
+};
+
 const THEME_PREFERENCE_KEY = "luokui-ai:theme-preference";
 
 type ThemePreference = "light" | "dark" | "system";
@@ -47,7 +52,7 @@ function readThemePreference(): ThemePreference {
   return "system";
 }
 
-function useThemePreference() {
+function useThemePreference(theme?: AppearanceTheme) {
   const [preference, setPreference] = useState<ThemePreference>(readThemePreference);
 
   useEffect(() => {
@@ -61,6 +66,10 @@ function useThemePreference() {
   }, []);
 
   const setMode = (next: ThemePreference) => {
+    if (theme) {
+      window.dispatchEvent(new CustomEvent("dsh-desktop:set-theme", { detail: { mode: next } }));
+      return;
+    }
     setPreference(next);
     try {
       window.localStorage.setItem(THEME_PREFERENCE_KEY, next);
@@ -71,7 +80,7 @@ function useThemePreference() {
     window.dispatchEvent(new CustomEvent("dsh-desktop:set-theme", { detail: { mode: dark ? "dark" : "light" } }));
   };
 
-  return [preference, setMode] as const;
+  return [theme?.preference ?? preference, setMode] as const;
 }
 
 const FONT_SIZE_FIELDS = [
@@ -99,7 +108,7 @@ function readFontSizes(): Record<string, string> {
   return Object.fromEntries(FONT_SIZE_FIELDS.map((field) => [field.key, String(field.defaultValue)]));
 }
 
-export function SettingsAppearance({ onSaved }: { onSaved?: () => void }) {
+export function SettingsAppearance({ onSaved, theme }: { onSaved?: () => void; theme?: AppearanceTheme }) {
   const selection = useAccentSelection();
   const activeHue: AccentHue | null =
     selection === null
@@ -107,7 +116,7 @@ export function SettingsAppearance({ onSaved }: { onSaved?: () => void }) {
       : selection.kind === "preset"
         ? selection.hue
         : null;
-  const [themePreference, setThemePreference] = useThemePreference();
+  const [themePreference, setThemePreference] = useThemePreference(theme);
   const [fontSizes, setFontSizes] = useState<Record<string, string>>(readFontSizes);
 
   useEffect(() => {
@@ -115,10 +124,11 @@ export function SettingsAppearance({ onSaved }: { onSaved?: () => void }) {
   }, []);
 
   useEffect(() => {
+    if (theme) return;
     for (const field of FONT_SIZE_FIELDS) {
       document.documentElement.style.setProperty(field.variable, `${fontSizes[field.key] ?? field.defaultValue}px`);
     }
-  }, [fontSizes]);
+  }, [fontSizes, theme]);
 
   const pickHue = (hue: AccentHue) => {
     applyAccent({ kind: "preset", hue }, "docs_picker");
@@ -126,6 +136,10 @@ export function SettingsAppearance({ onSaved }: { onSaved?: () => void }) {
   };
 
   const setFontSize = (key: string, value: string) => {
+    if (theme) {
+      window.dispatchEvent(new CustomEvent("dsh-desktop:set-font-size", { detail: { role: key, px: Number(value) } }));
+      return;
+    }
     const next = { ...fontSizes, [key]: value };
     setFontSizes(next);
     try {
@@ -139,7 +153,7 @@ export function SettingsAppearance({ onSaved }: { onSaved?: () => void }) {
   return (
     <div className="flex w-full flex-col gap-6">
       <div className="flex w-full flex-col gap-2">
-        <SettingsSectionLabel>外观与语言</SettingsSectionLabel>
+        <SettingsSectionLabel>外观模式</SettingsSectionLabel>
         <SettingsCard>
           <SettingsRow label="外观" description="选择界面明暗模式">
             <div className="inline-flex rounded-xl bg-background-secondary-default p-1" role="group" aria-label="外观">
@@ -235,8 +249,8 @@ export function SettingsAppearance({ onSaved }: { onSaved?: () => void }) {
             <SettingsRow key={field.key} label={field.label} description={field.description}>
               <Select
                 aria-label={field.label}
-                selectedKey={fontSizes[field.key] ?? String(field.defaultValue)}
-                onSelectionChange={(key) => setFontSize(field.key, String(key))}
+                selectedKey={String(theme?.fontSizes[field.key] ?? fontSizes[field.key] ?? field.defaultValue)}
+                onSelectionChange={(key) => { if (key != null) setFontSize(field.key, String(key)); }}
                 triggerClassName={SELECT_TRIGGER}
               >
                 {Array.from({ length: field.max - field.min + 1 }, (_, index) => {

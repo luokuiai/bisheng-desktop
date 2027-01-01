@@ -307,6 +307,29 @@ describe('enterprise client desktop bridge behavior', () => {
     }
   )
 
+  it('uses the real account and usage section for signed-in profile and storage links', async () => {
+    const client = loadClient()
+    client.fetch.mockResolvedValue({ ok: true, json: async () => ({
+      connected: true, connectionKey: 'fixture', user: { id: 'one', username: 'Alice' }
+    }) })
+    const props = { wide: true, settingsOpen: false, openSettings: vi.fn(), openSettingsSection: vi.fn() }
+    const Launcher = client.component('desktop-account-menu')
+    try {
+      render(client, Launcher, props)
+      await tick()
+      const tree = render(client, Launcher, props)
+      expect(accountMenuItem(tree, 'logout')).toBeDefined()
+      for (const id of ['enterprise-account', 'desktop-usage', 'profile', 'storage']) {
+        client.window.dispatchEvent(new CustomEvent('dsh-desktop:open-settings-section', { detail: { id } }))
+        expect(props.openSettingsSection).toHaveBeenLastCalledWith('enterprise-account')
+      }
+      expect(props.openSettingsSection).toHaveBeenCalledTimes(4)
+      expect(props.openSettings).not.toHaveBeenCalled()
+    } finally {
+      client.hooks.dispose()
+    }
+  })
+
   it('opens the requested settings page from the launcher and releases its event listener', async () => {
     const client = loadClient()
     const Launcher = client.component('desktop-account-menu')

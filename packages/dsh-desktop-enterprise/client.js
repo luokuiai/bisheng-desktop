@@ -1762,6 +1762,7 @@ window.__ModuleLoader__.load({
         modeWeek: '每周', modeMonth: '每月', modeYear: '每年', heatmapAria: '用量活动热力图', heatmapTokens: '{count} Token', heatmapMessages: '{count} 条消息',
         trendTitle: '词元', trendAria: '词元趋势', today: '今天',
         generalPreferences: '外观与语言', generalInteraction: '交互',
+        toolList: '企业授权工具', toolRefresh: '刷新目录', toolEmpty: '当前账号暂无可用工具。', toolFailed: '无法加载工具目录，请重试。',
         phone: '连接手机', phoneError: '无法打开手机配对窗口，请重试。',
         updateHint: '开发版不支持检查更新，请使用已安装的正式版。',
         unlimitedUsage: '不限额度', creditsRemaining: '剩余积分', creditsUnavailable: '积分暂不可用',
@@ -1779,6 +1780,7 @@ window.__ModuleLoader__.load({
         modeWeek: 'Weekly', modeMonth: 'Monthly', modeYear: 'Yearly', heatmapAria: 'Usage activity heatmap', heatmapTokens: '{count} tokens', heatmapMessages: '{count} messages',
         trendTitle: 'Tokens', trendAria: 'Token trend', today: 'Today',
         generalPreferences: 'Appearance and language', generalInteraction: 'Interaction',
+        toolList: 'Authorized tools', toolRefresh: 'Refresh catalog', toolEmpty: 'No tools are available for this account.', toolFailed: 'Could not load the tool catalog. Please retry.',
         phone: 'Connect phone', phoneError: 'Could not open phone pairing. Try again.',
         updateHint: 'Development builds cannot check for updates. Use an installed release build.',
         unlimitedUsage: 'Unlimited', creditsRemaining: 'Credits remaining', creditsUnavailable: 'Credits unavailable',
@@ -1856,7 +1858,24 @@ window.__ModuleLoader__.load({
       return { present: open || exiting, exiting }
     }
 
-    function DesktopSettingsControlsLayout({ open }) {
+    async function readDesktopTools(refresh, signal) {
+      const path = '/api/enterprise.work-tools'
+      if (refresh) await api(path, { operation: 'refresh' }, signal)
+      const catalog = await api(path, { operation: 'catalog' }, signal)
+      if (!Array.isArray(catalog.tools)) throw new Error('Invalid enterprise tool catalog.')
+      return catalog.tools
+    }
+
+    function DesktopToolCatalog({ Panel, t }) {
+      const { account, error } = useAccountIdentity()
+      if (error) return h('p', { role: 'alert' }, t('toolFailed'))
+      if (!account) return h('p', { role: 'status' }, t('loading'))
+      if (!account.connected) return h('p', { role: 'status' }, t('signIn'))
+      return h(Panel, { key: accountIdentity(account), load: readDesktopTools, t })
+    }
+
+    function DesktopSettingsControlsLayout({ open, renderFactorySlot, t, useTheme }) {
+      const theme = useTheme(state => state)
       const settingsDialog = useSettingsModule('desktop-settings')
       useEffect(() => {
         const publish = value => window.dispatchEvent(new CustomEvent('dsh-desktop:settings-visibility', { detail: { open: value } }))
@@ -1864,10 +1883,14 @@ window.__ModuleLoader__.load({
         return () => publish(false)
       }, [open])
       if (!settingsDialog?.DesktopSettingsDialog) return null
+      const onClose = () => window.dispatchEvent(new CustomEvent('dsh-desktop:close-settings'))
       return h(settingsDialog.DesktopSettingsDialog, {
         open: open === true,
         page: requestedSettingsPage,
-        onClose: () => window.dispatchEvent(new CustomEvent('dsh-desktop:close-settings'))
+        theme,
+        general: renderFactorySlot('settings.section.view', { id: 'general', close: onClose }),
+        tools: h(DesktopToolCatalog, { Panel: settingsDialog.SettingsTools, t }),
+        onClose
       })
     }
 
@@ -1877,10 +1900,10 @@ window.__ModuleLoader__.load({
       return present ? render(controls, exiting) : null
     }
 
-    function SettingsControlsLayout({ open, render }) {
-      return requestedSettingsLegacy
+    function SettingsControlsLayout({ open, render, renderFactorySlot, t, useTheme }) {
+      return requestedSettingsLegacy || typeof renderFactorySlot !== 'function' || typeof useTheme !== 'function'
         ? h(LegacySettingsControlsLayout, { open, render })
-        : h(DesktopSettingsControlsLayout, { open })
+        : h(DesktopSettingsControlsLayout, { open, renderFactorySlot, t, useTheme })
     }
 
     function DesktopOverlaysHost() {
@@ -2750,18 +2773,17 @@ window.__ModuleLoader__.load({
         const page = settingsPageFor(id)
         if (!page) return
         requestedSettingsPage = page
-        requestedSettingsLegacy = !accountConnected && page === 'profile'
+        // The enterprise section owns account identity and storage for both login states.
+        requestedSettingsLegacy = page === 'profile' || page === 'storage'
         setMenuOpen(false); setApprovalsOpen(false)
         if (requestedSettingsLegacy && typeof openSettingsSection === 'function') {
-          const legacyId = id === 'profile' ? ENTERPRISE_SECTION_ID : typeof id === 'string' ? id : 'general'
-          openSettingsSection(legacyId)
+          openSettingsSection(ENTERPRISE_SECTION_ID)
         } else if (typeof openSettings === 'function') {
           openSettings()
         } else if (typeof openSettingsSection === 'function') {
-          const legacyId = id === 'profile' ? ENTERPRISE_SECTION_ID : typeof id === 'string' ? id : 'general'
-          openSettingsSection(legacyId)
+          openSettingsSection(id)
         }
-      }, [accountConnected, openSettingsSection, openSettings])
+      }, [openSettingsSection, openSettings])
       const [desktopVersion, setDesktopVersion] = useState('')
       const hasBody = () => typeof document !== 'undefined' && document.body && typeof document.body.hasAttribute === 'function'
       const [darkTheme, setDarkTheme] = useState(() => hasBody() && document.body.hasAttribute('data-ds-dark-theme'))
@@ -3127,6 +3149,7 @@ window.__ModuleLoader__.load({
       }
       :is([data-dsh-settings-section],.dshApprovalsDialog) :is([data-dsh-settings-close]:not(.dshSettingsCloseControl *),.dshApprovalsClose):hover{background:var(--dsw-alias-interactive-bg-active)}
       :is([data-dsh-settings-section],.dshApprovalsDialog) :is([data-dsh-settings-content],.dshApprovalsOptions){padding:0 32px 28px}
+      .dshDesktopSettingsOverlay [data-slot="settings.section"] [data-slot-item]>div>h2:first-child{display:none}
       .dshSettingsGeneral{display:flex;flex-direction:column;gap:20px;min-width:0}
       .dshSettingsGeneralGroup{min-width:0}
       .dshSettingsGeneralGroup>h3{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px;font-weight:500}
@@ -3136,6 +3159,7 @@ window.__ModuleLoader__.load({
       .dshSettingsGeneralGroup:has([data-slot="settings.general.group"]>[data-slot-item]:only-child>[data-slot]:only-child:empty){display:none}
       .dshSettingsGeneralGroup:has([data-dsh-settings-general-item="updates"]){border-block-start:0;padding-block-start:0}
       .dshSettingsGeneralRow [data-slot="settings.general.group"]>[data-slot-item]>[data-slot]>[data-slot-item]:not(:has(~ [data-slot-item] > *, ~ [data-slot-error]))>:last-child{border-bottom:0}
+      .dshDesktopSettingsOverlay [data-slot="settings.general.item"]>[data-plugin="@deepseek-ai/dsh-client-ui-theme"]>*{display:none}
       .dshSettingsGeneralRow{display:flow-root;min-width:0}
       .dshSettingsGeneralRow>[data-slot="settings.general.item"]>*{border-color:var(--dsw-alias-border-l1)}
       .dshSettingsGeneralRow:last-child>[data-slot="settings.general.item"]>*{border-bottom:0}
