@@ -60,6 +60,22 @@ it('synchronizes at startup and on demand without a periodic catalog request', a
   } finally { vi.useRealTimers() }
 })
 
+it('shares catalog warmup when a direct Web account read synchronously requests another sync', async () => {
+  const f = fixture()
+  const ctx = { connection: { fetch: { register: vi.fn() } }, logger: { warn: vi.fn() }, sessions: { get: () => undefined },
+    tools: { register: vi.fn(() => vi.fn()), guard: vi.fn() }, on: vi.fn(), effect: fn => cleanups.push(fn()) }
+  let nested
+  const refreshState = vi.fn(async () => {})
+  const api = applyWorkCapabilities(ctx, { request: f.request, state: () => ({ connected: true, connectionKey: 'account-a' }), refreshState })
+  await api.sync()
+  api.clear()
+  refreshState.mockImplementationOnce(async () => { nested = api.sync() })
+  const sync = api.sync()
+  await sync
+  expect(nested).toBe(sync)
+  expect(refreshState).toHaveBeenCalledTimes(2)
+})
+
 it('keeps conversation preparation available on catalog failure but rejects stale tool execution', async () => {
   const f = fixture(), events = new Map(), registered = new Map()
   const session = { id: 'main', header: { delegationDepth: 0 } }

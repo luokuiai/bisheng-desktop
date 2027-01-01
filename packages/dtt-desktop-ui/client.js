@@ -2879,10 +2879,18 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
       ctx.effect(() => {
         const apply = event => {
           const mode = event.detail?.mode
-          if (mode === 'light' || mode === 'dark') ctx.theme.setTheme(mode)
+          if (mode === 'light' || mode === 'dark' || mode === 'system') ctx.theme.setTheme(mode)
+        }
+        const resize = event => {
+          const { role, px } = event.detail ?? {}
+          if (['text', 'code', 'terminal'].includes(role) && Number.isInteger(px)) ctx.theme.setFontSize(role, px)
         }
         window.addEventListener('dsh-desktop:set-theme', apply)
-        return () => window.removeEventListener('dsh-desktop:set-theme', apply)
+        window.addEventListener('dsh-desktop:set-font-size', resize)
+        return () => {
+          window.removeEventListener('dsh-desktop:set-theme', apply)
+          window.removeEventListener('dsh-desktop:set-font-size', resize)
+        }
       }, 'desktop: theme requested by overlays')
       ctx.effect(() => {
         const apply = event => {

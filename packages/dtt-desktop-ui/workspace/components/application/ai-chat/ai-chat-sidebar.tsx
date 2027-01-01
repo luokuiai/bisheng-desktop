@@ -517,7 +517,6 @@ export function AiChatSidebar({
       <SettingsModal
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        planArtSrc="/desktop-workspace/templates/settings-plan-art.png"
       />
     </aside>
   ));

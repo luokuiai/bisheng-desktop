@@ -4,6 +4,8 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 export function createWorkResourceSelections({ sessionFor, request, state }) {
   const selections = new Map()
   const active = new Set()
+  const pending = new Map()
+  const forget = id => { pending.delete(id); return selections.delete(id) }
   const session = id => {
     if (typeof id !== 'string' || id.length > 256) throw new Error('Choose a Work task.')
     const live = sessionFor(id)
@@ -38,13 +40,25 @@ export function createWorkResourceSelections({ sessionFor, request, state }) {
       const live = session(id)
       if (active.has(id)) throw new Error('Wait for the current knowledge search to finish.')
       if (!Array.isArray(ids) || ids.length > 50 || ids.some(value => !Number.isSafeInteger(value) || value <= 0)) throw new Error('Invalid knowledge space selection.')
-      const { spaces, connectionKey } = await catalog(signal)
-      const byId = new Map(spaces.map(space => [space.id, space]))
-      if (ids.some(value => !byId.has(value))) throw new Error('A selected knowledge space is unavailable. Refresh the list.')
-      if (session(id) !== live || active.has(id)) throw new Error('Work task changed. Select knowledge spaces again.')
-      const selected = [...new Set(ids)].map(value => byId.get(value))
-      selections.set(id, { session: live, connectionKey, spaces: selected })
-      return selected
+      signal?.throwIfAborted()
+      // Clearing a local scope must also invalidate any older catalog read.
+      if (ids.length === 0) {
+        forget(id)
+        return []
+      }
+      const loading = catalog(signal)
+      pending.set(id, loading)
+      try {
+        const { spaces, connectionKey } = await loading
+        const byId = new Map(spaces.map(space => [space.id, space]))
+        if (ids.some(value => !byId.has(value))) throw new Error('A selected knowledge space is unavailable. Refresh the list.')
+        if (pending.get(id) !== loading || session(id) !== live || active.has(id)) throw new Error('Work task changed. Select knowledge spaces again.')
+        const selected = [...new Set(ids)].map(value => byId.get(value))
+        selections.set(id, { session: live, connectionKey, spaces: selected })
+        return selected
+      } finally {
+        if (pending.get(id) === loading) pending.delete(id)
+      }
     },
     async retrieve(id, query, signal) {
       const selected = current(id)
@@ -58,8 +72,8 @@ export function createWorkResourceSelections({ sessionFor, request, state }) {
         return result
       } finally { active.delete(id) }
     },
-    forget: id => selections.delete(id),
-    clear: () => selections.clear()
+    forget,
+    clear: () => { pending.clear(); selections.clear() }
   }
 }
 

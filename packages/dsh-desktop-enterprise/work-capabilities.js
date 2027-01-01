@@ -49,7 +49,9 @@ export function applyWorkCapabilities(ctx, { request, state, refreshState, workT
   const synchronize = async (attempt) => {
     if (stopped) throw new Error('Enterprise capability synchronization stopped.')
     const started = generation
-    await refreshState()
+    // A direct Web account read can synchronously request a warmup. Publish
+    // the in-flight promise first so that nested syncs join this attempt.
+    await Promise.resolve().then(refreshState)
     if (stopped || generation !== started) throw new Error('Enterprise capability synchronization expired.')
     const account = state()
     if (!account.connected || !account.connectionKey) { clear(); return }

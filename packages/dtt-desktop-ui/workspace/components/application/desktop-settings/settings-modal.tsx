@@ -13,11 +13,9 @@ import {
 } from "@remixicon/react";
 import { cx } from "@/utils/cx";
 import { SharedPortalProvider } from "@/host/shared-portal";
-import { SettingsAppearance } from "./settings-appearance";
-import { SettingsGeneral } from "./settings-general";
+import { SettingsAppearance, type AppearanceTheme } from "./settings-appearance";
 import { SettingsProfile } from "./settings-profile";
 import { SettingsStorage } from "./settings-storage";
-import { SettingsTools } from "./settings-tools";
 
 /**
  * Figma sources: Board UI → "Settings/Profile" (node 4081:13943) and
@@ -49,8 +47,10 @@ export interface SettingsModalProps {
   onClose: () => void;
   /** Page selected each time the modal opens. */
   defaultPage?: SettingsPage;
-  /** Optional product artwork used by the animated Current plan card. */
-  planArtSrc?: string;
+  /** Controls provided by the desktop host and its authenticated tool catalog. */
+  theme?: AppearanceTheme;
+  general?: ReactNode;
+  tools?: ReactNode;
   /** Optional marketplace pane, including its own fixed header and scroll region. */
   marketplace?: ReactNode;
 }
@@ -96,8 +96,8 @@ const PAGE_TITLES: Record<SettingsPage, string> = {
 const PAGE_DESCRIPTIONS: Record<SettingsPage, string> = {
   general: "管理会话偏好、交互快捷键与版本更新",
   profile: "维护个人账号名片、工作邮箱与登录设备安全",
-  appearance: "自定义明暗色彩模式与全站深海青强调色阶",
-  tools: "按工作区范围配置 MCP 连接器、认证等待与工具能力",
+  appearance: "设置明暗模式、品牌主题色与字号",
+  tools: "查看当前企业账号已授权的工具",
   storage: "上传本地资料并管理工作台已缓存的文件列表",
   marketplace: "浏览与管理当前可接入的工作台扩展能力",
 };
@@ -105,12 +105,15 @@ const PAGE_DESCRIPTIONS: Record<SettingsPage, string> = {
 export function SettingsModal({
   isOpen,
   onClose,
-  defaultPage = "general",
-  planArtSrc,
+  defaultPage,
+  theme,
+  general,
+  tools,
   marketplace,
 }: SettingsModalProps) {
+  const initialPage = defaultPage ?? (general ? "general" : "appearance");
   const direction = useDirection();
-  const [page, setPage] = useState<SettingsPage>(defaultPage);
+  const [page, setPage] = useState<SettingsPage>(initialPage);
 
   // Mount/visible two-phase state so both the enter and the exit play the
   // full fade + blur + scale transition before the DOM goes away.
@@ -143,7 +146,7 @@ export function SettingsModal({
   useEffect(() => {
     if (isOpen) {
       if (unmountTimer.current) clearTimeout(unmountTimer.current);
-      setPage(defaultPage);
+      setPage(initialPage);
       setMounted(true);
       // Double rAF: the panel must commit its hidden state before the
       // transition to visible starts, or the browser skips the animation.
@@ -164,7 +167,8 @@ export function SettingsModal({
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented ||
+        document.querySelector('[data-shortcut-modal="shortcuts"]')) return;
       // Close an open shared select/dropdown before dismissing the settings
       // dialog itself, matching the pre-UI settings shell behavior.
       if (document.querySelector(".dshWorkspacePortal [role='listbox'], .dshWorkspacePortal [role='dialog']")) {
@@ -189,7 +193,8 @@ export function SettingsModal({
   return createPortal(
     <SharedPortalProvider>
     <div className="dshSettingsControl dshDesktopSettingsOverlay">
-    <div dir={direction} className="fixed inset-0 z-[1100] flex items-center justify-center p-4" role="presentation" data-dsh-settings-overlay="">
+    {/* Host shortcut and prompt dialogs open above this panel at z-index 1000. */}
+    <div dir={direction} className="fixed inset-0 z-[990] flex items-center justify-center p-4" role="presentation" data-dsh-settings-overlay="">
       {/* Backdrop — dark-mode modal reference uses black at 70%. */}
       <button
         type="button"
@@ -219,6 +224,7 @@ export function SettingsModal({
       <div
         ref={panelRef}
         role="dialog"
+        data-shortcut-modal="settings"
         aria-modal="true"
         aria-label="设置"
         tabIndex={-1}
@@ -245,6 +251,8 @@ export function SettingsModal({
               <div className="flex w-full flex-col gap-0.5">
                 {group.items
                   .filter((item) => item.page !== "marketplace" || marketplace != null)
+                  .filter((item) => item.page !== "general" || general != null)
+                  .filter((item) => item.page !== "tools" || tools != null)
                   .map((item) => {
                     const selected = item.page !== undefined && item.page === page;
                     return (
@@ -334,14 +342,10 @@ export function SettingsModal({
               {page === "profile" ? (
                 <SettingsProfile onSaved={showSavedToast} />
               ) : page === "appearance" ? (
-                <SettingsAppearance onSaved={showSavedToast} />
+                <SettingsAppearance theme={theme} onSaved={showSavedToast} />
               ) : page === "storage" ? (
                 <SettingsStorage />
-              ) : page === "tools" ? (
-                <SettingsTools onSaved={showSavedToast} />
-              ) : (
-                <SettingsGeneral planArtSrc={planArtSrc} onSaved={showSavedToast} />
-              )}
+              ) : page === "tools" ? tools : general}
             </div>
             {/* Progressive top fade — eases in once the page is scrolled so
                 content dissolves under the title row instead of hard-cutting. */}

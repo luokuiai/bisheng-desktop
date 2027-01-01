@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import http from 'node:http'
 import { EnterpriseClient, EnterpriseHttpError } from '../packages/dsh-desktop-enterprise/enterprise-client.js'
+import { withWorkMcp } from '../packages/dsh-desktop-enterprise/work-mcp.js'
 
 function startMockUpstream(handler) {
   return new Promise((resolve) => {
@@ -115,6 +116,67 @@ describe('Enterprise Unified Client', () => {
         code: 'FORBIDDEN',
         message: 'Access denied to tenant.'
       })
+    } finally {
+      await upstream.close()
+    }
+  })
+
+  it('uses the desktop credential for cloud apps and their launches, including retries', async () => {
+    const calls = []
+    const upstream = await startMockUpstream((req, res) => {
+      calls.push([req.method, req.url, req.headers.authorization, req.headers.cookie])
+      if (req.url.endsWith('/web-session')) return res.end(JSON.stringify({ cookie: 'web-token', expires_in: 300 }))
+      if (req.headers.authorization !== 'Bearer fresh') return res.writeHead(401).end()
+      res.end(JSON.stringify({ status_code: 200 }))
+    })
+    try {
+      const session = token => ({ base: upstream.base + '/tenant', tokens: { access_token: token } })
+      let auth = session('expired')
+      const client = new EnterpriseClient({
+        getSessionAuth: async () => auth,
+        refreshAfter401: async () => { auth = session('fresh') }
+      })
+      await client.requestJson('/api/v1/dsh/apps?cursor=abc')
+      await client.requestJson('/api/v1/dsh/apps/123/launch', { method: 'POST' })
+      expect(calls).toEqual([
+        ['GET', '/tenant/api/v1/dsh/apps?cursor=abc', 'Bearer expired', undefined],
+        ['GET', '/tenant/api/v1/dsh/apps?cursor=abc', 'Bearer fresh', undefined],
+        ['POST', '/tenant/api/v1/dsh/apps/123/launch', 'Bearer fresh', undefined]
+      ])
+    } finally {
+      await upstream.close()
+    }
+  })
+
+  it('negotiates MCP and lists tools directly in Web mode without sending the broker envelope', async () => {
+    const calls = []
+    const upstream = await startMockUpstream(async (req, res) => {
+      if (req.url === '/api/v1/dsh/web-session') return res.end(JSON.stringify({ cookie: 'web-token', expires_in: 300 }))
+      if (req.url !== '/api/v1/dsh/work/mcp') return res.writeHead(404).end()
+      let body = ''
+      for await (const chunk of req) body += chunk
+      const message = JSON.parse(body)
+      calls.push({ message, headers: req.headers })
+      if (message.method === 'notifications/initialized') return res.writeHead(202).end()
+      const result = message.method === 'initialize'
+        ? { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } }
+        : { tools: [{ name: 'tool_1', inputSchema: { type: 'object' } }] }
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ jsonrpc: '2.0', id: message.id, result }))
+    })
+    try {
+      const client = new EnterpriseClient({ getSessionAuth: async () => ({ base: upstream.base, tokens: { access_token: 'auth' } }) })
+      const result = await withWorkMcp((body, signal) => client.handleWorkCapabilities(body, signal),
+        'synthetic-account', undefined, mcp => mcp.listTools())
+      expect(result.tools.map(tool => tool.name)).toEqual(['tool_1'])
+      expect(calls.map(call => call.message.method)).toEqual(['initialize', 'notifications/initialized', 'tools/list'])
+      for (const { message, headers } of calls) {
+        expect(message.jsonrpc).toBe('2.0')
+        expect(message).not.toHaveProperty('connectionKey')
+        expect(headers.cookie).toBe('access_token_cookie=web-token')
+        expect(headers.accept).toBe('application/json, text/event-stream')
+      }
+      expect(calls[2].headers['mcp-protocol-version']).toBe('2025-11-25')
     } finally {
       await upstream.close()
     }

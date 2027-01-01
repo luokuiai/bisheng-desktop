@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { AgentsChartCard } from "@/components/application/ai-profile/agents-chart-card";
 import { AiProfileCard } from "@/components/application/ai-profile/ai-profile-card";
 import { TokensChartCard } from "@/components/application/ai-profile/tokens-chart-card";
-import { ContributionGridSurface, ContributionsGrid, contributionCellPresentation } from "@/components/application/dashboard/contributions-card";
+import { ContributionGridSurface, contributionCellPresentation } from "@/components/application/dashboard/contributions-card";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control/segmented-control";
 import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
 
@@ -292,12 +291,11 @@ export function ProfilePage() {
   const [usage, setUsage] = useState<UsageData | null>(null);
   const [metric, setMetric] = useState<"tokens" | "messages">("tokens");
   const [mode, setMode] = useState("year");
-  const [period, setPeriod] = useState("weekly");
-  const [fallback, setFallback] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let disposed = false;
+    let signedOut = false;
     const controller = new AbortController();
     const bridge = chatBridge();
     const load = async () => {
@@ -307,13 +305,15 @@ export function ProfilePage() {
             readAccount(),
             bridge.state ? bridge.state().catch(() => undefined) : Promise.resolve(undefined),
           ]);
-          if (disposed) return;
+          if (disposed || signedOut) return;
           setAccount(nextAccount);
           if (nextState && nextState.connected === false) {
+            signedOut = true;
             setPhase("signed-out");
             return;
           }
           if (nextAccount && nextAccount.connected === false) {
+            signedOut = true;
             setPhase("signed-out");
             return;
           }
@@ -321,32 +321,38 @@ export function ProfilePage() {
             bridge.usage(),
             bridge.profile ? bridge.profile().catch(() => null) : Promise.resolve(null),
           ]);
-          if (disposed) return;
+          if (disposed || signedOut) return;
           setUsage(nextUsage);
           setProfile(nextProfile);
-          setFallback(nextUsage?.summary?.status !== "ready");
           setPhase("ready");
           return;
         }
         const [nextAccount, nextUsage] = await Promise.all([readAccount(), readUsageDirect(controller.signal)]);
-        if (disposed) return;
+        if (disposed || signedOut) return;
         setAccount(nextAccount);
         if (nextAccount && nextAccount.connected === false) {
           setPhase("signed-out");
           return;
         }
         setUsage(nextUsage);
-        setFallback(nextUsage.summary.status !== "ready");
         setPhase("ready");
       } catch {
-        if (!disposed) setPhase("error");
+        if (!disposed && !signedOut) setPhase("error");
       }
     };
     setPhase("loading");
     void load();
     const unsubscribe = bridge?.subscribe?.((next) => {
-      if (next.connected === false) setPhase("signed-out");
-      else if (next.connected === true && phase === "signed-out") setPhase("loading");
+      if (next.connected === false) {
+        signedOut = true;
+        controller.abort();
+        setUsage(null);
+        setAccount(null);
+        setProfile(null);
+        setPhase("signed-out");
+      } else if (next.connected === true && signedOut) {
+        setAttempt(value => value + 1);
+      }
     });
     return () => {
       disposed = true;
@@ -380,14 +386,7 @@ export function ProfilePage() {
   ) ?? "—";
   const department = profile?.department_name?.trim().replace(/^@/, "") || undefined;
   const avatar = avatarFor(account, profile);
-  const stats = fallback
-    ? [
-        { label: "剩余积分", value: creditsText(account), title: "企业分配的积分扣除已用积分后的余额。" },
-        { label: "累计词元", value: "90 亿" },
-        { label: "峰值词元", value: "5.63 亿" },
-        { label: "最长连续记录", value: "62 天" },
-      ]
-    : summary ? [
+  const stats = summary ? [
         { label: "剩余积分", value: creditsText(account), title: "企业分配的积分扣除已用积分后的余额。" },
         ...(summary.totals.total_tokens != null ? [{ label: "累计词元", value: formatCompact(summary.totals.total_tokens), title: new Intl.NumberFormat("zh-CN").format(summary.totals.total_tokens) }] : []),
         ...(peak != null ? [{ label: "峰值词元", value: formatCompact(peak), title: new Intl.NumberFormat("zh-CN").format(peak) }] : []),
@@ -412,7 +411,7 @@ export function ProfilePage() {
               <p className="text-body-2-regular text-text-secondary">登录后可使用企业功能并同步用量与贡献记录。</p>
             </section>
           )}
-          {phase === "error" && (
+          {(phase === "error" || (phase === "ready" && !summary)) && (
             <section className="flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-3xl bg-background-secondary-default p-6 text-center">
               <p className="text-headline-medium text-text-primary">用量统计加载失败，请重试。</p>
               <button
@@ -424,40 +423,16 @@ export function ProfilePage() {
               </button>
             </section>
           )}
-          {phase === "ready" && (summary || fallback) && (
+          {phase === "ready" && summary && (
             <>
               <AiProfileCard
                 name={name}
                 initials={initialsOf(name)}
                 department={department}
                 avatar={avatar}
-                contribution={fallback
-                  ? { label: "今年的贡献", count: 7462, unit: "次", locale: "zh-CN" }
-                  : count == null ? undefined : { label: "今年的贡献", count, unit: "次", locale: "zh-CN" }}
+                contribution={count == null ? undefined : { label: "今年的贡献", count, unit: "次", locale: "zh-CN" }}
                 stats={stats}
               >
-                {fallback ? (
-                  <div data-usage-activity="year" className="flex flex-col gap-2 pt-1.5">
-                    <div className="flex w-full items-center justify-between ps-0.5">
-                      <p className="text-body-2-medium text-text-secondary">活动</p>
-                      <SegmentedControl
-                        aria-label="活动周期"
-                        selectedKeys={[period]}
-                        onSelectionChange={(keys) => {
-                          const next = [...keys][0];
-                          if (typeof next === "string") setPeriod(next);
-                        }}
-                      >
-                        <SegmentedControlItem id="weekly">每周</SegmentedControlItem>
-                        <SegmentedControlItem id="monthly">每月</SegmentedControlItem>
-                        <SegmentedControlItem id="yearly">每年</SegmentedControlItem>
-                      </SegmentedControl>
-                    </div>
-                    <div className="flex w-full overflow-x-auto sm:overflow-visible">
-                      <ContributionsGrid columns={38} animateIn className="w-max sm:w-full" />
-                    </div>
-                  </div>
-                ) : (
                 <div data-usage-activity={layout.mode} className="flex flex-col gap-2 pt-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-2 ps-0.5">
                     <p className="text-body-2-medium text-text-secondary">活动</p>
@@ -550,11 +525,9 @@ export function ProfilePage() {
                     </ContributionGridSurface>
                   </div>
                 </div>
-                )}
               </AiProfileCard>
-              <AgentsChartCard />
-              <div data-usage-trend="">
-                {trend ? (
+              {trend && trend.series.length > 0 && (
+                <div data-usage-trend="">
                   <TokensChartCard
                     title="词元"
                     chartLabel="词元趋势"
@@ -565,28 +538,14 @@ export function ProfilePage() {
                     startLabel={trend.startLabel}
                     endLabel={trend.endLabel}
                   />
-                ) : (
-                  <TokensChartCard />
-                )}
-              </div>
-              {summary && summary.totals.missing_usage_count > 0 && (
+                </div>
+              )}
+              {summary.totals.missing_usage_count > 0 && (
                 <p className="text-caption-1-regular text-text-secondary">
                   {summary.totals.missing_usage_count} 条记录缺少 Token 用量
                 </p>
               )}
             </>
-          )}
-          {phase === "ready" && !summary && !fallback && (
-            <section className="flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-3xl bg-background-secondary-default p-6 text-center">
-              <p className="text-headline-medium text-text-primary">用量统计加载失败，请重试。</p>
-              <button
-                type="button"
-                onClick={() => setAttempt((value) => value + 1)}
-                className="cursor-pointer rounded-lg bg-background-primary-default px-3 py-1.5 text-body-2-medium text-text-primary shadow-2xs hover:bg-background-primary-hover"
-              >
-                重试
-              </button>
-            </section>
           )}
         </div>
       </div>

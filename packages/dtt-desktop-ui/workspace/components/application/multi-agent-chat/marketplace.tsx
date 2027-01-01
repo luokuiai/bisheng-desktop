@@ -88,7 +88,7 @@ export function Marketplace({ agents, installedPlugins, onTogglePlugin, onAddBot
     <ItemIcon item={item} size={52} /><span className="flex flex-col gap-1"><span className="text-body-2-medium text-text-primary">{item.name}</span><span className="text-caption-1-regular text-text-secondary">{item.category}</span></span>
   </button>)}</div>;
 
-  return localize(<SettingsModal isOpen={isPresent} onClose={onClose} defaultPage={defaultPage} planArtSrc="/desktop-workspace/templates/settings-plan-art.png" marketplace={<>
+  return localize(<SettingsModal isOpen={isPresent} onClose={onClose} defaultPage={defaultPage} marketplace={<>
         <header className="flex shrink-0 items-center justify-between gap-3 px-4 pb-4 pt-8 sm:px-8">
           <div className="flex min-w-0 items-center gap-2">{detail && <Button variant="ghost" size="small" className="bg-transparent text-text-secondary hover:bg-background-secondary-default active:bg-background-tertiary-default" iconOnly leadingIcon={RiArrowLeftLine} aria-label="返回应用市场" onClick={() => { setDetail(null); requestAnimationFrame(() => searchRef.current?.focus()); }} />}<h2 className="text-title-3-medium text-text-primary">应用市场</h2></div>
           <CloseButton aria-label="关闭应用市场" size="sm" onClick={onClose} />

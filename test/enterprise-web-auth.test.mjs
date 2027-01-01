@@ -65,6 +65,39 @@ it.each([['', 'TanTan-AI'], ['Example & <Web>', 'Example &amp; &lt;Web&gt;']])('
   expect(page).not.toContain('<Web>')
 })
 
+it('advances the account revision on Web sign-out so clients discard the previous user and models', async () => {
+  const fixture = await pluginFixture()
+  const before = fixture.account.state()
+  expect(before.connected).toBe(true)
+  const response = await fixture.route('/api/enterprise.logout')
+  const after = await response.json()
+  expect(after).toMatchObject({ connected: false, phase: 'idle', models: [] })
+  expect(after.revision).toBeGreaterThan(before.revision)
+  expect(fixture.account.state()).toMatchObject({ connected: false, revision: after.revision })
+})
+
+it('returns signed-out Web state without waiting for the old account model catalog', async () => {
+  const catalog = deferred(), started = deferred()
+  const fixture = await pluginFixture({ fetchImpl: async url => {
+    if (new URL(url).pathname.endsWith('/models')) {
+      started.resolve()
+      return catalog.promise
+    }
+    return Response.json({ status_code: 200, data: [] })
+  } })
+  await started.promise
+  try {
+    await fixture.route('/api/enterprise.logout')
+    const state = await Promise.race([
+      fixture.account.refreshState(),
+      new Promise(resolve => setImmediate(() => resolve('still waiting for the old catalog')))
+    ])
+    expect(state).toMatchObject({ connected: false, models: [] })
+  } finally {
+    catalog.resolve(Response.json({ object: 'list', data: [] }))
+  }
+})
+
 it('wires standalone Web plugins to the signed-in host without a broker or login', async () => {
   const fixture = await pluginFixture()
   const transport = await fixture.auth.grant(identity)

@@ -361,6 +361,9 @@ export function parseUsage(value) {
   if (!['available', 'exhausted', 'unavailable'].includes(quotaState)) {
     throw new Error('BiSheng usage response has an unsupported quota state.')
   }
+  // DSH uses Int64.MaxValue for unlimited quotas. After JSON parsing both
+  // the limit and the computed remaining balance can exceed JS safe integers.
+  const unlimited = value.limit === Number('9223372036854775807')
   const nullableInteger = (field) => value[field] === null ? null : requiredInteger(value[field], field)
   const nullableTimestamp = (field) => value[field] === null ? null : requiredTimestamp(value[field], field)
   return {
@@ -369,8 +372,8 @@ export function parseUsage(value) {
     period_start: requiredTimestamp(value.period_start, 'period start'),
     reset_at: requiredTimestamp(value.reset_at, 'usage reset'),
     used: nullableInteger('used'),
-    limit: nullableInteger('limit'),
-    remaining: nullableInteger('remaining'),
+    limit: unlimited ? null : nullableInteger('limit'),
+    remaining: unlimited ? null : nullableInteger('remaining'),
     source,
     as_of: nullableTimestamp('as_of'),
     quota_state: quotaState
