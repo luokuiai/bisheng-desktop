@@ -58,6 +58,7 @@ async function mountEnterprise(initial, hooks = {}) {
     dom.window.localStorage.setItem('dshDesktopEnterprise.lastBase', hooks.lastBase)
   }
   dom.window.open = () => null
+  if (hooks.onPoll) dom.window.setInterval = hooks.onPoll
   const capturedTimers = []
   if (hooks.captureTimers) {
     const nativeSetTimeout = dom.window.setTimeout.bind(dom.window)
@@ -481,6 +482,26 @@ it('restores a remembered manual address for editable builds', async () => {
   const { document: page } = await mountEnterprise({ ...idleAccount(), base: undefined, defaultBase: 'https://platform.example.test' }, { lastBase })
   expect(page.querySelector('input[type="url"]').value).toBe(lastBase)
   expect(page.querySelector('input[type="url"]').disabled).toBe(false)
+})
+
+it('notifies sidebar account listeners once when browser authorization completes during polling', async () => {
+  const account = { ...idleAccount(), phase: 'authorizing', loginExpiresAt: new Date(Date.now() + 60_000).toISOString() }
+  const onPoll = vi.fn()
+  const page = await mountEnterprise(account, { onPoll })
+  const changed = vi.fn()
+  page.document.defaultView.addEventListener('dsh-desktop:enterprise-account-changed', changed)
+  const poll = async (delay) => {
+    const [read] = onPoll.mock.calls.find(([, ms]) => ms === delay)
+    await act(async () => read())
+  }
+  await poll(1_000)
+  expect(changed).not.toHaveBeenCalled()
+  Object.assign(account, connectedAccount())
+  await poll(1_000)
+  expect(page.text()).toContain('退出登录')
+  expect(changed).toHaveBeenCalledTimes(1)
+  await poll(30_000)
+  expect(changed).toHaveBeenCalledTimes(1)
 })
 
 it('ignores a same-origin login link while browser sign-in is already in progress', async () => {

@@ -672,7 +672,7 @@ export function apply(ctx, config) {
   const readAccount = async () => {
     // An empty or denied catalog is a valid result. State polling must not
     // trigger another platform request on every read.
-    if (!broker && refreshPromise) await refreshPromise.catch(() => undefined)
+    if (!broker && sessionAuth && refreshPromise) await refreshPromise.catch(() => undefined)
     const state = broker ? await applyAccountState(await brokerState()) : account
     if (state.connected) void workCapabilities?.sync?.()?.catch(error => console.warn('[enterprise] tool catalog warmup failed', error))
     if (!state.connected) {
@@ -1294,7 +1294,7 @@ export function apply(ctx, config) {
       sessionPending?.callbackServer?.close?.()
       sessionPending = null
       saveSessionToDisk(null)
-      state = disabledState()
+      state = { ...disabledState(), revision: (account.revision || 0) + 1 }
     }
     await market?.stop()
     await workbenches?.stop()

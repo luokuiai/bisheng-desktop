@@ -1392,11 +1392,13 @@ window.__ModuleLoader__.load({
           try {
             const next = await api(reason ? '/api/enterprise.profile.refresh' : '/api/enterprise.state', reason ? { reason } : undefined, request.signal)
             if (!current.alive || request.signal.aborted || revision !== current.revision) return
+            const previousIdentity = current.identity
             applyAccountState(next)
+            const identityChanged = previousIdentity !== undefined && previousIdentity !== current.identity
             const retry = retryImage || current.retryAfterProfile || reason === 'account' || reason === 'foreground'
             current.retryAfterProfile = false
             if (retry) { current.failure = null; setImageAttempt(value => value + 1) }
-            if (reason) window.dispatchEvent(new CustomEvent(ACCOUNT_CHANGED_EVENT, { detail: { source: current, retryImage: retry } }))
+            if (reason || identityChanged) window.dispatchEvent(new CustomEvent(ACCOUNT_CHANGED_EVENT, { detail: { source: current, retryImage: retry, identityChanged } }))
             if (next.base) { setBase(next.base); rememberBase(next.base) }
             return next
           } catch (cause) {
