@@ -175,7 +175,7 @@ const CSS = `
   padding: 34px 28px 30px;
   display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
 }
-.dshSchedulesEyebrow { color: var(--sched-accent); font-size: 12px; font-weight: 500; letter-spacing: .02em; }
+.dshSchedulesEyebrow { color: var(--dsw-alias-state-business-primary); font-size: 12px; font-weight: 500; letter-spacing: .02em; }
 .dshSchedulesBanner h1 { margin: 0; font-size: 30px; line-height: 38px; font-weight: 600; letter-spacing: -.02em; }
 .dshSchedulesBanner p { margin: 0; max-width: 520px; color: var(--sched-muted); font-size: 14px; line-height: 22px; }
 .dshSchedulesBannerActions { display: flex; align-items: center; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
@@ -208,14 +208,14 @@ const CSS = `
   border: 0.5px solid var(--sched-line); border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 50%, transparent);
   color: var(--sched-ink); font: inherit; font-size: 13px; outline: none;
 }
-.dshSchedulesSearch input:focus { border-color: var(--sched-accent); }
+.dshSchedulesSearch input:focus { border-color: var(--dsw-alias-state-business-primary); }
 .dshSchedulesCategories { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dshSchedulesChip {
   height: 28px; padding: 0 12px; border: 0; border-radius: 999px;
   background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 55%, transparent);
   color: var(--sched-muted); font: inherit; font-size: 12px; cursor: pointer;
 }
-.dshSchedulesChip[data-selected="true"] { background: color-mix(in srgb, var(--sched-accent) 14%, transparent); color: var(--sched-accent); font-weight: 500; }
+.dshSchedulesChip[data-selected="true"] { background: color-mix(in srgb, var(--sched-accent) 14%, transparent); color: var(--dsw-alias-state-business-primary); font-weight: 500; }
 .dshSchedulesNotice { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent); color: var(--dsw-alias-state-error-primary); font-size: 13px; }
 .dshSchedulesNotice button { margin-left: auto; }
 .dshSchedulesGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 4px; }
@@ -229,7 +229,7 @@ const CSS = `
 .dshSchedulesCardTitleWrap { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
 .dshSchedulesCardIcon {
   display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 11px;
-  background: var(--sched-bg); color: var(--sched-accent); box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  background: var(--sched-bg); color: var(--dsw-alias-state-business-primary); box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 }
 .dshSchedulesCardTitle { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--sched-ink); overflow-wrap: anywhere; }
 .dshSchedulesCardMeta { margin: 3px 0 0; font-size: 12px; line-height: 18px; color: var(--sched-subtle); overflow-wrap: anywhere; }
@@ -263,14 +263,14 @@ const CSS = `
 .dshSchedulesEmpty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 260px; border-radius: 16px; background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 35%, transparent); color: var(--sched-subtle); font-size: 14px; text-align: center; }
 .dshSchedulesEmpty strong { color: var(--sched-ink); font-size: 15px; font-weight: 500; }
 .dshSchedulesLoading { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 240px; color: var(--sched-subtle); font-size: 14px; }
-.dshSchedulesLoading svg { color: var(--sched-accent); animation: dshSchedulesSpin 1s linear infinite; }
+.dshSchedulesLoading svg { color: var(--dsw-alias-state-business-primary); animation: dshSchedulesSpin 1s linear infinite; }
 @keyframes dshSchedulesSpin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .dshSchedulesLoading svg { animation: none; } }
 .dshSchedulesDrawerBody { display: flex; flex-direction: column; gap: 18px; }
 .dshSchedulesDrawerHero { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 16px; background: var(--sched-card); }
 .dshSchedulesDrawerTags { display: flex; flex-wrap: wrap; gap: 6px; }
 .dshSchedulesTag { border-radius: 6px; padding: 2px 8px; font-size: 11px; line-height: 17px; background: var(--sched-bg); color: var(--sched-muted); }
-.dshSchedulesTag[data-tone="brand"] { background: color-mix(in srgb, var(--sched-accent) 14%, transparent); color: var(--sched-accent); }
+.dshSchedulesTag[data-tone="brand"] { background: color-mix(in srgb, var(--sched-accent) 14%, transparent); color: var(--dsw-alias-state-business-primary); }
 .dshSchedulesDrawerPrompt { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 21px; color: var(--sched-muted); }
 .dshSchedulesDrawerStats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 4px; }
 .dshSchedulesDrawerStats div { display: flex; flex-direction: column; gap: 3px; }
