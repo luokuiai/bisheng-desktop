@@ -1405,12 +1405,17 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
           }
           const openWorkDraft = (event) => openWorkDraftPrompt(event.detail?.prompt)
           window.addEventListener('dsh-desktop:open-work-draft', openWorkDraft)
+          const openHostChatPrompt = () => {
+            if (value.workspacePath !== '/chat') navigate('/chat')
+            if (value.mode !== 'chat' && !select('chat')) return
+          }
           const openWorkspaceRouteEvent = (event) => {
             const route = event.detail?.route
             if (typeof route === 'string' && route.startsWith('/')) navigate(route)
           }
           window.addEventListener('dtt:open-workspace-route', openWorkspaceRouteEvent)
           const stopWorkDraftBridge = window.dshEnterpriseChat?.onOpenWorkDraft?.((prompt) => openWorkDraftPrompt(prompt))
+          const stopHostChatBridge = window.dshEnterpriseChat?.onOpenHostChat?.(() => openHostChatPrompt())
           window.addEventListener('focus', sync)
           document.addEventListener('visibilitychange', visibility)
           void sync()
@@ -1428,6 +1433,7 @@ if (revealWorkSession) ctx.uiWorkspace.openSession = revealWorkSession
             window.removeEventListener('dsh-desktop:open-work-draft', openWorkDraft)
             window.removeEventListener('dtt:open-workspace-route', openWorkspaceRouteEvent)
             stopWorkDraftBridge?.()
+            stopHostChatBridge?.()
             window.removeEventListener('focus', sync)
             document.removeEventListener('visibilitychange', visibility)
           }

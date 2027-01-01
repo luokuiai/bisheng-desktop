@@ -11,7 +11,6 @@ import type { EnterpriseDesktopRuntime } from './enterprise-desktop'
 import { MODULE_ROUTE_PATTERN, MODULE_THEME_CSS, moduleThemeScript } from './chat-module-theme'
 import { chatDialogViewportScript, guardChatDialogViewportScript } from './chat-dialog-viewport'
 import { enterpriseWebOriginOverride } from '../../dtt-desktop-enterprise/desktop/web-origin-override'
-import { ChatDialogBacking } from './chat-dialog-backing'
 import { EnterpriseSettingsView } from './settings-view'
 import { SettingsBackdrop } from '../../dtt-desktop-enterprise/desktop/settings-backdrop'
 import { EnterpriseRailTooltip } from '../../dtt-desktop-enterprise/desktop/rail-hint'
@@ -123,6 +122,56 @@ function resolvePreloadPath(): string {
 }
 
 const CATALOG_DETAIL_ROUTE = /^\/workspace\/(?:capabilities|apps|skills|square)(?:\/|$)/u
+const DIALOG_HOST_MASK_ID = 'dsh-chat-dialog-host-mask'
+
+/** The expanded view stays anchored at the content seat; dim the exposed chrome beside it. */
+function hostDialogMaskScript(left: number, top: number, mode: 'prepare' | 'show'): string {
+  const width = Math.max(0, left)
+  const height = Math.max(0, top)
+  return `(() => {
+    document.getElementById(${JSON.stringify(DIALOG_HOST_MASK_ID)})?.remove();
+    if (${width} <= 0 && ${height} <= 0) return false;
+    const mask = document.createElement('div');
+    mask.id = ${JSON.stringify(DIALOG_HOST_MASK_ID)};
+    mask.setAttribute('aria-hidden', 'true');
+    mask.style.cssText = 'position:fixed;inset:0;z-index:900;pointer-events:none';
+    const add = (x, y, width, height) => {
+      const strip = document.createElement('div');
+      strip.style.cssText = 'position:fixed;background:rgba(0,0,0,0.4);pointer-events:none;will-change:opacity;opacity:0;left:' + x + 'px;top:' + y + 'px;width:' + width + ';height:' + height;
+      mask.appendChild(strip);
+    };
+    if (${width} > 0) add(0, 0, ${width} + 'px', '100vh');
+    if (${height} > 0) add(${width}, 0, 'calc(100vw - ' + ${width} + 'px)', ${height} + 'px');
+    if (${JSON.stringify(mode)} === 'show') for (const strip of mask.children) { strip.style.opacity = '1'; strip.style.pointerEvents = 'auto'; }
+    document.body.appendChild(mask);
+    return true;
+  })()`
+}
+
+function startHostDialogMaskScript(): string {
+  return `(() => {
+    const mask = document.getElementById(${JSON.stringify(DIALOG_HOST_MASK_ID)});
+    if (!mask) return false;
+    for (const strip of mask.children) { strip.style.opacity = '1'; strip.style.pointerEvents = 'auto'; }
+    return true;
+  })()`
+}
+
+function hideHostDialogMaskScript(): string {
+  return `(() => {
+    const mask = document.getElementById(${JSON.stringify(DIALOG_HOST_MASK_ID)});
+    if (!mask) return false;
+    requestAnimationFrame(() => {
+      if (!mask.isConnected) return;
+      for (const strip of mask.children) { strip.style.opacity = '0'; strip.style.pointerEvents = 'none'; }
+    });
+    return true;
+  })()`
+}
+
+function clearHostDialogMaskScript(): string {
+  return `(() => { document.getElementById(${JSON.stringify(DIALOG_HOST_MASK_ID)})?.remove(); return true; })()`
+}
 
 /** A document load that never settles (platform stalls mid-deploy) must not pin the exchange forever. */
 async function loadWithin<T>(operation: Promise<T>, ms: number): Promise<T> {
@@ -148,9 +197,9 @@ export class EnterpriseChatView {
   }
   private projectFocusBound = false
   private modalOpen = false
-  private modalRequest = 0
   private modalOpening = false
-  private modalBacking?: ChatDialogBacking
+  private modalRequest = 0
+  private dialogMaskGeometry?: string
   private viewBackground?: string
   private viewRadius?: number
   private deliveredNavigationToggle?: 'en' | 'zh' | null
@@ -1021,6 +1070,9 @@ export class EnterpriseChatView {
     const windowDialog = this.modalOpen && !this.modalOpening && !settings && !catalogDetails
     const coveredLeft = this.presentation.coveredLeft ?? 0
     const crop = Math.min(contentBounds.width, Math.max(0, Math.round((bounds.x + coveredLeft) * zoom) - x))
+    const dialogMask = windowDialog && shown && this.owner && !this.owner.isDestroyed()
+      ? `${Math.max(0, (x + crop) / zoom)}:${Math.max(0, y / zoom)}`
+      : undefined
     const modulePage = new RegExp(MODULE_ROUTE_PATTERN, 'u').test(pathname)
     const surface = modulePage ? this.presentation.palette?.surface : this.workspaceChatSurface(pathname)
     const background = surface ? `#${surface.map((channel) => channel.toString(16).padStart(2, '0')).join('')}` : theme === 'dark' ? '#141416' : '#ffffff'
@@ -1037,7 +1089,7 @@ export class EnterpriseChatView {
       x: x / viewZoom, y: y / viewZoom, width: contentBounds.width / viewZoom, height: contentBounds.height / viewZoom,
       windowWidth: width / viewZoom, windowHeight: height / viewZoom, background,
       crop: crop / viewZoom, radius: (this.presentation.radius ?? 0) / viewZoom, keepDialogsInSeat: catalogDetails,
-      landingComposerWidth, landingComposerCenter
+      anchorOrigin: true, landingComposerWidth, landingComposerCenter
     } : undefined)
     if (this.state.phase === 'ready' &&
         (this.dialogViewport?.pathname !== pathname || this.dialogViewport.script !== viewportScript)) {
@@ -1048,8 +1100,18 @@ export class EnterpriseChatView {
       })
       this.dialogViewport = { pathname, script: viewportScript, ready }
     }
+    if (dialogMask && dialogMask !== this.dialogMaskGeometry && this.owner && !this.owner.isDestroyed()) {
+      this.dialogMaskGeometry = dialogMask
+      const [left, top] = dialogMask.split(':').map(Number) as [number, number]
+      void this.owner.webContents.executeJavaScript(hostDialogMaskScript(left, top, 'show')).catch(() => {
+        if (this.dialogMaskGeometry === dialogMask) this.dialogMaskGeometry = undefined
+      })
+    } else if (!dialogMask && this.dialogMaskGeometry && this.owner && !this.owner.isDestroyed()) {
+      this.dialogMaskGeometry = undefined
+      void this.owner.webContents.executeJavaScript(hideHostDialogMaskScript()).catch(() => {})
+    }
     if (!visible && !measureHiddenLanding) return
-    const nextBounds = windowDialog ? { x: 0, y: 0, width, height } : {
+    const nextBounds = windowDialog ? { x: x + crop, y, width, height } : {
       ...contentBounds, x: x + crop, width: contentBounds.width - crop
     }
     const currentBounds = this.view.getBounds()
@@ -1250,6 +1312,10 @@ export class EnterpriseChatView {
             this.owner?.webContents.send('enterprise-chat:open-work-draft', prompt)
             return
           }
+          if (channel === 'enterprise-chat:open-host-chat') {
+            this.owner?.webContents.send('enterprise-chat:open-host-chat')
+            return
+          }
           if (channel === 'enterprise-chat:expand-workspace-navigation') {
             const owner = this.owner
             const contents = owner && !owner.isDestroyed() ? owner.webContents : undefined
@@ -1266,6 +1332,15 @@ export class EnterpriseChatView {
             this.notify()
             return
           }
+          if (channel === 'enterprise-chat:modal-motion') {
+            if (typeof report.closing !== 'boolean') return
+            if (!this.modalOpen) return
+            if (report.closing) return
+            const owner = this.owner
+            if (!owner || owner.isDestroyed()) return
+            void owner.webContents.executeJavaScript(startHostDialogMaskScript()).catch(() => {})
+            return
+          }
           if (channel === 'enterprise-chat:modal') {
             if (typeof report.open !== 'boolean') return
             const changed = report.open !== this.modalOpen
@@ -1274,19 +1349,24 @@ export class EnterpriseChatView {
             this.modalOpen = report.open
             const owner = this.owner
             if (opening && owner && this.presentation?.visible && !this.presentation.settings && !CATALOG_DETAIL_ROUTE.test(url.pathname)) {
-              const backing = this.modalBacking ??= new ChatDialogBacking(owner, () => this.capture(owner),
-                () => loadWithin(view.webContents.capturePage(), 1_500), this.note)
               this.modalOpening = true
-              void backing.hold().then(() => {
-                if (request !== this.modalRequest || this.modalBacking !== backing || !this.modalOpen || this.view !== view) return
+              const mask = this.dialogMaskGeometryForPresentation()
+              void (async () => {
+                if (mask && owner && !owner.isDestroyed()) {
+                  this.dialogMaskGeometry = mask
+                  const [left, top] = mask.split(':').map(Number) as [number, number]
+                  try { await owner.webContents.executeJavaScript(hostDialogMaskScript(left, top, 'prepare')) }
+                  catch { if (this.dialogMaskGeometry === mask) this.dialogMaskGeometry = undefined }
+                }
+                if (request !== this.modalRequest || !this.modalOpen || this.view !== view) return
                 this.modalOpening = false
                 this.layout()
+                if (mask && owner && !owner.isDestroyed()) void owner.webContents.executeJavaScript(startHostDialogMaskScript()).catch(() => {})
                 if (this.presentation?.visible) view.webContents.focus()
-              })
+              })()
             } else {
               if (!report.open) this.modalOpening = false
               this.layout()
-              if (!report.open) void this.modalBacking?.release()
               if (opening && this.presentation?.visible) view.webContents.focus()
             }
             return
@@ -1578,10 +1658,26 @@ export class EnterpriseChatView {
     return true
   }
 
+  private dialogMaskGeometryForPresentation(): string | undefined {
+    const presentation = this.presentation, owner = this.owner
+    if (!presentation || !owner || owner.isDestroyed()) return undefined
+    const [width = 0, height = 0] = owner.getContentSize()
+    const zoom = owner.webContents.getZoomFactor()
+    const bounds = presentation.bounds
+    const x = Math.max(0, Math.round(bounds.x * zoom))
+    const y = Math.max(0, Math.round(bounds.y * zoom))
+    const contentWidth = Math.max(0, Math.min(width - x, Math.round(bounds.width * zoom)))
+    const crop = Math.min(contentWidth, Math.max(0, Math.round((bounds.x + (presentation.coveredLeft ?? 0)) * zoom) - x))
+    return `${Math.max(0, (x + crop) / zoom)}:${Math.max(0, y / zoom)}`
+  }
+
   private discardDialogBacking(): void {
     this.modalOpening = false
-    this.modalBacking?.dispose()
-    this.modalBacking = undefined
+    const hadMask = this.dialogMaskGeometry !== undefined
+    this.dialogMaskGeometry = undefined
+    if (hadMask && this.owner && !this.owner.isDestroyed()) {
+      void this.owner.webContents.executeJavaScript(clearHostDialogMaskScript()).catch(() => {})
+    }
   }
 
   private resetModalPresentation(): void {

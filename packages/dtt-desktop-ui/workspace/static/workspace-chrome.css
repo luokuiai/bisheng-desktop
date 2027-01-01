@@ -855,7 +855,6 @@ body[data-dsh-rail-hint-native] [role=tooltip][data-portal]:has([data-workspace-
 :is(.dshWorkspaceRail,.dshWorkspaceDirectory) .dshWorkspaceRoute svg[data-icon] {
   stroke-width: 1.35;
 }
-.dshWorkspaceRail .dshWorkspaceMultiAgentIcon { scale: 1.15; }
 .dshWorkspaceRail .dshWorkspaceNavBrand img { inline-size: 40px; block-size: 40px; }
 .dshWorkspaceRail .dshWorkspaceTheme {
   display: inline-grid;

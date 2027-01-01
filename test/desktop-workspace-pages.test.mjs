@@ -199,8 +199,9 @@ it('uses the AI conversation sidebar icon and keeps toolbar focus across drawer 
   }
 })
 
-it('keeps the original orange welcome character’s expression and texture in the navigation icon', async () => {
+it('keeps the orange welcome character in the hero and pairs the demo Bot avatars in navigation', async () => {
   const avatar = await import('../packages/dtt-desktop-ui/workspace/components/application/agent-avatar/agent-avatar')
+  const { INITIAL_AGENTS } = await import('../packages/dtt-desktop-ui/workspace/components/application/multi-agent-chat/data')
   const draw = vi.spyOn(avatar, 'AgentAvatar').mockImplementation(() => React.createElement('canvas'))
   await mount(HeroAgents)
   const orange = draw.mock.calls.map(([props]) => props).find(({ config }) => config.foldShape === 'pocket')
@@ -208,15 +209,18 @@ it('keeps the original orange welcome character’s expression and texture in th
   draw.mockClear()
 
   await mount(MultiAgentNavIcon)
-  expect(container.querySelector('canvas').closest('[aria-hidden="true"]')).not.toBeNull()
-  const [[icon]] = draw.mock.calls
-  expect(icon.config).toBe(orange.config)
-  expect(icon.size).toBe(20)
-  expect(icon.artworkSize).toBe(orange.size)
-  expect(icon.paused).not.toBe(true)
+  expect(container.querySelectorAll('canvas')).toHaveLength(2)
+  expect(container.querySelector('.dshWorkspaceMultiAgentIcon').closest('[aria-hidden="true"]')).not.toBeNull()
+  const [primary, companion] = draw.mock.calls.map(([props]) => props)
+  expect(primary.config).toBe(INITIAL_AGENTS[3].avatar)
+  expect(primary.size).toBe(22)
+  expect(primary.paused).not.toBe(true)
+  expect(companion.config).toBe(INITIAL_AGENTS[2].avatar)
+  expect(companion.size).toBe(13)
+  expect(companion.paused).not.toBe(true)
 })
 
-it('draws the navigation icon at its display resolution and stops animation when motion is reduced', async () => {
+it('draws the paired navigation avatars at their display resolution and stops animation when motion is reduced', async () => {
   vi.stubGlobal('devicePixelRatio', 2)
   const motion = new EventTarget()
   motion.matches = true
@@ -228,18 +232,19 @@ it('draws the navigation icon at its display resolution and stops animation when
   vi.stubGlobal('cancelAnimationFrame', cancel)
   const draw = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   await mount(MultiAgentNavIcon)
-  const canvas = container.querySelector('canvas')
-  expect([canvas.style.width, canvas.style.height, canvas.width, canvas.height]).toEqual(['20px', '20px', 40, 40])
+  const [primary, companion] = [...container.querySelectorAll('canvas')]
+  expect([primary.style.width, primary.style.height, primary.width, primary.height]).toEqual(['22px', '22px', 44, 44])
+  expect([companion.style.width, companion.style.height, companion.width, companion.height]).toEqual(['13px', '13px', 26, 26])
   expect(draw).toHaveBeenCalled()
   expect(frame).not.toHaveBeenCalled()
   motion.matches = false
   await act(async () => motion.dispatchEvent(new Event('change')))
-  expect(frame).toHaveBeenCalledOnce()
+  expect(frame).toHaveBeenCalledTimes(2)
   motion.matches = true
   await act(async () => motion.dispatchEvent(new Event('change')))
   expect(cancel).toHaveBeenCalledWith(17)
   frame.mock.calls[0][0](100)
-  expect(frame).toHaveBeenCalledOnce()
+  expect(frame).toHaveBeenCalledTimes(2)
 })
 
 it('keeps a transparent avatar grain tile when an offscreen canvas cannot allocate a 2D context', async () => {

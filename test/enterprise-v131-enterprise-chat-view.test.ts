@@ -2141,6 +2141,23 @@ it('forwards validated Work draft prompts from the current module frame', async 
   } finally { f.host.dispose() }
 })
 
+it('forwards host chat requests from the current module frame only', async () => {
+  const f = fixture()
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const contents = fake.views[0].webContents
+    await contents.loadURL('https://enterprise.example/workspace/knowledge/space/5')
+    f.owner.webContents.send.mockClear()
+    const openChat = (senderFrame: unknown, path: unknown) => contents.emit('ipc-message', { senderFrame }, 'enterprise-chat:open-host-chat', { path })
+    openChat({}, '/workspace/knowledge/space/5')
+    openChat(contents.mainFrame, '/workspace/apps')
+    expect(f.owner.webContents.send).not.toHaveBeenCalled()
+    openChat(contents.mainFrame, '/workspace/knowledge/space/5')
+    expect(f.owner.webContents.send).toHaveBeenCalledExactlyOnceWith('enterprise-chat:open-host-chat')
+  } finally { f.host.dispose() }
+})
+
 describe('cloud conversation activity', () => {
   async function ready() {
     const f = fixture()

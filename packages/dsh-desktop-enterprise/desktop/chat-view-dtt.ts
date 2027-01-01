@@ -1007,6 +1007,10 @@ export class DttEnterpriseChatView {
             this.owner?.webContents.send('enterprise-chat:open-work-draft', prompt)
             return
           }
+          if (channel === 'enterprise-chat:open-host-chat') {
+            this.owner?.webContents.send('enterprise-chat:open-host-chat')
+            return
+          }
           if (channel === 'enterprise-chat:modal') {
             if (typeof report.open !== 'boolean') return
             const changed = report.open !== this.modalOpen

@@ -46,8 +46,49 @@
   aspect-ratio: 1;
 }
 .dshWorkspaceMultiAgentIcon {
+  position: relative;
   display: inline-flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 24px;
+  block-size: 24px;
+  pointer-events: none;
+}
+.dshWorkspaceBotRailPrimary,
+.dshWorkspaceBotRailCompanion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 200ms ease;
+}
+.dshWorkspaceBotRailPrimary > canvas,
+.dshWorkspaceBotRailCompanion > canvas {
+  display: block;
+  max-inline-size: none;
+}
+.dshWorkspaceBotRailPrimary { position: relative; z-index: 1; }
+.dshWorkspaceBotRailCompanion {
+  position: absolute;
+  inset-inline-end: -2px;
+  bottom: -2px;
+  padding: 1.5px;
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  transform: rotate(-4deg);
+  z-index: 2;
+}
+.dshWorkspaceRoute:hover .dshWorkspaceBotRailPrimary { transform: scale(1.06); }
+.dshWorkspaceRoute:hover .dshWorkspaceBotRailCompanion { transform: translate(2px, 1.5px) rotate(8deg); }
+.dshWorkspaceRoute[aria-current="page"] .dshWorkspaceBotRailPrimary {
+  transform: scale(1.04);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-business-primary, #14848f) 35%, transparent);
+}
+.dshWorkspaceRoute[aria-current="page"] .dshWorkspaceBotRailCompanion { transform: translate(2px, 1.5px) rotate(8deg); }
+@media (prefers-reduced-motion: reduce) {
+  .dshWorkspaceBotRailPrimary,
+  .dshWorkspaceBotRailCompanion { transition: none; }
 }
 .dshWorkspaceHeroActor > canvas {
   display: block;

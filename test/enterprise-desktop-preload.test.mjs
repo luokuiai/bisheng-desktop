@@ -130,6 +130,19 @@ describe('enterprise desktop preload bridge', () => {
     expect(() => enterprise.onSettingsFocus(null)).toThrow('listener must be a function')
   })
 
+  it('forwards host chat requests and releases the listener', async () => {
+    const { chat } = await loadPreload()
+    const listener = vi.fn()
+    const dispose = chat.onOpenHostChat(listener)
+    ipc.emit('enterprise-chat:open-host-chat', { sender: 'private-event' })
+    expect(listener).toHaveBeenCalledExactlyOnceWith()
+    dispose()
+    expect(ipc.listenerCount('enterprise-chat:open-host-chat')).toBe(0)
+    ipc.emit('enterprise-chat:open-host-chat', {})
+    expect(listener).toHaveBeenCalledOnce()
+    expect(() => chat.onOpenHostChat(null)).toThrow('listener must be a function')
+  })
+
   it('releases tools and state subscriptions without leaking Electron event objects', async () => {
     const { chat } = await loadPreload()
     const tools = vi.fn(), state = vi.fn()
