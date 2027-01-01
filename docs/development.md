@@ -23,17 +23,15 @@ npm run dev
 
 `npm run dev` prepares the Office runtime and templates, prepares PPT, then starts the Electron shell and Host. Unpackaged launches default to `<repository>/.build/office-runtime/primary-runtime`, the output of `office:prepare`; `DSH_DESKTOP_PRIMARY_RUNTIME_DIR` is optional and only needed to test a different runtime. Installed packages always use `Resources/office-runtime/primary-runtime` and ignore that development override.
 
-Development builds use the separate application name `DSH Desktop Dev` and the separate user-data directory `dsh-desktop-dev`, so they do not reuse production DSH Desktop data. Multiple development worktrees still share that development profile by default; avoid running them at the same time when testing profile, plugin, migration, or recovery changes.
-
 All installers, including `package:dev:*`, `package:test:*` and branch CI builds, use the application name `TanTan-AI` without a `Dev` suffix, application ID `com.tantanai.eai`, login protocol `tantanai://login`, and `tantanai` in the OS application-data directory. Installers share the release installation identity and Profile. Packaged development and test builds enable online updates through the enterprise address; unpackaged `npm run dev` also displays `TanTan-AI` but remains unsupported for online updates and uses `tantanai-dev://login` with the isolated `tantanai-dev` data directory.
 
-To run another worktree concurrently, set `BISHENG_DEV_USER_DATA` to a distinct profile path and use `BISHENG_DEV_PORT_OFFSET` to select a free port pair. For example, on macOS:
+Unpackaged worktrees share the same development profile by default. To run them concurrently, give each one a distinct `DSH_DEV_PROFILE` (a single directory name under the OS application-data directory) and an unused `DSH_DEV_MOBILE_PORT`. The following command runs a second worktree on macOS.
 
 ```bash
-BISHENG_DEV_USER_DATA="$(mktemp -d)" BISHENG_DEV_PORT_OFFSET=100 npm run dev
+DSH_DEV_PROFILE=tantanai-dev-second DSH_DEV_MOBILE_PORT=44000 npm run dev
 ```
 
-On PowerShell, set the same variables using `$env:BISHENG_DEV_USER_DATA` and `$env:BISHENG_DEV_PORT_OFFSET` before `npm run dev`. The offset is added to the production mobile bridge port `45227` and the preferred Harness port `45229`. The development default offset is 1, yielding `45228` and `45230`.
+On PowerShell, set `$env:DSH_DEV_PROFILE` and `$env:DSH_DEV_MOBILE_PORT` before `npm run dev`. The [mobile bridge](../src/main/shell/mobile-pairing.ts) defaults to port 43128 in development and 43127 when packaged. The [Harness host](../src/host/index.ts) requests an available loopback port from the OS at startup.
 
 ### Desktop workspace
 
