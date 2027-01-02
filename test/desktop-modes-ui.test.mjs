@@ -92,7 +92,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
   })
   disposers.push(() => disposeWorkbench?.())
   let snapshot = { connected, phase: 'ready', epoch: 1, conversationId: 'new', settingsProtocolVersion: 1 }
-  let chatListener
+  let chatListener, openHostChatListener
   const dismissHostedApp = async () => {
     if (!snapshot.hostedApp) return
     snapshot = { ...snapshot, hostedApp: undefined }
@@ -100,6 +100,10 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
   }
   window.dshEnterpriseChat = {
     subscribe: fn => { chatListener = fn; return () => { chatListener = undefined } },
+    onOpenHostChat: fn => {
+      openHostChatListener = fn
+      return () => { if (openHostChatListener === fn) openHostChatListener = undefined }
+    },
     state: vi.fn(async () => ({ ...snapshot })),
     present: vi.fn(async () => ({ ...snapshot })),
     retry: vi.fn(async () => {}),
@@ -370,6 +374,7 @@ async function mount(connected = false, collection = {}, inert = false, workbenc
   )))
   return {
     registerBot,
+    openHostChat: () => openHostChatListener?.(),
     registerPanel: key => slotCore.register({ name: 'main', key }, () => null),
     async registerPanelMenu(id, registrant) {
       let removeMenu, removePanel
@@ -1938,6 +1943,19 @@ it('opens an enterprise module inside the workspace chrome without unmounting th
   expect(ui.controller.snapshot().remotePageId).toBeUndefined()
   expect(container.querySelector('#dsh-panel-remote')).toBeNull()
   expect(ui.controller.snapshot().workspacePath).toBe('/chat')
+})
+
+it('returns a remote module to the host Chat workspace when asked to open host chat', async () => {
+  const ui = await mount(true)
+  await ui.navigation([
+    { id: 'knowledge', label: 'Knowledge', path: '/knowledge', primary: true, active: true }
+  ], '/knowledge')
+  await act(async () => { await ui.controller.openRemoteModule('knowledge') })
+  expect(ui.controller.snapshot()).toMatchObject({ remotePageId: 'knowledge', workspacePath: '/knowledge', mode: 'chat' })
+  await act(async () => ui.openHostChat())
+  expect(ui.controller.snapshot()).toMatchObject({ remotePageId: undefined, workspacePath: '/chat', mode: 'chat' })
+  expect(container.querySelector('#dsh-panel-remote')).toBeNull()
+  expect(container.querySelector('#dsh-panel-chat').hidden).toBe(false)
 })
 
 it('presents a windowed macOS remote module from the rail edge and flush with the window top', async () => {

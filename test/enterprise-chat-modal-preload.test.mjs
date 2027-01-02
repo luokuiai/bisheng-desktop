@@ -2,7 +2,7 @@ import { JSDOM } from 'jsdom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { observeEnterpriseModals } from '../packages/dsh-desktop-enterprise/desktop/preload/enterprise-modal'
 
-let dom, observer, report, frames
+let dom, observer, report, motion, frames
 
 beforeEach(() => {
   dom = new JSDOM('<body><main id="root"></main></body>', {
@@ -16,7 +16,8 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', callback => { frames.set(++next, callback); return next })
   vi.stubGlobal('cancelAnimationFrame', id => frames.delete(id))
   report = vi.fn()
-  observer = observeEnterpriseModals(report)
+  motion = vi.fn()
+  observer = observeEnterpriseModals(report, motion)
 })
 
 afterEach(() => {
@@ -52,11 +53,24 @@ it('opens the whole-window presentation for a portaled knowledge picker without 
   picker.dataset.state = 'closed'
   await flush()
   expect(report).toHaveBeenCalledTimes(2)
+  expect(motion.mock.calls).toEqual([[true]])
 
   picker.remove()
   await flush()
   expect(report.mock.calls).toEqual([[false], [true], [false]])
+  expect(motion.mock.calls).toEqual([[true]])
   expect(document.documentElement.hasAttribute('data-dsh-modal-open')).toBe(false)
+})
+
+it('cancels the closing motion when the dialog reopens during its exit animation', async () => {
+  await flush()
+  const picker = document.body.appendChild(dialog('dsh-knowledge-dialog'))
+  await flush()
+  picker.dataset.state = 'closed'
+  await flush()
+  picker.dataset.state = 'open'
+  await flush()
+  expect(motion.mock.calls).toEqual([[true], [false]])
 })
 
 it('ignores inline, hidden, and explicitly nonmodal pickers and ordinary portaled popovers', async () => {

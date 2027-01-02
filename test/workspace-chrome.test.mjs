@@ -434,6 +434,43 @@ it('uses the demo plugin glyph and draws the chat sidebar seam without dividing 
   expect(conversationCss).toMatch(/body\[data-dsh-workspace-scene=chat\] \.dshModes #dsh-panel-work \[data-sidebar-right-expand\]\s*\{\s*position:\s*static;\s*z-index:\s*auto;\s*-webkit-app-region:\s*no-drag;\s*\}/u)
 })
 
+it('uses the demo rail glyphs and paired Bot avatars', async () => {
+  const icons = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-icons.svg', 'utf8')
+  for (const path of [
+    'M3.2 6.2C3.2 4.55 4.55 3.2 6.2 3.2H17.8C19.45 3.2 20.8 4.55 20.8 6.2V14.4',
+    'M9 4.2V19.8M15 4.2V19.8',
+    'M3.8 16.6L8.7 11.5C9.28 10.9 10.24 10.9 10.82 11.5L14.1 14.9',
+    'M19.8 10A8.2 8.2 0 1 0 17.3 18.2',
+    'M12 5.6C9.9 4.2 6.8 3.8 3.6 4.45C3.15 4.54 2.8 4.94 2.8 5.4V17.9',
+    'M7.9 8.6C12.1 8.6 15.5 12 15.5 16.2',
+    'M10.4 2.8L12.45 8.55L18.2 10.6L12.45 12.65L10.4 18.4',
+  ]) expect(icons).toContain(path)
+  const hero = await readFile('packages/dtt-desktop-ui/workspace/components/workspace/hero-agents.tsx', 'utf8')
+  expect(hero).toContain('INITIAL_AGENTS[3]')
+  expect(hero).toContain('INITIAL_AGENTS[2]')
+  expect(hero).toContain('dshWorkspaceBotRailCompanion')
+  const heroCss = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-hero-agents.css', 'utf8')
+  expect(heroCss).toContain('.dshWorkspaceBotRailPrimary')
+  expect(heroCss).toContain('.dshWorkspaceBotRailCompanion')
+  expect(heroCss).toContain('.dshWorkspaceRoute[aria-current="page"] .dshWorkspaceBotRailCompanion')
+})
+
+it('marks native plugin headers as macOS drag regions and releases them while a modal is open', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
+  const dragRule = css.match(/html\[data-platform=darwin\]:not\(\[data-fullscreen=true\]\) body\[data-dsh-workspace-scene=workspace\] \.dshWorkContent :is\([\s\S]*?\)\s*\{\s*-webkit-app-region:\s*drag;\s*\}/u)?.[0] ?? ''
+  expect(dragRule).toContain('.dig-studio-crumb,')
+  expect(dragRule).toContain('.dig-wall-head:not(.dig-panel-actions),')
+  expect(dragRule).toContain('.cwl-conversation-header,')
+  expect(dragRule).toContain('.sk-demo-header,')
+  const modalRule = css.match(/html\[data-platform=darwin\]\[data-dsh-modal-open\] body\[data-dsh-workspace-scene=workspace\] \.dshWorkContent :is\([\s\S]*?\)\s*\{\s*-webkit-app-region:\s*no-drag;\s*\}/u)?.[0] ?? ''
+  expect(modalRule).toContain('.sk-demo-header,')
+})
+
+it('raises the workspace sheet above the rail while a plugin dialog or drawer mask is present', async () => {
+  const css = await readFile('packages/dtt-desktop-ui/workspace/static/workspace-plugin-surfaces.css', 'utf8')
+  expect(css).toMatch(/html\[data-dsh-modal-open\] body\[data-dsh-workspace-scene=workspace\] \.dshModes,[\s\S]*?z-index:\s*40;/u)
+})
+
 it('toggles the rail theme with the circular view-transition reveal', async () => {
   let current = 'light'
   const themeStore = {

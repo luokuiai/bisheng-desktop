@@ -51,9 +51,12 @@ describe('enterprise deployment prefixes', () => {
       bridge.reportWorkspaceDock(true)
       location.pathname = '/tenant/bisheng/workspace/c/another'
       bridge.reportWorkspaceDock(false)
+      location.pathname = '/tenant/bisheng/workspace/knowledge/space/5'
+      bridge.openHostChat()
       expect(preload.send.mock.calls).toEqual([
         ['enterprise-chat:workspace-dock', { open: true, path: '/workspace/c/draft' }],
-        ['enterprise-chat:workspace-dock', { open: false, path: '/workspace/c/another' }]
+        ['enterprise-chat:workspace-dock', { open: false, path: '/workspace/c/another' }],
+        ['enterprise-chat:open-host-chat', { path: '/workspace/knowledge/space/5' }]
       ])
     } finally {
       process.argv = argv

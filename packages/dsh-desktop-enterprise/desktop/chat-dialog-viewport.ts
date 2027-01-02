@@ -9,6 +9,8 @@ interface ContentBounds {
   crop?: number
   radius?: number
   keepDialogsInSeat?: boolean
+  /** Expand the native view from the content seat instead of moving it to (0, 0). */
+  anchorOrigin?: boolean
   landingComposerWidth?: number
   landingComposerCenter?: number
 }
@@ -32,6 +34,24 @@ export function chatDialogViewportScript(bounds: ContentBounds | undefined): str
       width: ${bounds.width}px; height: ${bounds.height}px; overflow: hidden; background: ${bounds.background};
     }
     html[data-dsh-chat-viewport] .dsh-web-chat { width: var(--dsh-chat-viewport-width) !important; }
+    html[data-dsh-chat-viewport] body > :is([role="dialog"], [role="alertdialog"], [data-state][class*="inset-0"]) {
+      animation: none !important;
+      transition: none !important;
+    }
+    ${bounds.anchorOrigin ? `
+    /* Keep the native view anchored at the content seat while it grows to the
+       full window. Moving its origin would briefly reveal the previous frame at
+       the new position; expanding in place leaves every pixel where it was. */
+    html[data-dsh-chat-viewport] #root {
+      left: ${-crop}px;
+      top: 0px;
+    }
+    @media (min-width: ${bounds.windowWidth - 2}px) and (min-height: ${bounds.windowHeight - 2}px) {
+      html[data-dsh-chat-viewport] body > :not(#root, script, style, link) {
+        translate: ${-(bounds.x + crop)}px ${-bounds.y}px;
+      }
+    }
+    ` : ''}
     ${bounds.landingComposerWidth === undefined ? '' : `
     /* The Chat hero includes two 16px insets outside the Work card's measured width. */
     html[data-bisheng-surface="desktop"][data-dsh-chat-viewport] .dsh-chat-surface .dsh-chat-landing {
@@ -74,7 +94,8 @@ export function chatDialogViewportScript(bounds: ContentBounds | undefined): str
       ${bounds.keepDialogsInSeat ? '' : `
       html[data-dsh-chat-viewport][data-dsh-modal-open] body > :not(#root, script, style, link) {
         opacity: 0 !important;
-        animation-play-state: paused !important;
+        animation: none !important;
+        transition: none !important;
       }
       `}
     }

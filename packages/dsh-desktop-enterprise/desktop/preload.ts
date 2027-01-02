@@ -7,6 +7,7 @@ import { parseDesktopSettingsAction, type DesktopSettingsAction } from './shared
 // 先导入底座主 Preload 逻辑（完成平台标记、存储持久化、安全模式、快捷键、拖拽、更新、PlatformView等初始化）
 import '../../../src/preload/app'
 import { exposeWorkDeliverableSurfaceBridge } from '../../dtt-desktop-enterprise/desktop/preload/work-deliverable-surface'
+import { syncMacosModalWindowButtons } from './preload/macos-modal-window'
 
 if (process.isMainFrame && location.protocol === 'file:' && /\/(?:bisheng-)?splash\.html$/u.test(location.pathname)) {
   ipcRenderer.once('enterprise:splash-keychain', () => {
@@ -17,6 +18,10 @@ if (process.isMainFrame && location.protocol === 'file:' && /\/(?:bisheng-)?spla
 if (process.isMainFrame && isEnterpriseAppUrl(location.href)) {
   window.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('pagehide', mountProductTitle(document), { once: true })
+    if (process.platform === 'darwin') {
+      const disposeModalButtons = syncMacosModalWindowButtons(document, ipcRenderer)
+      window.addEventListener('pagehide', disposeModalButtons, { once: true })
+    }
   }, { once: true })
 }
 
@@ -50,6 +55,12 @@ if (isEnterpriseAppUrl(location.href) && !process.argv.includes('--dsh-desktop-s
       const receive = (_event: Electron.IpcRendererEvent, prompt: unknown): void => { if (typeof prompt === 'string' && prompt.trim()) listener(prompt) }
       ipcRenderer.on('enterprise-chat:open-work-draft', receive)
       return () => ipcRenderer.removeListener('enterprise-chat:open-work-draft', receive)
+    },
+    onOpenHostChat: (listener: () => void): (() => void) => {
+      if (typeof listener !== 'function') throw new TypeError('Host chat listener must be a function.')
+      const receive = (): void => listener()
+      ipcRenderer.on('enterprise-chat:open-host-chat', receive)
+      return () => ipcRenderer.removeListener('enterprise-chat:open-host-chat', receive)
     },
     closeHostedApp: (restoreFocus?: boolean): Promise<void> => ipcRenderer.invoke('enterprise-chat:close-hosted-app', restoreFocus),
     retryHostedApp: (): Promise<void> => ipcRenderer.invoke('enterprise-chat:retry-hosted-app'),

@@ -1819,16 +1819,28 @@ it.each(['/workspace/c/new', '/workspace/knowledge'])('presents body dialogs acr
     expect(view.setBounds).toHaveBeenLastCalledWith(region)
     report(wc.mainFrame, true)
     await flush()
-    expect(view.setBounds).toHaveBeenLastCalledWith({ x: 0, y: 0, width: 1100, height: 800 })
+    expect(view.setBounds).toHaveBeenLastCalledWith({ x: 240, y: 56, width: 1100, height: 800 })
     expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#00000000')
     expect(wc.focus).toHaveBeenCalledTimes(1)
     expect(wc.executeJavaScript.mock.calls.some(([script]: [string]) =>
       script.includes('left: clamp(0px, calc(100vw - 860px), 240px)') && script.includes('top: clamp(0px, calc(100dvh - 744px), 56px)'))).toBe(true)
     expect(wc.executeJavaScript.mock.calls.some(([script]: [string]) =>
       script.includes('@media (max-width: 1098px), (max-height: 798px)'))).toBe(true)
+    expect(wc.executeJavaScript.mock.calls.some(([script]: [string]) =>
+      script.includes('translate: -240px -56px'))).toBe(true)
+    expect(f.owner.webContents.executeJavaScript.mock.calls.some(([script]: [string]) =>
+      script.includes('dsh-chat-dialog-host-mask'))).toBe(true)
+    const motionCalls = f.owner.webContents.executeJavaScript.mock.calls.length
+    wc.emit('ipc-message', { senderFrame: wc.mainFrame }, 'enterprise-chat:modal-motion', { closing: true, path })
+    expect(f.owner.webContents.executeJavaScript.mock.calls).toHaveLength(motionCalls)
+    wc.emit('ipc-message', { senderFrame: wc.mainFrame }, 'enterprise-chat:modal-motion', { closing: false, path })
+    expect(f.owner.webContents.executeJavaScript).toHaveBeenLastCalledWith(expect.stringContaining("strip.style.opacity = '1'"))
     report(wc.mainFrame, false)
+    await flush()
     expect(view.setBounds).toHaveBeenLastCalledWith(region)
     expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#141416')
+    expect(f.owner.webContents.executeJavaScript.mock.calls.some(([script]: [string]) =>
+      script.includes("strip.style.opacity = '0'"))).toBe(true)
     report(wc.mainFrame, true)
     wc.emit('did-navigate-in-page', {}, 'https://enterprise.example/workspace/c/other', true)
     expect(view.setBounds).toHaveBeenLastCalledWith(region)
@@ -1885,6 +1897,7 @@ it.each(['light', 'dark'] as const)('uses the workspace surface on %s Chat route
     expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#00000000')
     expect(view.setBorderRadius).toHaveBeenLastCalledWith(0)
     modal(false)
+    await flush()
     expect(view.setBackgroundColor).toHaveBeenLastCalledWith('#2c2d2e')
     expect(view.setBorderRadius).toHaveBeenLastCalledWith(24)
     contents.navigateInPage('https://enterprise.example/workspace/knowledge')
@@ -2644,6 +2657,23 @@ it('forwards validated Work draft prompts from the current module frame', async 
     expect(f.owner.webContents.send).not.toHaveBeenCalled()
     draft(contents.mainFrame, { path: '/workspace/apps', prompt: 'create skill' })
     expect(f.owner.webContents.send).toHaveBeenCalledExactlyOnceWith('enterprise-chat:open-work-draft', 'create skill')
+  } finally { f.host.dispose() }
+})
+
+it('forwards host chat requests from the current module frame only', async () => {
+  const f = fixture()
+  try {
+    f.host.present(f.owner, presentation)
+    await flush()
+    const contents = fake.views[0].webContents
+    await contents.loadURL('https://enterprise.example/workspace/knowledge/space/5')
+    f.owner.webContents.send.mockClear()
+    const openChat = (senderFrame: unknown, path: unknown) => contents.emit('ipc-message', { senderFrame }, 'enterprise-chat:open-host-chat', { path })
+    openChat({}, '/workspace/knowledge/space/5')
+    openChat(contents.mainFrame, '/workspace/apps')
+    expect(f.owner.webContents.send).not.toHaveBeenCalled()
+    openChat(contents.mainFrame, '/workspace/knowledge/space/5')
+    expect(f.owner.webContents.send).toHaveBeenCalledExactlyOnceWith('enterprise-chat:open-host-chat')
   } finally { f.host.dispose() }
 })
 

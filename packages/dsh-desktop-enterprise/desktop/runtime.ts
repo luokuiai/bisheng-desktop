@@ -321,7 +321,13 @@ export async function createEnterpriseProductRuntime(context: EnterpriseProductC
       note: line => console.warn(line)
     })
     registerEnterpriseChatHandlers()
-    for (const channel of ['enterprise:settings-info', 'enterprise:settings-action']) channels.add(channel)
+    for (const channel of ['enterprise:settings-info', 'enterprise:settings-action', 'desktop-titlebar:set-modal-open']) channels.add(channel)
+    ipcMain.handle('desktop-titlebar:set-modal-open', (event, open: unknown) => {
+      const window = assertTrustedMainWindowEvent(event)
+      if (typeof open !== 'boolean') throw new Error('The modal visibility flag must be a boolean.')
+      if (process.platform === 'darwin') window.setWindowButtonVisibility(!open)
+      return { ok: true }
+    })
     ipcMain.handle('enterprise:settings-info', event => {
       assertTrustedMainWindowEvent(event)
       return { desktopVersion: context.version, packaged: app.isPackaged === true, harnessVersion: bundledHarnessVersion(app.getAppPath()) }

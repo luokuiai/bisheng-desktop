@@ -62,7 +62,10 @@ window.addEventListener('DOMContentLoaded', () => {
     document.body.append(navigationToggle)
     ipcRenderer.on('enterprise-chat:navigation-toggle', showNavigationToggle)
   }
-  modals = observeEnterpriseModals(open => ipcRenderer.send('enterprise-chat:modal', { open, path: pathname() }))
+  modals = observeEnterpriseModals(
+    open => ipcRenderer.send('enterprise-chat:modal', { open, path: pathname() }),
+    closing => ipcRenderer.send('enterprise-chat:modal-motion', { closing, path: pathname() })
+  )
   ipcRenderer.on('enterprise-chat:sync-modal', refreshModals)
 }, { once: true })
 window.addEventListener('pagehide', () => {
@@ -101,6 +104,10 @@ contextBridge.exposeInMainWorld('dshChatPresentation', Object.freeze({
   },
   openWorkDraft(prompt: unknown): void {
     if (typeof prompt === 'string' && prompt.trim()) ipcRenderer.send('enterprise-chat:open-work-draft', { prompt, path: pathname() })
+  },
+  /** Return to the host's Chat workspace without replacing this document's route. */
+  openHostChat(): void {
+    ipcRenderer.send('enterprise-chat:open-host-chat', { path: pathname() })
   },
   onChatDraft(listener: unknown): () => void {
     if (typeof listener !== 'function') throw new TypeError('Chat draft listener must be a function.')

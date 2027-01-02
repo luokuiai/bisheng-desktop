@@ -300,6 +300,40 @@ html[data-platform=darwin] body[data-dsh-workspace-native=board] .sk-workspace-l
   align-items: center;
   min-block-size: var(--dsh-workspace-bar);
 }
+/* Native plugin pages own the caption row in workspace mode; make their
+   header bars draggable while the shell keeps controls interactive. */
+html[data-platform=darwin]:not([data-fullscreen=true]) body[data-dsh-workspace-scene=workspace] .dshWorkContent :is(
+  .dig-project-nav .dig-project-surface > header,
+  .dig-studio-crumb,
+  .dig-wall-head:not(.dig-panel-actions),
+  .cwl-embedded .cwl-projects > .cwl-projects-top,
+  .cwl-conversation-header,
+  .sk-workspace-layout > [data-luokui-board-nav] > div > div:first-child,
+  .sk-demo-header,
+  .sk-workspace-layout main header > div:has(h1)
+) {
+  -webkit-app-region: drag;
+}
+/* Plugin dialogs and drawers render their masks inside the workspace sheet.
+   Raise that sheet above the host rail/toolbar while a mask is present so the
+   dim layer covers the complete window instead of stopping at the rail. */
+html[data-dsh-modal-open] body[data-dsh-workspace-scene=workspace] .dshModes,
+body[data-dsh-workspace-scene=workspace]:has(.dshWorkContent .sk-modal-mask) .dshModes,
+body[data-dsh-workspace-scene=workspace]:has(.dshWorkContent .sk-mask) .dshModes {
+  z-index: 40;
+}
+html[data-platform=darwin][data-dsh-modal-open] body[data-dsh-workspace-scene=workspace] .dshWorkContent :is(
+  .dig-project-nav .dig-project-surface > header,
+  .dig-studio-crumb,
+  .dig-wall-head:not(.dig-panel-actions),
+  .cwl-embedded .cwl-projects > .cwl-projects-top,
+  .cwl-conversation-header,
+  .sk-workspace-layout > [data-luokui-board-nav] > div > div:first-child,
+  .sk-demo-header,
+  .sk-workspace-layout main header > div:has(h1)
+) {
+  -webkit-app-region: no-drag;
+}
 /* The shared right content area already clears the window controls and owns
    the outer margin; plugin sidebars start at that inset edge. */
 html[data-platform=darwin] body[data-dsh-workspace-native] :is(

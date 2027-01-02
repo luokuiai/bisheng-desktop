@@ -10,10 +10,19 @@ const avatars = [
   { agent: INITIAL_AGENTS[2], size: 109, position: { insetInlineEnd: "5%", bottom: "13%" } },
 ] as const;
 
+const botPrimary = INITIAL_AGENTS[3];
+const botCompanion = INITIAL_AGENTS[2];
+
+/** Living Bot rail glyph: two demo characters with a springy companion badge. */
 export function MultiAgentNavIcon() {
   return (
     <span aria-hidden="true" className="dshWorkspaceMultiAgentIcon">
-      <AgentAvatar config={orangeActor.agent.avatar} size={20} artworkSize={orangeActor.size} />
+      <span className="dshWorkspaceBotRailPrimary">
+        <AgentAvatar config={botPrimary.avatar} size={22} />
+      </span>
+      <span className="dshWorkspaceBotRailCompanion">
+        <AgentAvatar config={botCompanion.avatar} size={13} />
+      </span>
     </span>
   );
 }

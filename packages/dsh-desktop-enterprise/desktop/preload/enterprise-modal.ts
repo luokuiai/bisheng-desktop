@@ -1,13 +1,14 @@
 const DIALOG_SELECTOR = 'dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]'
 
 /** Body portals belong to the native window; the application root keeps its content bounds. */
-export function observeEnterpriseModals(report: (open: boolean) => void): { refresh: () => void; dispose: () => void } {
+export function observeEnterpriseModals(report: (open: boolean) => void, onClosing?: (closing: boolean) => void): { refresh: () => void; dispose: () => void } {
   const portals = new Map<Element, MutationObserver>()
   const active = new WeakSet<Element>()
   const root = document.getElementById('root')
   let frame = 0
   let disposed = false
   let previous: string | undefined
+  let previousClosing = false
   const visibleDialog = (element: Element): boolean => {
     if (element.getAttribute('aria-modal') === 'false') return false
     if (element instanceof HTMLDialogElement && !element.open) return false
@@ -32,14 +33,35 @@ export function observeEnterpriseModals(report: (open: boolean) => void): { refr
     }
     for (const element of children) {
       if (portals.has(element)) continue
-      const observer = new MutationObserver(refresh)
+      const observer = new MutationObserver(records => {
+        for (const record of records) {
+          if (record.type !== 'attributes' || record.attributeName !== 'data-state') continue
+          const target = record.target as Element
+          if (!target || typeof target.matches !== 'function' || !target.matches(DIALOG_SELECTOR)) continue
+          const state = target.getAttribute('data-state')
+          if (state === 'closed' && !previousClosing) {
+            previousClosing = true
+            onClosing?.(true)
+          } else if (state === 'open' && previousClosing) {
+            previousClosing = false
+            onClosing?.(false)
+          }
+        }
+        refresh()
+      })
       observer.observe(element, { childList: true, subtree: true, attributes: true, attributeFilter: ['role', 'aria-modal', 'open', 'hidden', 'style', 'class', 'data-state'] })
       portals.set(element, observer)
     }
     const dialogs = [...children].flatMap(element => [
       ...(element.matches(DIALOG_SELECTOR) ? [element] : []), ...element.querySelectorAll(DIALOG_SELECTOR)
     ])
-    const open = dialogs.filter(visibleDialog).length > 0
+    const visible = dialogs.filter(visibleDialog)
+    const open = visible.length > 0
+    const closing = open && visible.every(element => element.getAttribute('data-state') === 'closed')
+    if (open && closing !== previousClosing) {
+      previousClosing = closing
+      onClosing?.(closing)
+    } else if (!open) previousClosing = false
     // Set this before IPC and before paint so portals wait for the full native viewport.
     if (open) document.documentElement.dataset.dshModalOpen = ''
     else delete document.documentElement.dataset.dshModalOpen
@@ -52,7 +74,18 @@ export function observeEnterpriseModals(report: (open: boolean) => void): { refr
     if (disposed || frame || document.hidden) return
     frame = requestAnimationFrame(scan)
   }
-  const bodyObserver = new MutationObserver(refresh)
+  const bodyObserver = new MutationObserver(records => {
+    const portalChanged = records.some(record =>
+      [...record.addedNodes, ...record.removedNodes].some(node => {
+        const element = node as Element
+        return typeof element.matches === 'function' &&
+          (element.matches(DIALOG_SELECTOR) || element.querySelector(DIALOG_SELECTOR) !== null)
+      })
+    )
+    if (!portalChanged) { refresh(); return }
+    if (frame) { cancelAnimationFrame(frame); frame = 0 }
+    scan()
+  })
   bodyObserver.observe(document.body, { childList: true })
   const rootObserver = new MutationObserver(refresh)
   if (root) rootObserver.observe(root, { attributes: true, attributeFilter: ['inert', 'aria-hidden'] })
